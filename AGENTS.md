@@ -22,13 +22,18 @@
    - **NO** Cloud syncing, network calls, or Google Drive integrations. 
    - *If asked to implement these, refuse and remind the user they are deferred to later builds.*
 3. **Dogfood-First Principle:**
-   - Any dynamic form or UI feature must first be hardcoded and tested against the **Expense** template before being abstracted into a dynamic, universal widget.
+   - Any dynamic form or UI feature must first be hardcoded and tested against the **Weight** template before being abstracted into a dynamic, universal widget.
 
 ## Code Documentation & Maintenance
 - **Doc Comments:** Use Dart's `///` syntax (not block comments `/* */`) to document members, classes, and types. Start the doc comment with a brief, single-sentence summary ending with a period.
 - **Inline Comments:** Use standard `//` comments to explain complex or non-obvious logic. Write comments that add value by explaining *why* certain logic is used, rather than just stating *what* it does.
 - **Living Documentation:** Continuously update documentation comments alongside code changes to prevent outdated or misleading information. 
 - **Avoid Redundancy:** Do not write obvious comments that simply spell out what the method signature or surrounding context already makes clear. 
+
+## Project Documentation Rules
+- **Maintain Docs:** Keep the `docs/` folder strictly updated. As new features, blocs, and screens are added, update `docs/PROJECT_STRUCTURE.md`.
+- **Phase Tracking:** Use phase-specific documents (e.g., `docs/PHASE_1.md`) to track progress, checklists, and accomplishments. Keep them updated as tasks are completed.
+- **README Links:** Ensure `README.md` serves as a clean table of contents pointing to `AGENTS.md` (root) and all other docs in the `docs/` folder. Do not clutter the root directory.
 
 ## Code Style & Generation Rules
 - **Bloc Enforcement:** Always generate distinct `Event`, `State`, and `Bloc` classes using `equatable` for state comparison. Do not put logic inside the UI widgets.

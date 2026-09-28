@@ -7,8 +7,9 @@ A local-first, highly customizable universal tracking app (Expenses, Workouts, H
 Welcome to the project documentation! To keep things organized, our rules and phase-by-phase progress are split into separate documents:
 
 - [🤖 AGENTS.md](./AGENTS.md): The core architectural boundaries, tech stack rules, and AI coding guidelines for this project. **(Read this first)**
-- [📁 PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md): A beginner-friendly breakdown of how this Flutter project is organized.
-- [📝 PHASE_1.md](./PHASE_1.md): Progress tracker and checklist for Phase 1 (Foundation & Dogfooding).
+- [🎨 ledger-final-design-doc.md](./docs/ledger-final-design-doc.md): The overarching product design, feature requirements, and architecture plan.
+- [📁 PROJECT_STRUCTURE.md](./docs/PROJECT_STRUCTURE.md): A beginner-friendly breakdown of how this Flutter project is organized.
+- [📝 PHASE_1.md](./docs/PHASE_1.md): Progress tracker and checklist for Phase 1 (Foundation & Dogfooding).
 
 ## Getting Started
 

@@ -95,9 +95,9 @@ class AppDatabase extends _$AppDatabase {
         // Insert initial template on first launch for dogfooding
         await into(templates).insert(
           TemplatesCompanion.insert(
-            name: 'Expense',
-            category: 'Finance',
-            numeric1Label: const Value('Amount'),
+            name: 'Weight',
+            category: 'Fitness',
+            numeric1Label: const Value('Weight'),
             string1Label: const Value('Notes'),
           ),
         );
