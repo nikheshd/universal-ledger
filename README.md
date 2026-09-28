@@ -1,17 +1,25 @@
-# universal_ledger
+# Universal Ledger
 
-A new Flutter project.
+A local-first, highly customizable universal tracking app (Expenses, Workouts, Habits, Fuel) powered by a generic SQLite schema.
+
+## 📚 Documentation
+
+Welcome to the project documentation! To keep things organized, our rules and phase-by-phase progress are split into separate documents:
+
+- [🤖 AGENTS.md](./AGENTS.md): The core architectural boundaries, tech stack rules, and AI coding guidelines for this project. **(Read this first)**
+- [📁 PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md): A beginner-friendly breakdown of how this Flutter project is organized.
+- [📝 PHASE_1.md](./PHASE_1.md): Progress tracker and checklist for Phase 1 (Foundation & Dogfooding).
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
+This project uses Flutter and `drift` (SQLite). Ensure you have Flutter installed and your environment configured.
 
-A few resources to get you started if this is your first Flutter project:
+To run the app:
+```bash
+flutter run
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+If you modify the database schema (`lib/database/database.dart`), you must regenerate the SQLite mapping code:
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
