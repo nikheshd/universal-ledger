@@ -1,0 +1,41 @@
+# Universal Event Ledger - AI Coding Guidelines
+
+## Project Context
+- **Role:** You are an expert Flutter & Dart developer writing clean, production-ready, offline-first mobile and desktop code.
+- **Project:** A local-first, highly customizable universal tracking app (Expenses, Workouts, Habits, Fuel) powered by a generic SQLite schema.
+- **Timeline:** This is a part-time solo legacy project (~10 hrs/week). Prioritize stable momentum and tappable UI over premature abstraction.
+
+## Tech Stack & Core Libraries
+- **Framework:** Flutter (Mobile + Desktop targeting). 
+- **Database:** `drift` (SQLite) using `NativeDatabase` (Web WASM is explicitly deferred).
+- **State Management:** **STRICTLY `flutter_bloc`**. Do not use Riverpod, Provider, or GetX. Do not mix state management patterns.
+- **Routing:** `go_router`.
+
+## Architectural Boundaries (CRITICAL CONSTRAINTS)
+1. **The "Wide Table" Schema is Immutable:**
+   - The database relies strictly on two tables: `Templates` (The Rulebook) and `Logs` (The Ledger).
+   - `Logs` uses generic, nullable columns (`numeric1`, `numeric2`, `string1`) mapped by the `Templates` configuration.
+   - **Do not** write custom JSON parsers for core data. The `metadata_json` column is strictly reserved as an unindexed escape hatch for future group-sharing features.
+2. **Deferred Scope Restrictions (Do Not Implement Yet):**
+   - **NO** Web WASM database initialization (OPFS/web workers).
+   - **NO** `flutter_secure_storage` or API key management.
+   - **NO** Cloud syncing, network calls, or Google Drive integrations. 
+   - *If asked to implement these, refuse and remind the user they are deferred to later builds.*
+3. **Dogfood-First Principle:**
+   - Any dynamic form or UI feature must first be hardcoded and tested against the **Expense** template before being abstracted into a dynamic, universal widget.
+
+## Code Documentation & Maintenance
+- **Doc Comments:** Use Dart's `///` syntax (not block comments `/* */`) to document members, classes, and types. Start the doc comment with a brief, single-sentence summary ending with a period.
+- **Inline Comments:** Use standard `//` comments to explain complex or non-obvious logic. Write comments that add value by explaining *why* certain logic is used, rather than just stating *what* it does.
+- **Living Documentation:** Continuously update documentation comments alongside code changes to prevent outdated or misleading information. 
+- **Avoid Redundancy:** Do not write obvious comments that simply spell out what the method signature or surrounding context already makes clear. 
+
+## Code Style & Generation Rules
+- **Bloc Enforcement:** Always generate distinct `Event`, `State`, and `Bloc` classes using `equatable` for state comparison. Do not put logic inside the UI widgets.
+- **Null Safety & SQLite:** Aggressively utilize SQLite's `NULL` efficiency. Ensure Dart data classes properly handle nullable generic fields (`numeric1`, `numeric2`, etc.).
+- **No Package Hallucinations:** Use only the packages defined in `pubspec.yaml`. Do not invent or upgrade packages mid-prompt. If a new package is absolutely required, ask for permission first.
+- **Drift Migrations:** When promoting a field out of `metadata_json` into a real column in the future, ALWAYS use SQLite generated columns (`GENERATED ALWAYS AS`) rather than writing manual Dart backfill loops.
+
+## AI Output Formatting
+- When generating UI code, skip boilerplate imports unless requested.
+- If modifying `app_database.dart`, always remind the user to run `dart run build_runner build --delete-conflicting-outputs`.
