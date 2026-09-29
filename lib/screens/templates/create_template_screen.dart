@@ -152,7 +152,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
           children: [
             // Header
             Padding(
-              padding: const EdgeInsets.all(AppTheme.spacingMedium),
+              padding: EdgeInsets.all(Theme.of(context).extension<AppStyles>()!.spacingMedium),
               child: Row(
                 children: [
                   IconButton(
@@ -326,10 +326,9 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
           child: _buildTextInput(context, 'Unit', controller: _unitLabelControllers[index]),
         ),
         const SizedBox(width: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+        Card(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Theme.of(context).extension<AppStyles>()!.radiusSmall),
           ),
           child: IconButton(
             icon: const Icon(Icons.close),
@@ -371,17 +370,19 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   }
 
   Widget _buildSmallBox(BuildContext context, {required IconData icon, required VoidCallback onTap}) {
-    return Container(
+    final styles = Theme.of(context).extension<AppStyles>()!;
+    return SizedBox(
       height: 54, 
       width: 54,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
-        onTap: onTap,
-        child: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      child: Card(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(styles.radiusSmall),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(styles.radiusSmall),
+          onTap: onTap,
+          child: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
       ),
     );
   }
@@ -414,18 +415,21 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
 
   Widget _buildBox({required BuildContext context, required Widget child, VoidCallback? onTap}) {
     return Card(
-      margin: EdgeInsets.zero,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: InkWell(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+        borderRadius: BorderRadius.circular(Theme.of(context).extension<AppStyles>()!.radiusMedium),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(AppTheme.spacingMedium),
+          padding: EdgeInsets.all(Theme.of(context).extension<AppStyles>()!.spacingMedium),
           child: child,
         ),
       ),
     );
   }
 }
+
+
+
+
+
 
 

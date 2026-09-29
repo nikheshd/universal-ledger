@@ -117,7 +117,7 @@ class _TemplateCard extends StatelessWidget {
     return Card(
       color: cardColor,
       child: InkWell(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+        borderRadius: BorderRadius.circular(Theme.of(context).extension<AppStyles>()!.radiusMedium),
         onTap: () {
           context.push('/create-template', extra: template);
         },
@@ -131,12 +131,12 @@ class _TemplateCard extends StatelessWidget {
                 height: 60,
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+                  borderRadius: BorderRadius.circular(Theme.of(context).extension<AppStyles>()!.radiusSmall),
                 ),
                 child: Center(
                   child: Text(
                     template.icon ?? '📁',
-                    style: const TextStyle(fontSize: AppTheme.iconSizeLarge),
+                    style: TextStyle(fontSize: Theme.of(context).extension<AppStyles>()!.iconSizeLarge),
                   ),
                 ),
               ),
@@ -181,7 +181,7 @@ class _TemplateCard extends StatelessWidget {
                 height: 48,
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+                  borderRadius: BorderRadius.circular(Theme.of(context).extension<AppStyles>()!.radiusSmall),
                 ),
                 child: IconButton(
                   color: iconColor,
@@ -201,5 +201,8 @@ class _TemplateCard extends StatelessWidget {
     );
   }
 }
+
+
+
 
 
