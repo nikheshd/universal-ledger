@@ -24,6 +24,10 @@
 3. **Dogfood-First Principle:**
    - Any dynamic form or UI feature must first be hardcoded and tested against the **Weight** template before being abstracted into a dynamic, universal widget.
 
+## Frontend Architecture: "The 1.0 Rules"
+1. **Strict Theme Adherence (NO HARDCODED COLORS):** Never define colors (e.g., `Colors.white`, `Colors.black26`, `Color(0xFF...)`) directly in UI files. All colors, text styles, and decorations must be read from the global `Theme.of(context)` (e.g., `colorScheme.onSurface`, `textTheme.bodyMedium`). This ensures the app fully supports dynamic, user-customizable themes in the future.
+2. **Strict Bloc Isolation:** State management (Bloc) must only emit raw business data and never contain UI configuration (like pixel heights or colors). This decouples the logic from the pixels, allowing for massive UI redesigns later without touching the core engine.
+
 ## Code Documentation & Maintenance
 - **Doc Comments:** Use Dart's `///` syntax (not block comments `/* */`) to document members, classes, and types. Start the doc comment with a brief, single-sentence summary ending with a period.
 - **Inline Comments:** Use standard `//` comments to explain complex or non-obvious logic. Write comments that add value by explaining *why* certain logic is used, rather than just stating *what* it does.
@@ -32,7 +36,7 @@
 
 ## Project Documentation Rules
 - **Maintain Docs:** Keep the `docs/` folder strictly updated. As new features, blocs, and screens are added, update `docs/PROJECT_STRUCTURE.md`.
-- **Phase Tracking:** Use phase-specific documents (e.g., `docs/PHASE_1.md`) to track progress, checklists, and accomplishments. Keep them updated as tasks are completed.
+- **Phase Tracking:** Use phase-specific documents (e.g., `docs/phase-1-plan.md`) to track progress, checklists, and accomplishments. Keep them updated as tasks are completed.
 - **README Links:** Ensure `README.md` serves as a clean table of contents pointing to `AGENTS.md` (root) and all other docs in the `docs/` folder. Do not clutter the root directory.
 
 ## Code Style & Generation Rules

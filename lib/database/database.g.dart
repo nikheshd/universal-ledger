@@ -28,29 +28,74 @@ class $TemplatesTable extends Templates
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _categoryMeta = const VerificationMeta(
-    'category',
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
   );
   @override
-  late final GeneratedColumn<String> category = GeneratedColumn<String>(
-    'category',
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _templateTypeMeta = const VerificationMeta(
+    'templateType',
+  );
+  @override
+  late final GeneratedColumn<String> templateType = GeneratedColumn<String>(
+    'template_type',
     aliasedName,
     false,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('standard'),
   );
-  static const VerificationMeta _usesParentMeta = const VerificationMeta(
-    'usesParent',
-  );
+  static const VerificationMeta _allowsSelfGroupingMeta =
+      const VerificationMeta('allowsSelfGrouping');
   @override
-  late final GeneratedColumn<bool> usesParent = GeneratedColumn<bool>(
-    'uses_parent',
+  late final GeneratedColumn<bool> allowsSelfGrouping = GeneratedColumn<bool>(
+    'allows_self_grouping',
     aliasedName,
     false,
     type: DriftSqlType.bool,
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("uses_parent" IN (0, 1))',
+      'CHECK ("allows_self_grouping" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
+  @override
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+    'icon',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _colorSeedMeta = const VerificationMeta(
+    'colorSeed',
+  );
+  @override
+  late final GeneratedColumn<int> colorSeed = GeneratedColumn<int>(
+    'color_seed',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isPinnedToDashboardMeta =
+      const VerificationMeta('isPinnedToDashboard');
+  @override
+  late final GeneratedColumn<bool> isPinnedToDashboard = GeneratedColumn<bool>(
+    'is_pinned_to_dashboard',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_pinned_to_dashboard" IN (0, 1))',
     ),
     defaultValue: const Constant(false),
   );
@@ -98,6 +143,50 @@ class $TemplatesTable extends Templates
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _unit1LabelMeta = const VerificationMeta(
+    'unit1Label',
+  );
+  @override
+  late final GeneratedColumn<String> unit1Label = GeneratedColumn<String>(
+    'unit1_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit2LabelMeta = const VerificationMeta(
+    'unit2Label',
+  );
+  @override
+  late final GeneratedColumn<String> unit2Label = GeneratedColumn<String>(
+    'unit2_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit3LabelMeta = const VerificationMeta(
+    'unit3Label',
+  );
+  @override
+  late final GeneratedColumn<String> unit3Label = GeneratedColumn<String>(
+    'unit3_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit4LabelMeta = const VerificationMeta(
+    'unit4Label',
+  );
+  @override
+  late final GeneratedColumn<String> unit4Label = GeneratedColumn<String>(
+    'unit4_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _string1LabelMeta = const VerificationMeta(
     'string1Label',
   );
@@ -109,17 +198,73 @@ class $TemplatesTable extends Templates
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _string2LabelMeta = const VerificationMeta(
+    'string2Label',
+  );
+  @override
+  late final GeneratedColumn<String> string2Label = GeneratedColumn<String>(
+    'string2_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _string3LabelMeta = const VerificationMeta(
+    'string3Label',
+  );
+  @override
+  late final GeneratedColumn<String> string3Label = GeneratedColumn<String>(
+    'string3_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fieldsConfigJsonMeta = const VerificationMeta(
+    'fieldsConfigJson',
+  );
+  @override
+  late final GeneratedColumn<String> fieldsConfigJson = GeneratedColumn<String>(
+    'fields_config_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _displayFormatMeta = const VerificationMeta(
+    'displayFormat',
+  );
+  @override
+  late final GeneratedColumn<String> displayFormat = GeneratedColumn<String>(
+    'display_format',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     name,
-    category,
-    usesParent,
+    description,
+    templateType,
+    allowsSelfGrouping,
+    icon,
+    colorSeed,
+    isPinnedToDashboard,
     numeric1Label,
     numeric2Label,
     numeric3Label,
     numeric4Label,
+    unit1Label,
+    unit2Label,
+    unit3Label,
+    unit4Label,
     string1Label,
+    string2Label,
+    string3Label,
+    fieldsConfigJson,
+    displayFormat,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -144,18 +289,52 @@ class $TemplatesTable extends Templates
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
-    if (data.containsKey('category')) {
+    if (data.containsKey('description')) {
       context.handle(
-        _categoryMeta,
-        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
       );
-    } else if (isInserting) {
-      context.missing(_categoryMeta);
     }
-    if (data.containsKey('uses_parent')) {
+    if (data.containsKey('template_type')) {
       context.handle(
-        _usesParentMeta,
-        usesParent.isAcceptableOrUnknown(data['uses_parent']!, _usesParentMeta),
+        _templateTypeMeta,
+        templateType.isAcceptableOrUnknown(
+          data['template_type']!,
+          _templateTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('allows_self_grouping')) {
+      context.handle(
+        _allowsSelfGroupingMeta,
+        allowsSelfGrouping.isAcceptableOrUnknown(
+          data['allows_self_grouping']!,
+          _allowsSelfGroupingMeta,
+        ),
+      );
+    }
+    if (data.containsKey('icon')) {
+      context.handle(
+        _iconMeta,
+        icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
+      );
+    }
+    if (data.containsKey('color_seed')) {
+      context.handle(
+        _colorSeedMeta,
+        colorSeed.isAcceptableOrUnknown(data['color_seed']!, _colorSeedMeta),
+      );
+    }
+    if (data.containsKey('is_pinned_to_dashboard')) {
+      context.handle(
+        _isPinnedToDashboardMeta,
+        isPinnedToDashboard.isAcceptableOrUnknown(
+          data['is_pinned_to_dashboard']!,
+          _isPinnedToDashboardMeta,
+        ),
       );
     }
     if (data.containsKey('numeric1_label')) {
@@ -194,12 +373,72 @@ class $TemplatesTable extends Templates
         ),
       );
     }
+    if (data.containsKey('unit1_label')) {
+      context.handle(
+        _unit1LabelMeta,
+        unit1Label.isAcceptableOrUnknown(data['unit1_label']!, _unit1LabelMeta),
+      );
+    }
+    if (data.containsKey('unit2_label')) {
+      context.handle(
+        _unit2LabelMeta,
+        unit2Label.isAcceptableOrUnknown(data['unit2_label']!, _unit2LabelMeta),
+      );
+    }
+    if (data.containsKey('unit3_label')) {
+      context.handle(
+        _unit3LabelMeta,
+        unit3Label.isAcceptableOrUnknown(data['unit3_label']!, _unit3LabelMeta),
+      );
+    }
+    if (data.containsKey('unit4_label')) {
+      context.handle(
+        _unit4LabelMeta,
+        unit4Label.isAcceptableOrUnknown(data['unit4_label']!, _unit4LabelMeta),
+      );
+    }
     if (data.containsKey('string1_label')) {
       context.handle(
         _string1LabelMeta,
         string1Label.isAcceptableOrUnknown(
           data['string1_label']!,
           _string1LabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('string2_label')) {
+      context.handle(
+        _string2LabelMeta,
+        string2Label.isAcceptableOrUnknown(
+          data['string2_label']!,
+          _string2LabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('string3_label')) {
+      context.handle(
+        _string3LabelMeta,
+        string3Label.isAcceptableOrUnknown(
+          data['string3_label']!,
+          _string3LabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fields_config_json')) {
+      context.handle(
+        _fieldsConfigJsonMeta,
+        fieldsConfigJson.isAcceptableOrUnknown(
+          data['fields_config_json']!,
+          _fieldsConfigJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('display_format')) {
+      context.handle(
+        _displayFormatMeta,
+        displayFormat.isAcceptableOrUnknown(
+          data['display_format']!,
+          _displayFormatMeta,
         ),
       );
     }
@@ -220,13 +459,29 @@ class $TemplatesTable extends Templates
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
-      category: attachedDatabase.typeMapping.read(
+      description: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}category'],
+        data['${effectivePrefix}description'],
+      ),
+      templateType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_type'],
       )!,
-      usesParent: attachedDatabase.typeMapping.read(
+      allowsSelfGrouping: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
-        data['${effectivePrefix}uses_parent'],
+        data['${effectivePrefix}allows_self_grouping'],
+      )!,
+      icon: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon'],
+      ),
+      colorSeed: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color_seed'],
+      ),
+      isPinnedToDashboard: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_pinned_to_dashboard'],
       )!,
       numeric1Label: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -244,9 +499,41 @@ class $TemplatesTable extends Templates
         DriftSqlType.string,
         data['${effectivePrefix}numeric4_label'],
       ),
+      unit1Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit1_label'],
+      ),
+      unit2Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit2_label'],
+      ),
+      unit3Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit3_label'],
+      ),
+      unit4Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit4_label'],
+      ),
       string1Label: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}string1_label'],
+      ),
+      string2Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}string2_label'],
+      ),
+      string3Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}string3_label'],
+      ),
+      fieldsConfigJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fields_config_json'],
+      ),
+      displayFormat: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_format'],
       ),
     );
   }
@@ -260,37 +547,88 @@ class $TemplatesTable extends Templates
 class Template extends DataClass implements Insertable<Template> {
   final String id;
 
-  /// A human-readable name identifying this template, such as "Expense" or "Gym Set".
+  /// The user-facing name of this category, e.g. "Weight" or "Gym Workout".
   final String name;
 
-  /// Groups related templates together.
-  final String category;
+  /// Optional description shown to the user in the category detail view.
+  final String? description;
 
-  /// Determines if instances of this template can act as children to another log.
-  final bool usesParent;
+  /// "standard" | "grouped" — determines the logging UX and formula evaluation.
+  final String templateType;
+
+  /// When true, a Standard template can be logged as a self-grouped session
+  /// where all child logs share this same template. The aggregation formulas
+  /// for each numeric become mandatory when this is enabled.
+  /// Only applies when templateType == "standard".
+  final bool allowsSelfGrouping;
+
+  /// User-chosen emoji or icon code for this category.
+  final String? icon;
+
+  /// Color seed for Material 3 colour generation, stored as an int (e.g. 0xFF4CAF50).
+  final int? colorSeed;
+
+  /// Whether this category is pinned to the home dashboard.
+  final bool isPinnedToDashboard;
   final String? numeric1Label;
   final String? numeric2Label;
   final String? numeric3Label;
   final String? numeric4Label;
+  final String? unit1Label;
+  final String? unit2Label;
+  final String? unit3Label;
+  final String? unit4Label;
   final String? string1Label;
+  final String? string2Label;
+  final String? string3Label;
+
+  /// Stores intra-numeric formula expressions for Standard templates
+  /// (e.g. numeric3 = numeric1 + numeric2) and aggregation AST + child
+  /// template reference for Grouped templates. Serialised as JSON.
+  final String? fieldsConfigJson;
+
+  /// User-defined log display format string, e.g. "[numeric1] [unit1Label]".
+  final String? displayFormat;
   const Template({
     required this.id,
     required this.name,
-    required this.category,
-    required this.usesParent,
+    this.description,
+    required this.templateType,
+    required this.allowsSelfGrouping,
+    this.icon,
+    this.colorSeed,
+    required this.isPinnedToDashboard,
     this.numeric1Label,
     this.numeric2Label,
     this.numeric3Label,
     this.numeric4Label,
+    this.unit1Label,
+    this.unit2Label,
+    this.unit3Label,
+    this.unit4Label,
     this.string1Label,
+    this.string2Label,
+    this.string3Label,
+    this.fieldsConfigJson,
+    this.displayFormat,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
-    map['category'] = Variable<String>(category);
-    map['uses_parent'] = Variable<bool>(usesParent);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    map['template_type'] = Variable<String>(templateType);
+    map['allows_self_grouping'] = Variable<bool>(allowsSelfGrouping);
+    if (!nullToAbsent || icon != null) {
+      map['icon'] = Variable<String>(icon);
+    }
+    if (!nullToAbsent || colorSeed != null) {
+      map['color_seed'] = Variable<int>(colorSeed);
+    }
+    map['is_pinned_to_dashboard'] = Variable<bool>(isPinnedToDashboard);
     if (!nullToAbsent || numeric1Label != null) {
       map['numeric1_label'] = Variable<String>(numeric1Label);
     }
@@ -303,8 +641,32 @@ class Template extends DataClass implements Insertable<Template> {
     if (!nullToAbsent || numeric4Label != null) {
       map['numeric4_label'] = Variable<String>(numeric4Label);
     }
+    if (!nullToAbsent || unit1Label != null) {
+      map['unit1_label'] = Variable<String>(unit1Label);
+    }
+    if (!nullToAbsent || unit2Label != null) {
+      map['unit2_label'] = Variable<String>(unit2Label);
+    }
+    if (!nullToAbsent || unit3Label != null) {
+      map['unit3_label'] = Variable<String>(unit3Label);
+    }
+    if (!nullToAbsent || unit4Label != null) {
+      map['unit4_label'] = Variable<String>(unit4Label);
+    }
     if (!nullToAbsent || string1Label != null) {
       map['string1_label'] = Variable<String>(string1Label);
+    }
+    if (!nullToAbsent || string2Label != null) {
+      map['string2_label'] = Variable<String>(string2Label);
+    }
+    if (!nullToAbsent || string3Label != null) {
+      map['string3_label'] = Variable<String>(string3Label);
+    }
+    if (!nullToAbsent || fieldsConfigJson != null) {
+      map['fields_config_json'] = Variable<String>(fieldsConfigJson);
+    }
+    if (!nullToAbsent || displayFormat != null) {
+      map['display_format'] = Variable<String>(displayFormat);
     }
     return map;
   }
@@ -313,8 +675,16 @@ class Template extends DataClass implements Insertable<Template> {
     return TemplatesCompanion(
       id: Value(id),
       name: Value(name),
-      category: Value(category),
-      usesParent: Value(usesParent),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      templateType: Value(templateType),
+      allowsSelfGrouping: Value(allowsSelfGrouping),
+      icon: icon == null && nullToAbsent ? const Value.absent() : Value(icon),
+      colorSeed: colorSeed == null && nullToAbsent
+          ? const Value.absent()
+          : Value(colorSeed),
+      isPinnedToDashboard: Value(isPinnedToDashboard),
       numeric1Label: numeric1Label == null && nullToAbsent
           ? const Value.absent()
           : Value(numeric1Label),
@@ -327,9 +697,33 @@ class Template extends DataClass implements Insertable<Template> {
       numeric4Label: numeric4Label == null && nullToAbsent
           ? const Value.absent()
           : Value(numeric4Label),
+      unit1Label: unit1Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit1Label),
+      unit2Label: unit2Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit2Label),
+      unit3Label: unit3Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit3Label),
+      unit4Label: unit4Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit4Label),
       string1Label: string1Label == null && nullToAbsent
           ? const Value.absent()
           : Value(string1Label),
+      string2Label: string2Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(string2Label),
+      string3Label: string3Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(string3Label),
+      fieldsConfigJson: fieldsConfigJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fieldsConfigJson),
+      displayFormat: displayFormat == null && nullToAbsent
+          ? const Value.absent()
+          : Value(displayFormat),
     );
   }
 
@@ -341,13 +735,27 @@ class Template extends DataClass implements Insertable<Template> {
     return Template(
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
-      category: serializer.fromJson<String>(json['category']),
-      usesParent: serializer.fromJson<bool>(json['usesParent']),
+      description: serializer.fromJson<String?>(json['description']),
+      templateType: serializer.fromJson<String>(json['templateType']),
+      allowsSelfGrouping: serializer.fromJson<bool>(json['allowsSelfGrouping']),
+      icon: serializer.fromJson<String?>(json['icon']),
+      colorSeed: serializer.fromJson<int?>(json['colorSeed']),
+      isPinnedToDashboard: serializer.fromJson<bool>(
+        json['isPinnedToDashboard'],
+      ),
       numeric1Label: serializer.fromJson<String?>(json['numeric1Label']),
       numeric2Label: serializer.fromJson<String?>(json['numeric2Label']),
       numeric3Label: serializer.fromJson<String?>(json['numeric3Label']),
       numeric4Label: serializer.fromJson<String?>(json['numeric4Label']),
+      unit1Label: serializer.fromJson<String?>(json['unit1Label']),
+      unit2Label: serializer.fromJson<String?>(json['unit2Label']),
+      unit3Label: serializer.fromJson<String?>(json['unit3Label']),
+      unit4Label: serializer.fromJson<String?>(json['unit4Label']),
       string1Label: serializer.fromJson<String?>(json['string1Label']),
+      string2Label: serializer.fromJson<String?>(json['string2Label']),
+      string3Label: serializer.fromJson<String?>(json['string3Label']),
+      fieldsConfigJson: serializer.fromJson<String?>(json['fieldsConfigJson']),
+      displayFormat: serializer.fromJson<String?>(json['displayFormat']),
     );
   }
   @override
@@ -356,31 +764,59 @@ class Template extends DataClass implements Insertable<Template> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
-      'category': serializer.toJson<String>(category),
-      'usesParent': serializer.toJson<bool>(usesParent),
+      'description': serializer.toJson<String?>(description),
+      'templateType': serializer.toJson<String>(templateType),
+      'allowsSelfGrouping': serializer.toJson<bool>(allowsSelfGrouping),
+      'icon': serializer.toJson<String?>(icon),
+      'colorSeed': serializer.toJson<int?>(colorSeed),
+      'isPinnedToDashboard': serializer.toJson<bool>(isPinnedToDashboard),
       'numeric1Label': serializer.toJson<String?>(numeric1Label),
       'numeric2Label': serializer.toJson<String?>(numeric2Label),
       'numeric3Label': serializer.toJson<String?>(numeric3Label),
       'numeric4Label': serializer.toJson<String?>(numeric4Label),
+      'unit1Label': serializer.toJson<String?>(unit1Label),
+      'unit2Label': serializer.toJson<String?>(unit2Label),
+      'unit3Label': serializer.toJson<String?>(unit3Label),
+      'unit4Label': serializer.toJson<String?>(unit4Label),
       'string1Label': serializer.toJson<String?>(string1Label),
+      'string2Label': serializer.toJson<String?>(string2Label),
+      'string3Label': serializer.toJson<String?>(string3Label),
+      'fieldsConfigJson': serializer.toJson<String?>(fieldsConfigJson),
+      'displayFormat': serializer.toJson<String?>(displayFormat),
     };
   }
 
   Template copyWith({
     String? id,
     String? name,
-    String? category,
-    bool? usesParent,
+    Value<String?> description = const Value.absent(),
+    String? templateType,
+    bool? allowsSelfGrouping,
+    Value<String?> icon = const Value.absent(),
+    Value<int?> colorSeed = const Value.absent(),
+    bool? isPinnedToDashboard,
     Value<String?> numeric1Label = const Value.absent(),
     Value<String?> numeric2Label = const Value.absent(),
     Value<String?> numeric3Label = const Value.absent(),
     Value<String?> numeric4Label = const Value.absent(),
+    Value<String?> unit1Label = const Value.absent(),
+    Value<String?> unit2Label = const Value.absent(),
+    Value<String?> unit3Label = const Value.absent(),
+    Value<String?> unit4Label = const Value.absent(),
     Value<String?> string1Label = const Value.absent(),
+    Value<String?> string2Label = const Value.absent(),
+    Value<String?> string3Label = const Value.absent(),
+    Value<String?> fieldsConfigJson = const Value.absent(),
+    Value<String?> displayFormat = const Value.absent(),
   }) => Template(
     id: id ?? this.id,
     name: name ?? this.name,
-    category: category ?? this.category,
-    usesParent: usesParent ?? this.usesParent,
+    description: description.present ? description.value : this.description,
+    templateType: templateType ?? this.templateType,
+    allowsSelfGrouping: allowsSelfGrouping ?? this.allowsSelfGrouping,
+    icon: icon.present ? icon.value : this.icon,
+    colorSeed: colorSeed.present ? colorSeed.value : this.colorSeed,
+    isPinnedToDashboard: isPinnedToDashboard ?? this.isPinnedToDashboard,
     numeric1Label: numeric1Label.present
         ? numeric1Label.value
         : this.numeric1Label,
@@ -393,16 +829,38 @@ class Template extends DataClass implements Insertable<Template> {
     numeric4Label: numeric4Label.present
         ? numeric4Label.value
         : this.numeric4Label,
+    unit1Label: unit1Label.present ? unit1Label.value : this.unit1Label,
+    unit2Label: unit2Label.present ? unit2Label.value : this.unit2Label,
+    unit3Label: unit3Label.present ? unit3Label.value : this.unit3Label,
+    unit4Label: unit4Label.present ? unit4Label.value : this.unit4Label,
     string1Label: string1Label.present ? string1Label.value : this.string1Label,
+    string2Label: string2Label.present ? string2Label.value : this.string2Label,
+    string3Label: string3Label.present ? string3Label.value : this.string3Label,
+    fieldsConfigJson: fieldsConfigJson.present
+        ? fieldsConfigJson.value
+        : this.fieldsConfigJson,
+    displayFormat: displayFormat.present
+        ? displayFormat.value
+        : this.displayFormat,
   );
   Template copyWithCompanion(TemplatesCompanion data) {
     return Template(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
-      category: data.category.present ? data.category.value : this.category,
-      usesParent: data.usesParent.present
-          ? data.usesParent.value
-          : this.usesParent,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      templateType: data.templateType.present
+          ? data.templateType.value
+          : this.templateType,
+      allowsSelfGrouping: data.allowsSelfGrouping.present
+          ? data.allowsSelfGrouping.value
+          : this.allowsSelfGrouping,
+      icon: data.icon.present ? data.icon.value : this.icon,
+      colorSeed: data.colorSeed.present ? data.colorSeed.value : this.colorSeed,
+      isPinnedToDashboard: data.isPinnedToDashboard.present
+          ? data.isPinnedToDashboard.value
+          : this.isPinnedToDashboard,
       numeric1Label: data.numeric1Label.present
           ? data.numeric1Label.value
           : this.numeric1Label,
@@ -415,9 +873,33 @@ class Template extends DataClass implements Insertable<Template> {
       numeric4Label: data.numeric4Label.present
           ? data.numeric4Label.value
           : this.numeric4Label,
+      unit1Label: data.unit1Label.present
+          ? data.unit1Label.value
+          : this.unit1Label,
+      unit2Label: data.unit2Label.present
+          ? data.unit2Label.value
+          : this.unit2Label,
+      unit3Label: data.unit3Label.present
+          ? data.unit3Label.value
+          : this.unit3Label,
+      unit4Label: data.unit4Label.present
+          ? data.unit4Label.value
+          : this.unit4Label,
       string1Label: data.string1Label.present
           ? data.string1Label.value
           : this.string1Label,
+      string2Label: data.string2Label.present
+          ? data.string2Label.value
+          : this.string2Label,
+      string3Label: data.string3Label.present
+          ? data.string3Label.value
+          : this.string3Label,
+      fieldsConfigJson: data.fieldsConfigJson.present
+          ? data.fieldsConfigJson.value
+          : this.fieldsConfigJson,
+      displayFormat: data.displayFormat.present
+          ? data.displayFormat.value
+          : this.displayFormat,
     );
   }
 
@@ -426,102 +908,199 @@ class Template extends DataClass implements Insertable<Template> {
     return (StringBuffer('Template(')
           ..write('id: $id, ')
           ..write('name: $name, ')
-          ..write('category: $category, ')
-          ..write('usesParent: $usesParent, ')
+          ..write('description: $description, ')
+          ..write('templateType: $templateType, ')
+          ..write('allowsSelfGrouping: $allowsSelfGrouping, ')
+          ..write('icon: $icon, ')
+          ..write('colorSeed: $colorSeed, ')
+          ..write('isPinnedToDashboard: $isPinnedToDashboard, ')
           ..write('numeric1Label: $numeric1Label, ')
           ..write('numeric2Label: $numeric2Label, ')
           ..write('numeric3Label: $numeric3Label, ')
           ..write('numeric4Label: $numeric4Label, ')
-          ..write('string1Label: $string1Label')
+          ..write('unit1Label: $unit1Label, ')
+          ..write('unit2Label: $unit2Label, ')
+          ..write('unit3Label: $unit3Label, ')
+          ..write('unit4Label: $unit4Label, ')
+          ..write('string1Label: $string1Label, ')
+          ..write('string2Label: $string2Label, ')
+          ..write('string3Label: $string3Label, ')
+          ..write('fieldsConfigJson: $fieldsConfigJson, ')
+          ..write('displayFormat: $displayFormat')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     name,
-    category,
-    usesParent,
+    description,
+    templateType,
+    allowsSelfGrouping,
+    icon,
+    colorSeed,
+    isPinnedToDashboard,
     numeric1Label,
     numeric2Label,
     numeric3Label,
     numeric4Label,
+    unit1Label,
+    unit2Label,
+    unit3Label,
+    unit4Label,
     string1Label,
-  );
+    string2Label,
+    string3Label,
+    fieldsConfigJson,
+    displayFormat,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Template &&
           other.id == this.id &&
           other.name == this.name &&
-          other.category == this.category &&
-          other.usesParent == this.usesParent &&
+          other.description == this.description &&
+          other.templateType == this.templateType &&
+          other.allowsSelfGrouping == this.allowsSelfGrouping &&
+          other.icon == this.icon &&
+          other.colorSeed == this.colorSeed &&
+          other.isPinnedToDashboard == this.isPinnedToDashboard &&
           other.numeric1Label == this.numeric1Label &&
           other.numeric2Label == this.numeric2Label &&
           other.numeric3Label == this.numeric3Label &&
           other.numeric4Label == this.numeric4Label &&
-          other.string1Label == this.string1Label);
+          other.unit1Label == this.unit1Label &&
+          other.unit2Label == this.unit2Label &&
+          other.unit3Label == this.unit3Label &&
+          other.unit4Label == this.unit4Label &&
+          other.string1Label == this.string1Label &&
+          other.string2Label == this.string2Label &&
+          other.string3Label == this.string3Label &&
+          other.fieldsConfigJson == this.fieldsConfigJson &&
+          other.displayFormat == this.displayFormat);
 }
 
 class TemplatesCompanion extends UpdateCompanion<Template> {
   final Value<String> id;
   final Value<String> name;
-  final Value<String> category;
-  final Value<bool> usesParent;
+  final Value<String?> description;
+  final Value<String> templateType;
+  final Value<bool> allowsSelfGrouping;
+  final Value<String?> icon;
+  final Value<int?> colorSeed;
+  final Value<bool> isPinnedToDashboard;
   final Value<String?> numeric1Label;
   final Value<String?> numeric2Label;
   final Value<String?> numeric3Label;
   final Value<String?> numeric4Label;
+  final Value<String?> unit1Label;
+  final Value<String?> unit2Label;
+  final Value<String?> unit3Label;
+  final Value<String?> unit4Label;
   final Value<String?> string1Label;
+  final Value<String?> string2Label;
+  final Value<String?> string3Label;
+  final Value<String?> fieldsConfigJson;
+  final Value<String?> displayFormat;
   final Value<int> rowid;
   const TemplatesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
-    this.category = const Value.absent(),
-    this.usesParent = const Value.absent(),
+    this.description = const Value.absent(),
+    this.templateType = const Value.absent(),
+    this.allowsSelfGrouping = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.colorSeed = const Value.absent(),
+    this.isPinnedToDashboard = const Value.absent(),
     this.numeric1Label = const Value.absent(),
     this.numeric2Label = const Value.absent(),
     this.numeric3Label = const Value.absent(),
     this.numeric4Label = const Value.absent(),
+    this.unit1Label = const Value.absent(),
+    this.unit2Label = const Value.absent(),
+    this.unit3Label = const Value.absent(),
+    this.unit4Label = const Value.absent(),
     this.string1Label = const Value.absent(),
+    this.string2Label = const Value.absent(),
+    this.string3Label = const Value.absent(),
+    this.fieldsConfigJson = const Value.absent(),
+    this.displayFormat = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TemplatesCompanion.insert({
     this.id = const Value.absent(),
     required String name,
-    required String category,
-    this.usesParent = const Value.absent(),
+    this.description = const Value.absent(),
+    this.templateType = const Value.absent(),
+    this.allowsSelfGrouping = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.colorSeed = const Value.absent(),
+    this.isPinnedToDashboard = const Value.absent(),
     this.numeric1Label = const Value.absent(),
     this.numeric2Label = const Value.absent(),
     this.numeric3Label = const Value.absent(),
     this.numeric4Label = const Value.absent(),
+    this.unit1Label = const Value.absent(),
+    this.unit2Label = const Value.absent(),
+    this.unit3Label = const Value.absent(),
+    this.unit4Label = const Value.absent(),
     this.string1Label = const Value.absent(),
+    this.string2Label = const Value.absent(),
+    this.string3Label = const Value.absent(),
+    this.fieldsConfigJson = const Value.absent(),
+    this.displayFormat = const Value.absent(),
     this.rowid = const Value.absent(),
-  }) : name = Value(name),
-       category = Value(category);
+  }) : name = Value(name);
   static Insertable<Template> custom({
     Expression<String>? id,
     Expression<String>? name,
-    Expression<String>? category,
-    Expression<bool>? usesParent,
+    Expression<String>? description,
+    Expression<String>? templateType,
+    Expression<bool>? allowsSelfGrouping,
+    Expression<String>? icon,
+    Expression<int>? colorSeed,
+    Expression<bool>? isPinnedToDashboard,
     Expression<String>? numeric1Label,
     Expression<String>? numeric2Label,
     Expression<String>? numeric3Label,
     Expression<String>? numeric4Label,
+    Expression<String>? unit1Label,
+    Expression<String>? unit2Label,
+    Expression<String>? unit3Label,
+    Expression<String>? unit4Label,
     Expression<String>? string1Label,
+    Expression<String>? string2Label,
+    Expression<String>? string3Label,
+    Expression<String>? fieldsConfigJson,
+    Expression<String>? displayFormat,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
-      if (category != null) 'category': category,
-      if (usesParent != null) 'uses_parent': usesParent,
+      if (description != null) 'description': description,
+      if (templateType != null) 'template_type': templateType,
+      if (allowsSelfGrouping != null)
+        'allows_self_grouping': allowsSelfGrouping,
+      if (icon != null) 'icon': icon,
+      if (colorSeed != null) 'color_seed': colorSeed,
+      if (isPinnedToDashboard != null)
+        'is_pinned_to_dashboard': isPinnedToDashboard,
       if (numeric1Label != null) 'numeric1_label': numeric1Label,
       if (numeric2Label != null) 'numeric2_label': numeric2Label,
       if (numeric3Label != null) 'numeric3_label': numeric3Label,
       if (numeric4Label != null) 'numeric4_label': numeric4Label,
+      if (unit1Label != null) 'unit1_label': unit1Label,
+      if (unit2Label != null) 'unit2_label': unit2Label,
+      if (unit3Label != null) 'unit3_label': unit3Label,
+      if (unit4Label != null) 'unit4_label': unit4Label,
       if (string1Label != null) 'string1_label': string1Label,
+      if (string2Label != null) 'string2_label': string2Label,
+      if (string3Label != null) 'string3_label': string3Label,
+      if (fieldsConfigJson != null) 'fields_config_json': fieldsConfigJson,
+      if (displayFormat != null) 'display_format': displayFormat,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -529,25 +1108,49 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
   TemplatesCompanion copyWith({
     Value<String>? id,
     Value<String>? name,
-    Value<String>? category,
-    Value<bool>? usesParent,
+    Value<String?>? description,
+    Value<String>? templateType,
+    Value<bool>? allowsSelfGrouping,
+    Value<String?>? icon,
+    Value<int?>? colorSeed,
+    Value<bool>? isPinnedToDashboard,
     Value<String?>? numeric1Label,
     Value<String?>? numeric2Label,
     Value<String?>? numeric3Label,
     Value<String?>? numeric4Label,
+    Value<String?>? unit1Label,
+    Value<String?>? unit2Label,
+    Value<String?>? unit3Label,
+    Value<String?>? unit4Label,
     Value<String?>? string1Label,
+    Value<String?>? string2Label,
+    Value<String?>? string3Label,
+    Value<String?>? fieldsConfigJson,
+    Value<String?>? displayFormat,
     Value<int>? rowid,
   }) {
     return TemplatesCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
-      category: category ?? this.category,
-      usesParent: usesParent ?? this.usesParent,
+      description: description ?? this.description,
+      templateType: templateType ?? this.templateType,
+      allowsSelfGrouping: allowsSelfGrouping ?? this.allowsSelfGrouping,
+      icon: icon ?? this.icon,
+      colorSeed: colorSeed ?? this.colorSeed,
+      isPinnedToDashboard: isPinnedToDashboard ?? this.isPinnedToDashboard,
       numeric1Label: numeric1Label ?? this.numeric1Label,
       numeric2Label: numeric2Label ?? this.numeric2Label,
       numeric3Label: numeric3Label ?? this.numeric3Label,
       numeric4Label: numeric4Label ?? this.numeric4Label,
+      unit1Label: unit1Label ?? this.unit1Label,
+      unit2Label: unit2Label ?? this.unit2Label,
+      unit3Label: unit3Label ?? this.unit3Label,
+      unit4Label: unit4Label ?? this.unit4Label,
       string1Label: string1Label ?? this.string1Label,
+      string2Label: string2Label ?? this.string2Label,
+      string3Label: string3Label ?? this.string3Label,
+      fieldsConfigJson: fieldsConfigJson ?? this.fieldsConfigJson,
+      displayFormat: displayFormat ?? this.displayFormat,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -561,11 +1164,23 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
-    if (category.present) {
-      map['category'] = Variable<String>(category.value);
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
     }
-    if (usesParent.present) {
-      map['uses_parent'] = Variable<bool>(usesParent.value);
+    if (templateType.present) {
+      map['template_type'] = Variable<String>(templateType.value);
+    }
+    if (allowsSelfGrouping.present) {
+      map['allows_self_grouping'] = Variable<bool>(allowsSelfGrouping.value);
+    }
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
+    }
+    if (colorSeed.present) {
+      map['color_seed'] = Variable<int>(colorSeed.value);
+    }
+    if (isPinnedToDashboard.present) {
+      map['is_pinned_to_dashboard'] = Variable<bool>(isPinnedToDashboard.value);
     }
     if (numeric1Label.present) {
       map['numeric1_label'] = Variable<String>(numeric1Label.value);
@@ -579,8 +1194,32 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     if (numeric4Label.present) {
       map['numeric4_label'] = Variable<String>(numeric4Label.value);
     }
+    if (unit1Label.present) {
+      map['unit1_label'] = Variable<String>(unit1Label.value);
+    }
+    if (unit2Label.present) {
+      map['unit2_label'] = Variable<String>(unit2Label.value);
+    }
+    if (unit3Label.present) {
+      map['unit3_label'] = Variable<String>(unit3Label.value);
+    }
+    if (unit4Label.present) {
+      map['unit4_label'] = Variable<String>(unit4Label.value);
+    }
     if (string1Label.present) {
       map['string1_label'] = Variable<String>(string1Label.value);
+    }
+    if (string2Label.present) {
+      map['string2_label'] = Variable<String>(string2Label.value);
+    }
+    if (string3Label.present) {
+      map['string3_label'] = Variable<String>(string3Label.value);
+    }
+    if (fieldsConfigJson.present) {
+      map['fields_config_json'] = Variable<String>(fieldsConfigJson.value);
+    }
+    if (displayFormat.present) {
+      map['display_format'] = Variable<String>(displayFormat.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -593,13 +1232,25 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     return (StringBuffer('TemplatesCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
-          ..write('category: $category, ')
-          ..write('usesParent: $usesParent, ')
+          ..write('description: $description, ')
+          ..write('templateType: $templateType, ')
+          ..write('allowsSelfGrouping: $allowsSelfGrouping, ')
+          ..write('icon: $icon, ')
+          ..write('colorSeed: $colorSeed, ')
+          ..write('isPinnedToDashboard: $isPinnedToDashboard, ')
           ..write('numeric1Label: $numeric1Label, ')
           ..write('numeric2Label: $numeric2Label, ')
           ..write('numeric3Label: $numeric3Label, ')
           ..write('numeric4Label: $numeric4Label, ')
+          ..write('unit1Label: $unit1Label, ')
+          ..write('unit2Label: $unit2Label, ')
+          ..write('unit3Label: $unit3Label, ')
+          ..write('unit4Label: $unit4Label, ')
           ..write('string1Label: $string1Label, ')
+          ..write('string2Label: $string2Label, ')
+          ..write('string3Label: $string3Label, ')
+          ..write('fieldsConfigJson: $fieldsConfigJson, ')
+          ..write('displayFormat: $displayFormat, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -681,10 +1332,28 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     requiredDuringInsert: false,
     clientDefault: () => DateTime.now(),
   );
-  static const VerificationMeta _logTagMeta = const VerificationMeta('logTag');
+  static const VerificationMeta _tag1Meta = const VerificationMeta('tag1');
   @override
-  late final GeneratedColumn<String> logTag = GeneratedColumn<String>(
-    'log_tag',
+  late final GeneratedColumn<String> tag1 = GeneratedColumn<String>(
+    'tag1',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag2Meta = const VerificationMeta('tag2');
+  @override
+  late final GeneratedColumn<String> tag2 = GeneratedColumn<String>(
+    'tag2',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag3Meta = const VerificationMeta('tag3');
+  @override
+  late final GeneratedColumn<String> tag3 = GeneratedColumn<String>(
+    'tag3',
     aliasedName,
     true,
     type: DriftSqlType.string,
@@ -710,6 +1379,15 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _unit1Meta = const VerificationMeta('unit1');
+  @override
+  late final GeneratedColumn<String> unit1 = GeneratedColumn<String>(
+    'unit1',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _numeric2Meta = const VerificationMeta(
     'numeric2',
   );
@@ -719,6 +1397,15 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     aliasedName,
     true,
     type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit2Meta = const VerificationMeta('unit2');
+  @override
+  late final GeneratedColumn<String> unit2 = GeneratedColumn<String>(
+    'unit2',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
   static const VerificationMeta _numeric3Meta = const VerificationMeta(
@@ -732,6 +1419,15 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _unit3Meta = const VerificationMeta('unit3');
+  @override
+  late final GeneratedColumn<String> unit3 = GeneratedColumn<String>(
+    'unit3',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _numeric4Meta = const VerificationMeta(
     'numeric4',
   );
@@ -743,12 +1439,43 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _unit4Meta = const VerificationMeta('unit4');
+  @override
+  late final GeneratedColumn<String> unit4 = GeneratedColumn<String>(
+    'unit4',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _string1Meta = const VerificationMeta(
     'string1',
   );
   @override
   late final GeneratedColumn<String> string1 = GeneratedColumn<String>(
     'string1',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _string2Meta = const VerificationMeta(
+    'string2',
+  );
+  @override
+  late final GeneratedColumn<String> string2 = GeneratedColumn<String>(
+    'string2',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _string3Meta = const VerificationMeta(
+    'string3',
+  );
+  @override
+  late final GeneratedColumn<String> string3 = GeneratedColumn<String>(
+    'string3',
     aliasedName,
     true,
     type: DriftSqlType.string,
@@ -773,13 +1500,21 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     logTime,
     createdAt,
     updatedAt,
-    logTag,
+    tag1,
+    tag2,
+    tag3,
     name,
     numeric1,
+    unit1,
     numeric2,
+    unit2,
     numeric3,
+    unit3,
     numeric4,
+    unit4,
     string1,
+    string2,
+    string3,
     metadataJson,
   ];
   @override
@@ -834,10 +1569,22 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
       );
     }
-    if (data.containsKey('log_tag')) {
+    if (data.containsKey('tag1')) {
       context.handle(
-        _logTagMeta,
-        logTag.isAcceptableOrUnknown(data['log_tag']!, _logTagMeta),
+        _tag1Meta,
+        tag1.isAcceptableOrUnknown(data['tag1']!, _tag1Meta),
+      );
+    }
+    if (data.containsKey('tag2')) {
+      context.handle(
+        _tag2Meta,
+        tag2.isAcceptableOrUnknown(data['tag2']!, _tag2Meta),
+      );
+    }
+    if (data.containsKey('tag3')) {
+      context.handle(
+        _tag3Meta,
+        tag3.isAcceptableOrUnknown(data['tag3']!, _tag3Meta),
       );
     }
     if (data.containsKey('name')) {
@@ -852,10 +1599,22 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         numeric1.isAcceptableOrUnknown(data['numeric1']!, _numeric1Meta),
       );
     }
+    if (data.containsKey('unit1')) {
+      context.handle(
+        _unit1Meta,
+        unit1.isAcceptableOrUnknown(data['unit1']!, _unit1Meta),
+      );
+    }
     if (data.containsKey('numeric2')) {
       context.handle(
         _numeric2Meta,
         numeric2.isAcceptableOrUnknown(data['numeric2']!, _numeric2Meta),
+      );
+    }
+    if (data.containsKey('unit2')) {
+      context.handle(
+        _unit2Meta,
+        unit2.isAcceptableOrUnknown(data['unit2']!, _unit2Meta),
       );
     }
     if (data.containsKey('numeric3')) {
@@ -864,16 +1623,40 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         numeric3.isAcceptableOrUnknown(data['numeric3']!, _numeric3Meta),
       );
     }
+    if (data.containsKey('unit3')) {
+      context.handle(
+        _unit3Meta,
+        unit3.isAcceptableOrUnknown(data['unit3']!, _unit3Meta),
+      );
+    }
     if (data.containsKey('numeric4')) {
       context.handle(
         _numeric4Meta,
         numeric4.isAcceptableOrUnknown(data['numeric4']!, _numeric4Meta),
       );
     }
+    if (data.containsKey('unit4')) {
+      context.handle(
+        _unit4Meta,
+        unit4.isAcceptableOrUnknown(data['unit4']!, _unit4Meta),
+      );
+    }
     if (data.containsKey('string1')) {
       context.handle(
         _string1Meta,
         string1.isAcceptableOrUnknown(data['string1']!, _string1Meta),
+      );
+    }
+    if (data.containsKey('string2')) {
+      context.handle(
+        _string2Meta,
+        string2.isAcceptableOrUnknown(data['string2']!, _string2Meta),
+      );
+    }
+    if (data.containsKey('string3')) {
+      context.handle(
+        _string3Meta,
+        string3.isAcceptableOrUnknown(data['string3']!, _string3Meta),
       );
     }
     if (data.containsKey('metadata_json')) {
@@ -918,9 +1701,17 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
-      logTag: attachedDatabase.typeMapping.read(
+      tag1: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}log_tag'],
+        data['${effectivePrefix}tag1'],
+      ),
+      tag2: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag2'],
+      ),
+      tag3: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag3'],
       ),
       name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -930,21 +1721,45 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         DriftSqlType.double,
         data['${effectivePrefix}numeric1'],
       ),
+      unit1: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit1'],
+      ),
       numeric2: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}numeric2'],
+      ),
+      unit2: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit2'],
       ),
       numeric3: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}numeric3'],
       ),
+      unit3: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit3'],
+      ),
       numeric4: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}numeric4'],
       ),
+      unit4: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit4'],
+      ),
       string1: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}string1'],
+      ),
+      string2: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}string2'],
+      ),
+      string3: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}string3'],
       ),
       metadataJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -963,26 +1778,32 @@ class Log extends DataClass implements Insertable<Log> {
   final String id;
   final String templateId;
 
-  /// Links this log to a parent event for hierarchical tracking.
+  /// Links this log to a parent session log for hierarchical (grouped) tracking.
   final String? parentLogId;
 
   /// Records when the event actually occurred from the user's perspective.
   final DateTime logTime;
   final DateTime createdAt;
   final DateTime updatedAt;
-
-  /// Allows loose categorization, such as tagging a location or sub-type.
-  final String? logTag;
+  final String? tag1;
+  final String? tag2;
+  final String? tag3;
 
   /// Provides an optional specific note or title for the individual log.
   final String? name;
   final double? numeric1;
+  final String? unit1;
   final double? numeric2;
+  final String? unit2;
   final double? numeric3;
+  final String? unit3;
   final double? numeric4;
+  final String? unit4;
   final String? string1;
+  final String? string2;
+  final String? string3;
 
-  /// Strictly reserved as an unindexed escape hatch for future group-sharing features.
+  /// Unindexed escape hatch for future extensibility (e.g. complex grouped metadata).
   final String? metadataJson;
   const Log({
     required this.id,
@@ -991,13 +1812,21 @@ class Log extends DataClass implements Insertable<Log> {
     required this.logTime,
     required this.createdAt,
     required this.updatedAt,
-    this.logTag,
+    this.tag1,
+    this.tag2,
+    this.tag3,
     this.name,
     this.numeric1,
+    this.unit1,
     this.numeric2,
+    this.unit2,
     this.numeric3,
+    this.unit3,
     this.numeric4,
+    this.unit4,
     this.string1,
+    this.string2,
+    this.string3,
     this.metadataJson,
   });
   @override
@@ -1011,8 +1840,14 @@ class Log extends DataClass implements Insertable<Log> {
     map['log_time'] = Variable<DateTime>(logTime);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
-    if (!nullToAbsent || logTag != null) {
-      map['log_tag'] = Variable<String>(logTag);
+    if (!nullToAbsent || tag1 != null) {
+      map['tag1'] = Variable<String>(tag1);
+    }
+    if (!nullToAbsent || tag2 != null) {
+      map['tag2'] = Variable<String>(tag2);
+    }
+    if (!nullToAbsent || tag3 != null) {
+      map['tag3'] = Variable<String>(tag3);
     }
     if (!nullToAbsent || name != null) {
       map['name'] = Variable<String>(name);
@@ -1020,17 +1855,35 @@ class Log extends DataClass implements Insertable<Log> {
     if (!nullToAbsent || numeric1 != null) {
       map['numeric1'] = Variable<double>(numeric1);
     }
+    if (!nullToAbsent || unit1 != null) {
+      map['unit1'] = Variable<String>(unit1);
+    }
     if (!nullToAbsent || numeric2 != null) {
       map['numeric2'] = Variable<double>(numeric2);
+    }
+    if (!nullToAbsent || unit2 != null) {
+      map['unit2'] = Variable<String>(unit2);
     }
     if (!nullToAbsent || numeric3 != null) {
       map['numeric3'] = Variable<double>(numeric3);
     }
+    if (!nullToAbsent || unit3 != null) {
+      map['unit3'] = Variable<String>(unit3);
+    }
     if (!nullToAbsent || numeric4 != null) {
       map['numeric4'] = Variable<double>(numeric4);
     }
+    if (!nullToAbsent || unit4 != null) {
+      map['unit4'] = Variable<String>(unit4);
+    }
     if (!nullToAbsent || string1 != null) {
       map['string1'] = Variable<String>(string1);
+    }
+    if (!nullToAbsent || string2 != null) {
+      map['string2'] = Variable<String>(string2);
+    }
+    if (!nullToAbsent || string3 != null) {
+      map['string3'] = Variable<String>(string3);
     }
     if (!nullToAbsent || metadataJson != null) {
       map['metadata_json'] = Variable<String>(metadataJson);
@@ -1048,25 +1901,43 @@ class Log extends DataClass implements Insertable<Log> {
       logTime: Value(logTime),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
-      logTag: logTag == null && nullToAbsent
-          ? const Value.absent()
-          : Value(logTag),
+      tag1: tag1 == null && nullToAbsent ? const Value.absent() : Value(tag1),
+      tag2: tag2 == null && nullToAbsent ? const Value.absent() : Value(tag2),
+      tag3: tag3 == null && nullToAbsent ? const Value.absent() : Value(tag3),
       name: name == null && nullToAbsent ? const Value.absent() : Value(name),
       numeric1: numeric1 == null && nullToAbsent
           ? const Value.absent()
           : Value(numeric1),
+      unit1: unit1 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit1),
       numeric2: numeric2 == null && nullToAbsent
           ? const Value.absent()
           : Value(numeric2),
+      unit2: unit2 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit2),
       numeric3: numeric3 == null && nullToAbsent
           ? const Value.absent()
           : Value(numeric3),
+      unit3: unit3 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit3),
       numeric4: numeric4 == null && nullToAbsent
           ? const Value.absent()
           : Value(numeric4),
+      unit4: unit4 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit4),
       string1: string1 == null && nullToAbsent
           ? const Value.absent()
           : Value(string1),
+      string2: string2 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(string2),
+      string3: string3 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(string3),
       metadataJson: metadataJson == null && nullToAbsent
           ? const Value.absent()
           : Value(metadataJson),
@@ -1085,13 +1956,21 @@ class Log extends DataClass implements Insertable<Log> {
       logTime: serializer.fromJson<DateTime>(json['logTime']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
-      logTag: serializer.fromJson<String?>(json['logTag']),
+      tag1: serializer.fromJson<String?>(json['tag1']),
+      tag2: serializer.fromJson<String?>(json['tag2']),
+      tag3: serializer.fromJson<String?>(json['tag3']),
       name: serializer.fromJson<String?>(json['name']),
       numeric1: serializer.fromJson<double?>(json['numeric1']),
+      unit1: serializer.fromJson<String?>(json['unit1']),
       numeric2: serializer.fromJson<double?>(json['numeric2']),
+      unit2: serializer.fromJson<String?>(json['unit2']),
       numeric3: serializer.fromJson<double?>(json['numeric3']),
+      unit3: serializer.fromJson<String?>(json['unit3']),
       numeric4: serializer.fromJson<double?>(json['numeric4']),
+      unit4: serializer.fromJson<String?>(json['unit4']),
       string1: serializer.fromJson<String?>(json['string1']),
+      string2: serializer.fromJson<String?>(json['string2']),
+      string3: serializer.fromJson<String?>(json['string3']),
       metadataJson: serializer.fromJson<String?>(json['metadataJson']),
     );
   }
@@ -1105,13 +1984,21 @@ class Log extends DataClass implements Insertable<Log> {
       'logTime': serializer.toJson<DateTime>(logTime),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
-      'logTag': serializer.toJson<String?>(logTag),
+      'tag1': serializer.toJson<String?>(tag1),
+      'tag2': serializer.toJson<String?>(tag2),
+      'tag3': serializer.toJson<String?>(tag3),
       'name': serializer.toJson<String?>(name),
       'numeric1': serializer.toJson<double?>(numeric1),
+      'unit1': serializer.toJson<String?>(unit1),
       'numeric2': serializer.toJson<double?>(numeric2),
+      'unit2': serializer.toJson<String?>(unit2),
       'numeric3': serializer.toJson<double?>(numeric3),
+      'unit3': serializer.toJson<String?>(unit3),
       'numeric4': serializer.toJson<double?>(numeric4),
+      'unit4': serializer.toJson<String?>(unit4),
       'string1': serializer.toJson<String?>(string1),
+      'string2': serializer.toJson<String?>(string2),
+      'string3': serializer.toJson<String?>(string3),
       'metadataJson': serializer.toJson<String?>(metadataJson),
     };
   }
@@ -1123,13 +2010,21 @@ class Log extends DataClass implements Insertable<Log> {
     DateTime? logTime,
     DateTime? createdAt,
     DateTime? updatedAt,
-    Value<String?> logTag = const Value.absent(),
+    Value<String?> tag1 = const Value.absent(),
+    Value<String?> tag2 = const Value.absent(),
+    Value<String?> tag3 = const Value.absent(),
     Value<String?> name = const Value.absent(),
     Value<double?> numeric1 = const Value.absent(),
+    Value<String?> unit1 = const Value.absent(),
     Value<double?> numeric2 = const Value.absent(),
+    Value<String?> unit2 = const Value.absent(),
     Value<double?> numeric3 = const Value.absent(),
+    Value<String?> unit3 = const Value.absent(),
     Value<double?> numeric4 = const Value.absent(),
+    Value<String?> unit4 = const Value.absent(),
     Value<String?> string1 = const Value.absent(),
+    Value<String?> string2 = const Value.absent(),
+    Value<String?> string3 = const Value.absent(),
     Value<String?> metadataJson = const Value.absent(),
   }) => Log(
     id: id ?? this.id,
@@ -1138,13 +2033,21 @@ class Log extends DataClass implements Insertable<Log> {
     logTime: logTime ?? this.logTime,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
-    logTag: logTag.present ? logTag.value : this.logTag,
+    tag1: tag1.present ? tag1.value : this.tag1,
+    tag2: tag2.present ? tag2.value : this.tag2,
+    tag3: tag3.present ? tag3.value : this.tag3,
     name: name.present ? name.value : this.name,
     numeric1: numeric1.present ? numeric1.value : this.numeric1,
+    unit1: unit1.present ? unit1.value : this.unit1,
     numeric2: numeric2.present ? numeric2.value : this.numeric2,
+    unit2: unit2.present ? unit2.value : this.unit2,
     numeric3: numeric3.present ? numeric3.value : this.numeric3,
+    unit3: unit3.present ? unit3.value : this.unit3,
     numeric4: numeric4.present ? numeric4.value : this.numeric4,
+    unit4: unit4.present ? unit4.value : this.unit4,
     string1: string1.present ? string1.value : this.string1,
+    string2: string2.present ? string2.value : this.string2,
+    string3: string3.present ? string3.value : this.string3,
     metadataJson: metadataJson.present ? metadataJson.value : this.metadataJson,
   );
   Log copyWithCompanion(LogsCompanion data) {
@@ -1159,13 +2062,21 @@ class Log extends DataClass implements Insertable<Log> {
       logTime: data.logTime.present ? data.logTime.value : this.logTime,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-      logTag: data.logTag.present ? data.logTag.value : this.logTag,
+      tag1: data.tag1.present ? data.tag1.value : this.tag1,
+      tag2: data.tag2.present ? data.tag2.value : this.tag2,
+      tag3: data.tag3.present ? data.tag3.value : this.tag3,
       name: data.name.present ? data.name.value : this.name,
       numeric1: data.numeric1.present ? data.numeric1.value : this.numeric1,
+      unit1: data.unit1.present ? data.unit1.value : this.unit1,
       numeric2: data.numeric2.present ? data.numeric2.value : this.numeric2,
+      unit2: data.unit2.present ? data.unit2.value : this.unit2,
       numeric3: data.numeric3.present ? data.numeric3.value : this.numeric3,
+      unit3: data.unit3.present ? data.unit3.value : this.unit3,
       numeric4: data.numeric4.present ? data.numeric4.value : this.numeric4,
+      unit4: data.unit4.present ? data.unit4.value : this.unit4,
       string1: data.string1.present ? data.string1.value : this.string1,
+      string2: data.string2.present ? data.string2.value : this.string2,
+      string3: data.string3.present ? data.string3.value : this.string3,
       metadataJson: data.metadataJson.present
           ? data.metadataJson.value
           : this.metadataJson,
@@ -1181,35 +2092,51 @@ class Log extends DataClass implements Insertable<Log> {
           ..write('logTime: $logTime, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('logTag: $logTag, ')
+          ..write('tag1: $tag1, ')
+          ..write('tag2: $tag2, ')
+          ..write('tag3: $tag3, ')
           ..write('name: $name, ')
           ..write('numeric1: $numeric1, ')
+          ..write('unit1: $unit1, ')
           ..write('numeric2: $numeric2, ')
+          ..write('unit2: $unit2, ')
           ..write('numeric3: $numeric3, ')
+          ..write('unit3: $unit3, ')
           ..write('numeric4: $numeric4, ')
+          ..write('unit4: $unit4, ')
           ..write('string1: $string1, ')
+          ..write('string2: $string2, ')
+          ..write('string3: $string3, ')
           ..write('metadataJson: $metadataJson')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     templateId,
     parentLogId,
     logTime,
     createdAt,
     updatedAt,
-    logTag,
+    tag1,
+    tag2,
+    tag3,
     name,
     numeric1,
+    unit1,
     numeric2,
+    unit2,
     numeric3,
+    unit3,
     numeric4,
+    unit4,
     string1,
+    string2,
+    string3,
     metadataJson,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1220,13 +2147,21 @@ class Log extends DataClass implements Insertable<Log> {
           other.logTime == this.logTime &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.logTag == this.logTag &&
+          other.tag1 == this.tag1 &&
+          other.tag2 == this.tag2 &&
+          other.tag3 == this.tag3 &&
           other.name == this.name &&
           other.numeric1 == this.numeric1 &&
+          other.unit1 == this.unit1 &&
           other.numeric2 == this.numeric2 &&
+          other.unit2 == this.unit2 &&
           other.numeric3 == this.numeric3 &&
+          other.unit3 == this.unit3 &&
           other.numeric4 == this.numeric4 &&
+          other.unit4 == this.unit4 &&
           other.string1 == this.string1 &&
+          other.string2 == this.string2 &&
+          other.string3 == this.string3 &&
           other.metadataJson == this.metadataJson);
 }
 
@@ -1237,13 +2172,21 @@ class LogsCompanion extends UpdateCompanion<Log> {
   final Value<DateTime> logTime;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
-  final Value<String?> logTag;
+  final Value<String?> tag1;
+  final Value<String?> tag2;
+  final Value<String?> tag3;
   final Value<String?> name;
   final Value<double?> numeric1;
+  final Value<String?> unit1;
   final Value<double?> numeric2;
+  final Value<String?> unit2;
   final Value<double?> numeric3;
+  final Value<String?> unit3;
   final Value<double?> numeric4;
+  final Value<String?> unit4;
   final Value<String?> string1;
+  final Value<String?> string2;
+  final Value<String?> string3;
   final Value<String?> metadataJson;
   final Value<int> rowid;
   const LogsCompanion({
@@ -1253,13 +2196,21 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.logTime = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
-    this.logTag = const Value.absent(),
+    this.tag1 = const Value.absent(),
+    this.tag2 = const Value.absent(),
+    this.tag3 = const Value.absent(),
     this.name = const Value.absent(),
     this.numeric1 = const Value.absent(),
+    this.unit1 = const Value.absent(),
     this.numeric2 = const Value.absent(),
+    this.unit2 = const Value.absent(),
     this.numeric3 = const Value.absent(),
+    this.unit3 = const Value.absent(),
     this.numeric4 = const Value.absent(),
+    this.unit4 = const Value.absent(),
     this.string1 = const Value.absent(),
+    this.string2 = const Value.absent(),
+    this.string3 = const Value.absent(),
     this.metadataJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1270,13 +2221,21 @@ class LogsCompanion extends UpdateCompanion<Log> {
     required DateTime logTime,
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
-    this.logTag = const Value.absent(),
+    this.tag1 = const Value.absent(),
+    this.tag2 = const Value.absent(),
+    this.tag3 = const Value.absent(),
     this.name = const Value.absent(),
     this.numeric1 = const Value.absent(),
+    this.unit1 = const Value.absent(),
     this.numeric2 = const Value.absent(),
+    this.unit2 = const Value.absent(),
     this.numeric3 = const Value.absent(),
+    this.unit3 = const Value.absent(),
     this.numeric4 = const Value.absent(),
+    this.unit4 = const Value.absent(),
     this.string1 = const Value.absent(),
+    this.string2 = const Value.absent(),
+    this.string3 = const Value.absent(),
     this.metadataJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : templateId = Value(templateId),
@@ -1288,13 +2247,21 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Expression<DateTime>? logTime,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
-    Expression<String>? logTag,
+    Expression<String>? tag1,
+    Expression<String>? tag2,
+    Expression<String>? tag3,
     Expression<String>? name,
     Expression<double>? numeric1,
+    Expression<String>? unit1,
     Expression<double>? numeric2,
+    Expression<String>? unit2,
     Expression<double>? numeric3,
+    Expression<String>? unit3,
     Expression<double>? numeric4,
+    Expression<String>? unit4,
     Expression<String>? string1,
+    Expression<String>? string2,
+    Expression<String>? string3,
     Expression<String>? metadataJson,
     Expression<int>? rowid,
   }) {
@@ -1305,13 +2272,21 @@ class LogsCompanion extends UpdateCompanion<Log> {
       if (logTime != null) 'log_time': logTime,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
-      if (logTag != null) 'log_tag': logTag,
+      if (tag1 != null) 'tag1': tag1,
+      if (tag2 != null) 'tag2': tag2,
+      if (tag3 != null) 'tag3': tag3,
       if (name != null) 'name': name,
       if (numeric1 != null) 'numeric1': numeric1,
+      if (unit1 != null) 'unit1': unit1,
       if (numeric2 != null) 'numeric2': numeric2,
+      if (unit2 != null) 'unit2': unit2,
       if (numeric3 != null) 'numeric3': numeric3,
+      if (unit3 != null) 'unit3': unit3,
       if (numeric4 != null) 'numeric4': numeric4,
+      if (unit4 != null) 'unit4': unit4,
       if (string1 != null) 'string1': string1,
+      if (string2 != null) 'string2': string2,
+      if (string3 != null) 'string3': string3,
       if (metadataJson != null) 'metadata_json': metadataJson,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1324,13 +2299,21 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Value<DateTime>? logTime,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
-    Value<String?>? logTag,
+    Value<String?>? tag1,
+    Value<String?>? tag2,
+    Value<String?>? tag3,
     Value<String?>? name,
     Value<double?>? numeric1,
+    Value<String?>? unit1,
     Value<double?>? numeric2,
+    Value<String?>? unit2,
     Value<double?>? numeric3,
+    Value<String?>? unit3,
     Value<double?>? numeric4,
+    Value<String?>? unit4,
     Value<String?>? string1,
+    Value<String?>? string2,
+    Value<String?>? string3,
     Value<String?>? metadataJson,
     Value<int>? rowid,
   }) {
@@ -1341,13 +2324,21 @@ class LogsCompanion extends UpdateCompanion<Log> {
       logTime: logTime ?? this.logTime,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      logTag: logTag ?? this.logTag,
+      tag1: tag1 ?? this.tag1,
+      tag2: tag2 ?? this.tag2,
+      tag3: tag3 ?? this.tag3,
       name: name ?? this.name,
       numeric1: numeric1 ?? this.numeric1,
+      unit1: unit1 ?? this.unit1,
       numeric2: numeric2 ?? this.numeric2,
+      unit2: unit2 ?? this.unit2,
       numeric3: numeric3 ?? this.numeric3,
+      unit3: unit3 ?? this.unit3,
       numeric4: numeric4 ?? this.numeric4,
+      unit4: unit4 ?? this.unit4,
       string1: string1 ?? this.string1,
+      string2: string2 ?? this.string2,
+      string3: string3 ?? this.string3,
       metadataJson: metadataJson ?? this.metadataJson,
       rowid: rowid ?? this.rowid,
     );
@@ -1374,8 +2365,14 @@ class LogsCompanion extends UpdateCompanion<Log> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
-    if (logTag.present) {
-      map['log_tag'] = Variable<String>(logTag.value);
+    if (tag1.present) {
+      map['tag1'] = Variable<String>(tag1.value);
+    }
+    if (tag2.present) {
+      map['tag2'] = Variable<String>(tag2.value);
+    }
+    if (tag3.present) {
+      map['tag3'] = Variable<String>(tag3.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -1383,17 +2380,35 @@ class LogsCompanion extends UpdateCompanion<Log> {
     if (numeric1.present) {
       map['numeric1'] = Variable<double>(numeric1.value);
     }
+    if (unit1.present) {
+      map['unit1'] = Variable<String>(unit1.value);
+    }
     if (numeric2.present) {
       map['numeric2'] = Variable<double>(numeric2.value);
+    }
+    if (unit2.present) {
+      map['unit2'] = Variable<String>(unit2.value);
     }
     if (numeric3.present) {
       map['numeric3'] = Variable<double>(numeric3.value);
     }
+    if (unit3.present) {
+      map['unit3'] = Variable<String>(unit3.value);
+    }
     if (numeric4.present) {
       map['numeric4'] = Variable<double>(numeric4.value);
     }
+    if (unit4.present) {
+      map['unit4'] = Variable<String>(unit4.value);
+    }
     if (string1.present) {
       map['string1'] = Variable<String>(string1.value);
+    }
+    if (string2.present) {
+      map['string2'] = Variable<String>(string2.value);
+    }
+    if (string3.present) {
+      map['string3'] = Variable<String>(string3.value);
     }
     if (metadataJson.present) {
       map['metadata_json'] = Variable<String>(metadataJson.value);
@@ -1413,14 +2428,376 @@ class LogsCompanion extends UpdateCompanion<Log> {
           ..write('logTime: $logTime, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('logTag: $logTag, ')
+          ..write('tag1: $tag1, ')
+          ..write('tag2: $tag2, ')
+          ..write('tag3: $tag3, ')
           ..write('name: $name, ')
           ..write('numeric1: $numeric1, ')
+          ..write('unit1: $unit1, ')
           ..write('numeric2: $numeric2, ')
+          ..write('unit2: $unit2, ')
           ..write('numeric3: $numeric3, ')
+          ..write('unit3: $unit3, ')
           ..write('numeric4: $numeric4, ')
+          ..write('unit4: $unit4, ')
           ..write('string1: $string1, ')
+          ..write('string2: $string2, ')
+          ..write('string3: $string3, ')
           ..write('metadataJson: $metadataJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TagsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => uuid.v4(),
+  );
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES templates (id)',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
+  @override
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+    'icon',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _colorSeedMeta = const VerificationMeta(
+    'colorSeed',
+  );
+  @override
+  late final GeneratedColumn<int> colorSeed = GeneratedColumn<int>(
+    'color_seed',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, templateId, name, icon, colorSeed];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'tags';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Tag> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_templateIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('icon')) {
+      context.handle(
+        _iconMeta,
+        icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
+      );
+    }
+    if (data.containsKey('color_seed')) {
+      context.handle(
+        _colorSeedMeta,
+        colorSeed.isAcceptableOrUnknown(data['color_seed']!, _colorSeedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Tag map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Tag(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      icon: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon'],
+      ),
+      colorSeed: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color_seed'],
+      ),
+    );
+  }
+
+  @override
+  $TagsTable createAlias(String alias) {
+    return $TagsTable(attachedDatabase, alias);
+  }
+}
+
+class Tag extends DataClass implements Insertable<Tag> {
+  final String id;
+  final String templateId;
+  final String name;
+  final String? icon;
+  final int? colorSeed;
+  const Tag({
+    required this.id,
+    required this.templateId,
+    required this.name,
+    this.icon,
+    this.colorSeed,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['template_id'] = Variable<String>(templateId);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || icon != null) {
+      map['icon'] = Variable<String>(icon);
+    }
+    if (!nullToAbsent || colorSeed != null) {
+      map['color_seed'] = Variable<int>(colorSeed);
+    }
+    return map;
+  }
+
+  TagsCompanion toCompanion(bool nullToAbsent) {
+    return TagsCompanion(
+      id: Value(id),
+      templateId: Value(templateId),
+      name: Value(name),
+      icon: icon == null && nullToAbsent ? const Value.absent() : Value(icon),
+      colorSeed: colorSeed == null && nullToAbsent
+          ? const Value.absent()
+          : Value(colorSeed),
+    );
+  }
+
+  factory Tag.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Tag(
+      id: serializer.fromJson<String>(json['id']),
+      templateId: serializer.fromJson<String>(json['templateId']),
+      name: serializer.fromJson<String>(json['name']),
+      icon: serializer.fromJson<String?>(json['icon']),
+      colorSeed: serializer.fromJson<int?>(json['colorSeed']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'templateId': serializer.toJson<String>(templateId),
+      'name': serializer.toJson<String>(name),
+      'icon': serializer.toJson<String?>(icon),
+      'colorSeed': serializer.toJson<int?>(colorSeed),
+    };
+  }
+
+  Tag copyWith({
+    String? id,
+    String? templateId,
+    String? name,
+    Value<String?> icon = const Value.absent(),
+    Value<int?> colorSeed = const Value.absent(),
+  }) => Tag(
+    id: id ?? this.id,
+    templateId: templateId ?? this.templateId,
+    name: name ?? this.name,
+    icon: icon.present ? icon.value : this.icon,
+    colorSeed: colorSeed.present ? colorSeed.value : this.colorSeed,
+  );
+  Tag copyWithCompanion(TagsCompanion data) {
+    return Tag(
+      id: data.id.present ? data.id.value : this.id,
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+      name: data.name.present ? data.name.value : this.name,
+      icon: data.icon.present ? data.icon.value : this.icon,
+      colorSeed: data.colorSeed.present ? data.colorSeed.value : this.colorSeed,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Tag(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('name: $name, ')
+          ..write('icon: $icon, ')
+          ..write('colorSeed: $colorSeed')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, templateId, name, icon, colorSeed);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Tag &&
+          other.id == this.id &&
+          other.templateId == this.templateId &&
+          other.name == this.name &&
+          other.icon == this.icon &&
+          other.colorSeed == this.colorSeed);
+}
+
+class TagsCompanion extends UpdateCompanion<Tag> {
+  final Value<String> id;
+  final Value<String> templateId;
+  final Value<String> name;
+  final Value<String?> icon;
+  final Value<int?> colorSeed;
+  final Value<int> rowid;
+  const TagsCompanion({
+    this.id = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.colorSeed = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TagsCompanion.insert({
+    this.id = const Value.absent(),
+    required String templateId,
+    required String name,
+    this.icon = const Value.absent(),
+    this.colorSeed = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : templateId = Value(templateId),
+       name = Value(name);
+  static Insertable<Tag> custom({
+    Expression<String>? id,
+    Expression<String>? templateId,
+    Expression<String>? name,
+    Expression<String>? icon,
+    Expression<int>? colorSeed,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (templateId != null) 'template_id': templateId,
+      if (name != null) 'name': name,
+      if (icon != null) 'icon': icon,
+      if (colorSeed != null) 'color_seed': colorSeed,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TagsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? templateId,
+    Value<String>? name,
+    Value<String?>? icon,
+    Value<int?>? colorSeed,
+    Value<int>? rowid,
+  }) {
+    return TagsCompanion(
+      id: id ?? this.id,
+      templateId: templateId ?? this.templateId,
+      name: name ?? this.name,
+      icon: icon ?? this.icon,
+      colorSeed: colorSeed ?? this.colorSeed,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
+    }
+    if (colorSeed.present) {
+      map['color_seed'] = Variable<int>(colorSeed.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TagsCompanion(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('name: $name, ')
+          ..write('icon: $icon, ')
+          ..write('colorSeed: $colorSeed, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1432,9 +2809,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $TemplatesTable templates = $TemplatesTable(this);
   late final $LogsTable logs = $LogsTable(this);
-  late final Index idxTemplatesCategory = Index(
-    'idx_templates_category',
-    'CREATE INDEX idx_templates_category ON templates (category)',
+  late final $TagsTable tags = $TagsTable(this);
+  late final Index idxTemplatesName = Index(
+    'idx_templates_name',
+    'CREATE INDEX idx_templates_name ON templates (name)',
   );
   late final Index idxLogsTemplateId = Index(
     'idx_logs_template_id',
@@ -1444,10 +2822,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_logs_time',
     'CREATE INDEX idx_logs_time ON logs (log_time)',
   );
-  late final Index idxLogsTag = Index(
-    'idx_logs_tag',
-    'CREATE INDEX idx_logs_tag ON logs (log_tag)',
-  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1455,35 +2829,59 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     templates,
     logs,
-    idxTemplatesCategory,
+    tags,
+    idxTemplatesName,
     idxLogsTemplateId,
     idxLogsTime,
-    idxLogsTag,
   ];
 }
 
 typedef $$TemplatesTableCreateCompanionBuilder = TemplatesCompanion Function({
   Value<String> id,
   required String name,
-  required String category,
-  Value<bool> usesParent,
+  Value<String?> description,
+  Value<String> templateType,
+  Value<bool> allowsSelfGrouping,
+  Value<String?> icon,
+  Value<int?> colorSeed,
+  Value<bool> isPinnedToDashboard,
   Value<String?> numeric1Label,
   Value<String?> numeric2Label,
   Value<String?> numeric3Label,
   Value<String?> numeric4Label,
+  Value<String?> unit1Label,
+  Value<String?> unit2Label,
+  Value<String?> unit3Label,
+  Value<String?> unit4Label,
   Value<String?> string1Label,
+  Value<String?> string2Label,
+  Value<String?> string3Label,
+  Value<String?> fieldsConfigJson,
+  Value<String?> displayFormat,
   Value<int> rowid,
 });
 typedef $$TemplatesTableUpdateCompanionBuilder = TemplatesCompanion Function({
   Value<String> id,
   Value<String> name,
-  Value<String> category,
-  Value<bool> usesParent,
+  Value<String?> description,
+  Value<String> templateType,
+  Value<bool> allowsSelfGrouping,
+  Value<String?> icon,
+  Value<int?> colorSeed,
+  Value<bool> isPinnedToDashboard,
   Value<String?> numeric1Label,
   Value<String?> numeric2Label,
   Value<String?> numeric3Label,
   Value<String?> numeric4Label,
+  Value<String?> unit1Label,
+  Value<String?> unit2Label,
+  Value<String?> unit3Label,
+  Value<String?> unit4Label,
   Value<String?> string1Label,
+  Value<String?> string2Label,
+  Value<String?> string3Label,
+  Value<String?> fieldsConfigJson,
+  Value<String?> displayFormat,
   Value<int> rowid,
 });
 
@@ -1509,6 +2907,25 @@ final class $$TemplatesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$TagsTable, List<Tag>> _tagsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.tags,
+    aliasName: 'templates__id__tags__template_id',
+  );
+
+  $$TagsTableProcessedTableManager get tagsRefs {
+    final manager = $$TagsTableTableManager(
+      $_db,
+      $_db.tags,
+    ).filter((f) => f.templateId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_tagsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TemplatesTableFilterComposer
@@ -1530,13 +2947,33 @@ class $$TemplatesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get category => $composableBuilder(
-    column: $table.category,
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<bool> get usesParent => $composableBuilder(
-    column: $table.usesParent,
+  ColumnFilters<String> get templateType => $composableBuilder(
+    column: $table.templateType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get allowsSelfGrouping => $composableBuilder(
+    column: $table.allowsSelfGrouping,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get colorSeed => $composableBuilder(
+    column: $table.colorSeed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPinnedToDashboard => $composableBuilder(
+    column: $table.isPinnedToDashboard,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1560,8 +2997,48 @@ class $$TemplatesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get unit1Label => $composableBuilder(
+    column: $table.unit1Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit2Label => $composableBuilder(
+    column: $table.unit2Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit3Label => $composableBuilder(
+    column: $table.unit3Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit4Label => $composableBuilder(
+    column: $table.unit4Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get string1Label => $composableBuilder(
     column: $table.string1Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get string2Label => $composableBuilder(
+    column: $table.string2Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get string3Label => $composableBuilder(
+    column: $table.string3Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fieldsConfigJson => $composableBuilder(
+    column: $table.fieldsConfigJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayFormat => $composableBuilder(
+    column: $table.displayFormat,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1581,6 +3058,31 @@ class $$TemplatesTableFilterComposer
           }) => $$LogsTableFilterComposer(
             $db: $db,
             $table: $db.logs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> tagsRefs(
+    Expression<bool> Function($$TagsTableFilterComposer f) f,
+  ) {
+    final $$TagsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.tags,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TagsTableFilterComposer(
+            $db: $db,
+            $table: $db.tags,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -1610,13 +3112,33 @@ class $$TemplatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get category => $composableBuilder(
-    column: $table.category,
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<bool> get usesParent => $composableBuilder(
-    column: $table.usesParent,
+  ColumnOrderings<String> get templateType => $composableBuilder(
+    column: $table.templateType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get allowsSelfGrouping => $composableBuilder(
+    column: $table.allowsSelfGrouping,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get colorSeed => $composableBuilder(
+    column: $table.colorSeed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isPinnedToDashboard => $composableBuilder(
+    column: $table.isPinnedToDashboard,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -1640,8 +3162,48 @@ class $$TemplatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get unit1Label => $composableBuilder(
+    column: $table.unit1Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit2Label => $composableBuilder(
+    column: $table.unit2Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit3Label => $composableBuilder(
+    column: $table.unit3Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit4Label => $composableBuilder(
+    column: $table.unit4Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get string1Label => $composableBuilder(
     column: $table.string1Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get string2Label => $composableBuilder(
+    column: $table.string2Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get string3Label => $composableBuilder(
+    column: $table.string3Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fieldsConfigJson => $composableBuilder(
+    column: $table.fieldsConfigJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayFormat => $composableBuilder(
+    column: $table.displayFormat,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -1661,11 +3223,29 @@ class $$TemplatesTableAnnotationComposer
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<String> get category =>
-      $composableBuilder(column: $table.category, builder: (column) => column);
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
 
-  GeneratedColumn<bool> get usesParent => $composableBuilder(
-    column: $table.usesParent,
+  GeneratedColumn<String> get templateType => $composableBuilder(
+    column: $table.templateType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get allowsSelfGrouping => $composableBuilder(
+    column: $table.allowsSelfGrouping,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
+
+  GeneratedColumn<int> get colorSeed =>
+      $composableBuilder(column: $table.colorSeed, builder: (column) => column);
+
+  GeneratedColumn<bool> get isPinnedToDashboard => $composableBuilder(
+    column: $table.isPinnedToDashboard,
     builder: (column) => column,
   );
 
@@ -1689,8 +3269,48 @@ class $$TemplatesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get unit1Label => $composableBuilder(
+    column: $table.unit1Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit2Label => $composableBuilder(
+    column: $table.unit2Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit3Label => $composableBuilder(
+    column: $table.unit3Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit4Label => $composableBuilder(
+    column: $table.unit4Label,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get string1Label => $composableBuilder(
     column: $table.string1Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get string2Label => $composableBuilder(
+    column: $table.string2Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get string3Label => $composableBuilder(
+    column: $table.string3Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fieldsConfigJson => $composableBuilder(
+    column: $table.fieldsConfigJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get displayFormat => $composableBuilder(
+    column: $table.displayFormat,
     builder: (column) => column,
   );
 
@@ -1718,6 +3338,31 @@ class $$TemplatesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> tagsRefs<T extends Object>(
+    Expression<T> Function($$TagsTableAnnotationComposer a) f,
+  ) {
+    final $$TagsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.tags,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TagsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.tags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TemplatesTableTableManager
@@ -1733,7 +3378,7 @@ class $$TemplatesTableTableManager
           $$TemplatesTableUpdateCompanionBuilder,
           (Template, $$TemplatesTableReferences),
           Template,
-          PrefetchHooks Function({bool logsRefs})
+          PrefetchHooks Function({bool logsRefs, bool tagsRefs})
         > {
   $$TemplatesTableTableManager(_$AppDatabase db, $TemplatesTable table)
     : super(
@@ -1750,48 +3395,96 @@ class $$TemplatesTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
-                Value<String> category = const Value.absent(),
-                Value<bool> usesParent = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String> templateType = const Value.absent(),
+                Value<bool> allowsSelfGrouping = const Value.absent(),
+                Value<String?> icon = const Value.absent(),
+                Value<int?> colorSeed = const Value.absent(),
+                Value<bool> isPinnedToDashboard = const Value.absent(),
                 Value<String?> numeric1Label = const Value.absent(),
                 Value<String?> numeric2Label = const Value.absent(),
                 Value<String?> numeric3Label = const Value.absent(),
                 Value<String?> numeric4Label = const Value.absent(),
+                Value<String?> unit1Label = const Value.absent(),
+                Value<String?> unit2Label = const Value.absent(),
+                Value<String?> unit3Label = const Value.absent(),
+                Value<String?> unit4Label = const Value.absent(),
                 Value<String?> string1Label = const Value.absent(),
+                Value<String?> string2Label = const Value.absent(),
+                Value<String?> string3Label = const Value.absent(),
+                Value<String?> fieldsConfigJson = const Value.absent(),
+                Value<String?> displayFormat = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TemplatesCompanion(
                 id: id,
                 name: name,
-                category: category,
-                usesParent: usesParent,
+                description: description,
+                templateType: templateType,
+                allowsSelfGrouping: allowsSelfGrouping,
+                icon: icon,
+                colorSeed: colorSeed,
+                isPinnedToDashboard: isPinnedToDashboard,
                 numeric1Label: numeric1Label,
                 numeric2Label: numeric2Label,
                 numeric3Label: numeric3Label,
                 numeric4Label: numeric4Label,
+                unit1Label: unit1Label,
+                unit2Label: unit2Label,
+                unit3Label: unit3Label,
+                unit4Label: unit4Label,
                 string1Label: string1Label,
+                string2Label: string2Label,
+                string3Label: string3Label,
+                fieldsConfigJson: fieldsConfigJson,
+                displayFormat: displayFormat,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
                 required String name,
-                required String category,
-                Value<bool> usesParent = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String> templateType = const Value.absent(),
+                Value<bool> allowsSelfGrouping = const Value.absent(),
+                Value<String?> icon = const Value.absent(),
+                Value<int?> colorSeed = const Value.absent(),
+                Value<bool> isPinnedToDashboard = const Value.absent(),
                 Value<String?> numeric1Label = const Value.absent(),
                 Value<String?> numeric2Label = const Value.absent(),
                 Value<String?> numeric3Label = const Value.absent(),
                 Value<String?> numeric4Label = const Value.absent(),
+                Value<String?> unit1Label = const Value.absent(),
+                Value<String?> unit2Label = const Value.absent(),
+                Value<String?> unit3Label = const Value.absent(),
+                Value<String?> unit4Label = const Value.absent(),
                 Value<String?> string1Label = const Value.absent(),
+                Value<String?> string2Label = const Value.absent(),
+                Value<String?> string3Label = const Value.absent(),
+                Value<String?> fieldsConfigJson = const Value.absent(),
+                Value<String?> displayFormat = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TemplatesCompanion.insert(
                 id: id,
                 name: name,
-                category: category,
-                usesParent: usesParent,
+                description: description,
+                templateType: templateType,
+                allowsSelfGrouping: allowsSelfGrouping,
+                icon: icon,
+                colorSeed: colorSeed,
+                isPinnedToDashboard: isPinnedToDashboard,
                 numeric1Label: numeric1Label,
                 numeric2Label: numeric2Label,
                 numeric3Label: numeric3Label,
                 numeric4Label: numeric4Label,
+                unit1Label: unit1Label,
+                unit2Label: unit2Label,
+                unit3Label: unit3Label,
+                unit4Label: unit4Label,
                 string1Label: string1Label,
+                string2Label: string2Label,
+                string3Label: string3Label,
+                fieldsConfigJson: fieldsConfigJson,
+                displayFormat: displayFormat,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -1802,10 +3495,13 @@ class $$TemplatesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({logsRefs = false}) {
+          prefetchHooksCallback: ({logsRefs = false, tagsRefs = false}) {
             return PrefetchHooks(
               db: db,
-              explicitlyWatchedTables: [if (logsRefs) db.logs],
+              explicitlyWatchedTables: [
+                if (logsRefs) db.logs,
+                if (tagsRefs) db.tags,
+              ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
                 return [
@@ -1816,6 +3512,17 @@ class $$TemplatesTableTableManager
                           ._logsRefsTable(db),
                       managerFromTypedResult: (p0) =>
                           $$TemplatesTableReferences(db, table, p0).logsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.templateId == item.id),
+                      typedResults: items,
+                    ),
+                  if (tagsRefs)
+                    await $_getPrefetchedData<Template, $TemplatesTable, Tag>(
+                      currentTable: table,
+                      referencedTable: $$TemplatesTableReferences
+                          ._tagsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$TemplatesTableReferences(db, table, p0).tagsRefs,
                       referencedItemsForCurrentItem: (item, referencedItems) =>
                           referencedItems.where((e) => e.templateId == item.id),
                       typedResults: items,
@@ -1840,7 +3547,7 @@ typedef $$TemplatesTableProcessedTableManager =
       $$TemplatesTableUpdateCompanionBuilder,
       (Template, $$TemplatesTableReferences),
       Template,
-      PrefetchHooks Function({bool logsRefs})
+      PrefetchHooks Function({bool logsRefs, bool tagsRefs})
     >;
 typedef $$LogsTableCreateCompanionBuilder = LogsCompanion Function({
   Value<String> id,
@@ -1849,13 +3556,21 @@ typedef $$LogsTableCreateCompanionBuilder = LogsCompanion Function({
   required DateTime logTime,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
-  Value<String?> logTag,
+  Value<String?> tag1,
+  Value<String?> tag2,
+  Value<String?> tag3,
   Value<String?> name,
   Value<double?> numeric1,
+  Value<String?> unit1,
   Value<double?> numeric2,
+  Value<String?> unit2,
   Value<double?> numeric3,
+  Value<String?> unit3,
   Value<double?> numeric4,
+  Value<String?> unit4,
   Value<String?> string1,
+  Value<String?> string2,
+  Value<String?> string3,
   Value<String?> metadataJson,
   Value<int> rowid,
 });
@@ -1866,13 +3581,21 @@ typedef $$LogsTableUpdateCompanionBuilder = LogsCompanion Function({
   Value<DateTime> logTime,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
-  Value<String?> logTag,
+  Value<String?> tag1,
+  Value<String?> tag2,
+  Value<String?> tag3,
   Value<String?> name,
   Value<double?> numeric1,
+  Value<String?> unit1,
   Value<double?> numeric2,
+  Value<String?> unit2,
   Value<double?> numeric3,
+  Value<String?> unit3,
   Value<double?> numeric4,
+  Value<String?> unit4,
   Value<String?> string1,
+  Value<String?> string2,
+  Value<String?> string3,
   Value<String?> metadataJson,
   Value<int> rowid,
 });
@@ -1932,8 +3655,18 @@ class $$LogsTableFilterComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get logTag => $composableBuilder(
-    column: $table.logTag,
+  ColumnFilters<String> get tag1 => $composableBuilder(
+    column: $table.tag1,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag2 => $composableBuilder(
+    column: $table.tag2,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag3 => $composableBuilder(
+    column: $table.tag3,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1947,8 +3680,18 @@ class $$LogsTableFilterComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get unit1 => $composableBuilder(
+    column: $table.unit1,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<double> get numeric2 => $composableBuilder(
     column: $table.numeric2,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit2 => $composableBuilder(
+    column: $table.unit2,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1957,13 +3700,33 @@ class $$LogsTableFilterComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get unit3 => $composableBuilder(
+    column: $table.unit3,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<double> get numeric4 => $composableBuilder(
     column: $table.numeric4,
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get unit4 => $composableBuilder(
+    column: $table.unit4,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get string1 => $composableBuilder(
     column: $table.string1,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get string2 => $composableBuilder(
+    column: $table.string2,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get string3 => $composableBuilder(
+    column: $table.string3,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2029,8 +3792,18 @@ class $$LogsTableOrderingComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get logTag => $composableBuilder(
-    column: $table.logTag,
+  ColumnOrderings<String> get tag1 => $composableBuilder(
+    column: $table.tag1,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag2 => $composableBuilder(
+    column: $table.tag2,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag3 => $composableBuilder(
+    column: $table.tag3,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2044,8 +3817,18 @@ class $$LogsTableOrderingComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get unit1 => $composableBuilder(
+    column: $table.unit1,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get numeric2 => $composableBuilder(
     column: $table.numeric2,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit2 => $composableBuilder(
+    column: $table.unit2,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2054,13 +3837,33 @@ class $$LogsTableOrderingComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get unit3 => $composableBuilder(
+    column: $table.unit3,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get numeric4 => $composableBuilder(
     column: $table.numeric4,
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get unit4 => $composableBuilder(
+    column: $table.unit4,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get string1 => $composableBuilder(
     column: $table.string1,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get string2 => $composableBuilder(
+    column: $table.string2,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get string3 => $composableBuilder(
+    column: $table.string3,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2119,8 +3922,14 @@ class $$LogsTableAnnotationComposer
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
-  GeneratedColumn<String> get logTag =>
-      $composableBuilder(column: $table.logTag, builder: (column) => column);
+  GeneratedColumn<String> get tag1 =>
+      $composableBuilder(column: $table.tag1, builder: (column) => column);
+
+  GeneratedColumn<String> get tag2 =>
+      $composableBuilder(column: $table.tag2, builder: (column) => column);
+
+  GeneratedColumn<String> get tag3 =>
+      $composableBuilder(column: $table.tag3, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
@@ -2128,17 +3937,35 @@ class $$LogsTableAnnotationComposer
   GeneratedColumn<double> get numeric1 =>
       $composableBuilder(column: $table.numeric1, builder: (column) => column);
 
+  GeneratedColumn<String> get unit1 =>
+      $composableBuilder(column: $table.unit1, builder: (column) => column);
+
   GeneratedColumn<double> get numeric2 =>
       $composableBuilder(column: $table.numeric2, builder: (column) => column);
+
+  GeneratedColumn<String> get unit2 =>
+      $composableBuilder(column: $table.unit2, builder: (column) => column);
 
   GeneratedColumn<double> get numeric3 =>
       $composableBuilder(column: $table.numeric3, builder: (column) => column);
 
+  GeneratedColumn<String> get unit3 =>
+      $composableBuilder(column: $table.unit3, builder: (column) => column);
+
   GeneratedColumn<double> get numeric4 =>
       $composableBuilder(column: $table.numeric4, builder: (column) => column);
 
+  GeneratedColumn<String> get unit4 =>
+      $composableBuilder(column: $table.unit4, builder: (column) => column);
+
   GeneratedColumn<String> get string1 =>
       $composableBuilder(column: $table.string1, builder: (column) => column);
+
+  GeneratedColumn<String> get string2 =>
+      $composableBuilder(column: $table.string2, builder: (column) => column);
+
+  GeneratedColumn<String> get string3 =>
+      $composableBuilder(column: $table.string3, builder: (column) => column);
 
   GeneratedColumn<String> get metadataJson => $composableBuilder(
     column: $table.metadataJson,
@@ -2203,13 +4030,21 @@ class $$LogsTableTableManager
                 Value<DateTime> logTime = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
-                Value<String?> logTag = const Value.absent(),
+                Value<String?> tag1 = const Value.absent(),
+                Value<String?> tag2 = const Value.absent(),
+                Value<String?> tag3 = const Value.absent(),
                 Value<String?> name = const Value.absent(),
                 Value<double?> numeric1 = const Value.absent(),
+                Value<String?> unit1 = const Value.absent(),
                 Value<double?> numeric2 = const Value.absent(),
+                Value<String?> unit2 = const Value.absent(),
                 Value<double?> numeric3 = const Value.absent(),
+                Value<String?> unit3 = const Value.absent(),
                 Value<double?> numeric4 = const Value.absent(),
+                Value<String?> unit4 = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
+                Value<String?> string2 = const Value.absent(),
+                Value<String?> string3 = const Value.absent(),
                 Value<String?> metadataJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LogsCompanion(
@@ -2219,13 +4054,21 @@ class $$LogsTableTableManager
                 logTime: logTime,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
-                logTag: logTag,
+                tag1: tag1,
+                tag2: tag2,
+                tag3: tag3,
                 name: name,
                 numeric1: numeric1,
+                unit1: unit1,
                 numeric2: numeric2,
+                unit2: unit2,
                 numeric3: numeric3,
+                unit3: unit3,
                 numeric4: numeric4,
+                unit4: unit4,
                 string1: string1,
+                string2: string2,
+                string3: string3,
                 metadataJson: metadataJson,
                 rowid: rowid,
               ),
@@ -2237,13 +4080,21 @@ class $$LogsTableTableManager
                 required DateTime logTime,
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
-                Value<String?> logTag = const Value.absent(),
+                Value<String?> tag1 = const Value.absent(),
+                Value<String?> tag2 = const Value.absent(),
+                Value<String?> tag3 = const Value.absent(),
                 Value<String?> name = const Value.absent(),
                 Value<double?> numeric1 = const Value.absent(),
+                Value<String?> unit1 = const Value.absent(),
                 Value<double?> numeric2 = const Value.absent(),
+                Value<String?> unit2 = const Value.absent(),
                 Value<double?> numeric3 = const Value.absent(),
+                Value<String?> unit3 = const Value.absent(),
                 Value<double?> numeric4 = const Value.absent(),
+                Value<String?> unit4 = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
+                Value<String?> string2 = const Value.absent(),
+                Value<String?> string3 = const Value.absent(),
                 Value<String?> metadataJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LogsCompanion.insert(
@@ -2253,13 +4104,21 @@ class $$LogsTableTableManager
                 logTime: logTime,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
-                logTag: logTag,
+                tag1: tag1,
+                tag2: tag2,
+                tag3: tag3,
                 name: name,
                 numeric1: numeric1,
+                unit1: unit1,
                 numeric2: numeric2,
+                unit2: unit2,
                 numeric3: numeric3,
+                unit3: unit3,
                 numeric4: numeric4,
+                unit4: unit4,
                 string1: string1,
+                string2: string2,
+                string3: string3,
                 metadataJson: metadataJson,
                 rowid: rowid,
               ),
@@ -2329,6 +4188,318 @@ typedef $$LogsTableProcessedTableManager =
       Log,
       PrefetchHooks Function({bool templateId})
     >;
+typedef $$TagsTableCreateCompanionBuilder = TagsCompanion Function({
+  Value<String> id,
+  required String templateId,
+  required String name,
+  Value<String?> icon,
+  Value<int?> colorSeed,
+  Value<int> rowid,
+});
+typedef $$TagsTableUpdateCompanionBuilder = TagsCompanion Function({
+  Value<String> id,
+  Value<String> templateId,
+  Value<String> name,
+  Value<String?> icon,
+  Value<int?> colorSeed,
+  Value<int> rowid,
+});
+
+final class $$TagsTableReferences
+    extends BaseReferences<_$AppDatabase, $TagsTable, Tag> {
+  $$TagsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $TemplatesTable _templateIdTable(_$AppDatabase db) =>
+      db.templates.createAlias('tags__template_id__templates__id');
+
+  $$TemplatesTableProcessedTableManager get templateId {
+    final $_column = $_itemColumn<String>('template_id')!;
+
+    final manager = $$TemplatesTableTableManager(
+      $_db,
+      $_db.templates,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_templateIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TagsTableFilterComposer extends Composer<_$AppDatabase, $TagsTable> {
+  $$TagsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get colorSeed => $composableBuilder(
+    column: $table.colorSeed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$TemplatesTableFilterComposer get templateId {
+    final $$TemplatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.templates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplatesTableFilterComposer(
+            $db: $db,
+            $table: $db.templates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TagsTableOrderingComposer extends Composer<_$AppDatabase, $TagsTable> {
+  $$TagsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get colorSeed => $composableBuilder(
+    column: $table.colorSeed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$TemplatesTableOrderingComposer get templateId {
+    final $$TemplatesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.templates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplatesTableOrderingComposer(
+            $db: $db,
+            $table: $db.templates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TagsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TagsTable> {
+  $$TagsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
+
+  GeneratedColumn<int> get colorSeed =>
+      $composableBuilder(column: $table.colorSeed, builder: (column) => column);
+
+  $$TemplatesTableAnnotationComposer get templateId {
+    final $$TemplatesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.templates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplatesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.templates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TagsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TagsTable,
+          Tag,
+          $$TagsTableFilterComposer,
+          $$TagsTableOrderingComposer,
+          $$TagsTableAnnotationComposer,
+          $$TagsTableCreateCompanionBuilder,
+          $$TagsTableUpdateCompanionBuilder,
+          (Tag, $$TagsTableReferences),
+          Tag,
+          PrefetchHooks Function({bool templateId})
+        > {
+  $$TagsTableTableManager(_$AppDatabase db, $TagsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TagsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TagsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TagsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> templateId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> icon = const Value.absent(),
+                Value<int?> colorSeed = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TagsCompanion(
+                id: id,
+                templateId: templateId,
+                name: name,
+                icon: icon,
+                colorSeed: colorSeed,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                required String templateId,
+                required String name,
+                Value<String?> icon = const Value.absent(),
+                Value<int?> colorSeed = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TagsCompanion.insert(
+                id: id,
+                templateId: templateId,
+                name: name,
+                icon: icon,
+                colorSeed: colorSeed,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TagsTable, Tag>(table),
+                  $$TagsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({templateId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (templateId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.templateId,
+                        referencedTable: $$TagsTableReferences._templateIdTable(
+                          db,
+                        ),
+                        referencedColumn: $$TagsTableReferences
+                            ._templateIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TagsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TagsTable,
+      Tag,
+      $$TagsTableFilterComposer,
+      $$TagsTableOrderingComposer,
+      $$TagsTableAnnotationComposer,
+      $$TagsTableCreateCompanionBuilder,
+      $$TagsTableUpdateCompanionBuilder,
+      (Tag, $$TagsTableReferences),
+      Tag,
+      PrefetchHooks Function({bool templateId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2336,4 +4507,5 @@ class $AppDatabaseManager {
   $$TemplatesTableTableManager get templates =>
       $$TemplatesTableTableManager(_db, _db.templates);
   $$LogsTableTableManager get logs => $$LogsTableTableManager(_db, _db.logs);
+  $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
 }

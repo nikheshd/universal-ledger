@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'database/database.dart';
-import 'blocs/weight/weight_bloc.dart';
-import 'screens/weight_form_screen.dart';
+import 'blocs/templates/templates_bloc.dart';
+import 'blocs/logs/logs_bloc.dart';
+import 'blocs/templates/templates_event.dart';
+import 'blocs/logs/logs_event.dart';
+import 'screens/main_navigation_screen.dart';
+import 'screens/templates/create_template_screen.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,23 +28,31 @@ class MyApp extends StatelessWidget {
     routes: [
       GoRoute(
         path: '/',
-        builder: (context, state) => BlocProvider(
-          create: (context) => WeightBloc(database: database),
-          child: const WeightFormScreen(),
-        ),
+        builder: (context, state) => const MainNavigationScreen(),
+      ),
+      GoRoute(
+        path: '/create-template',
+        builder: (context, state) => const CreateTemplateScreen(),
       ),
     ],
   );
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'Universal Ledger',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<TemplatesBloc>(
+          create: (context) => TemplatesBloc(database: database)..add(LoadTemplatesRequested()),
+        ),
+        BlocProvider<LogsBloc>(
+          create: (context) => LogsBloc(database: database)..add(const LoadLogsRequested()),
+        ),
+      ],
+      child: MaterialApp.router(
+        title: 'Universal Ledger',
+        theme: AppTheme.darkTheme,
+        routerConfig: _router,
       ),
-      routerConfig: _router,
     );
   }
 }

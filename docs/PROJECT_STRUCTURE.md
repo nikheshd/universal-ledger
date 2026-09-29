@@ -9,8 +9,13 @@ A Flutter project might look overwhelming at first because it contains files for
   * **`lib/database/`**: Contains the local database configuration.
     * `database.dart`: The custom schema rules you write.
     * `database.g.dart`: The generated SQL mapping code (never edit this manually).
-  * *(Future)* **`lib/screens/`**: Will contain your UI code (like the Expense logging form).
-  * *(Future)* **`lib/blocs/`**: Will contain your `flutter_bloc` state management code.
+  * **`lib/blocs/`**: Contains the `flutter_bloc` state management code that separates business logic from UI.
+    * `templates/`: Manages the library of templates.
+    * `logs/`: Manages the chronological history of ledger entries.
+  * **`lib/screens/`**: Contains the UI layout and visual components.
+    * `main_navigation_screen.dart`: The global bottom navigation shell.
+    * `templates/`: Contains the templates library and creation screens.
+    * `logs/`: Contains the chronological ledger screens.
 * **`pubspec.yaml`**: This is the configuration file for your project. You use this to add external packages (like `drift` for your database or `uuid` for generating IDs), manage your app's version number, and declare assets like custom fonts or images.
 * **`AGENTS.md`**: This is a custom file specific to your project containing the architectural guidelines and boundaries for this ledger app (e.g., reminding us not to use Riverpod and to stick to `flutter_bloc`).
 
