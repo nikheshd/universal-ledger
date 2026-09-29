@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../blocs/templates/templates_bloc.dart';
@@ -116,9 +117,9 @@ class _TemplateCard extends StatelessWidget {
     return Card(
       color: cardColor,
       child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
         onTap: () {
-          // TODO: Open Template Details or Edit
+          context.push('/create-template', extra: template);
         },
         child: Padding(
           padding: const EdgeInsets.all(12.0),
@@ -130,12 +131,12 @@ class _TemplateCard extends StatelessWidget {
                 height: 60,
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
                 ),
                 child: Center(
                   child: Text(
                     template.icon ?? '📁',
-                    style: const TextStyle(fontSize: 28),
+                    style: const TextStyle(fontSize: AppTheme.iconSizeLarge),
                   ),
                 ),
               ),
@@ -149,21 +150,26 @@ class _TemplateCard extends StatelessWidget {
                   children: [
                     Text(
                       template.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                        color: Colors.white,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      template.description ?? template.templateType,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 14,
-                      ),
+                    Row(
+                      children: [
+                        Icon(
+                          template.templateType == 'grouped'
+                              ? Icons.layers
+                              : Icons.fiber_manual_record,
+                          size: 12,
+                          color: iconColor,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          template.templateType == 'grouped' ? 'Grouped' : 'Standard',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -175,7 +181,7 @@ class _TemplateCard extends StatelessWidget {
                 height: 48,
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
                 ),
                 child: IconButton(
                   color: iconColor,
@@ -195,3 +201,5 @@ class _TemplateCard extends StatelessWidget {
     );
   }
 }
+
+

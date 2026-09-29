@@ -1,80 +1,72 @@
 # Phase 2 Plan: Cool & Usable UI
 
 ## Overview
+Phase 2 focuses on building a highly usable, frictionless experience for creating templates and logging data. By the end of this phase, the application will feature a complete Template management hub, a chronological Logs history, and intuitive flows for data entry.
 
-Phase 2 focuses on building a highly usable, frictionless experience for creating templates and logging data. By the end of this phase, the application will feature a functional bottom navigation bar, a complete Template management hub, a chronological Logs history, and intuitive flows for both template creation and data entry.
+The work for Phase 2 is broken down into the following ordered chunks:
 
-Note: The Home (Dashboards) and Settings pages are structurally present in the navigation but remain inactive placeholders during this phase.
+---
 
-## 1. Global Navigation (Bottom Bar) [✅ IN PROGRESS]
+## Chunk 1: Create standard template flow [✅ IMPLEMENTED]
+- **Goal**: Allow users to create standard tracking categories (e.g., Weight, Steps, Mood).
+- **Features**:
+  - Top-level choice for Standard template.
+  - Set Name, Icon, Color, Description, and Tags.
+  - Dynamic addition of up to 4 numeric fields with user-defined labels and units.
+  - Definition of intra-numeric formulas (e.g., `num3 = num1 + num2`).
+  - Set custom display format.
+- **Status**: Form UI and database insertion logic are complete.
 
-The bottom navigation anchors the app and provides access to the core modules.
+## Chunk 2: View templates [✅ IMPLEMENTED]
+- **Goal**: A primary hub for browsing and managing tracking templates.
+- **Features**:
+  - Vertical list of chunky, highly-rounded cards.
+  - Displays template icon, name, description, and template type badge.
+  - Quick action "+" button on each card to initiate logging.
+- **Status**: Implemented with dynamic Material 3 theming.
 
-*   **Home (Dashboard):** Placeholder state for Phase 2 (e.g., displaying "Dashboards coming in Phase 3").
-*   **Templates:** [ACTIVE] The primary hub for browsing and managing tracking templates.
-*   **Logs:** [ACTIVE] The chronological history and feed of all logged entries.
-*   **Settings:** Placeholder state for Phase 2.
+## Chunk 3: Edit or delete templates [⏳ PENDING]
+- **Goal**: Full lifecycle management for created templates.
+- **Features**:
+  - Ability to tap a template card to view its details.
+  - Edit form (pre-populating `CreateTemplateScreen` with existing data).
+  - Delete functionality with a confirmation dialog.
+  - *Consideration*: Handling what happens to existing logs when a template is modified or deleted.
 
-## 2. Templates Page (The Library) [✅ IMPLEMENTED]
+## Chunk 4: Add log flow [⏳ PENDING]
+- **Goal**: Frictionless, high-speed data entry for Standard templates.
+- **Features**:
+  - Initiated via the quick-add (+) button on a template card.
+  - A smooth bottom sheet overlay (taking ~60% of the screen).
+  - Features a large centered display value.
+  - A custom 3x4 numeric keypad (avoiding the native OS keyboard) for ultra-fast entry.
+  - Bright, prominent "Confirm" pill button.
+  - Saves a single log entry with `parentLogId` set to `null`.
 
-This is the primary operational screen in Phase 2. Users can browse, organize, and quickly initiate logging from here.
+## Chunk 5: View logs [⏳ PENDING]
+- **Goal**: A chronological, searchable ledger of all user activity.
+- **Features**:
+  - Dedicated "Logs" tab in the bottom navigation.
+  - Timeline layout grouped by day (e.g., Today, Yesterday).
+  - Minimalist horizontal cards showing the template icon, timestamp, and formatted primary data points based on the template's `displayFormat`.
 
-*   **Top Navigation:**
-    *   Sticky search bar to find templates by name.
-    *   Filter/Sort icon.
-*   **Category Navigation:**
-    *   Horizontal, scrollable row of pill-shaped chips (e.g., All, Health, Work, Finance, Custom).
-    *   Tapping a chip dynamically filters the template grid below.
-*   **Main Content Area (Template Cards):**
-    *   Displayed in a 2-column grid or comfortable single-column list.
-    *   Card UI: Prominent Icon/Emoji, Template Name, "Last used" date, and a dedicated "+" (Log Now) quick-action button for frictionless entry.
-*   **Primary Action:** A Floating Action Button (FAB) locked to the bottom right to trigger the Create Template Flow.
+## Chunk 6: Edit or delete logs [⏳ PENDING]
+- **Goal**: Allow users to correct mistakes in their historical data.
+- **Features**:
+  - Tapping a log card opens a modal/sheet with full entry details.
+  - Edit form to modify numerics, strings, and timestamp.
+  - Delete functionality.
 
-## 3. Create Template Flow
+## Chunk 7: Standard - self grouped templates and logs [⏳ PENDING]
+- **Goal**: Support session-based logging for Standard templates.
+- **Features**:
+  - **Template Creation**: Expose the `allowsSelfGrouping` toggle when creating a Standard template. Enforce mandatory aggregation formulas if enabled.
+  - **Logging**: Tapping the "+" button offers a choice: "Quick Log" (Chunk 4) or "Start Session".
+  - **Session UI**: A full-screen or large sheet displaying an active timer, a list of child logs for this session, and a numpad to quickly add more entries of the same template type.
 
-A step-by-step, intuitive builder for structuring data forms.
-
-### Step 1: Core Identity
-*   **Header:** "New Template" with "Cancel" and "Next" actions.
-*   **Visuals:** A tappable avatar area to select an Emoji or Icon.
-*   **Inputs:** Large text field for Template Name and a dropdown/selector for Category.
-
-### Step 2: Field Builder
-*   **Current Fields:** Vertical list of added fields.
-*   **Add Field Action:** Sliding bottom sheet presenting available data types:
-    *   Text (Short line or Paragraph)
-    *   Number (Standard, Decimals, Steppers)
-    *   Date & Time (Timestamps, Durations)
-    *   Select (Single-choice, Multi-choice tags)
-    *   Toggle (Yes/No switches)
-*   **Configuration:** Name the field and toggle "Required Field" status.
-*   **Reordering:** Drag-and-drop handles on field cards to arrange the layout.
-
-### Step 3: Preview & Save
-*   **Live, read-only preview** of the final input form.
-*   **Edge-to-edge "Save Template" button** anchored at the bottom.
-
-## 4. Logs Page (History)
-
-A chronological, searchable ledger of all user activity.
-
-*   **Top Navigation:** "History" title with a calendar icon to jump to specific dates.
-*   **Filtering:** A dropdown pill defaulting to "All Templates," allowing users to isolate logs for a specific template.
-*   **Timeline Layout:**
-    *   **Grouping:** Sticky headers group entries by day (e.g., Today, Yesterday, Sept 26).
-    *   **Log Card UI:** Minimalist horizontal card showing the Template Icon, timestamp, and a bold summary of the primary data points.
-*   **Interaction:** Tapping a card opens a modal showing full entry details, with options to Edit or Delete.
-
-## 5. Create Log Flow
-
-Designed for speed—data entry should take less than five seconds.
-
-*   **Trigger:** Initiated via the quick-add (+) button on a Template Card in the Templates page.
-*   **Format:** A smooth bottom sheet sliding up over the current screen to maintain context.
-*   **Header:** Displays the selected Template's Icon and Name.
-*   **Dynamic Form:**
-    *   Inputs stacked in the order defined during Template Creation.
-    *   Smart Defaults: Date/Time fields default to the current time.
-    *   Optimized Inputs: Large +/- steppers for numbers, tappable chips for selects.
-*   **Validation:** Highlights missing required fields with a soft color and inline helper text.
-*   **Completion:** "Save Log" button. The sheet dismisses downward with subtle haptic feedback and a "Log saved" success toast.
+## Chunk 8: Grouped templates and logs [⏳ PENDING]
+- **Goal**: Support creating container templates that aggregate data from a specific child template type.
+- **Features**:
+  - **Template Creation**: UI for the "Grouped" template path. Allow selecting a single Standard template as the child. Build UI to define aggregation AST formulas for the Grouped template's numerics.
+  - **Logging**: Tapping a Grouped template card immediately creates the parent log and opens the Session UI.
+  - **Session UI**: Displays active timer, child logs, and a tray of the permitted child template type to quickly add entries.

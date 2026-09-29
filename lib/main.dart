@@ -1,6 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:window_manager/window_manager.dart';
+
 import 'database/database.dart';
 import 'blocs/templates/templates_bloc.dart';
 import 'blocs/logs/logs_bloc.dart';
@@ -10,9 +13,27 @@ import 'screens/main_navigation_screen.dart';
 import 'screens/templates/create_template_screen.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  // If running on desktop, force a mobile-sized window
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    await windowManager.ensureInitialized();
+    WindowOptions windowOptions = const WindowOptions(
+      size: Size(360, 780), // Standard mobile logical size (prevents overflow)
+      minimumSize: Size(150, 300), // Extremely loose minimum so you can resize it freely
+      maximumSize: Size(1200, 2400),
+      center: true,
+      backgroundColor: Colors.transparent,
+      skipTaskbar: false,
+      titleBarStyle: TitleBarStyle.normal,
+    );
+    await windowManager.waitUntilReadyToShow(windowOptions, () async {
+      await windowManager.show();
+      await windowManager.focus();
+    });
+  }
+
   // Initialize the database singleton
   final database = AppDatabase();
 
@@ -32,7 +53,10 @@ class MyApp extends StatelessWidget {
       ),
       GoRoute(
         path: '/create-template',
-        builder: (context, state) => const CreateTemplateScreen(),
+        builder: (context, state) {
+          final template = state.extra as Template?;
+          return CreateTemplateScreen(existingTemplate: template);
+        },
       ),
     ],
   );

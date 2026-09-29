@@ -142,7 +142,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   /// Executes only when the app is installed for the very first time.
   @override
@@ -150,19 +150,30 @@ class AppDatabase extends _$AppDatabase {
     return MigrationStrategy(
       onCreate: (Migrator m) async {
         await m.createAll();
-
-        // Seed the foundational dogfooding category so the user isn't greeted with a blank app.
-        await into(templates).insert(
-          TemplatesCompanion.insert(
-            name: 'Weight',
-            icon: const Value('⚖️'),
-            colorSeed: const Value(0xFF4CAF50),
-            numeric1Label: const Value('Weight'),
-            unit1Label: const Value('kg'),
-            isPinnedToDashboard: const Value(true),
-          ),
-        );
+        await _seedInitialData();
       },
+      // During development the schema changes frequently.
+      // Drop and recreate everything on upgrade so there are no stale column errors.
+      onUpgrade: (Migrator m, int from, int to) async {
+        await m.drop(tags);
+        await m.drop(logs);
+        await m.drop(templates);
+        await m.createAll();
+        await _seedInitialData();
+      },
+    );
+  }
+
+  Future<void> _seedInitialData() async {
+    await into(templates).insert(
+      TemplatesCompanion.insert(
+        name: 'Weight',
+        icon: const Value('⚖️'),
+        colorSeed: const Value(0xFF4CAF50),
+        numeric1Label: const Value('Weight'),
+        unit1Label: const Value('kg'),
+        isPinnedToDashboard: const Value(true),
+      ),
     );
   }
 }
