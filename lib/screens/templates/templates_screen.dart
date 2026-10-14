@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_state.dart';
 import '../../database/database.dart';
+import '../logs/quick_log_bottom_sheet.dart';
 
 /// A screen that displays the library of all available tracking templates.
 /// 
@@ -18,7 +19,7 @@ class TemplatesScreen extends StatefulWidget {
 }
 
 class _TemplatesScreenState extends State<TemplatesScreen> {
-  String _searchQuery = '';
+  final String _searchQuery = '';
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -83,12 +84,11 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
           );
         },
       )),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: () {
           context.push('/create-template');
         },
-        icon: const Icon(Icons.add),
-        label: const Text('Template'),
+        child: const Icon(Icons.add),
       ),
     );
   }
@@ -187,10 +187,7 @@ class _TemplateCard extends StatelessWidget {
                   color: iconColor,
                   icon: const Icon(Icons.add, size: 24),
                   onPressed: () {
-                    // TODO: Open Create Log Flow for this template
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Quick log for ${template.name} coming soon!')),
-                    );
+                    QuickLogBottomSheet.show(context, template);
                   },
                 ),
               ),

@@ -11,6 +11,7 @@ import 'blocs/templates/templates_event.dart';
 import 'blocs/logs/logs_event.dart';
 import 'screens/main_navigation_screen.dart';
 import 'screens/templates/create_template_screen.dart';
+import 'screens/logs/logs_screen.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
@@ -58,6 +59,13 @@ class MyApp extends StatelessWidget {
           return CreateTemplateScreen(existingTemplate: template);
         },
       ),
+      GoRoute(
+        path: '/logs',
+        builder: (context, state) {
+          final templateId = state.extra as String?;
+          return LogsScreen(initialTemplateId: templateId);
+        },
+      ),
     ],
   );
 
@@ -73,7 +81,7 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp.router(
-        title: 'Universal Ledger',
+        title: 'Vidhā',
         theme: AppTheme.darkTheme,
         routerConfig: _router,
       ),

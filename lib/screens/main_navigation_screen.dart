@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'templates/templates_screen.dart';
+import 'logs/logs_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -14,7 +15,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   final List<Widget> _pages = [
     const Center(child: Text('Home (Dashboards) - Phase 3')),
     const TemplatesScreen(),
-    const Center(child: Text('Logs History - WIP')),
+    const LogsScreen(),
     const Center(child: Text('Settings - WIP')),
   ];
 
@@ -24,16 +25,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       body: _pages[_selectedIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
         onDestinationSelected: (index) {
           setState(() {
             _selectedIndex = index;
           });
         },
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.folder_copy_outlined), label: 'Templates'),
-          NavigationDestination(icon: Icon(Icons.view_list_outlined), label: 'Logs'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Settings'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: ''),
+          NavigationDestination(icon: Icon(Icons.folder_copy_outlined), label: ''),
+          NavigationDestination(icon: Icon(Icons.history), label: ''),
+          NavigationDestination(icon: Icon(Icons.settings_outlined), label: ''),
         ],
       ),
     );

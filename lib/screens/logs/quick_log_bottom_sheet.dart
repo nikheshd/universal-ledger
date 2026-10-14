@@ -1,0 +1,709 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../blocs/logs/logs_bloc.dart';
+import '../../blocs/logs/logs_event.dart';
+import '../../database/database.dart';
+import '../../theme/app_theme.dart';
+
+/// Frictionless, high-speed bottom sheet for logging entries for Standard templates.
+/// Features a large centered display, built-in calculator keypad, and instant confirmation.
+class QuickLogBottomSheet extends StatefulWidget {
+  final Template template;
+
+  const QuickLogBottomSheet({super.key, required this.template});
+
+  static Future<void> show(BuildContext context, Template template) {
+    final styles = Theme.of(context).extension<AppStyles>();
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(styles?.radiusLarge ?? 28.0),
+        ),
+      ),
+      builder: (ctx) => QuickLogBottomSheet(template: template),
+    );
+  }
+
+  @override
+  State<QuickLogBottomSheet> createState() => _QuickLogBottomSheetState();
+}
+
+class _NumericFieldInfo {
+  final int index;
+  final String label;
+  final String unit;
+
+  const _NumericFieldInfo({
+    required this.index,
+    required this.label,
+    required this.unit,
+  });
+}
+
+class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
+  final _logNameController = TextEditingController();
+  late DateTime _selectedTime;
+  late final List<_NumericFieldInfo> _fields;
+  late int _activeFieldIndex;
+
+  // Stores the entered calculation string for each numeric index (1..4)
+  final Map<int, String> _expressions = {1: '', 2: '', 3: '', 4: ''};
+
+  @override
+  void dispose() {
+    _logNameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedTime = DateTime.now();
+
+    final t = widget.template;
+    final list = <_NumericFieldInfo>[];
+    if (t.numeric1Label != null && t.numeric1Label!.isNotEmpty) {
+      list.add(_NumericFieldInfo(index: 1, label: t.numeric1Label!, unit: t.unit1Label ?? ''));
+    }
+    if (t.numeric2Label != null && t.numeric2Label!.isNotEmpty) {
+      list.add(_NumericFieldInfo(index: 2, label: t.numeric2Label!, unit: t.unit2Label ?? ''));
+    }
+    if (t.numeric3Label != null && t.numeric3Label!.isNotEmpty) {
+      list.add(_NumericFieldInfo(index: 3, label: t.numeric3Label!, unit: t.unit3Label ?? ''));
+    }
+    if (t.numeric4Label != null && t.numeric4Label!.isNotEmpty) {
+      list.add(_NumericFieldInfo(index: 4, label: t.numeric4Label!, unit: t.unit4Label ?? ''));
+    }
+
+    if (list.isEmpty) {
+      list.add(_NumericFieldInfo(index: 1, label: t.name, unit: ''));
+    }
+
+    _fields = list;
+    _activeFieldIndex = list.first.index;
+  }
+
+  String get _currentExpr => _expressions[_activeFieldIndex] ?? '';
+  set _currentExpr(String val) => _expressions[_activeFieldIndex] = val;
+
+  _NumericFieldInfo get _activeField =>
+      _fields.firstWhere((f) => f.index == _activeFieldIndex, orElse: () => _fields.first);
+
+  // --- Calculator Logic ---
+
+  void _onKeyPress(String key) {
+    FocusScope.of(context).unfocus();
+    HapticFeedback.lightImpact();
+    setState(() {
+      final current = _currentExpr;
+
+      if (key == 'C') {
+        _currentExpr = '';
+      } else if (key == '⌫') {
+        if (current.isNotEmpty) {
+          _currentExpr = current.substring(0, current.length - 1).trimRight();
+        }
+      } else if (key == '+' || key == '−' || key == '×' || key == '÷') {
+        if (current.isEmpty) {
+          if (key == '−') _currentExpr = '−';
+          return;
+        }
+        final trimmed = current.trimRight();
+        final lastChar = trimmed[trimmed.length - 1];
+        if (lastChar == '+' || lastChar == '−' || lastChar == '×' || lastChar == '÷') {
+          _currentExpr = '${trimmed.substring(0, trimmed.length - 1)} $key ';
+        } else {
+          _currentExpr = '$trimmed $key ';
+        }
+      } else if (key == '.') {
+        final parts = current.split(RegExp(r'[+−×÷]'));
+        final lastPart = parts.isNotEmpty ? parts.last.trim() : '';
+        if (lastPart.contains('.')) return;
+        if (lastPart.isEmpty) {
+          _currentExpr = '${current}0.';
+        } else {
+          _currentExpr = '$current.';
+        }
+      } else {
+        if (current == '0') {
+          _currentExpr = key;
+        } else {
+          _currentExpr = '$current$key';
+        }
+      }
+    });
+  }
+
+  double? _evaluate(String input) {
+    if (input.trim().isEmpty) return null;
+    String expr = input.replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-').replaceAll(' ', '');
+    while (expr.isNotEmpty && (expr.endsWith('+') || expr.endsWith('-') || expr.endsWith('*') || expr.endsWith('/') || expr.endsWith('.'))) {
+      expr = expr.substring(0, expr.length - 1);
+    }
+    if (expr.isEmpty) return null;
+
+    try {
+      final tokens = <String>[];
+      String currentNumber = '';
+      for (int i = 0; i < expr.length; i++) {
+        final char = expr[i];
+        if (char == '+' || char == '*' || char == '/') {
+          if (currentNumber.isNotEmpty) {
+            tokens.add(currentNumber);
+            currentNumber = '';
+          }
+          tokens.add(char);
+        } else if (char == '-') {
+          if (currentNumber.isEmpty &&
+              (tokens.isEmpty || tokens.last == '+' || tokens.last == '-' || tokens.last == '*' || tokens.last == '/')) {
+            currentNumber += '-';
+          } else {
+            if (currentNumber.isNotEmpty) {
+              tokens.add(currentNumber);
+              currentNumber = '';
+            }
+            tokens.add('-');
+          }
+        } else {
+          currentNumber += char;
+        }
+      }
+      if (currentNumber.isNotEmpty) {
+        tokens.add(currentNumber);
+      }
+
+      if (tokens.isEmpty) return null;
+
+      // Pass 1: Multiplication and Division
+      final pass1 = <String>[];
+      int i = 0;
+      while (i < tokens.length) {
+        final token = tokens[i];
+        if (token == '*' || token == '/') {
+          if (pass1.isEmpty || i + 1 >= tokens.length) return null;
+          final left = double.tryParse(pass1.removeLast());
+          final right = double.tryParse(tokens[i + 1]);
+          if (left == null || right == null) return null;
+          if (token == '/' && right == 0) return null;
+          final res = token == '*' ? left * right : left / right;
+          pass1.add(res.toString());
+          i += 2;
+        } else {
+          pass1.add(token);
+          i++;
+        }
+      }
+
+      // Pass 2: Addition and Subtraction
+      if (pass1.isEmpty) return null;
+      double result = double.tryParse(pass1[0]) ?? 0.0;
+      int j = 1;
+      while (j < pass1.length) {
+        final op = pass1[j];
+        if (j + 1 >= pass1.length) break;
+        final right = double.tryParse(pass1[j + 1]);
+        if (right == null) return null;
+        if (op == '+') {
+          result += right;
+        } else if (op == '-') {
+          result -= right;
+        }
+        j += 2;
+      }
+
+      return result;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _formatNumber(double val) {
+    if (val == val.roundToDouble()) {
+      return val.toInt().toString();
+    }
+    String str = val.toStringAsFixed(3);
+    while (str.contains('.') && (str.endsWith('0') || str.endsWith('.'))) {
+      str = str.substring(0, str.length - 1);
+    }
+    return str;
+  }
+
+  String _getDisplayText(double? evaluated, bool hasExpr) {
+    if (_currentExpr.isEmpty) return '0';
+    if (!hasExpr) {
+      return _currentExpr;
+    }
+    if (evaluated != null) {
+      final formatted = _formatNumber(evaluated);
+      if (_currentExpr.trimRight().endsWith('.')) {
+        return '$formatted.';
+      }
+      return formatted;
+    }
+    return _currentExpr;
+  }
+
+  String _formatTime(DateTime dt) {
+    final now = DateTime.now();
+    final isToday = dt.year == now.year && dt.month == now.month && dt.day == now.day;
+    final hour = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
+    final minute = dt.minute.toString().padLeft(2, '0');
+    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
+    final timeStr = '$hour:$minute $ampm';
+    if (isToday) return 'Today, $timeStr';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${months[dt.month - 1]} ${dt.day}, $timeStr';
+  }
+
+  Future<void> _pickDateTime() async {
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: _selectedTime,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (pickedDate != null && mounted) {
+      final pickedTime = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.fromDateTime(_selectedTime),
+      );
+      if (pickedTime != null && mounted) {
+        setState(() {
+          _selectedTime = DateTime(
+            pickedDate.year,
+            pickedDate.month,
+            pickedDate.day,
+            pickedTime.hour,
+            pickedTime.minute,
+          );
+        });
+      }
+    }
+  }
+
+  void _onConfirm() {
+    final num1 = _evaluate(_expressions[1] ?? '');
+    final num2 = _evaluate(_expressions[2] ?? '');
+    final num3 = _evaluate(_expressions[3] ?? '');
+    final num4 = _evaluate(_expressions[4] ?? '');
+
+    if (num1 == null && num2 == null && num3 == null && num4 == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a value to log.')),
+      );
+      return;
+    }
+
+    final logName = _logNameController.text.trim();
+
+    final logsBloc = context.read<LogsBloc>();
+    logsBloc.add(
+      SaveLogRequested(
+        templateId: widget.template.id,
+        logTime: _selectedTime,
+        name: logName.isNotEmpty ? logName : null,
+        parentLogId: null,
+        numeric1: num1,
+        numeric2: num2,
+        numeric3: num3,
+        numeric4: num4,
+      ),
+    );
+
+    Navigator.of(context).pop();
+
+    final targetName = logName.isNotEmpty ? logName : widget.template.name;
+    final activeVal = _evaluate(_currentExpr);
+    final displayStr = activeVal != null ? '${_formatNumber(activeVal)} ${_activeField.unit}'.trim() : '';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Logged $displayStr for $targetName'.trim()),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final styles = theme.extension<AppStyles>();
+
+    final accentColor = widget.template.colorSeed != null
+        ? Color(widget.template.colorSeed!)
+        : colorScheme.primary;
+
+    final evaluatedCurrent = _evaluate(_currentExpr);
+    final hasExpression = _currentExpr.contains(RegExp(r'[+−×÷]'));
+
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: SafeArea(
+        child: Padding(
+        padding: EdgeInsets.only(
+          left: styles?.spacingMedium ?? 16.0,
+          right: styles?.spacingMedium ?? 16.0,
+          top: styles?.spacingSmall ?? 8.0,
+          bottom: bottomInset + (styles?.spacingSmall ?? 8.0),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Drag handle
+              Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+
+              // Top Header: Category Icon + Name + Timestamp + Close
+              Row(
+                children: [
+                  // Icon Box
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
+                    ),
+                    child: Center(
+                      child: Text(widget.template.icon ?? '📁', style: const TextStyle(fontSize: 20)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  // Template Name & Subtitle
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.template.name,
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          _activeField.label,
+                          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Timestamp Pill
+                  InkWell(
+                    borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
+                    onTap: _pickDateTime,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.access_time, size: 14, color: colorScheme.onSurfaceVariant),
+                          const SizedBox(width: 4),
+                          Text(
+                            _formatTime(_selectedTime),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  // Close Button
+                  IconButton(
+                    icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant, size: 20),
+                    onPressed: () => Navigator.of(context).pop(),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 10),
+
+              // Log Name Input Field
+              Container(
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
+                ),
+                child: TextField(
+                  controller: _logNameController,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: colorScheme.onSurface,
+                  ),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: InputBorder.none,
+                    hintText: 'Log Name (e.g. Dining, Lunch)',
+                    hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    ),
+                    prefixIcon: Icon(
+                      Icons.edit_note,
+                      size: 20,
+                      color: accentColor,
+                    ),
+                    suffixIcon: _logNameController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 16),
+                            color: colorScheme.onSurfaceVariant,
+                            onPressed: () {
+                              setState(() {
+                                _logNameController.clear();
+                              });
+                            },
+                          )
+                        : null,
+                  ),
+                  onChanged: (_) {
+                    setState(() {});
+                  },
+                ),
+              ),
+
+              // If multi-field template, show field selector tabs
+              if (_fields.length > 1) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 36,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _fields.length,
+                  separatorBuilder: (_, index) => const SizedBox(width: 8),
+                  itemBuilder: (context, idx) {
+                    final field = _fields[idx];
+                    final isSelected = field.index == _activeFieldIndex;
+                    final fieldVal = _evaluate(_expressions[field.index] ?? '');
+                    final valText = fieldVal != null ? ' (${_formatNumber(fieldVal)})' : '';
+
+                    return ChoiceChip(
+                      label: Text('${field.label}$valText'),
+                      selected: isSelected,
+                      selectedColor: accentColor.withValues(alpha: 0.25),
+                      labelStyle: TextStyle(
+                        color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      ),
+                      side: isSelected ? BorderSide(color: accentColor, width: 1.5) : BorderSide.none,
+                      onSelected: (_) {
+                        setState(() => _activeFieldIndex = field.index);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 14),
+
+            // Large Centered Value Display Area
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 24.0),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (hasExpression)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2.0),
+                      child: Text(
+                        _currentExpr,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          letterSpacing: 1.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _getDisplayText(evaluatedCurrent, hasExpression),
+                          style: theme.textTheme.headlineLarge?.copyWith(
+                            fontSize: 40,
+                            fontWeight: FontWeight.bold,
+                            color: _currentExpr.isEmpty
+                                ? colorScheme.onSurface.withValues(alpha: 0.3)
+                                : colorScheme.onSurface,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (_activeField.unit.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          _activeField.unit,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: accentColor,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // Keypad Grid with Inbuilt Calculator
+            _buildKeypad(context, accentColor),
+
+            const SizedBox(height: 14),
+
+            // Prominent "Confirm" Pill Button
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: accentColor,
+                  foregroundColor: accentColor.computeLuminance() > 0.5
+                      ? colorScheme.surface
+                      : colorScheme.onPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(26),
+                  ),
+                  elevation: 0,
+                ),
+                onPressed: _onConfirm,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.check, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Confirm',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: accentColor.computeLuminance() > 0.5
+                            ? colorScheme.surface
+                            : colorScheme.onPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
+}
+
+  Widget _buildKeypad(BuildContext context, Color accentColor) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final styles = theme.extension<AppStyles>();
+    final radius = styles?.radiusSmall ?? 16.0;
+
+    final keypadLayout = [
+      ['7', '8', '9', '÷'],
+      ['4', '5', '6', '×'],
+      ['1', '2', '3', '−'],
+      ['.', '0', '⌫', '+'],
+    ];
+
+    return Column(
+      children: keypadLayout.map((row) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8.0),
+          child: Row(
+            children: row.map((key) {
+              final isOperator = key == '+' || key == '−' || key == '×' || key == '÷';
+              final isAction = key == '⌫' || key == 'C';
+
+              Color btnColor;
+              Color textColor;
+
+              if (isOperator) {
+                btnColor = accentColor.withValues(alpha: 0.2);
+                textColor = accentColor;
+              } else if (isAction) {
+                btnColor = colorScheme.surfaceContainerHighest;
+                textColor = colorScheme.error;
+              } else {
+                btnColor = colorScheme.surfaceContainerHighest;
+                textColor = colorScheme.onSurface;
+              }
+
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                  child: SizedBox(
+                    height: 50,
+                    child: Material(
+                      color: btnColor,
+                      borderRadius: BorderRadius.circular(radius),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(radius),
+                        onTap: () => _onKeyPress(key),
+                        onLongPress: key == '⌫'
+                            ? () {
+                                HapticFeedback.mediumImpact();
+                                _onKeyPress('C');
+                              }
+                            : null,
+                        child: Center(
+                          child: key == '⌫'
+                              ? Icon(Icons.backspace_outlined, size: 22, color: textColor)
+                              : Text(
+                                  key,
+                                  style: TextStyle(
+                                    fontSize: isOperator ? 22 : 20,
+                                    fontWeight: isOperator ? FontWeight.bold : FontWeight.w600,
+                                    color: textColor,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+

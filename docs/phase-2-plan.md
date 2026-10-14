@@ -25,30 +25,35 @@ The work for Phase 2 is broken down into the following ordered chunks:
   - Quick action "+" button on each card to initiate logging.
 - **Status**: Implemented with dynamic Material 3 theming.
 
-## Chunk 3: Edit or delete templates [⏳ PENDING]
+## Chunk 3: Edit or delete templates [✅ IMPLEMENTED]
 - **Goal**: Full lifecycle management for created templates.
 - **Features**:
   - Ability to tap a template card to view its details.
   - Edit form (pre-populating `CreateTemplateScreen` with existing data).
   - Delete functionality with a confirmation dialog.
-  - *Consideration*: Handling what happens to existing logs when a template is modified or deleted.
+  - Clone category functionality.
+  - Unique category name validation.
+  - 3-dot overflow menu (Logs, Clone, Delete).
 
-## Chunk 4: Add log flow [⏳ PENDING]
+## Chunk 4: Add log flow [✅ IMPLEMENTED]
 - **Goal**: Frictionless, high-speed data entry for Standard templates.
 - **Features**:
   - Initiated via the quick-add (+) button on a template card.
-  - A smooth bottom sheet overlay (taking ~60% of the screen).
-  - Features a large centered display value.
+  - A smooth bottom sheet overlay (`QuickLogBottomSheet`).
+  - Supports optional Log Name input field.
+  - Features a large centered display value with live decimal formatting.
   - A custom 3x4 numeric keypad (avoiding the native OS keyboard) for ultra-fast entry.
-  - Bright, prominent "Confirm" pill button.
-  - Saves a single log entry with `parentLogId` set to `null`.
+  - Prominent "Confirm" button.
+  - Saves a single log entry with decimal precision and log name.
 
-## Chunk 5: View logs [⏳ PENDING]
+## Chunk 5: View logs [✅ IMPLEMENTED]
 - **Goal**: A chronological, searchable ledger of all user activity.
 - **Features**:
   - Dedicated "Logs" tab in the bottom navigation.
-  - Timeline layout grouped by day (e.g., Today, Yesterday).
-  - Minimalist horizontal cards showing the template icon, timestamp, and formatted primary data points based on the template's `displayFormat`.
+  - Timeline layout grouped by day (e.g., Today, Yesterday, Mon, Oct 14).
+  - Minimalist horizontal cards showing template icon, timestamp, and formatted primary data points based on template `displayFormat` or auto-formatted numerics.
+  - Category filter chips (All + dynamic category chips) to filter timeline by template.
+  - Pull-to-refresh and empty state indicator.
 
 ## Chunk 6: Edit or delete logs [⏳ PENDING]
 - **Goal**: Allow users to correct mistakes in their historical data.

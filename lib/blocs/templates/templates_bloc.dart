@@ -37,9 +37,23 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     SaveTemplateRequested event,
     Emitter<TemplatesState> emit,
   ) async {
-    emit(state.copyWith(status: TemplatesStatus.loading));
+    final trimmedName = event.name.trim();
+    if (trimmedName.isEmpty) {
+      emit(state.copyWith(status: TemplatesStatus.failure, error: 'Category name is required.'));
+      return;
+    }
 
     try {
+      final existingTemplates = await _database.select(_database.templates).get();
+      if (existingTemplates.any((t) => t.name.trim().toLowerCase() == trimmedName.toLowerCase())) {
+        emit(state.copyWith(
+          status: TemplatesStatus.failure,
+          error: 'A category named "$trimmedName" already exists.',
+        ));
+        return;
+      }
+
+      emit(state.copyWith(status: TemplatesStatus.loading));
       await _database.into(_database.templates).insert(
         TemplatesCompanion.insert(
           name: event.name,
@@ -77,9 +91,23 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     UpdateTemplateRequested event,
     Emitter<TemplatesState> emit,
   ) async {
-    emit(state.copyWith(status: TemplatesStatus.loading));
+    final trimmedName = event.name.trim();
+    if (trimmedName.isEmpty) {
+      emit(state.copyWith(status: TemplatesStatus.failure, error: 'Category name is required.'));
+      return;
+    }
 
     try {
+      final existingTemplates = await _database.select(_database.templates).get();
+      if (existingTemplates.any((t) => t.id != event.id && t.name.trim().toLowerCase() == trimmedName.toLowerCase())) {
+        emit(state.copyWith(
+          status: TemplatesStatus.failure,
+          error: 'A category named "$trimmedName" already exists.',
+        ));
+        return;
+      }
+
+      emit(state.copyWith(status: TemplatesStatus.loading));
       await (_database.update(_database.templates)
             ..where((t) => t.id.equals(event.id)))
           .write(
@@ -121,11 +149,17 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     emit(state.copyWith(status: TemplatesStatus.loading));
 
     try {
-      // NOTE: Consider handling cascading deletes for logs if required later.
-      // For now, just delete the template.
-      await (_database.delete(_database.templates)
-            ..where((t) => t.id.equals(event.id)))
-          .go();
+      await _database.transaction(() async {
+        await (_database.delete(_database.tags)
+              ..where((t) => t.templateId.equals(event.id)))
+            .go();
+        await (_database.delete(_database.logs)
+              ..where((l) => l.templateId.equals(event.id)))
+            .go();
+        await (_database.delete(_database.templates)
+              ..where((t) => t.id.equals(event.id)))
+            .go();
+      });
 
       final templates = await (_database.select(_database.templates)
             ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
