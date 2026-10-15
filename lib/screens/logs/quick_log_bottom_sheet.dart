@@ -10,16 +10,27 @@ import '../../utils/formula_evaluator.dart';
 /// Frictionless, high-speed bottom sheet for logging entries for Standard templates.
 ///
 /// Features a large centered display, built-in calculator keypad, formula auto-calculation,
-/// and instant confirmation.
+/// and instant confirmation. Supports both creating new logs and editing existing logs.
 class QuickLogBottomSheet extends StatefulWidget {
   /// The template defining the schema, fields, and formula rules for this entry.
   final Template template;
 
-  /// Creates a [QuickLogBottomSheet] for the specified [template].
-  const QuickLogBottomSheet({super.key, required this.template});
+  /// Optional existing log entry to edit. If provided, the bottom sheet opens in edit mode.
+  final Log? existingLog;
 
-  /// Displays the [QuickLogBottomSheet] for the given [template].
-  static Future<void> show(BuildContext context, Template template) {
+  /// Creates a [QuickLogBottomSheet] for the specified [template] and optional [existingLog].
+  const QuickLogBottomSheet({
+    super.key,
+    required this.template,
+    this.existingLog,
+  });
+
+  /// Displays the [QuickLogBottomSheet] for the given [template] and optional [existingLog].
+  static Future<void> show(
+    BuildContext context, {
+    required Template template,
+    Log? existingLog,
+  }) {
     final styles = Theme.of(context).extension<AppStyles>();
     return showModalBottomSheet(
       context: context,
@@ -31,7 +42,10 @@ class QuickLogBottomSheet extends StatefulWidget {
           top: Radius.circular(styles?.radiusLarge ?? 28.0),
         ),
       ),
-      builder: (ctx) => QuickLogBottomSheet(template: template),
+      builder: (ctx) => QuickLogBottomSheet(
+        template: template,
+        existingLog: existingLog,
+      ),
     );
   }
 
@@ -60,9 +74,15 @@ class _NumericFieldInfo {
 
 class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   final _logNameController = TextEditingController();
+  final _notesController = TextEditingController();
+  bool _showNotes = false;
+
   late DateTime _selectedTime;
   late final List<_NumericFieldInfo> _fields;
   late int _activeFieldIndex;
+
+  /// Whether this bottom sheet is editing an existing log rather than creating a new one.
+  bool get isEditing => widget.existingLog != null;
 
   /// Stores the active keypad entry or calculation string for each numeric index (1..4).
   final Map<int, String> _expressions = {1: '', 2: '', 3: '', 4: ''};
@@ -76,13 +96,29 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   @override
   void dispose() {
     _logNameController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
   @override
   void initState() {
     super.initState();
-    _selectedTime = DateTime.now();
+    final existing = widget.existingLog;
+
+    if (existing != null) {
+      _selectedTime = existing.logTime;
+      _logNameController.text = existing.name ?? '';
+      if (existing.string1 != null && existing.string1!.trim().isNotEmpty) {
+        _showNotes = true;
+        _notesController.text = existing.string1!.trim();
+      }
+      if (existing.numeric1 != null) _expressions[1] = _formatNumber(existing.numeric1!);
+      if (existing.numeric2 != null) _expressions[2] = _formatNumber(existing.numeric2!);
+      if (existing.numeric3 != null) _expressions[3] = _formatNumber(existing.numeric3!);
+      if (existing.numeric4 != null) _expressions[4] = _formatNumber(existing.numeric4!);
+    } else {
+      _selectedTime = DateTime.now();
+    }
 
     final t = widget.template;
     _formulas = FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson);
@@ -376,46 +412,125 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   }
 
   /// Evaluates all tab calculations and dispatches a [SaveLogRequested] event.
+  /// Prompts the user with a guarded confirmation dialog before permanently deleting this log.
+  void _confirmDelete() {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete Log Entry?'),
+        content: const Text(
+          'Are you sure you want to delete this log? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    ).then((confirmed) {
+      if (confirmed == true && mounted && widget.existingLog != null) {
+        final logsBloc = context.read<LogsBloc>();
+        logsBloc.add(DeleteLogRequested(logId: widget.existingLog!.id));
+
+        Navigator.of(context).pop();
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Log deleted'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    });
+  }
+
+  /// Evaluates all tab calculations and dispatches either [UpdateLogRequested] or [SaveLogRequested].
   void _onConfirm() {
     final num1 = _evaluate(_expressions[1] ?? '');
     final num2 = _evaluate(_expressions[2] ?? '');
     final num3 = _evaluate(_expressions[3] ?? '');
     final num4 = _evaluate(_expressions[4] ?? '');
+    final notes = _notesController.text.trim();
+    final logName = _logNameController.text.trim();
 
-    if (num1 == null && num2 == null && num3 == null && num4 == null) {
+    if (num1 == null && num2 == null && num3 == null && num4 == null && notes.isEmpty && logName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a value to log.')),
+        const SnackBar(content: Text('Please enter at least one value or note.')),
       );
       return;
     }
 
-    final logName = _logNameController.text.trim();
-
     final logsBloc = context.read<LogsBloc>();
-    logsBloc.add(
-      SaveLogRequested(
-        templateId: widget.template.id,
-        logTime: _selectedTime,
-        name: logName.isNotEmpty ? logName : null,
-        parentLogId: null,
-        numeric1: num1,
-        numeric2: num2,
-        numeric3: num3,
-        numeric4: num4,
-      ),
-    );
 
-    Navigator.of(context).pop();
+    if (isEditing) {
+      logsBloc.add(
+        UpdateLogRequested(
+          id: widget.existingLog!.id,
+          templateId: widget.template.id,
+          logTime: _selectedTime,
+          name: logName.isNotEmpty ? logName : null,
+          parentLogId: widget.existingLog!.parentLogId,
+          numeric1: num1,
+          numeric2: num2,
+          numeric3: num3,
+          numeric4: num4,
+          string1: notes.isNotEmpty ? notes : null,
+          string2: widget.existingLog!.string2,
+          string3: widget.existingLog!.string3,
+          tag1: widget.existingLog!.tag1,
+          tag2: widget.existingLog!.tag2,
+          tag3: widget.existingLog!.tag3,
+          metadataJson: widget.existingLog!.metadataJson,
+        ),
+      );
 
-    final targetName = logName.isNotEmpty ? logName : widget.template.name;
-    final activeVal = _evaluate(_currentExpr);
-    final displayStr = activeVal != null ? '${_formatNumber(activeVal)} ${_activeField.unit}'.trim() : '';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Logged $displayStr for $targetName'.trim()),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      Navigator.of(context).pop();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Log entry updated'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } else {
+      logsBloc.add(
+        SaveLogRequested(
+          templateId: widget.template.id,
+          logTime: _selectedTime,
+          name: logName.isNotEmpty ? logName : null,
+          parentLogId: null,
+          numeric1: num1,
+          numeric2: num2,
+          numeric3: num3,
+          numeric4: num4,
+          string1: notes.isNotEmpty ? notes : null,
+        ),
+      );
+
+      Navigator.of(context).pop();
+
+      final targetName = logName.isNotEmpty ? logName : widget.template.name;
+      final activeVal = _evaluate(_currentExpr);
+      final displayStr = activeVal != null ? '${_formatNumber(activeVal)} ${_activeField.unit}'.trim() : '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Logged $displayStr for $targetName'.trim()),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   @override
@@ -432,6 +547,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final hasExpression = _currentExpr.contains(RegExp(r'[+−×÷]'));
 
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    final fieldLabels = {for (final f in _fields) f.index: f.label};
+    final activeFormulaText = _formulas[_activeFieldIndex] != null
+        ? FormulaEvaluator.formatFormulaForDisplay(_formulas[_activeFieldIndex]!, fieldLabels)
+        : '';
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -459,7 +579,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 ),
               ),
 
-              // Top Header: Category Icon + Name + Timestamp + Close
+              // Top Header: Category Icon + Name + Timestamp + Optional Delete + Close
               Row(
                 children: [
                   // Icon Box
@@ -487,7 +607,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          _activeField.label,
+                          isEditing ? 'Edit Log Entry' : _activeField.label,
                           style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ],
@@ -518,7 +638,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  if (isEditing) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      icon: Icon(Icons.delete_outline, color: colorScheme.error, size: 22),
+                      tooltip: 'Delete Entry',
+                      onPressed: _confirmDelete,
+                    ),
+                  ],
+                  const SizedBox(width: 4),
                   // Close Button
                   IconButton(
                     icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant, size: 20),
@@ -576,9 +704,75 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 ),
               ),
 
+              const SizedBox(height: 6),
+
+              // Notes toggle or expandable notes field
+              if (!_showNotes)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: Icon(Icons.notes, size: 16, color: accentColor),
+                    label: Text(
+                      'Add Note',
+                      style: TextStyle(
+                        color: accentColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    onPressed: () {
+                      setState(() => _showNotes = true);
+                    },
+                  ),
+                )
+              else ...[
+                Container(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
+                  ),
+                  child: TextField(
+                    controller: _notesController,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurface,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      border: InputBorder.none,
+                      hintText: 'Notes or comments (optional)',
+                      hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                      ),
+                      prefixIcon: Icon(
+                        Icons.notes,
+                        size: 20,
+                        color: accentColor,
+                      ),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.close, size: 16),
+                        color: colorScheme.onSurfaceVariant,
+                        onPressed: () {
+                          setState(() {
+                            _notesController.clear();
+                            _showNotes = false;
+                          });
+                        },
+                      ),
+                    ),
+                    onChanged: (_) {
+                      setState(() {});
+                    },
+                  ),
+                ),
+              ],
+
               // If multi-field template, show field selector tabs
               if (_fields.length > 1) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               SizedBox(
                 height: 36,
                 child: ListView.separated(
@@ -641,8 +835,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                             const SizedBox(width: 4),
                             Text(
                               _manuallyOverridden.contains(_activeFieldIndex)
-                                  ? 'Manual Override (fx: ${_formulas[_activeFieldIndex]})'
-                                  : 'Auto: ${_formulas[_activeFieldIndex]}',
+                                  ? 'Manual Override (fx: $activeFormulaText)'
+                                  : 'Auto: $activeFormulaText',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: accentColor,
                                 fontWeight: FontWeight.bold,
@@ -707,7 +901,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
             const SizedBox(height: 14),
 
-            // Prominent "Confirm" Pill Button
+            // Prominent "Confirm" / "Save Changes" Pill Button
             SizedBox(
               width: double.infinity,
               height: 52,
@@ -729,7 +923,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     const Icon(Icons.check, size: 20),
                     const SizedBox(width: 8),
                     Text(
-                      'Confirm',
+                      isEditing ? 'Save Changes' : 'Confirm',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: accentColor.computeLuminance() > 0.5

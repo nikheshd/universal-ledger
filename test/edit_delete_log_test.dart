@@ -99,24 +99,21 @@ void main() {
       expect(find.text('Gym'), findsWidgets);
       expect(find.text('Edit Log Entry'), findsOneWidget);
 
-      // Verify prefilled name
+      // Verify prefilled name and notes
       expect(find.text('Bench Press'), findsWidgets);
-
-      // Verify numeric labels and units
-      expect(find.text('Weight'), findsWidgets);
-      expect(find.text('kg'), findsWidgets);
-      expect(find.text('80'), findsOneWidget);
-
-      expect(find.text('Reps'), findsWidgets);
-      expect(find.text('reps'), findsWidgets);
-      expect(find.text('10'), findsOneWidget);
-
-      // Verify notes
       expect(find.text('Felt strong'), findsOneWidget);
 
-      // Verify Action buttons
+      // Verify field tabs with pre-populated values
+      expect(find.text('Weight (80)'), findsOneWidget);
+      expect(find.text('Reps (10)'), findsOneWidget);
+
+      // Verify active field centered display
+      expect(find.text('80'), findsOneWidget);
+      expect(find.text('kg'), findsOneWidget);
+
+      // Verify Action buttons (Delete icon in header & Save Changes button)
+      expect(find.byTooltip('Delete Entry'), findsOneWidget);
       expect(find.widgetWithText(ElevatedButton, 'Save Changes'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Delete Entry'), findsOneWidget);
     });
 
     testWidgets('Modifying values and tapping Save Changes dispatches UpdateLogRequested', (tester) async {
@@ -141,10 +138,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Find numeric1 field ('80') and change to '85.5'
-      final weightField = find.widgetWithText(TextField, '80');
-      expect(weightField, findsOneWidget);
-      await tester.enterText(weightField, '85.5');
+      // Modify active field ('Weight' starting with 80) using keypad:
+      // Tap backspace (80 -> 8), then '5' (-> 85), then '.' (-> 85.), then '5' (-> 85.5)
+      await tester.tap(find.byIcon(Icons.backspace_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, '5').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, '.').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, '5').first);
       await tester.pumpAndSettle();
 
       // Find name field ('Bench Press') and change to 'Incline Press'
@@ -191,8 +193,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap Delete Entry button
-      final deleteBtn = find.widgetWithText(TextButton, 'Delete Entry');
+      // Tap Delete Entry icon in header
+      final deleteBtn = find.byTooltip('Delete Entry');
+      expect(deleteBtn, findsOneWidget);
       await tester.tap(deleteBtn);
       await tester.pumpAndSettle();
 
@@ -231,8 +234,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap header trash icon
-      final headerTrash = find.byTooltip('Delete Log');
+      // Tap header delete icon
+      final headerTrash = find.byTooltip('Delete Entry');
       expect(headerTrash, findsOneWidget);
       await tester.tap(headerTrash);
       await tester.pumpAndSettle();

@@ -187,7 +187,7 @@ class _TemplateCard extends StatelessWidget {
                   color: iconColor,
                   icon: const Icon(Icons.add, size: 24),
                   onPressed: () {
-                    QuickLogBottomSheet.show(context, template);
+                    QuickLogBottomSheet.show(context, template: template);
                   },
                 ),
               ),

@@ -150,7 +150,10 @@ class FormulaEvaluator {
       final usedVars = extractVariables(trimmed);
       for (final v in usedVars) {
         if (v == selfNum || v == selfNumeric || (selfLabel != null && v == selfLabel)) {
-          return 'Circular reference: Numeric $targetIndex cannot reference itself.';
+          final displayName = (selfLabel != null && selfLabel.isNotEmpty)
+              ? fieldLabels![targetIndex]!
+              : 'Numeric $targetIndex';
+          return 'Circular reference: $displayName cannot reference itself.';
         }
       }
     }
@@ -177,12 +180,29 @@ class FormulaEvaluator {
       }
       return null;
     } on _VariableMissingException catch (e) {
-      return 'Unknown field "${e.variable}". Use num1..num4 or field labels.';
+      return 'Unknown field "${e.variable}".';
     } on FormatException catch (e) {
       return e.message;
     } catch (_) {
       return 'Invalid mathematical expression.';
     }
+  }
+
+  /// Formats a [formula] string for user display by replacing generic identifiers
+  /// (`num1`..`num4`, `numeric1`..`numeric4`) with user-defined field labels if available.
+  static String formatFormulaForDisplay(String formula, Map<int, String>? fieldLabels) {
+    if (formula.trim().isEmpty) return '';
+    if (fieldLabels == null || fieldLabels.isEmpty) return formula;
+
+    String result = formula;
+    for (int i = 1; i <= 4; i++) {
+      final label = fieldLabels[i]?.trim();
+      if (label != null && label.isNotEmpty) {
+        result = result.replaceAll(RegExp('\\bnum$i\\b', caseSensitive: false), label);
+        result = result.replaceAll(RegExp('\\bnumeric$i\\b', caseSensitive: false), label);
+      }
+    }
+    return result;
   }
 
   /// Parses all numeric formulas stored in [fieldsConfigJson].
@@ -309,8 +329,20 @@ class FormulaEvaluator {
         }
         tokens.add(_Token(_TokenType.number, numStr, val));
       }
-      // Identifiers / variable names (e.g. num1, numeric2, Weight)
-      else if (_isLetterOrUnderscore(char)) {
+      // Identifiers / variable names (e.g. num1, numeric2, Weight, [Bench Press])
+      else if (char == '[') {
+        final closing = input.indexOf(']', i + 1);
+        if (closing != -1) {
+          final name = input.substring(i + 1, closing).trim();
+          if (name.isEmpty) {
+            throw const FormatException('Empty identifier brackets "[]"');
+          }
+          tokens.add(_Token(_TokenType.identifier, name));
+          i = closing + 1;
+        } else {
+          throw const FormatException('Missing closing bracket "]"');
+        }
+      } else if (_isLetterOrUnderscore(char)) {
         final start = i;
         i++;
         while (i < input.length && (_isLetterOrUnderscore(input[i]) || _isDigit(input[i]))) {

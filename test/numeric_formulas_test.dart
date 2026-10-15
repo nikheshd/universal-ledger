@@ -97,8 +97,8 @@ void main() {
       await tester.enterText(num3Label, 'Volume');
       await tester.pumpAndSettle();
 
-      // For Numeric 3, tap "Add Formula (fx)"
-      final formulaButtons = find.widgetWithText(ActionChip, 'Add Formula (fx)');
+      // For Numeric 3, tap "Add fx"
+      final formulaButtons = find.widgetWithText(ActionChip, 'Add fx');
       expect(formulaButtons, findsWidgets);
       await tester.tap(formulaButtons.at(2)); // 3rd numeric field's formula button
       await tester.pumpAndSettle();
@@ -106,34 +106,34 @@ void main() {
       // Formula editor bottom sheet appears
       expect(find.text('Formula for Volume'), findsOneWidget);
 
-      // Tap token chip 'num1 (Weight)'
-      final num1Chip = find.widgetWithText(ActionChip, 'num1 (Weight)');
-      expect(num1Chip, findsOneWidget);
-      await tester.tap(num1Chip);
+      // Tap token chip 'Weight' in Available Fields tray
+      final weightChip = find.widgetWithText(ActionChip, 'Weight');
+      expect(weightChip, findsOneWidget);
+      await tester.tap(weightChip);
       await tester.pumpAndSettle();
 
-      // Tap operator '*'
-      final multiplyChip = find.widgetWithText(ActionChip, '*');
-      expect(multiplyChip, findsOneWidget);
-      await tester.tap(multiplyChip);
+      // Tap keypad operator '×'
+      final multiplyBtn = find.widgetWithText(InkWell, '×');
+      expect(multiplyBtn, findsOneWidget);
+      await tester.tap(multiplyBtn);
       await tester.pumpAndSettle();
 
-      // Tap token chip 'num2 (Reps)'
-      final num2Chip = find.widgetWithText(ActionChip, 'num2 (Reps)');
-      expect(num2Chip, findsOneWidget);
-      await tester.tap(num2Chip);
+      // Tap token chip 'Reps' in Available Fields tray
+      final repsChip = find.widgetWithText(ActionChip, 'Reps');
+      expect(repsChip, findsOneWidget);
+      await tester.tap(repsChip);
       await tester.pumpAndSettle();
 
-      // Verify formula field contains 'num1 * num2'
-      expect(find.widgetWithText(TextField, 'num1 * num2'), findsOneWidget);
+      // Verify live preview shows calculation with labels
+      expect(find.text('Test (Weight=10, Reps=20) ➔ 200'), findsOneWidget);
 
       // Tap "Save Formula"
       final saveFormulaBtn = find.widgetWithText(ElevatedButton, 'Save Formula');
       await tester.tap(saveFormulaBtn);
       await tester.pumpAndSettle();
 
-      // Now on the main form, verify the formula chip shows 'fx = num1 * num2'
-      expect(find.text('fx = num1 * num2'), findsOneWidget);
+      // Now on the main form, verify the formula chip shows 'fx = Weight * Reps'
+      expect(find.text('fx = Weight * Reps'), findsOneWidget);
 
       // Tap "Save Category"
       final saveBtn = find.widgetWithText(ElevatedButton, 'Save Category');
@@ -340,16 +340,37 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Check formula indicator is visible
-      expect(find.text('Auto (fx: num1 * num2)'), findsOneWidget);
+      // Verify initial tabs with pre-populated values and formula tag
+      expect(find.text('Weight (100)'), findsOneWidget);
+      expect(find.text('Reps (5)'), findsOneWidget);
+      expect(find.text('Volume [fx] (500)'), findsOneWidget);
 
-      // Edit Weight from 100 to 120
-      final weightField = find.widgetWithText(TextField, '100');
-      await tester.enterText(weightField, '120');
+      // Active field is Weight (100). Use keypad to change 100 -> 120
+      // Backspace 3 times
+      await tester.tap(find.byIcon(Icons.backspace_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.backspace_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.backspace_outlined));
       await tester.pumpAndSettle();
 
-      // Volume should automatically be 120 * 5 = 600
-      expect(find.widgetWithText(TextField, '600'), findsOneWidget);
+      // Enter '1', '2', '0'
+      await tester.tap(find.widgetWithText(InkWell, '1').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, '2').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, '0').first);
+      await tester.pumpAndSettle();
+
+      // Volume should automatically recalculate to 120 * 5 = 600
+      expect(find.text('Volume [fx] (600)'), findsOneWidget);
+
+      // Switch to Volume tab to inspect display and formula badge
+      await tester.tap(find.text('Volume [fx] (600)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Auto: Weight * Reps'), findsOneWidget);
+      expect(find.text('600'), findsOneWidget);
 
       // Tap Save Changes
       await tester.tap(find.widgetWithText(ElevatedButton, 'Save Changes'));

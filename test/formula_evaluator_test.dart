@@ -101,6 +101,30 @@ void main() {
       expect(decoded[4], '(num2 * num1) / 100');
       expect(decoded[1], isNull);
     });
+
+    test('Bracketed multi-word labels and formatFormulaForDisplay', () {
+      final labels = {1: 'Bench Press', 2: 'Reps'};
+      final values = {1: 100.0, 2: 5.0};
+
+      final result = FormulaEvaluator.evaluate(
+        formula: '([Bench Press] * Reps) / 10',
+        numericValues: values,
+        fieldLabels: labels,
+      );
+      expect(result, 50.0);
+
+      // formatFormulaForDisplay replaces num1/num2 with field labels
+      final displayed = FormulaEvaluator.formatFormulaForDisplay('num1 + num2', labels);
+      expect(displayed, 'Bench Press + Reps');
+
+      // Circular reference reports field label, not num1..num4
+      final circError = FormulaEvaluator.validateFormula(
+        formula: 'Reps + 1',
+        targetIndex: 2,
+        fieldLabels: labels,
+      );
+      expect(circError, contains('Circular reference: Reps cannot reference itself.'));
+    });
   });
 }
 
