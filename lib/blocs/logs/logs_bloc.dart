@@ -13,6 +13,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
       : super(const LogsState()) {
     on<LoadLogsRequested>(_onLoadLogsRequested);
     on<SaveLogRequested>(_onSaveLogRequested);
+    on<UpdateLogRequested>(_onUpdateLogRequested);
+    on<DeleteLogRequested>(_onDeleteLogRequested);
   }
 
   Future<void> _onLoadLogsRequested(
@@ -72,6 +74,57 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
       // Let's go ahead and trigger a fresh reload without filters to stay updated.
       add(const LoadLogsRequested());
 
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  Future<void> _onUpdateLogRequested(
+    UpdateLogRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    emit(state.copyWith(status: LogsStatus.loading));
+
+    try {
+      await (_database.update(_database.logs)..where((l) => l.id.equals(event.id))).write(
+        LogsCompanion(
+          templateId: Value(event.templateId),
+          logTime: Value(event.logTime),
+          updatedAt: Value(DateTime.now()),
+          name: Value(event.name),
+          parentLogId: Value(event.parentLogId),
+          numeric1: Value(event.numeric1),
+          numeric2: Value(event.numeric2),
+          numeric3: Value(event.numeric3),
+          numeric4: Value(event.numeric4),
+          string1: Value(event.string1),
+          string2: Value(event.string2),
+          string3: Value(event.string3),
+          tag1: Value(event.tag1),
+          tag2: Value(event.tag2),
+          tag3: Value(event.tag3),
+          metadataJson: Value(event.metadataJson),
+        ),
+      );
+
+      emit(state.copyWith(status: LogsStatus.success));
+      add(const LoadLogsRequested());
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  Future<void> _onDeleteLogRequested(
+    DeleteLogRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    emit(state.copyWith(status: LogsStatus.loading));
+
+    try {
+      await (_database.delete(_database.logs)..where((l) => l.id.equals(event.logId))).go();
+
+      emit(state.copyWith(status: LogsStatus.success));
+      add(const LoadLogsRequested());
     } catch (e) {
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }

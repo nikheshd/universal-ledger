@@ -139,7 +139,7 @@ LazyDatabase _openConnection() {
 
 @DriftDatabase(tables: [Templates, Logs, Tags])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
   int get schemaVersion => 2;

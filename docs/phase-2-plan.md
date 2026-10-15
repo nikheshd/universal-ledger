@@ -55,12 +55,15 @@ The work for Phase 2 is broken down into the following ordered chunks:
   - Category filter chips (All + dynamic category chips) to filter timeline by template.
   - Pull-to-refresh and empty state indicator.
 
-## Chunk 6: Edit or delete logs [⏳ PENDING]
+## Chunk 6: Edit or delete logs [✅ IMPLEMENTED]
 - **Goal**: Allow users to correct mistakes in their historical data.
 - **Features**:
-  - Tapping a log card opens a modal/sheet with full entry details.
-  - Edit form to modify numerics, strings, and timestamp.
-  - Delete functionality.
+  - Tapping a log card opens a modal/sheet with full entry details (`EditLogBottomSheet`).
+  - Pre-populates category info, log name, timestamp, numerics, and notes.
+  - Interactive Date and Time picker to backdate or adjust entry timestamps.
+  - Live card preview updating in real-time as values are modified.
+  - Safe delete flow with confirmation alert dialog before deleting.
+  - Full BLoC integration (`UpdateLogRequested`, `DeleteLogRequested`) and Drift database persistence.
 
 ## Chunk 7: Standard - self grouped templates and logs [⏳ PENDING]
 - **Goal**: Support session-based logging for Standard templates.

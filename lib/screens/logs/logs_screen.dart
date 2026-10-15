@@ -9,8 +9,10 @@ import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_format_helper.dart';
 import 'log_card.dart';
+import 'edit_log_bottom_sheet.dart';
 
 export 'log_card.dart';
+export 'edit_log_bottom_sheet.dart';
 
 /// The central chronological ledger screen displaying all user activity grouped by day.
 class LogsScreen extends StatefulWidget {
@@ -295,6 +297,7 @@ class _LogsScreenState extends State<LogsScreen> {
       log: log,
       template: template,
       formattedTime: _formatTime(log.logTime),
+      onTap: () => EditLogBottomSheet.show(context, log: log, template: template),
     );
   }
 
