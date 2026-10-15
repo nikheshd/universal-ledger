@@ -5,6 +5,7 @@ import '../../blocs/logs/logs_event.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_format_helper.dart';
+import '../../utils/formula_evaluator.dart';
 
 /// Modal bottom sheet allowing users to view, edit, and delete an existing log entry.
 class EditLogBottomSheet extends StatefulWidget {
@@ -64,6 +65,9 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
 
   late DateTime _selectedTime;
   late final List<_NumericFieldConfig> _numericFields;
+  late final Map<int, String> _formulas;
+  final Set<int> _manuallyOverridden = {};
+  bool _isAutoUpdating = false;
 
   @override
   void initState() {
@@ -77,6 +81,8 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     _num3Controller = TextEditingController(text: _formatNumberForInput(log.numeric3));
     _num4Controller = TextEditingController(text: _formatNumberForInput(log.numeric4));
     _notesController = TextEditingController(text: log.string1 ?? '');
+
+    _formulas = FormulaEvaluator.parseFormulasFromConfig(widget.template?.fieldsConfigJson);
 
     final t = widget.template;
     final list = <_NumericFieldConfig>[];
@@ -104,6 +110,55 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     }
 
     _numericFields = list;
+
+    _num1Controller.addListener(() => _onNumericChanged(1));
+    _num2Controller.addListener(() => _onNumericChanged(2));
+    _num3Controller.addListener(() => _onNumericChanged(3));
+    _num4Controller.addListener(() => _onNumericChanged(4));
+  }
+
+  void _onNumericChanged(int index) {
+    if (_isAutoUpdating) return;
+    if (_formulas.containsKey(index)) {
+      _manuallyOverridden.add(index);
+    }
+    _recalculateFormulas();
+    if (mounted) setState(() {});
+  }
+
+  void _recalculateFormulas() {
+    if (_formulas.isEmpty) return;
+
+    final currentValues = <int, double?>{
+      1: double.tryParse(_num1Controller.text.trim()),
+      2: double.tryParse(_num2Controller.text.trim()),
+      3: double.tryParse(_num3Controller.text.trim()),
+      4: double.tryParse(_num4Controller.text.trim()),
+    };
+
+    final fieldLabels = <int, String>{};
+    for (final f in _numericFields) {
+      fieldLabels[f.index] = f.label;
+    }
+
+    _isAutoUpdating = true;
+    _formulas.forEach((idx, formula) {
+      if (!_manuallyOverridden.contains(idx)) {
+        final computed = FormulaEvaluator.evaluate(
+          formula: formula,
+          numericValues: currentValues,
+          fieldLabels: fieldLabels,
+        );
+        final c = _controllerForIndex(idx);
+        if (computed != null) {
+          final formatted = _formatNumberForInput(computed);
+          if (c.text != formatted) {
+            c.text = formatted;
+          }
+        }
+      }
+    });
+    _isAutoUpdating = false;
   }
 
   @override
@@ -538,12 +593,53 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  field.label,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      field.label,
+                                      style: theme.textTheme.labelMedium?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    if (_formulas.containsKey(field.index))
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.functions, size: 14, color: accentColor),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            _manuallyOverridden.contains(field.index)
+                                                ? 'Manual (fx: ${_formulas[field.index]})'
+                                                : 'Auto (fx: ${_formulas[field.index]})',
+                                            style: theme.textTheme.labelSmall?.copyWith(
+                                              color: accentColor,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          if (_manuallyOverridden.contains(field.index)) ...[
+                                            const SizedBox(width: 6),
+                                            InkWell(
+                                              onTap: () {
+                                                setState(() {
+                                                  _manuallyOverridden.remove(field.index);
+                                                  _recalculateFormulas();
+                                                });
+                                              },
+                                              child: Text(
+                                                'Reset',
+                                                style: theme.textTheme.labelSmall?.copyWith(
+                                                  color: colorScheme.primary,
+                                                  fontWeight: FontWeight.bold,
+                                                  decoration: TextDecoration.underline,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                  ],
                                 ),
                                 const SizedBox(height: 6),
                                 Container(

@@ -5,6 +5,7 @@ import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/formula_evaluator.dart';
 
 /// Frictionless, high-speed bottom sheet for logging entries for Standard templates.
 /// Features a large centered display, built-in calculator keypad, and instant confirmation.
@@ -53,6 +54,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   // Stores the entered calculation string for each numeric index (1..4)
   final Map<int, String> _expressions = {1: '', 2: '', 3: '', 4: ''};
+  late final Map<int, String> _formulas;
+  final Set<int> _manuallyOverridden = {};
 
   @override
   void dispose() {
@@ -66,6 +69,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     _selectedTime = DateTime.now();
 
     final t = widget.template;
+    _formulas = FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson);
+
     final list = <_NumericFieldInfo>[];
     if (t.numeric1Label != null && t.numeric1Label!.isNotEmpty) {
       list.add(_NumericFieldInfo(index: 1, label: t.numeric1Label!, unit: t.unit1Label ?? ''));
@@ -94,13 +99,59 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   _NumericFieldInfo get _activeField =>
       _fields.firstWhere((f) => f.index == _activeFieldIndex, orElse: () => _fields.first);
 
+  void _recomputeFormulas() {
+    if (_formulas.isEmpty) return;
+
+    final currentValues = <int, double?>{};
+    for (int i = 1; i <= 4; i++) {
+      currentValues[i] = _evaluate(_expressions[i] ?? '');
+    }
+
+    final fieldLabels = <int, String>{};
+    for (final f in _fields) {
+      fieldLabels[f.index] = f.label;
+    }
+
+    _formulas.forEach((idx, formula) {
+      if (!_manuallyOverridden.contains(idx)) {
+        final computed = FormulaEvaluator.evaluate(
+          formula: formula,
+          numericValues: currentValues,
+          fieldLabels: fieldLabels,
+        );
+        if (computed != null) {
+          _expressions[idx] = _formatNumber(computed);
+        } else {
+          _expressions[idx] = '';
+        }
+      }
+    });
+  }
+
   // --- Calculator Logic ---
 
   void _onKeyPress(String key) {
     FocusScope.of(context).unfocus();
     HapticFeedback.lightImpact();
     setState(() {
-      final current = _currentExpr;
+      var current = _currentExpr;
+
+      if (_formulas.containsKey(_activeFieldIndex)) {
+        if (key == 'C') {
+          _manuallyOverridden.remove(_activeFieldIndex);
+          _currentExpr = '';
+          _recomputeFormulas();
+          return;
+        } else {
+          if (!_manuallyOverridden.contains(_activeFieldIndex)) {
+            _manuallyOverridden.add(_activeFieldIndex);
+            if (key != '+' && key != '−' && key != '×' && key != '÷') {
+              current = '';
+              _currentExpr = '';
+            }
+          }
+        }
+      }
 
       if (key == 'C') {
         _currentExpr = '';
@@ -136,6 +187,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           _currentExpr = '$current$key';
         }
       }
+
+      _recomputeFormulas();
     });
   }
 
@@ -500,9 +553,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     final isSelected = field.index == _activeFieldIndex;
                     final fieldVal = _evaluate(_expressions[field.index] ?? '');
                     final valText = fieldVal != null ? ' (${_formatNumber(fieldVal)})' : '';
+                    final hasFormula = _formulas.containsKey(field.index);
+                    final isAuto = hasFormula && !_manuallyOverridden.contains(field.index);
+                    final fxTag = isAuto ? ' [fx]' : (hasFormula ? ' [fx*]' : '');
 
                     return ChoiceChip(
-                      label: Text('${field.label}$valText'),
+                      label: Text('${field.label}$fxTag$valText'),
                       selected: isSelected,
                       selectedColor: accentColor.withValues(alpha: 0.25),
                       labelStyle: TextStyle(
@@ -532,6 +588,33 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  if (_formulas.containsKey(_activeFieldIndex))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6.0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.functions, size: 14, color: accentColor),
+                            const SizedBox(width: 4),
+                            Text(
+                              _manuallyOverridden.contains(_activeFieldIndex)
+                                  ? 'Manual Override (fx: ${_formulas[_activeFieldIndex]})'
+                                  : 'Auto: ${_formulas[_activeFieldIndex]}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: accentColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (hasExpression)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2.0),

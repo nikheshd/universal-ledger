@@ -8,6 +8,7 @@ import '../../blocs/templates/templates_event.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_format_helper.dart';
+import '../../utils/formula_evaluator.dart';
 import '../logs/log_card.dart';
 
 const List<int> kTemplateColorPalette = [
@@ -112,6 +113,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   List<FormatToken> _patternTokens = [];
   final Map<String, TextEditingController> _tokenControllers = {};
   final Map<String, FocusNode> _tokenFocusNodes = {};
+  Map<int, String> _numFormulas = {};
 
   void _onFieldChanged() {
     if (_isAuto) {
@@ -144,6 +146,8 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       if (t.numeric2Label != null) { _activeNumerics = 2; _numLabelControllers[1].text = t.numeric2Label!; _unitLabelControllers[1].text = t.unit2Label ?? ''; }
       if (t.numeric3Label != null) { _activeNumerics = 3; _numLabelControllers[2].text = t.numeric3Label!; _unitLabelControllers[2].text = t.unit3Label ?? ''; }
       if (t.numeric4Label != null) { _activeNumerics = 4; _numLabelControllers[3].text = t.numeric4Label!; _unitLabelControllers[3].text = t.unit4Label ?? ''; }
+
+      _numFormulas = FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson);
 
       final existingFormat = t.displayFormat;
       if (existingFormat != null && existingFormat.trim().isNotEmpty) {
@@ -219,6 +223,10 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     String? getUnit(int i) => _activeNumerics > i && _unitLabelControllers[i].text.trim().isNotEmpty ? _unitLabelControllers[i].text.trim() : null;
 
     final savedFormat = _serializePattern();
+    final savedFieldsConfig = FormulaEvaluator.encodeFormulasToConfig(
+      formulas: _numFormulas,
+      existingJson: widget.existingTemplate?.fieldsConfigJson,
+    );
 
     final event = widget.existingTemplate == null
         ? SaveTemplateRequested(
@@ -233,7 +241,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
             numeric3Label: getNum(2), unit3Label: getUnit(2),
             numeric4Label: getNum(3), unit4Label: getUnit(3),
             displayFormat: savedFormat.isEmpty ? null : savedFormat,
-            fieldsConfigJson: null, // Formula building goes here later
+            fieldsConfigJson: savedFieldsConfig,
             isPinnedToDashboard: false,
           )
         : UpdateTemplateRequested(
@@ -249,7 +257,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
             numeric3Label: getNum(2), unit3Label: getUnit(2),
             numeric4Label: getNum(3), unit4Label: getUnit(3),
             displayFormat: savedFormat.isEmpty ? null : savedFormat,
-            fieldsConfigJson: widget.existingTemplate!.fieldsConfigJson,
+            fieldsConfigJson: savedFieldsConfig,
             isPinnedToDashboard: widget.existingTemplate!.isPinnedToDashboard,
           );
 
@@ -343,6 +351,10 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       String? getNum(int i) => _activeNumerics > i && _numLabelControllers[i].text.trim().isNotEmpty ? _numLabelControllers[i].text.trim() : null;
       String? getUnit(int i) => _activeNumerics > i && _unitLabelControllers[i].text.trim().isNotEmpty ? _unitLabelControllers[i].text.trim() : null;
       final savedFormat = _serializePattern();
+      final clonedFieldsConfig = FormulaEvaluator.encodeFormulasToConfig(
+        formulas: _numFormulas,
+        existingJson: template.fieldsConfigJson,
+      );
 
       bloc.add(SaveTemplateRequested(
         name: finalName,
@@ -356,7 +368,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         numeric3Label: getNum(2), unit3Label: getUnit(2),
         numeric4Label: getNum(3), unit4Label: getUnit(3),
         displayFormat: savedFormat.isEmpty ? null : savedFormat,
-        fieldsConfigJson: template.fieldsConfigJson,
+        fieldsConfigJson: clonedFieldsConfig,
         isPinnedToDashboard: false,
       ));
 
@@ -632,39 +644,412 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
 
   Widget _buildNumericRow(BuildContext context, {required int index}) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Row(
+    final numIndex = index + 1;
+    final hasFormula = _numFormulas.containsKey(numIndex) && _numFormulas[numIndex]!.isNotEmpty;
+    final formulaText = _numFormulas[numIndex] ?? '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          flex: 2,
-          child: _buildTextInput(context, 'Numeric ${index + 1} Label', controller: _numLabelControllers[index]),
+        Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: _buildTextInput(context, 'Numeric $numIndex Label', controller: _numLabelControllers[index]),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 1,
+              child: _buildTextInput(context, 'Unit', controller: _unitLabelControllers[index]),
+            ),
+            const SizedBox(width: 8),
+            Card(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Theme.of(context).extension<AppStyles>()!.radiusSmall),
+              ),
+              child: IconButton(
+                icon: const Icon(Icons.close),
+                color: colorScheme.error,
+                onPressed: () {
+                  setState(() {
+                    _numLabelControllers[index].clear();
+                    _unitLabelControllers[index].clear();
+                    _numFormulas.remove(numIndex);
+                    _activeNumerics = index; 
+                    if (_isAuto) {
+                      _syncAutoPattern();
+                    }
+                  });
+                },
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          flex: 1,
-          child: _buildTextInput(context, 'Unit', controller: _unitLabelControllers[index]),
+        const SizedBox(height: 6),
+        // Formula Row
+        Row(
+          children: [
+            if (hasFormula) ...[
+              InputChip(
+                avatar: Icon(Icons.functions, size: 16, color: colorScheme.primary),
+                label: Text(
+                  'fx = $formulaText',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.primary,
+                    fontSize: 12,
+                  ),
+                ),
+                backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.5),
+                side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.5)),
+                onPressed: () => _openFormulaEditor(context, numIndex),
+                deleteIcon: const Icon(Icons.cancel, size: 16),
+                deleteButtonTooltipMessage: 'Remove formula',
+                onDeleted: () {
+                  setState(() {
+                    _numFormulas.remove(numIndex);
+                  });
+                },
+              ),
+            ] else ...[
+              ActionChip(
+                avatar: Icon(Icons.functions, size: 14, color: colorScheme.onSurfaceVariant),
+                label: Text(
+                  'Add Formula (fx)',
+                  style: TextStyle(
+                    color: colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                ),
+                backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                onPressed: () => _openFormulaEditor(context, numIndex),
+              ),
+            ],
+          ],
         ),
-        const SizedBox(width: 8),
-        Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Theme.of(context).extension<AppStyles>()!.radiusSmall),
-          ),
-          child: IconButton(
-            icon: const Icon(Icons.close),
-            color: colorScheme.error,
-            onPressed: () {
-              setState(() {
-                _numLabelControllers[index].clear();
-                _unitLabelControllers[index].clear();
-                _activeNumerics = index; 
-                if (_isAuto) {
-                  _syncAutoPattern();
-                }
-              });
-            },
-          ),
-        )
       ],
     );
+  }
+
+  String _formatPreviewNumber(double val) {
+    if (val == val.roundToDouble()) return val.toInt().toString();
+    String s = val.toStringAsFixed(3);
+    while (s.contains('.') && (s.endsWith('0') || s.endsWith('.'))) {
+      s = s.substring(0, s.length - 1);
+    }
+    return s;
+  }
+
+  Future<void> _openFormulaEditor(BuildContext context, int numericIndex) async {
+    final styles = Theme.of(context).extension<AppStyles>();
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+
+    final fieldLabel = _numLabelControllers[numericIndex - 1].text.trim().isNotEmpty
+        ? _numLabelControllers[numericIndex - 1].text.trim()
+        : 'Numeric $numericIndex';
+
+    final initialFormula = _numFormulas[numericIndex] ?? '';
+    final formulaController = TextEditingController(text: initialFormula);
+    final formulaFocusNode = FocusNode();
+
+    // Map of active labels
+    final labels = <int, String>{};
+    for (int i = 0; i < _activeNumerics; i++) {
+      final l = _numLabelControllers[i].text.trim();
+      labels[i + 1] = l.isNotEmpty ? l : 'Numeric ${i + 1}';
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(styles?.radiusLarge ?? 28.0)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final viewInsets = MediaQuery.of(ctx).viewInsets;
+            final isKeyboardOpen = viewInsets.bottom > 0;
+            final currentText = formulaController.text.trim();
+            final validationError = currentText.isNotEmpty
+                ? FormulaEvaluator.validateFormula(
+                    formula: currentText,
+                    targetIndex: numericIndex,
+                    fieldLabels: labels,
+                  )
+                : null;
+
+            double? previewResult;
+            if (currentText.isNotEmpty && validationError == null) {
+              final mockValues = <int, double?>{};
+              for (int i = 1; i <= 4; i++) {
+                mockValues[i] = (i * 10).toDouble(); // num1=10, num2=20, num3=30, num4=40
+              }
+              previewResult = FormulaEvaluator.evaluate(
+                formula: currentText,
+                numericValues: mockValues,
+                fieldLabels: labels,
+              );
+            }
+
+            void insertToken(String token) {
+              final text = formulaController.text;
+              final selection = formulaController.selection;
+              final start = selection.start >= 0 ? selection.start : text.length;
+              final end = selection.end >= 0 ? selection.end : text.length;
+
+              final before = text.substring(0, start);
+              final after = text.substring(end);
+              final newText = '$before$token$after';
+
+              formulaController.value = TextEditingValue(
+                text: newText,
+                selection: TextSelection.collapsed(offset: start + token.length),
+              );
+              setModalState(() {});
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: viewInsets.bottom),
+              child: SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    styles?.spacingMedium ?? 16.0,
+                    styles?.spacingSmall ?? 8.0,
+                    styles?.spacingMedium ?? 16.0,
+                    styles?.spacingMedium ?? 16.0,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Drag handle
+                        Center(
+                          child: Container(
+                            width: 36,
+                            height: 4,
+                            margin: const EdgeInsets.only(bottom: 12),
+                            decoration: BoxDecoration(
+                              color: colorScheme.outlineVariant,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+
+                        // Header
+                        Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: colorScheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 10.0),
+                              ),
+                              child: Icon(Icons.functions, size: 20, color: colorScheme.onPrimaryContainer),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Formula for $fieldLabel',
+                                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    'num$numericIndex auto-calculates from other fields',
+                                    style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close, size: 20),
+                              onPressed: () => Navigator.of(ctx).pop(),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        // Formula Input
+                        TextField(
+                          controller: formulaController,
+                          focusNode: formulaFocusNode,
+                          autofocus: !isKeyboardOpen && currentText.isEmpty,
+                          style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                          decoration: InputDecoration(
+                            labelText: 'Formula Expression',
+                            hintText: 'e.g. num2 + num1 or (num2 * num1) / 100',
+                            errorText: validationError,
+                            prefixIcon: const Icon(Icons.functions, size: 20),
+                            suffixIcon: formulaController.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear, size: 16),
+                                    onPressed: () {
+                                      formulaController.clear();
+                                      setModalState(() {});
+                                    },
+                                  )
+                                : null,
+                          ),
+                          onChanged: (_) => setModalState(() {}),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        // Insert Variables Chips
+                        Text(
+                          'Insert Numeric Field:',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (int i = 0; i < _activeNumerics; i++)
+                              if (i + 1 != numericIndex)
+                                ActionChip(
+                                  avatar: CircleAvatar(
+                                    radius: 10,
+                                    backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
+                                    child: Text(
+                                      '${i + 1}',
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: colorScheme.primary),
+                                    ),
+                                  ),
+                                  label: Text(
+                                    _numLabelControllers[i].text.trim().isNotEmpty
+                                        ? 'num${i + 1} (${_numLabelControllers[i].text.trim()})'
+                                        : 'num${i + 1}',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  onPressed: () => insertToken('num${i + 1}'),
+                                ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        // Quick Operators
+                        Text(
+                          'Operators & Values:',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final op in ['+', '-', '*', '/', '(', ')', '^', '100', '10', '0.5'])
+                              ActionChip(
+                                label: Text(op, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                onPressed: () {
+                                  if (op == '+' || op == '-' || op == '*' || op == '/') {
+                                    insertToken(' $op ');
+                                  } else {
+                                    insertToken(op);
+                                  }
+                                },
+                              ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 14),
+
+                        // Live Preview / Evaluation helper
+                        if (currentText.isNotEmpty && validationError == null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.check_circle_outline, size: 18, color: colorScheme.primary),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    previewResult != null
+                                        ? 'Test (num1=10, num2=20, num3=30) ➔ ${_formatPreviewNumber(previewResult)}'
+                                        : 'Valid formula expression',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurface,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                        const SizedBox(height: 16),
+
+                        // Action Buttons
+                        Row(
+                          children: [
+                            if (_numFormulas.containsKey(numericIndex)) ...[
+                              Expanded(
+                                child: OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: colorScheme.error,
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _numFormulas.remove(numericIndex);
+                                    });
+                                    Navigator.of(ctx).pop();
+                                  },
+                                  child: const Text('Clear Formula'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                            ],
+                            Expanded(
+                              flex: 2,
+                              child: ElevatedButton(
+                                onPressed: currentText.isEmpty || validationError != null
+                                    ? null
+                                    : () {
+                                        setState(() {
+                                          _numFormulas[numericIndex] = currentText;
+                                        });
+                                        Navigator.of(ctx).pop();
+                                      },
+                                child: const Text('Save Formula'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    formulaController.dispose();
+    formulaFocusNode.dispose();
   }
 
   Widget _buildSectionHeader(BuildContext context, String title) {
