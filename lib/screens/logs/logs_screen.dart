@@ -16,7 +16,10 @@ export 'edit_log_bottom_sheet.dart';
 
 /// The central chronological ledger screen displaying all user activity grouped by day.
 class LogsScreen extends StatefulWidget {
+  /// Optional template ID to initially filter logs by upon loading.
   final String? initialTemplateId;
+
+  /// Creates a [LogsScreen] with an optional [initialTemplateId] filter.
   const LogsScreen({super.key, this.initialTemplateId});
 
   @override
@@ -33,6 +36,7 @@ class _LogsScreenState extends State<LogsScreen> {
     _selectedTemplateId = widget.initialTemplateId;
   }
 
+  /// Formats [dt] into human-readable 12-hour time (e.g. `'2:30 PM'`).
   String _formatTime(DateTime dt) {
     final hour = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
     final minute = dt.minute.toString().padLeft(2, '0');
@@ -40,6 +44,7 @@ class _LogsScreenState extends State<LogsScreen> {
     return '$hour:$minute $ampm';
   }
 
+  /// Formats [dt] into relative day group headers (`'Today'`, `'Yesterday'`, or `'Mon, Oct 15'`).
   String _getDayHeader(DateTime dt) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -63,6 +68,7 @@ class _LogsScreenState extends State<LogsScreen> {
     }
   }
 
+  /// Evaluates and formats the summary display value of [log] using [template].
   String _formatValue(Log log, Template? template) {
     return DisplayFormatHelper.formatLogValue(log: log, template: template);
   }

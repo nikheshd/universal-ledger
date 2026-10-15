@@ -1,33 +1,63 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-/// Token types for arithmetic formula expression parsing.
+/// Token types recognized by [_tokenize] during arithmetic formula expression parsing.
 enum _TokenType {
+  /// Numeric literal (e.g., `42`, `3.14`).
   number,
+
+  /// Variable or identifier reference (e.g., `num1`, `numeric2`, `Weight`).
   identifier,
+
+  /// Addition operator (`+`).
   plus,
+
+  /// Subtraction or negation operator (`-`, `−`).
   minus,
+
+  /// Multiplication operator (`*`, `×`).
   multiply,
+
+  /// Division operator (`/`, `÷`).
   divide,
+
+  /// Exponentiation operator (`^`).
   power,
+
+  /// Left parenthesis (`(`).
   lparen,
+
+  /// Right parenthesis (`)`).
   rparen,
+
+  /// End-of-file sentinel indicating no more tokens remain.
   eof,
 }
 
+/// A lexical token produced from a mathematical expression string.
 class _Token {
+  /// The classification of this token.
   final _TokenType type;
+
+  /// The raw lexeme string captured from the input.
   final String text;
+
+  /// The parsed numeric value if [type] is [_TokenType.number]; otherwise `null`.
   final double? value;
 
+  /// Creates a token with the given [type], lexeme [text], and optional numeric [value].
   const _Token(this.type, this.text, [this.value]);
 
   @override
   String toString() => '_Token($type, "$text", $value)';
 }
 
+/// Exception thrown during parsing when an identifier cannot be resolved to a known numeric value.
 class _VariableMissingException implements Exception {
+  /// The missing or undefined variable name.
   final String variable;
+
+  /// Creates an exception recording the missing [variable].
   const _VariableMissingException(this.variable);
 }
 
@@ -77,8 +107,9 @@ class FormulaEvaluator {
     }
   }
 
-  /// Extracts all variable identifiers referenced in a formula string.
-  /// E.g. `"(num2 * num1) / 100"` -> `['num2', 'num1']`.
+  /// Extracts all variable identifiers referenced in a [formula] string.
+  ///
+  /// For example, `"(num2 * num1) / 100"` returns `['num2', 'num1']`.
   static List<String> extractVariables(String formula) {
     try {
       final tokens = _tokenize(formula);
@@ -99,7 +130,8 @@ class FormulaEvaluator {
   /// Validates a formula string.
   ///
   /// Checks syntax, parentheses matching, and circular dependencies if [targetIndex] is provided.
-  /// Returns `null` if valid, or a descriptive user error string if invalid.
+  /// Optional [fieldLabels] allows validating field label identifiers against the formula.
+  /// Returns `` `null` `` if valid, or a descriptive user error string if invalid.
   static String? validateFormula({
     required String formula,
     int? targetIndex,
@@ -153,10 +185,10 @@ class FormulaEvaluator {
     }
   }
 
-  /// Parses all numeric formulas stored in `fieldsConfigJson`.
+  /// Parses all numeric formulas stored in [fieldsConfigJson].
   ///
   /// Returns a map of numeric index (1..4) to formula string.
-  /// E.g. `{3: "num2 + num1", 4: "(num2*num1)/100"}`.
+  /// For example: `{3: "num2 + num1", 4: "(num2*num1)/100"}`.
   static Map<int, String> parseFormulasFromConfig(String? fieldsConfigJson) {
     if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) {
       return {};
@@ -180,9 +212,9 @@ class FormulaEvaluator {
     }
   }
 
-  /// Encodes numeric formulas into `fieldsConfigJson`.
+  /// Encodes numeric [formulas] into a JSON string suitable for `fieldsConfigJson`.
   ///
-  /// Preserves any existing keys in `existingJson`.
+  /// Preserves any existing keys in [existingJson].
   static String? encodeFormulasToConfig({
     required Map<int, String?> formulas,
     String? existingJson,
@@ -213,6 +245,11 @@ class FormulaEvaluator {
 
   // --- Lexer & Parser Implementation ---
 
+  /// Tokenizes a mathematical formula [input] string into a linear sequence of [_Token]s.
+  ///
+  /// Supports numbers (integers and decimals), single-character operators,
+  /// standard math symbols (`×`, `÷`, `−`), and alphanumeric variable identifiers.
+  /// Throws a [FormatException] if an unrecognized character or malformed number is encountered.
   static List<_Token> _tokenize(String input) {
     final tokens = <_Token>[];
     int i = 0;
@@ -290,12 +327,14 @@ class FormulaEvaluator {
     return tokens;
   }
 
+  /// Whether the single character in [s] is an ASCII digit ('0'..'9').
   static bool _isDigit(String s) {
     if (s.isEmpty) return false;
     final code = s.codeUnitAt(0);
     return code >= 48 && code <= 57; // '0'..'9'
   }
 
+  /// Whether the single character in [s] is an ASCII letter ('a'..'z', 'A'..'Z') or underscore ('_').
   static bool _isLetterOrUnderscore(String s) {
     if (s.isEmpty) return false;
     final code = s.codeUnitAt(0);
@@ -305,6 +344,17 @@ class FormulaEvaluator {
   }
 }
 
+/// A recursive-descent arithmetic parser with operator precedence.
+///
+/// Grammar hierarchy:
+/// ```
+/// expression     -> additive
+/// additive       -> multiplicative ( ( "+" | "-" ) multiplicative )*
+/// multiplicative -> power ( ( "*" | "/" ) power )*
+/// power          -> unary ( "^" power )?   (right-associative)
+/// unary          -> ( "-" | "+" ) unary | primary
+/// primary        -> NUMBER | IDENTIFIER | "(" expression ")"
+/// ```
 class _Parser {
   final List<_Token> _tokens;
   final Map<String, double?> _vars;
@@ -333,6 +383,9 @@ class _Parser {
     throw FormatException(message);
   }
 
+  /// Parses the full token stream and returns the computed numeric result.
+  ///
+  /// Throws a [FormatException] if trailing unparsed tokens remain or on syntax error.
   double parse() {
     final value = _expression();
     if (!_isAtEnd) {
@@ -341,10 +394,12 @@ class _Parser {
     return value;
   }
 
+  /// Parses an expression node at the lowest precedence level.
   double _expression() {
     return _additive();
   }
 
+  /// Parses addition and subtraction expressions (left-associative).
   double _additive() {
     double left = _multiplicative();
 
@@ -363,6 +418,9 @@ class _Parser {
     return left;
   }
 
+  /// Parses multiplication and division expressions (left-associative).
+  ///
+  /// Throws a [FormatException] on division by zero.
   double _multiplicative() {
     double left = _power();
 
@@ -384,17 +442,19 @@ class _Parser {
     return left;
   }
 
+  /// Parses exponentiation expressions (right-associative: `2 ^ 3 ^ 2` == `2 ^ 9`).
   double _power() {
     double left = _unary();
 
     if (_match(_TokenType.power)) {
-      final right = _power(); // Right-associative
+      final right = _power(); // Right-associative recursion
       left = math.pow(left, right).toDouble();
     }
 
     return left;
   }
 
+  /// Parses unary prefix operations (`+` or `-`).
   double _unary() {
     if (_match(_TokenType.minus)) {
       return -_unary();
@@ -405,6 +465,7 @@ class _Parser {
     return _primary();
   }
 
+  /// Parses primary expressions: numeric constants, variable references, or parenthesized expressions.
   double _primary() {
     final token = _peek;
 
@@ -437,3 +498,4 @@ class _Parser {
     throw FormatException('Unexpected token "${token.text}"');
   }
 }
+

@@ -1,7 +1,14 @@
 import '../database/database.dart';
 
+/// Utility for interpolating, evaluating, and generating log display format patterns.
+///
+/// Converts templated format strings (e.g. `"[Weight] [Unit: kg] • [Reps] reps"`)
+/// into human-readable formatted summaries for log cards and detail sheets.
 class DisplayFormatHelper {
-  /// Format a double number cleanly (e.g. 12 instead of 12.0, but 12.5 as 12.5).
+  /// Formats a [value] into a concise, readable string.
+  ///
+  /// Whole numbers are formatted without decimals (e.g. `12`), while non-integers
+  /// retain up to two decimal places without trailing zeroes (e.g. `12.5`).
   static String formatNumber(double value) {
     if (value == value.roundToDouble()) {
       return value.toInt().toString();
@@ -9,7 +16,11 @@ class DisplayFormatHelper {
     return value.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
   }
 
-  /// Formats a log value given a log and its template.
+  /// Formats a log's display string given a [log] entity and its optional parent [template].
+  ///
+  /// If [template] defines a custom `displayFormat`, evaluates the pattern against [log]'s
+  /// numeric and unit fields. Otherwise, falls back to joining active numerics with a bullet (`•`),
+  /// or returns the log's name or `'Logged'`.
   static String formatLogValue({
     required Log log,
     required Template? template,

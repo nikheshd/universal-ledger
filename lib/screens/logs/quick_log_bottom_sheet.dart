@@ -8,12 +8,17 @@ import '../../theme/app_theme.dart';
 import '../../utils/formula_evaluator.dart';
 
 /// Frictionless, high-speed bottom sheet for logging entries for Standard templates.
-/// Features a large centered display, built-in calculator keypad, and instant confirmation.
+///
+/// Features a large centered display, built-in calculator keypad, formula auto-calculation,
+/// and instant confirmation.
 class QuickLogBottomSheet extends StatefulWidget {
+  /// The template defining the schema, fields, and formula rules for this entry.
   final Template template;
 
+  /// Creates a [QuickLogBottomSheet] for the specified [template].
   const QuickLogBottomSheet({super.key, required this.template});
 
+  /// Displays the [QuickLogBottomSheet] for the given [template].
   static Future<void> show(BuildContext context, Template template) {
     final styles = Theme.of(context).extension<AppStyles>();
     return showModalBottomSheet(
@@ -34,11 +39,18 @@ class QuickLogBottomSheet extends StatefulWidget {
   State<QuickLogBottomSheet> createState() => _QuickLogBottomSheetState();
 }
 
+/// Metadata describing an active numeric field tab in the quick logger.
 class _NumericFieldInfo {
+  /// The 1-based numeric field slot index (1..4).
   final int index;
+
+  /// The human-readable label for this numeric slot.
   final String label;
+
+  /// The unit suffix paired with this numeric slot (e.g., 'kg', 'reps').
   final String unit;
 
+  /// Creates a configuration description for a numeric tab.
   const _NumericFieldInfo({
     required this.index,
     required this.label,
@@ -52,9 +64,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   late final List<_NumericFieldInfo> _fields;
   late int _activeFieldIndex;
 
-  // Stores the entered calculation string for each numeric index (1..4)
+  /// Stores the active keypad entry or calculation string for each numeric index (1..4).
   final Map<int, String> _expressions = {1: '', 2: '', 3: '', 4: ''};
+
+  /// Map of numeric index (1..4) to formula expression string defined in the template.
   late final Map<int, String> _formulas;
+
+  /// Tracks numeric indices where the user manually typed over the auto-calculated formula value.
   final Set<int> _manuallyOverridden = {};
 
   @override
@@ -99,6 +115,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   _NumericFieldInfo get _activeField =>
       _fields.firstWhere((f) => f.index == _activeFieldIndex, orElse: () => _fields.first);
 
+  /// Recomputes all formula fields based on the currently evaluated tab values.
+  ///
+  /// Skips any fields that the user has manually overridden.
   void _recomputeFormulas() {
     if (_formulas.isEmpty) return;
 
@@ -130,6 +149,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   // --- Calculator Logic ---
 
+  /// Handles calculator keypad presses.
+  ///
+  /// Supports numbers, decimal points, standard arithmetic operators, backspace, and clear.
+  /// If the active field has an auto-calculating formula:
+  /// - Typing a numeric key or decimal replaces the auto-calculated value (manual override).
+  /// - Pressing 'C' clears the override and resets the field back to auto-calculation.
   void _onKeyPress(String key) {
     FocusScope.of(context).unfocus();
     HapticFeedback.lightImpact();
@@ -192,6 +217,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     });
   }
 
+  /// Evaluates a raw mathematical calculation string using two-pass operator precedence.
+  ///
+  /// Pass 1 resolves multiplication (`*`) and division (`/`).
+  /// Pass 2 resolves addition (`+`) and subtraction (`-`).
+  /// Returns `` `null` `` on empty string, invalid syntax, or division by zero.
   double? _evaluate(String input) {
     if (input.trim().isEmpty) return null;
     String expr = input.replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-').replaceAll(' ', '');
@@ -275,6 +305,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     }
   }
 
+  /// Formats a numeric [val] into a concise string, removing trailing decimal zeroes.
   String _formatNumber(double val) {
     if (val == val.roundToDouble()) {
       return val.toInt().toString();
@@ -286,6 +317,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     return str;
   }
 
+  /// Returns the string representation to display on the main calculation screen.
+  ///
+  /// Shows [evaluated] when an expression was computed, or raw [_currentExpr].
   String _getDisplayText(double? evaluated, bool hasExpr) {
     if (_currentExpr.isEmpty) return '0';
     if (!hasExpr) {
@@ -301,6 +335,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     return _currentExpr;
   }
 
+  /// Formats [dt] into human-readable relative time (e.g. `'Today, 2:30 PM'`).
   String _formatTime(DateTime dt) {
     final now = DateTime.now();
     final isToday = dt.year == now.year && dt.month == now.month && dt.day == now.day;
@@ -313,6 +348,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     return '${months[dt.month - 1]} ${dt.day}, $timeStr';
   }
 
+  /// Displays date and time pickers to modify the log timestamp [_selectedTime].
   Future<void> _pickDateTime() async {
     final pickedDate = await showDatePicker(
       context: context,
@@ -339,6 +375,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     }
   }
 
+  /// Evaluates all tab calculations and dispatches a [SaveLogRequested] event.
   void _onConfirm() {
     final num1 = _evaluate(_expressions[1] ?? '');
     final num2 = _evaluate(_expressions[2] ?? '');

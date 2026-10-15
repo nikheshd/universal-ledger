@@ -17,6 +17,10 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     on<DeleteLogRequested>(_onDeleteLogRequested);
   }
 
+  /// Handles fetching logs from the database.
+  ///
+  /// Optionally filters by [LoadLogsRequested.templateId] if specified; otherwise fetches all
+  /// chronological records ordered by [Log.logTime] descending.
   Future<void> _onLoadLogsRequested(
     LoadLogsRequested event,
     Emitter<LogsState> emit,
@@ -39,6 +43,10 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     }
   }
 
+  /// Handles creating and inserting a new log record into the central ledger.
+  ///
+  /// Inserts a new row into the `Logs` table with provided numerics, strings, tags, and timestamp,
+  /// then triggers a fresh reload to update all UI subscribers.
   Future<void> _onSaveLogRequested(
     SaveLogRequested event,
     Emitter<LogsState> emit,
@@ -66,12 +74,9 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
         ),
       );
 
-      // We should technically reload the logs after an insert, 
-      // depending on if a filter was previously active we might want to preserve it.
-      // For now, we will just emit success. The UI can trigger a reload.
       emit(state.copyWith(status: LogsStatus.success));
       
-      // Let's go ahead and trigger a fresh reload without filters to stay updated.
+      // Trigger fresh reload without filters to keep timeline up to date
       add(const LoadLogsRequested());
 
     } catch (e) {
@@ -79,6 +84,10 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     }
   }
 
+  /// Handles modifying an existing log record in the database.
+  ///
+  /// Updates all mutable fields for the matching [UpdateLogRequested.id] record,
+  /// refreshes the [Log.updatedAt] timestamp, and dispatches a fresh [LoadLogsRequested].
   Future<void> _onUpdateLogRequested(
     UpdateLogRequested event,
     Emitter<LogsState> emit,
@@ -114,6 +123,10 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     }
   }
 
+  /// Handles permanently deleting a log record from the database.
+  ///
+  /// Removes the record matching [DeleteLogRequested.logId] from the `Logs` table
+  /// and automatically reloads the ledger.
   Future<void> _onDeleteLogRequested(
     DeleteLogRequested event,
     Emitter<LogsState> emit,

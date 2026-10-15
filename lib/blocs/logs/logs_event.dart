@@ -82,30 +82,41 @@ class SaveLogRequested extends LogsEvent {
 
 /// Dispatched when the user edits and saves an existing Log.
 class UpdateLogRequested extends LogsEvent {
+  /// The unique identifier of the log being updated.
   final String id;
+
+  /// The parent template identifier defining the structure for this log.
   final String templateId;
+
+  /// When the logged event occurred.
   final DateTime logTime;
+
+  /// Optional specific title or name for the entry (e.g. "Squats", "Dinner").
   final String? name;
+
+  /// Optional parent session log ID for grouped categories.
   final String? parentLogId;
 
-  // Generic numeric fields mapped by the template's UI config
+  /// Generic numeric values 1..4 mapped by the category's UI configuration.
   final double? numeric1;
   final double? numeric2;
   final double? numeric3;
   final double? numeric4;
 
-  // Generic string fields
+  /// Generic string values 1..3 (e.g. custom notes, comments, mood).
   final String? string1;
   final String? string2;
   final String? string3;
 
-  // Generic tag fields
+  /// Selectable category tags.
   final String? tag1;
   final String? tag2;
   final String? tag3;
 
+  /// Optional JSON metadata for future extensibility.
   final String? metadataJson;
 
+  /// Creates an [UpdateLogRequested] event with modified log values.
   const UpdateLogRequested({
     required this.id,
     required this.templateId,
@@ -148,8 +159,10 @@ class UpdateLogRequested extends LogsEvent {
 
 /// Dispatched when the user deletes an existing Log.
 class DeleteLogRequested extends LogsEvent {
+  /// The unique identifier of the log to delete.
   final String logId;
 
+  /// Creates a [DeleteLogRequested] event with the given [logId].
   const DeleteLogRequested({
     required this.logId,
   });

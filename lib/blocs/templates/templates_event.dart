@@ -12,24 +12,58 @@ class LoadTemplatesRequested extends TemplatesEvent {}
 
 /// Dispatched when the user finishes the Create Category/Template flow.
 class SaveTemplateRequested extends TemplatesEvent {
+  /// The user-defined name of this category.
   final String name;
+
+  /// Optional description for the category.
   final String? description;
+
+  /// The category structure type (`'standard'` or `'grouped'`).
   final String templateType;
+
+  /// Whether logs in this template can be grouped into sub-sessions.
   final bool allowsSelfGrouping;
+
+  /// Emoji or icon glyph for this category.
   final String? icon;
+
+  /// Integer seed used to derive the category color theme.
   final int? colorSeed;
+
+  /// Label for numeric slot 1 (e.g. `'Weight'`).
   final String? numeric1Label;
+
+  /// Unit for numeric slot 1 (e.g. `'kg'`).
   final String? unit1Label;
+
+  /// Label for numeric slot 2 (e.g. `'Reps'`).
   final String? numeric2Label;
+
+  /// Unit for numeric slot 2 (e.g. `'reps'`).
   final String? unit2Label;
+
+  /// Label for numeric slot 3.
   final String? numeric3Label;
+
+  /// Unit for numeric slot 3.
   final String? unit3Label;
+
+  /// Label for numeric slot 4.
   final String? numeric4Label;
+
+  /// Unit for numeric slot 4.
   final String? unit4Label;
+
+  /// Serialized JSON string containing numeric formulas and grouped configs.
   final String? fieldsConfigJson;
+
+  /// Custom formatted pattern string for log summary cards.
   final String? displayFormat;
+
+  /// Whether this category is pinned to the quick dashboard.
   final bool isPinnedToDashboard;
 
+  /// Creates a [SaveTemplateRequested] event with the given template configuration.
   const SaveTemplateRequested({
     required this.name,
     this.description,
@@ -61,25 +95,61 @@ class SaveTemplateRequested extends TemplatesEvent {
 
 /// Dispatched to update an existing template.
 class UpdateTemplateRequested extends TemplatesEvent {
+  /// The unique identifier of the template to update.
   final String id;
+
+  /// The updated name of this category.
   final String name;
+
+  /// Optional description for the category.
   final String? description;
+
+  /// The category structure type (`'standard'` or `'grouped'`).
   final String templateType;
+
+  /// Whether logs in this template can be grouped into sub-sessions.
   final bool allowsSelfGrouping;
+
+  /// Emoji or icon glyph for this category.
   final String? icon;
+
+  /// Integer seed used to derive the category color theme.
   final int? colorSeed;
+
+  /// Label for numeric slot 1.
   final String? numeric1Label;
+
+  /// Unit for numeric slot 1.
   final String? unit1Label;
+
+  /// Label for numeric slot 2.
   final String? numeric2Label;
+
+  /// Unit for numeric slot 2.
   final String? unit2Label;
+
+  /// Label for numeric slot 3.
   final String? numeric3Label;
+
+  /// Unit for numeric slot 3.
   final String? unit3Label;
+
+  /// Label for numeric slot 4.
   final String? numeric4Label;
+
+  /// Unit for numeric slot 4.
   final String? unit4Label;
+
+  /// Serialized JSON string containing numeric formulas and grouped configs.
   final String? fieldsConfigJson;
+
+  /// Custom formatted pattern string for log summary cards.
   final String? displayFormat;
+
+  /// Whether this category is pinned to the quick dashboard.
   final bool isPinnedToDashboard;
 
+  /// Creates an [UpdateTemplateRequested] event with updated template parameters.
   const UpdateTemplateRequested({
     required this.id,
     required this.name,
@@ -112,8 +182,10 @@ class UpdateTemplateRequested extends TemplatesEvent {
 
 /// Dispatched to delete a template by ID.
 class DeleteTemplateRequested extends TemplatesEvent {
+  /// The unique identifier of the template to delete.
   final String id;
 
+  /// Creates a [DeleteTemplateRequested] event for [id].
   const DeleteTemplateRequested(this.id);
 
   @override

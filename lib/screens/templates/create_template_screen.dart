@@ -642,6 +642,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   );
 }
 
+  /// Builds the row editor for a numeric field, including label, unit, delete button, and formula chip.
   Widget _buildNumericRow(BuildContext context, {required int index}) {
     final colorScheme = Theme.of(context).colorScheme;
     final numIndex = index + 1;
@@ -732,6 +733,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     );
   }
 
+  /// Formats a test preview number without excess trailing zeroes.
   String _formatPreviewNumber(double val) {
     if (val == val.roundToDouble()) return val.toInt().toString();
     String s = val.toStringAsFixed(3);
@@ -741,6 +743,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     return s;
   }
 
+  /// Opens the modal bottom sheet allowing users to author, test, and save an arithmetic formula for [numericIndex].
   Future<void> _openFormulaEditor(BuildContext context, int numericIndex) async {
     final styles = Theme.of(context).extension<AppStyles>();
     final colorScheme = Theme.of(context).colorScheme;

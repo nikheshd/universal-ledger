@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
 import '../../database/database.dart';
@@ -9,14 +10,14 @@ import '../../utils/formula_evaluator.dart';
 
 /// Modal bottom sheet allowing users to view, edit, and delete an existing log entry.
 class EditLogBottomSheet extends StatefulWidget {
+  /// The log entry to view, edit, or delete.
   final Log log;
+
+  /// The optional template defining field labels, units, colors, and formulas for this log.
   final Template? template;
 
-  const EditLogBottomSheet({
-    super.key,
-    required this.log,
-    this.template,
-  });
+  /// Creates an [EditLogBottomSheet] for the specified [log] and [template].
+  const EditLogBottomSheet({super.key, required this.log, this.template});
 
   /// Opens the [EditLogBottomSheet] for a given [log] and [template].
   static Future<void> show(
@@ -43,11 +44,18 @@ class EditLogBottomSheet extends StatefulWidget {
   State<EditLogBottomSheet> createState() => _EditLogBottomSheetState();
 }
 
+/// Configuration metadata for an active numeric input field within the bottom sheet.
 class _NumericFieldConfig {
+  /// The 1-based numeric slot index (1..4).
   final int index;
+
+  /// The user-visible label for this numeric slot.
   final String label;
+
+  /// The unit suffix paired with this numeric slot (e.g., 'kg', 'reps').
   final String unit;
 
+  /// Creates a configuration for a numeric input field.
   const _NumericFieldConfig({
     required this.index,
     required this.label,
@@ -66,7 +74,11 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
   late DateTime _selectedTime;
   late final List<_NumericFieldConfig> _numericFields;
   late final Map<int, String> _formulas;
+
+  /// Tracks numeric indices that the user explicitly edited to prevent auto-formula overwrites.
   final Set<int> _manuallyOverridden = {};
+
+  /// Guard flag preventing recursive controller listener triggering during programmatic formula updates.
   bool _isAutoUpdating = false;
 
   @override
@@ -76,37 +88,73 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     _selectedTime = log.logTime;
 
     _logNameController = TextEditingController(text: log.name ?? '');
-    _num1Controller = TextEditingController(text: _formatNumberForInput(log.numeric1));
-    _num2Controller = TextEditingController(text: _formatNumberForInput(log.numeric2));
-    _num3Controller = TextEditingController(text: _formatNumberForInput(log.numeric3));
-    _num4Controller = TextEditingController(text: _formatNumberForInput(log.numeric4));
+    _num1Controller = TextEditingController(
+      text: _formatNumberForInput(log.numeric1),
+    );
+    _num2Controller = TextEditingController(
+      text: _formatNumberForInput(log.numeric2),
+    );
+    _num3Controller = TextEditingController(
+      text: _formatNumberForInput(log.numeric3),
+    );
+    _num4Controller = TextEditingController(
+      text: _formatNumberForInput(log.numeric4),
+    );
     _notesController = TextEditingController(text: log.string1 ?? '');
 
-    _formulas = FormulaEvaluator.parseFormulasFromConfig(widget.template?.fieldsConfigJson);
+    _formulas = FormulaEvaluator.parseFormulasFromConfig(
+      widget.template?.fieldsConfigJson,
+    );
 
     final t = widget.template;
     final list = <_NumericFieldConfig>[];
     if (t != null) {
       if (t.numeric1Label != null && t.numeric1Label!.isNotEmpty) {
-        list.add(_NumericFieldConfig(index: 1, label: t.numeric1Label!, unit: t.unit1Label ?? ''));
+        list.add(
+          _NumericFieldConfig(
+            index: 1,
+            label: t.numeric1Label!,
+            unit: t.unit1Label ?? '',
+          ),
+        );
       }
       if (t.numeric2Label != null && t.numeric2Label!.isNotEmpty) {
-        list.add(_NumericFieldConfig(index: 2, label: t.numeric2Label!, unit: t.unit2Label ?? ''));
+        list.add(
+          _NumericFieldConfig(
+            index: 2,
+            label: t.numeric2Label!,
+            unit: t.unit2Label ?? '',
+          ),
+        );
       }
       if (t.numeric3Label != null && t.numeric3Label!.isNotEmpty) {
-        list.add(_NumericFieldConfig(index: 3, label: t.numeric3Label!, unit: t.unit3Label ?? ''));
+        list.add(
+          _NumericFieldConfig(
+            index: 3,
+            label: t.numeric3Label!,
+            unit: t.unit3Label ?? '',
+          ),
+        );
       }
       if (t.numeric4Label != null && t.numeric4Label!.isNotEmpty) {
-        list.add(_NumericFieldConfig(index: 4, label: t.numeric4Label!, unit: t.unit4Label ?? ''));
+        list.add(
+          _NumericFieldConfig(
+            index: 4,
+            label: t.numeric4Label!,
+            unit: t.unit4Label ?? '',
+          ),
+        );
       }
     }
 
     if (list.isEmpty) {
-      list.add(_NumericFieldConfig(
-        index: 1,
-        label: t?.name ?? 'Value',
-        unit: t?.unit1Label ?? '',
-      ));
+      list.add(
+        _NumericFieldConfig(
+          index: 1,
+          label: t?.name ?? 'Value',
+          unit: t?.unit1Label ?? '',
+        ),
+      );
     }
 
     _numericFields = list;
@@ -117,6 +165,10 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     _num4Controller.addListener(() => _onNumericChanged(4));
   }
 
+  /// Handles modifications to numeric input fields.
+  ///
+  /// Marks [index] as manually overridden if it has an associated formula,
+  /// and triggers [_recalculateFormulas] to refresh dependent fields.
   void _onNumericChanged(int index) {
     if (_isAutoUpdating) return;
     if (_formulas.containsKey(index)) {
@@ -126,6 +178,10 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     if (mounted) setState(() {});
   }
 
+  /// Recalculates formula-driven fields from current input values.
+  ///
+  /// Skips any fields that the user has manually overridden. Sets [_isAutoUpdating]
+  /// to `true` while setting controller texts to avoid listener loops.
   void _recalculateFormulas() {
     if (_formulas.isEmpty) return;
 
@@ -172,6 +228,7 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     super.dispose();
   }
 
+  /// Formats a numeric [val] into a clean text string without superfluous trailing zeroes.
   String _formatNumberForInput(double? val) {
     if (val == null) return '';
     if (val == val.roundToDouble()) {
@@ -184,6 +241,7 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     return s;
   }
 
+  /// Returns the corresponding [TextEditingController] for a 1-based numeric [index] (1..4).
   TextEditingController _controllerForIndex(int index) {
     switch (index) {
       case 1:
@@ -199,18 +257,34 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     }
   }
 
+  /// Formats [dt] into human-readable relative time (e.g. `'Today, 2:30 PM'`).
   String _formatTime(DateTime dt) {
     final now = DateTime.now();
-    final isToday = dt.year == now.year && dt.month == now.month && dt.day == now.day;
+    final isToday =
+        dt.year == now.year && dt.month == now.month && dt.day == now.day;
     final hour = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
     final minute = dt.minute.toString().padLeft(2, '0');
     final ampm = dt.hour >= 12 ? 'PM' : 'AM';
     final timeStr = '$hour:$minute $ampm';
     if (isToday) return 'Today, $timeStr';
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${months[dt.month - 1]} ${dt.day}, $timeStr';
   }
 
+  /// Displays date and time pickers to modify the log timestamp [_selectedTime].
   Future<void> _pickDateTime() async {
     final pickedDate = await showDatePicker(
       context: context,
@@ -237,6 +311,7 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     }
   }
 
+  /// Prompts the user with a confirmation alert dialog before permanently deleting this log.
   void _confirmDelete() {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -280,6 +355,7 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     });
   }
 
+  /// Validates edited values and dispatches an [UpdateLogRequested] event.
   void _onSave() {
     final num1 = double.tryParse(_num1Controller.text.trim());
     final num2 = double.tryParse(_num2Controller.text.trim());
@@ -288,9 +364,16 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     final notes = _notesController.text.trim();
     final logName = _logNameController.text.trim();
 
-    if (num1 == null && num2 == null && num3 == null && num4 == null && notes.isEmpty && logName.isEmpty) {
+    if (num1 == null &&
+        num2 == null &&
+        num3 == null &&
+        num4 == null &&
+        notes.isEmpty &&
+        logName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter at least one value or note.')),
+        const SnackBar(
+          content: Text('Please enter at least one value or note.'),
+        ),
       );
       return;
     }
@@ -327,6 +410,7 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
     );
   }
 
+  /// Constructs a transient [Log] model with the active form values to feed the live preview card.
   Log _createPreviewLog() {
     return Log(
       id: widget.log.id,
@@ -334,13 +418,17 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
       logTime: _selectedTime,
       createdAt: widget.log.createdAt,
       updatedAt: DateTime.now(),
-      name: _logNameController.text.trim().isNotEmpty ? _logNameController.text.trim() : null,
+      name: _logNameController.text.trim().isNotEmpty
+          ? _logNameController.text.trim()
+          : null,
       parentLogId: widget.log.parentLogId,
       numeric1: double.tryParse(_num1Controller.text.trim()),
       numeric2: double.tryParse(_num2Controller.text.trim()),
       numeric3: double.tryParse(_num3Controller.text.trim()),
       numeric4: double.tryParse(_num4Controller.text.trim()),
-      string1: _notesController.text.trim().isNotEmpty ? _notesController.text.trim() : null,
+      string1: _notesController.text.trim().isNotEmpty
+          ? _notesController.text.trim()
+          : null,
       string2: widget.log.string2,
       string3: widget.log.string3,
       tag1: widget.log.tag1,
@@ -408,7 +496,9 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                       height: 40,
                       decoration: BoxDecoration(
                         color: accentColor.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
+                        borderRadius: BorderRadius.circular(
+                          styles?.radiusSmall ?? 16.0,
+                        ),
                       ),
                       child: Center(
                         child: Text(
@@ -442,13 +532,21 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                     ),
                     // Delete Button
                     IconButton(
-                      icon: Icon(Icons.delete_outline, color: colorScheme.error, size: 22),
+                      icon: Icon(
+                        Icons.delete_outline,
+                        color: colorScheme.error,
+                        size: 22,
+                      ),
                       tooltip: 'Delete Log',
                       onPressed: _confirmDelete,
                     ),
                     // Close Button
                     IconButton(
-                      icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant, size: 20),
+                      icon: Icon(
+                        Icons.close,
+                        color: colorScheme.onSurfaceVariant,
+                        size: 20,
+                      ),
                       tooltip: 'Close',
                       onPressed: () => Navigator.of(context).pop(),
                     ),
@@ -464,17 +562,29 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Live Card Preview
-                        if (previewFormattedValue.isNotEmpty || previewLog.name != null) ...[
+                        if (previewFormattedValue.isNotEmpty ||
+                            previewLog.name != null) ...[
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: accentColor.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
-                              border: Border.all(color: accentColor.withValues(alpha: 0.2)),
+                              borderRadius: BorderRadius.circular(
+                                styles?.radiusSmall ?? 12.0,
+                              ),
+                              border: Border.all(
+                                color: accentColor.withValues(alpha: 0.2),
+                              ),
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.preview_outlined, size: 16, color: accentColor),
+                                Icon(
+                                  Icons.preview_outlined,
+                                  size: 16,
+                                  color: accentColor,
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
@@ -495,40 +605,64 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
 
                         // Date & Time Picker Pill / Row
                         InkWell(
-                          borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
+                          borderRadius: BorderRadius.circular(
+                            styles?.radiusSmall ?? 14.0,
+                          ),
                           onTap: _pickDateTime,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
                             decoration: BoxDecoration(
-                              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                              borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
-                              border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                              color: colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(
+                                styles?.radiusSmall ?? 14.0,
+                              ),
+                              border: Border.all(
+                                color: colorScheme.outlineVariant.withValues(
+                                  alpha: 0.5,
+                                ),
+                              ),
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.calendar_today_outlined, size: 18, color: accentColor),
+                                Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 18,
+                                  color: accentColor,
+                                ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'Timestamp',
-                                        style: theme.textTheme.labelSmall?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                            ),
                                       ),
                                       Text(
                                         _formatTime(_selectedTime),
-                                        style: theme.textTheme.bodyMedium?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: colorScheme.onSurface,
-                                        ),
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              color: colorScheme.onSurface,
+                                            ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                Icon(Icons.edit, size: 16, color: colorScheme.onSurfaceVariant),
+                                Icon(
+                                  Icons.edit,
+                                  size: 16,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                               ],
                             ),
                           ),
@@ -547,9 +681,16 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                         const SizedBox(height: 6),
                         Container(
                           decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
-                            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                            color: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(
+                              styles?.radiusSmall ?? 14.0,
+                            ),
+                            border: Border.all(
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: 0.5,
+                              ),
+                            ),
                           ),
                           child: TextField(
                             controller: _logNameController,
@@ -560,13 +701,22 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                             ),
                             decoration: InputDecoration(
                               isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
                               border: InputBorder.none,
                               hintText: 'e.g. Dining, Squats, Lunch',
                               hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                color: colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.7,
+                                ),
                               ),
-                              prefixIcon: Icon(Icons.edit_note, size: 20, color: accentColor),
+                              prefixIcon: Icon(
+                                Icons.edit_note,
+                                size: 20,
+                                color: accentColor,
+                              ),
                               suffixIcon: _logNameController.text.isNotEmpty
                                   ? IconButton(
                                       icon: const Icon(Icons.clear, size: 16),
@@ -594,46 +744,65 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       field.label,
-                                      style: theme.textTheme.labelMedium?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
                                     ),
                                     if (_formulas.containsKey(field.index))
                                       Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(Icons.functions, size: 14, color: accentColor),
+                                          Icon(
+                                            Icons.functions,
+                                            size: 14,
+                                            color: accentColor,
+                                          ),
                                           const SizedBox(width: 4),
                                           Text(
-                                            _manuallyOverridden.contains(field.index)
+                                            _manuallyOverridden.contains(
+                                                  field.index,
+                                                )
                                                 ? 'Manual (fx: ${_formulas[field.index]})'
                                                 : 'Auto (fx: ${_formulas[field.index]})',
-                                            style: theme.textTheme.labelSmall?.copyWith(
-                                              color: accentColor,
-                                              fontWeight: FontWeight.bold,
-                                            ),
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color: accentColor,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
                                           ),
-                                          if (_manuallyOverridden.contains(field.index)) ...[
+                                          if (_manuallyOverridden.contains(
+                                            field.index,
+                                          )) ...[
                                             const SizedBox(width: 6),
                                             InkWell(
                                               onTap: () {
                                                 setState(() {
-                                                  _manuallyOverridden.remove(field.index);
+                                                  _manuallyOverridden.remove(
+                                                    field.index,
+                                                  );
                                                   _recalculateFormulas();
                                                 });
                                               },
                                               child: Text(
                                                 'Reset',
-                                                style: theme.textTheme.labelSmall?.copyWith(
-                                                  color: colorScheme.primary,
-                                                  fontWeight: FontWeight.bold,
-                                                  decoration: TextDecoration.underline,
-                                                ),
+                                                style: theme
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      color:
+                                                          colorScheme.primary,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      decoration: TextDecoration
+                                                          .underline,
+                                                    ),
                                               ),
                                             ),
                                           ],
@@ -644,16 +813,23 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                                 const SizedBox(height: 6),
                                 Container(
                                   decoration: BoxDecoration(
-                                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                                    borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
-                                    border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                                    color: colorScheme.surfaceContainerHighest
+                                        .withValues(alpha: 0.6),
+                                    borderRadius: BorderRadius.circular(
+                                      styles?.radiusSmall ?? 14.0,
+                                    ),
+                                    border: Border.all(
+                                      color: colorScheme.outlineVariant
+                                          .withValues(alpha: 0.5),
+                                    ),
                                   ),
                                   child: TextField(
                                     controller: controller,
-                                    keyboardType: const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                      signed: true,
-                                    ),
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                          signed: true,
+                                        ),
                                     textInputAction: TextInputAction.next,
                                     style: theme.textTheme.bodyLarge?.copyWith(
                                       fontWeight: FontWeight.bold,
@@ -661,30 +837,46 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                                     ),
                                     decoration: InputDecoration(
                                       isDense: true,
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 12,
+                                          ),
                                       border: InputBorder.none,
                                       hintText: '0',
-                                      hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                                      ),
+                                      hintStyle: theme.textTheme.bodyLarge
+                                          ?.copyWith(
+                                            color: colorScheme.onSurfaceVariant
+                                                .withValues(alpha: 0.5),
+                                          ),
                                       suffixIcon: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           if (field.unit.isNotEmpty)
                                             Padding(
-                                              padding: const EdgeInsets.only(right: 8.0),
+                                              padding: const EdgeInsets.only(
+                                                right: 8.0,
+                                              ),
                                               child: Text(
                                                 field.unit,
-                                                style: theme.textTheme.labelMedium?.copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: accentColor,
-                                                ),
+                                                style: theme
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: accentColor,
+                                                    ),
                                               ),
                                             ),
                                           if (controller.text.isNotEmpty)
                                             IconButton(
-                                              icon: const Icon(Icons.clear, size: 16),
-                                              color: colorScheme.onSurfaceVariant,
+                                              icon: const Icon(
+                                                Icons.clear,
+                                                size: 16,
+                                              ),
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
                                               onPressed: () {
                                                 setState(() {
                                                   controller.clear();
@@ -704,7 +896,8 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
 
                         // String / Notes Field
                         Text(
-                          widget.template?.string1Label != null && widget.template!.string1Label!.isNotEmpty
+                          widget.template?.string1Label != null &&
+                                  widget.template!.string1Label!.isNotEmpty
                               ? widget.template!.string1Label!
                               : 'Notes (Optional)',
                           style: theme.textTheme.labelMedium?.copyWith(
@@ -715,15 +908,23 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                         const SizedBox(height: 6),
                         Container(
                           decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
-                            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                            color: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(
+                              styles?.radiusSmall ?? 14.0,
+                            ),
+                            border: Border.all(
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: 0.5,
+                              ),
+                            ),
                           ),
                           child: TextField(
                             controller: _notesController,
                             maxLines: 2,
                             textInputAction: TextInputAction.done,
-                            onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                            onSubmitted: (_) =>
+                                FocusScope.of(context).unfocus(),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurface,
                             ),
@@ -733,7 +934,9 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                               border: InputBorder.none,
                               hintText: 'Add extra details, notes, or tags...',
                               hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                color: colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.7,
+                                ),
                               ),
                             ),
                             onChanged: (_) => setState(() {}),
@@ -749,11 +952,14 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: accentColor,
-                              foregroundColor: accentColor.computeLuminance() > 0.5
+                              foregroundColor:
+                                  accentColor.computeLuminance() > 0.5
                                   ? colorScheme.surface
                                   : colorScheme.onPrimary,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
+                                borderRadius: BorderRadius.circular(
+                                  styles?.radiusSmall ?? 14.0,
+                                ),
                               ),
                               elevation: 0,
                             ),
@@ -786,7 +992,9 @@ class _EditLogBottomSheetState extends State<EditLogBottomSheet> {
                             style: TextButton.styleFrom(
                               foregroundColor: colorScheme.error,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
+                                borderRadius: BorderRadius.circular(
+                                  styles?.radiusSmall ?? 14.0,
+                                ),
                               ),
                             ),
                             onPressed: _confirmDelete,

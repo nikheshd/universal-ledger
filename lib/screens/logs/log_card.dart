@@ -10,11 +10,19 @@ import '../../utils/display_format_helper.dart';
 /// If the text overflows and [autoCrawl] is true, it smoothly auto-crawls back and forth with end pauses.
 /// If [autoCrawl] is false, it allows manual horizontal scrolling without automatic crawling.
 class CrawlerText extends StatefulWidget {
+  /// The string content to render inside the ticker.
   final String text;
+
+  /// The text styling applied to [text].
   final TextStyle? style;
+
+  /// How long the animation pauses at each end of the scroll boundary.
   final Duration pauseDuration;
+
+  /// Whether to animate auto-crawling back and forth when text overflows.
   final bool autoCrawl;
 
+  /// Creates a [CrawlerText] ticker widget.
   const CrawlerText({
     super.key,
     required this.text,
@@ -182,13 +190,25 @@ class _CrawlerTextState extends State<CrawlerText> {
 /// 4. Date/time is always pinned to the far right.
 /// 5. Category accent color styling is applied across the card background and borders.
 class LogCard extends StatelessWidget {
+  /// The emoji or icon string representing the log's category.
   final String icon;
+
+  /// The primary title text of the log (either custom log name or template category name).
   final String title;
+
+  /// The formatted display value (e.g. `'80 kg • 12 reps'`).
   final String formattedValue;
+
+  /// The formatted timestamp string displayed on the far right (e.g. `'2:30 PM'`).
   final String timeText;
+
+  /// The category theme color used for background tint, borders, and badge accents.
   final Color accentColor;
+
+  /// Optional callback invoked when the user taps anywhere on the card.
   final VoidCallback? onTap;
 
+  /// Creates a [LogCard] with the given display parameters.
   const LogCard({
     super.key,
     required this.icon,
@@ -199,7 +219,7 @@ class LogCard extends StatelessWidget {
     this.onTap,
   });
 
-  /// Convenient factory to construct a LogCard from a [Log] database entity and optional [Template].
+  /// Creates a [LogCard] populated from a [Log] database entity and optional [Template].
   factory LogCard.fromLog({
     Key? key,
     required Log log,

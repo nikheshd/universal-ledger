@@ -17,6 +17,7 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     on<DeleteTemplateRequested>(_onDeleteTemplateRequested);
   }
 
+  /// Handles querying all templates from the database, ordered alphabetically by name.
   Future<void> _onLoadTemplatesRequested(
     LoadTemplatesRequested event,
     Emitter<TemplatesState> emit,
@@ -33,6 +34,7 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     }
   }
 
+  /// Handles creating and persisting a new template entity into the database.
   Future<void> _onSaveTemplateRequested(
     SaveTemplateRequested event,
     Emitter<TemplatesState> emit,
@@ -87,6 +89,7 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     }
   }
 
+  /// Handles updating an existing template's configuration and fields in the database.
   Future<void> _onUpdateTemplateRequested(
     UpdateTemplateRequested event,
     Emitter<TemplatesState> emit,
@@ -142,6 +145,7 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     }
   }
 
+  /// Handles deleting a template and cascade-deleting its associated tags and logs in a transaction.
   Future<void> _onDeleteTemplateRequested(
     DeleteTemplateRequested event,
     Emitter<TemplatesState> emit,
