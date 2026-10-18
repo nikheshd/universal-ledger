@@ -304,19 +304,53 @@ void main() {
       // There should be ZERO RenderFlex overflow error
       expect(tester.takeException(), isNull);
 
-      // Save Icon button must remain visible and accessible
-      final saveIconBtn = find.widgetWithText(ElevatedButton, 'Save Icon');
-      expect(saveIconBtn, findsOneWidget);
+      // Save Icon button should be removed (saving is done via Save Category or instant selection)
+      expect(find.widgetWithText(ElevatedButton, 'Save Icon'), findsNothing);
 
-      // Enter a custom emoji and save
+      // Enter a custom emoji and confirm via checkmark suffix icon
       await tester.enterText(emojiInputFinder, '🦄');
       await tester.pumpAndSettle();
-      await tester.tap(saveIconBtn);
+      final confirmBtn = find.byIcon(Icons.check);
+      expect(confirmBtn, findsOneWidget);
+      await tester.tap(confirmBtn);
       await tester.pumpAndSettle();
 
       // Modal is closed, and new icon '🦄' is now displayed on the screen
       expect(find.text('Select Category Icon'), findsNothing);
       expect(find.text('🦄'), findsWidgets);
+    });
+
+    testWidgets('Tapping preset emoji in icon picker immediately selects it and closes modal', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: BlocProvider<TemplatesBloc>.value(
+            value: mockTemplatesBloc,
+            child: CreateTemplateScreen(existingTemplate: sampleTemplate),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open Icon Picker
+      final iconFinder = find.text(sampleTemplate.icon ?? '🏋️');
+      await tester.tap(iconFinder.first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Select Category Icon'), findsOneWidget);
+
+      // Tap preset emoji '🥗'
+      await tester.tap(find.text('🥗'));
+      await tester.pumpAndSettle();
+
+      // Modal is automatically closed and icon is updated to '🥗'
+      expect(find.text('Select Category Icon'), findsNothing);
+      expect(find.text('🥗'), findsWidgets);
     });
   });
 }

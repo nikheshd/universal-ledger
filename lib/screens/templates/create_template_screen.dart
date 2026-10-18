@@ -2834,7 +2834,15 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                               TextField(
                                 controller: customEmojiController,
                                 textInputAction: TextInputAction.done,
-                                onSubmitted: (_) => FocusScope.of(ctx).unfocus(),
+                                onSubmitted: (val) {
+                                  final trimmed = val.trim();
+                                  if (isSingleEmoji(trimmed)) {
+                                    setState(() => _icon = trimmed);
+                                    Navigator.of(ctx).pop();
+                                  } else {
+                                    FocusScope.of(ctx).unfocus();
+                                  }
+                                },
                                 inputFormatters: [
                                   // Deny letters and digits directly as the user types
                                   FilteringTextInputFormatter.deny(RegExp(r'[\p{L}\p{N}]', unicode: true)),
@@ -2842,6 +2850,16 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                                 decoration: InputDecoration(
                                   hintText: 'Type or paste a single emoji...',
                                   errorText: inputError,
+                                  suffixIcon: isSingleEmoji(customEmojiController.text.trim())
+                                      ? IconButton(
+                                          icon: Icon(Icons.check, color: colorScheme.primary),
+                                          tooltip: 'Confirm emoji',
+                                          onPressed: () {
+                                            setState(() => _icon = customEmojiController.text.trim());
+                                            Navigator.of(ctx).pop();
+                                          },
+                                        )
+                                      : null,
                                   contentPadding: EdgeInsets.symmetric(
                                     horizontal: styles?.spacingMedium ?? 16.0,
                                     vertical: styles?.spacingSmall ?? 8.0,
@@ -2857,6 +2875,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                                     } else {
                                       inputError = null;
                                       selectedIcon = trimmed;
+                                      setState(() => _icon = trimmed);
                                     }
                                   });
                                 },
@@ -2885,11 +2904,8 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                                         return InkWell(
                                           borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
                                           onTap: () {
-                                            setModalState(() {
-                                              selectedIcon = emoji;
-                                              customEmojiController.clear();
-                                              inputError = null;
-                                            });
+                                            setState(() => _icon = emoji);
+                                            Navigator.of(ctx).pop();
                                           },
                                           child: Container(
                                             width: 46,
@@ -2918,19 +2934,6 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                                 );
                               }),
                             ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        // Save Icon Button
-                        SizedBox(
-                          width: double.infinity,
-                          height: 48,
-                          child: ElevatedButton(
-                            onPressed: () {
-                              setState(() => _icon = selectedIcon);
-                              Navigator.of(ctx).pop();
-                            },
-                            child: const Text('Save Icon'),
                           ),
                         ),
                       ],
