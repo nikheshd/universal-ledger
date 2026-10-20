@@ -201,6 +201,105 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('TemplateDetailScreen hero banner has compact icon container and compact Log Entry button', (tester) async {
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [sampleTemplate]));
+      final logsBloc = FakeLogsBloc(LogsState(logs: [sampleLog]));
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: TemplateDetailScreen(template: sampleTemplate),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Find icon container with 44x44 dimensions
+      final iconFinder = find.text('🏋️');
+      expect(iconFinder, findsOneWidget);
+      final renderBox = tester.renderObject(iconFinder) as RenderBox;
+      expect(renderBox.size.height, lessThanOrEqualTo(44.0));
+
+      // Verify Log Entry button is present and compact
+      expect(find.text('Log Entry'), findsOneWidget);
+      final buttonFinder = find.widgetWithText(FilledButton, 'Log Entry');
+      expect(buttonFinder, findsOneWidget);
+      final buttonBox = tester.renderObject(buttonFinder) as RenderBox;
+      expect(buttonBox.size.height, lessThanOrEqualTo(42.0));
+    });
+  });
+
+  group('Log Edit Tags Visibility Tests', () {
+    testWidgets('Editing an existing log displays all template tags and selects the log existing tag', (tester) async {
+      final templateTags = [
+        Tag(id: 'tag-1', templateId: 't-gym', name: 'Chest', icon: '💪'),
+        Tag(id: 'tag-2', templateId: 't-gym', name: 'Triceps', icon: '🔥'),
+        Tag(id: 'tag-3', templateId: 't-gym', name: 'Warmup', icon: '⚡'),
+      ];
+
+      final existingLogWithTag = Log(
+        id: 'l-1',
+        templateId: 't-gym',
+        name: 'Bench Press',
+        numeric1: 100.0,
+        tag1: 'Chest',
+        logTime: DateTime(2026, 10, 20, 10, 0),
+        createdAt: DateTime(2026, 10, 20, 10, 0),
+        updatedAt: DateTime(2026, 10, 20, 10, 0),
+      );
+
+      final tagsBloc = FakeTagsBloc(TagsState(status: TagsStatus.success, tags: templateTags));
+      final logsBloc = FakeLogsBloc(LogsState(logs: [existingLogWithTag]));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+            ],
+            child: Scaffold(
+              body: QuickLogBottomSheet(
+                template: sampleTemplate,
+                existingLog: existingLogWithTag,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify all template tags are visible in the edit log bottom sheet
+      expect(find.text('Chest'), findsOneWidget);
+      expect(find.text('Triceps'), findsOneWidget);
+      expect(find.text('Warmup'), findsOneWidget);
+
+      // Verify "Chest" is selected because it was on the existing log
+      final chestChip = tester.widget<FilterChip>(
+        find.ancestor(of: find.text('Chest'), matching: find.byType(FilterChip)),
+      );
+      expect(chestChip.selected, isTrue);
+
+      // Verify "Triceps" is unselected and can be selected
+      final tricepsChipFinder = find.ancestor(of: find.text('Triceps'), matching: find.byType(FilterChip));
+      final tricepsChipBefore = tester.widget<FilterChip>(tricepsChipFinder);
+      expect(tricepsChipBefore.selected, isFalse);
+
+      await tester.tap(tricepsChipFinder);
+      await tester.pumpAndSettle();
+
+      final tricepsChipAfter = tester.widget<FilterChip>(tricepsChipFinder);
+      expect(tricepsChipAfter.selected, isTrue);
+    });
   });
 
   group('TemplatesScreen UX Tests', () {

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import 'quick_log_bottom_sheet.dart';
 
@@ -27,15 +29,24 @@ class EditLogBottomSheet extends StatelessWidget {
     required Log log,
     Template? template,
   }) {
-    final resolvedTemplate = template ??
-        Template(
-          id: log.templateId,
-          name: 'Log Entry',
-          templateType: 'standard',
-          allowsSelfGrouping: false,
-          isPinnedToDashboard: false,
-          icon: '📁',
-        );
+    Template? resolvedTemplate = template;
+    if (resolvedTemplate == null) {
+      try {
+        final templatesBloc = context.read<TemplatesBloc>();
+        final matches = templatesBloc.state.templates.where((t) => t.id == log.templateId);
+        if (matches.isNotEmpty) {
+          resolvedTemplate = matches.first;
+        }
+      } catch (_) {}
+    }
+    resolvedTemplate ??= Template(
+      id: log.templateId,
+      name: 'Log Entry',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      isPinnedToDashboard: false,
+      icon: '📁',
+    );
 
     return QuickLogBottomSheet.show(
       context,
@@ -46,15 +57,24 @@ class EditLogBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvedTemplate = template ??
-        Template(
-          id: log.templateId,
-          name: 'Log Entry',
-          templateType: 'standard',
-          allowsSelfGrouping: false,
-          isPinnedToDashboard: false,
-          icon: '📁',
-        );
+    Template? resolvedTemplate = template;
+    if (resolvedTemplate == null) {
+      try {
+        final templatesBloc = context.read<TemplatesBloc>();
+        final matches = templatesBloc.state.templates.where((t) => t.id == log.templateId);
+        if (matches.isNotEmpty) {
+          resolvedTemplate = matches.first;
+        }
+      } catch (_) {}
+    }
+    resolvedTemplate ??= Template(
+      id: log.templateId,
+      name: 'Log Entry',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      isPinnedToDashboard: false,
+      icon: '📁',
+    );
 
     return QuickLogBottomSheet(
       template: resolvedTemplate,

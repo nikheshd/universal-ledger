@@ -233,34 +233,34 @@ class TemplateDetailScreen extends StatelessWidget {
     final cardBg = accentColor.withValues(alpha: 0.12);
 
     return Container(
-      padding: const EdgeInsets.all(20.0),
+      padding: const EdgeInsets.all(14.0),
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 24.0),
+        borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 18.0),
         border: Border.all(color: accentColor.withValues(alpha: 0.25), width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // Icon Box
               Container(
-                width: 64,
-                height: 64,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: accentColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
+                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
                 ),
                 child: Center(
                   child: Text(
                     currentTemplate.icon ?? '📁',
-                    style: TextStyle(fontSize: styles?.iconSizeLarge ?? 32.0),
+                    style: const TextStyle(fontSize: 22.0),
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               // Category Name & Type
               Expanded(
                 child: Column(
@@ -268,29 +268,30 @@ class TemplateDetailScreen extends StatelessWidget {
                   children: [
                     Text(
                       currentTemplate.name,
-                      style: theme.textTheme.headlineSmall?.copyWith(
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
                       ),
                     ),
                     if (currentTemplate.isPinnedToDashboard) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                         decoration: BoxDecoration(
                           color: colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.push_pin, size: 12, color: colorScheme.onPrimaryContainer),
-                            const SizedBox(width: 4),
+                            Icon(Icons.push_pin, size: 10, color: colorScheme.onPrimaryContainer),
+                            const SizedBox(width: 3),
                             Text(
                               'Pinned',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: colorScheme.onPrimaryContainer,
                                 fontWeight: FontWeight.w600,
+                                fontSize: 10,
                               ),
                             ),
                           ],
@@ -305,29 +306,30 @@ class TemplateDetailScreen extends StatelessWidget {
 
           if (currentTemplate.description != null &&
               currentTemplate.description!.trim().isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Text(
               currentTemplate.description!,
-              style: theme.textTheme.bodyMedium?.copyWith(
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
           ],
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
 
           // Primary Quick Action: + Log Entry
           SizedBox(
             width: double.infinity,
+            height: 38,
             child: FilledButton.icon(
-              icon: const Icon(Icons.add),
-              label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.bold)),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               style: FilledButton.styleFrom(
                 backgroundColor: accentColor,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: 6),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
+                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
                 ),
               ),
               onPressed: () {

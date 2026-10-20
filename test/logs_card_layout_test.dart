@@ -305,4 +305,144 @@ void main() {
     expect(find.text('🌅 Morning'), findsOneWidget);
     expect(find.text('🏋️ Gym'), findsOneWidget);
   });
+
+  testWidgets('When tags are empty, LogCard dynamically renders in a single row with 50% title and 50% formatted value + timestamp', (tester) async {
+    final template = Template(
+      id: 't1',
+      name: 'Fitness',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      numeric1Label: 'Weight',
+      unit1Label: 'kg',
+      displayFormat: '[Weight] [kg]',
+      colorSeed: 0xFF2196F3,
+      isPinnedToDashboard: false,
+    );
+
+    final log = Log(
+      id: 'l1',
+      templateId: 't1',
+      logTime: DateTime.now(),
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      numeric1: 85.0,
+      name: 'Bench Press',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            child: LogCard.fromLog(
+              log: log,
+              template: template,
+              formattedTime: '09:15 AM',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify Title, Value, and Time all exist on the card
+    expect(find.text('Bench Press'), findsOneWidget);
+    expect(find.text('85 kg'), findsOneWidget);
+    expect(find.text('09:15 AM'), findsOneWidget);
+
+    // Verify CrawlerText configurations
+    final crawlerFinders = find.byType(CrawlerText);
+    expect(crawlerFinders, findsNWidgets(2));
+
+    final CrawlerText titleCrawler = tester.widget(crawlerFinders.first);
+    final CrawlerText valueCrawler = tester.widget(crawlerFinders.last);
+
+    expect(titleCrawler.autoCrawl, isFalse, reason: 'Title crawler should NOT auto-crawl (manual slider)');
+    expect(valueCrawler.autoCrawl, isTrue, reason: 'Value crawler SHOULD auto-crawl');
+
+    // Verify Row 1 partitioning: Title and Value are horizontally aligned (single row)
+    final titleBox = tester.renderObject(find.text('Bench Press')) as RenderBox;
+    final valueBox = tester.renderObject(find.text('85 kg')) as RenderBox;
+    final timeBox = tester.renderObject(find.text('09:15 AM')) as RenderBox;
+
+    final titlePos = titleBox.localToGlobal(Offset.zero);
+    final valuePos = valueBox.localToGlobal(Offset.zero);
+    final timePos = timeBox.localToGlobal(Offset.zero);
+
+    // Vertical centers should be roughly aligned (single row)
+    expect((titlePos.dy - valuePos.dy).abs(), lessThan(5.0));
+    expect((valuePos.dy - timePos.dy).abs(), lessThan(5.0));
+
+    // Value should be to the right of title, and Time to the right of Value
+    expect(valuePos.dx, greaterThan(titlePos.dx + titleBox.size.width));
+    expect(timePos.dx, greaterThan(valuePos.dx + valueBox.size.width));
+  });
+
+  testWidgets('When tags are present, LogCard dynamically renders in two rows', (tester) async {
+    final template = Template(
+      id: 't1',
+      name: 'Fitness',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      numeric1Label: 'Weight',
+      unit1Label: 'kg',
+      displayFormat: '[Weight] [kg]',
+      colorSeed: 0xFF2196F3,
+      isPinnedToDashboard: false,
+    );
+
+    final log = Log(
+      id: 'l1',
+      templateId: 't1',
+      logTime: DateTime.now(),
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      numeric1: 85.0,
+      name: 'Bench Press',
+      tag1: 'Heavy',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            child: LogCard.fromLog(
+              log: log,
+              template: template,
+              formattedTime: '09:15 AM',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bench Press'), findsOneWidget);
+    expect(find.text('85 kg'), findsOneWidget);
+    expect(find.text('Heavy'), findsOneWidget);
+    expect(find.text('09:15 AM'), findsOneWidget);
+
+    final titleBox = tester.renderObject(find.text('Bench Press')) as RenderBox;
+    final valueBox = tester.renderObject(find.text('85 kg')) as RenderBox;
+    final tagBox = tester.renderObject(find.text('Heavy')) as RenderBox;
+    final timeBox = tester.renderObject(find.text('09:15 AM')) as RenderBox;
+
+    final titlePos = titleBox.localToGlobal(Offset.zero);
+    final valuePos = valueBox.localToGlobal(Offset.zero);
+    final tagPos = tagBox.localToGlobal(Offset.zero);
+    final timePos = timeBox.localToGlobal(Offset.zero);
+
+    // Row 1: Title and Value are horizontally aligned
+    expect((titlePos.dy - valuePos.dy).abs(), lessThan(5.0));
+
+    // Row 2: Tag and Time are below Row 1
+    expect(tagPos.dy, greaterThan(titlePos.dy + titleBox.size.height));
+    expect((tagPos.dy - timePos.dy).abs(), lessThan(5.0));
+
+    // Time is aligned to the right in Row 2
+    expect(timePos.dx, greaterThan(tagPos.dx + tagBox.size.width));
+  });
 }

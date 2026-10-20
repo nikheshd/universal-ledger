@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
@@ -166,14 +167,24 @@ class _CrawlerTextState extends State<CrawlerText> {
           _stopCrawling();
         }
 
-        return SingleChildScrollView(
-          controller: _scrollController,
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: Text(
-            widget.text,
-            style: widget.style,
-            maxLines: 1,
+        return ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(
+            dragDevices: {
+              PointerDeviceKind.touch,
+              PointerDeviceKind.mouse,
+              PointerDeviceKind.trackpad,
+              PointerDeviceKind.stylus,
+            },
+          ),
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Text(
+              widget.text,
+              style: widget.style,
+              maxLines: 1,
+            ),
           ),
         );
       },
@@ -293,8 +304,11 @@ class LogCard extends StatelessWidget {
       color: accentColor,
     );
 
+    final hasTags = tags.isNotEmpty;
+    final verticalPadding = hasTags ? 8.0 : 6.0;
+
     Widget cardContent = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+      padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: verticalPadding),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -315,44 +329,44 @@ class LogCard extends StatelessWidget {
           ),
           const SizedBox(width: 10),
 
-          // Middle & Right: Two-Liner Column
+          // Middle & Right: Dynamic 1-Row or 2-Row Layout
           Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // First Row: Title (left), Right Aligned Formatted Log Value
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: titleStyle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+            child: hasTags
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // First Row: 50% Title (manual slider) + 50% Formatted Value (auto-crawler)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: CrawlerText(
+                              text: title,
+                              style: titleStyle,
+                              autoCrawl: false,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: CrawlerText(
+                                text: formattedValue,
+                                style: valueStyle,
+                                autoCrawl: true,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    if (formattedValue.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        formattedValue,
-                        style: valueStyle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 3),
+                      const SizedBox(height: 3),
 
-                // Second Row: Tags (left), Right Aligned Log Date/Time set by user
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: tags.isNotEmpty
-                          ? SingleChildScrollView(
+                      // Second Row: Tags on left, right-aligned date/time
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: Row(
                                 children: tags.map((t) {
@@ -374,22 +388,64 @@ class LogCard extends StatelessWidget {
                                   );
                                 }).toList(),
                               ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      timeText,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 11,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            timeText,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 11,
+                            ),
+                            maxLines: 1,
+                          ),
+                        ],
                       ),
-                      maxLines: 1,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      // Left Half: Title with slider but without auto-crawler
+                      Expanded(
+                        child: CrawlerText(
+                          text: title,
+                          style: titleStyle,
+                          autoCrawl: false,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Right Half: Formatted log with auto-crawler + right-aligned timeText
+                      Expanded(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (formattedValue.isNotEmpty) ...[
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: CrawlerText(
+                                    text: formattedValue,
+                                    style: valueStyle,
+                                    autoCrawl: true,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
+                              timeText,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontSize: 11,
+                              ),
+                              maxLines: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ],
       ),

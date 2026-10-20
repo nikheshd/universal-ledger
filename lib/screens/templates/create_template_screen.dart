@@ -360,7 +360,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
 
     final tagsBloc = _findTagsBloc(context);
     context.read<TemplatesBloc>().add(event);
-    if (widget.existingTemplate == null && tagsBloc != null) {
+    if (tagsBloc != null) {
       Future.delayed(const Duration(milliseconds: 100), () {
         tagsBloc.add(const LoadTagsRequested());
       });

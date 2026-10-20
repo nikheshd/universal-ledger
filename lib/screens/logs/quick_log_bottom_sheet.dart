@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
 import '../../blocs/tags/tags_bloc.dart';
+import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formula_evaluator.dart';
@@ -39,6 +40,10 @@ class QuickLogBottomSheet extends StatefulWidget {
     try {
       tagsBloc = context.read<TagsBloc>();
     } catch (_) {}
+    TemplatesBloc? templatesBloc;
+    try {
+      templatesBloc = context.read<TemplatesBloc>();
+    } catch (_) {}
 
     return showModalBottomSheet(
       context: context,
@@ -54,6 +59,7 @@ class QuickLogBottomSheet extends StatefulWidget {
         providers: [
           BlocProvider<LogsBloc>.value(value: logsBloc),
           if (tagsBloc != null) BlocProvider<TagsBloc>.value(value: tagsBloc),
+          if (templatesBloc != null) BlocProvider<TemplatesBloc>.value(value: templatesBloc),
         ],
         child: QuickLogBottomSheet(
           template: template,
@@ -120,6 +126,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   @override
   void initState() {
     super.initState();
+    // Ensure tags are loaded from DB into TagsBloc for category tag selection
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        try {
+          context.read<TagsBloc>().add(const LoadTagsRequested());
+        } catch (_) {}
+      }
+    });
+
     final existing = widget.existingLog;
 
     if (existing != null) {
@@ -165,6 +180,47 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
     _fields = list;
     _activeFieldIndex = list.first.index;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // If the template was a stub (e.g. opened from a screen without full template),
+    // enrich it from TemplatesBloc if available.
+    if (_fields.length == 1 && _fields.first.label == widget.template.name && widget.template.numeric1Label == null) {
+      try {
+        final templatesBloc = context.read<TemplatesBloc>();
+        final targetId = widget.existingLog?.templateId ?? widget.template.id;
+        final matches = templatesBloc.state.templates.where((t) => t.id == targetId);
+        if (matches.isNotEmpty) {
+          final t = matches.first;
+          final list = <_NumericFieldInfo>[];
+          if (t.numeric1Label != null && t.numeric1Label!.isNotEmpty) {
+            list.add(_NumericFieldInfo(index: 1, label: t.numeric1Label!, unit: t.unit1Label ?? ''));
+          }
+          if (t.numeric2Label != null && t.numeric2Label!.isNotEmpty) {
+            list.add(_NumericFieldInfo(index: 2, label: t.numeric2Label!, unit: t.unit2Label ?? ''));
+          }
+          if (t.numeric3Label != null && t.numeric3Label!.isNotEmpty) {
+            list.add(_NumericFieldInfo(index: 3, label: t.numeric3Label!, unit: t.unit3Label ?? ''));
+          }
+          if (t.numeric4Label != null && t.numeric4Label!.isNotEmpty) {
+            list.add(_NumericFieldInfo(index: 4, label: t.numeric4Label!, unit: t.unit4Label ?? ''));
+          }
+          if (list.isNotEmpty) {
+            setState(() {
+              _fields.clear();
+              _fields.addAll(list);
+              _formulas.clear();
+              _formulas.addAll(FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson));
+              if (!_fields.any((f) => f.index == _activeFieldIndex)) {
+                _activeFieldIndex = _fields.first.index;
+              }
+            });
+          }
+        }
+      } catch (_) {}
+    }
   }
 
   String get _currentExpr => _expressions[_activeFieldIndex] ?? '';
@@ -1062,6 +1118,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       tagsBloc = context.read<TagsBloc>();
     } catch (_) {}
 
+    final targetTemplateId = (widget.existingLog?.templateId.isNotEmpty == true
+        ? widget.existingLog!.templateId
+        : widget.template.id).trim();
+
     if (tagsBloc == null) {
       if (_selectedTags.isEmpty) return const SizedBox.shrink();
       return Container(
@@ -1082,7 +1142,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   side: BorderSide(color: accentColor),
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  onSelected: (_) => setState(() => _selectedTags.remove(tagName)),
+                  onSelected: (_) => setState(() {
+                    _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tagName.trim().toLowerCase());
+                  }),
                 ),
               );
             }).toList(),
@@ -1094,9 +1156,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     return BlocBuilder<TagsBloc, TagsState>(
       bloc: tagsBloc,
       builder: (context, tagsState) {
-        final categoryTags = tagsState.tagsForTemplate(widget.template.id);
-        final categoryTagNames = categoryTags.map((t) => t.name).toSet();
-        final extraSelected = _selectedTags.where((name) => !categoryTagNames.contains(name)).toList();
+        final categoryTags = tagsState.tags
+            .where((t) => t.templateId.trim().toLowerCase() == targetTemplateId.toLowerCase())
+            .toList();
+        final categoryTagNames = categoryTags.map((t) => t.name.trim().toLowerCase()).toSet();
+        final extraSelected = _selectedTags
+            .where((name) => !categoryTagNames.contains(name.trim().toLowerCase()))
+            .toList();
 
         return Container(
           margin: const EdgeInsets.symmetric(vertical: 4),
@@ -1123,11 +1189,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   onPressed: () {
                     TagManagerModal.show(
                       context,
-                      templateId: widget.template.id,
+                      templateId: targetTemplateId,
                       templateName: widget.template.name,
                       onTagSelected: (newTag) {
                         setState(() {
-                          if (!_selectedTags.contains(newTag.name) && _selectedTags.length < 3) {
+                          if (!_selectedTags.any((st) => st.trim().toLowerCase() == newTag.name.trim().toLowerCase()) &&
+                              _selectedTags.length < 3) {
                             _selectedTags.add(newTag.name);
                           }
                         });
@@ -1137,7 +1204,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 ),
                 const SizedBox(width: 6),
                 ...categoryTags.map((tag) {
-                  final isSelected = _selectedTags.contains(tag.name);
+                  final isSelected = _selectedTags.any((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
                   return Padding(
                     padding: const EdgeInsets.only(right: 6.0),
                     child: FilterChip(
@@ -1175,7 +1242,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                               );
                             }
                           } else {
-                            _selectedTags.remove(tag.name);
+                            _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
                           }
                         });
                       },
@@ -1201,7 +1268,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       onSelected: (_) {
                         setState(() {
-                          _selectedTags.remove(tagName);
+                          _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tagName.trim().toLowerCase());
                         });
                       },
                     ),
