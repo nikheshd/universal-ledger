@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../database/database.dart';
 
 abstract class TemplatesEvent extends Equatable {
   const TemplatesEvent();
@@ -63,6 +64,9 @@ class SaveTemplateRequested extends TemplatesEvent {
   /// Whether this category is pinned to the quick dashboard.
   final bool isPinnedToDashboard;
 
+  /// Optional initial tags to persist alongside the created template.
+  final List<TagsCompanion>? initialTags;
+
   /// Creates a [SaveTemplateRequested] event with the given template configuration.
   const SaveTemplateRequested({
     required this.name,
@@ -82,6 +86,7 @@ class SaveTemplateRequested extends TemplatesEvent {
     this.fieldsConfigJson,
     this.displayFormat,
     this.isPinnedToDashboard = false,
+    this.initialTags,
   });
 
   @override
@@ -89,7 +94,7 @@ class SaveTemplateRequested extends TemplatesEvent {
         name, description, templateType, allowsSelfGrouping, icon, colorSeed,
         numeric1Label, unit1Label, numeric2Label, unit2Label,
         numeric3Label, unit3Label, numeric4Label, unit4Label,
-        fieldsConfigJson, displayFormat, isPinnedToDashboard,
+        fieldsConfigJson, displayFormat, isPinnedToDashboard, initialTags,
       ];
 }
 

@@ -1,0 +1,328 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:universal_ledger/blocs/logs/logs_bloc.dart';
+import 'package:universal_ledger/blocs/logs/logs_state.dart';
+import 'package:universal_ledger/blocs/tags/tags_bloc.dart';
+import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
+import 'package:universal_ledger/blocs/templates/templates_state.dart';
+import 'package:universal_ledger/database/database.dart';
+import 'package:universal_ledger/screens/logs/quick_log_bottom_sheet.dart';
+import 'package:universal_ledger/screens/tags/tag_manager_modal.dart';
+import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
+import 'package:universal_ledger/screens/templates/templates_screen.dart';
+import 'package:universal_ledger/theme/app_theme.dart';
+import 'package:universal_ledger/utils/display_format_helper.dart';
+import 'package:universal_ledger/widgets/icon_picker_modal.dart';
+
+class FakeTemplatesBloc extends Fake implements TemplatesBloc {
+  @override
+  final TemplatesState state;
+  FakeTemplatesBloc(this.state);
+  @override
+  Stream<TemplatesState> get stream => const Stream.empty();
+}
+
+class FakeLogsBloc extends Fake implements LogsBloc {
+  @override
+  final LogsState state;
+  FakeLogsBloc(this.state);
+  @override
+  Stream<LogsState> get stream => const Stream.empty();
+}
+
+class FakeTagsBloc extends Fake implements TagsBloc {
+  @override
+  final TagsState state;
+  FakeTagsBloc(this.state);
+  @override
+  Stream<TagsState> get stream => const Stream.empty();
+}
+
+void main() {
+  final sampleTemplate = Template(
+    id: 't-gym',
+    name: 'Gym',
+    description: 'Strength training',
+    templateType: 'standard',
+    allowsSelfGrouping: false,
+    icon: '🏋️',
+    colorSeed: 0xFF2196F3,
+    numeric1Label: 'Weight',
+    unit1Label: 'kg',
+    numeric2Label: 'Reps',
+    unit2Label: 'reps',
+    displayFormat: '[Weight] [kg] • [Reps] [reps]',
+    isPinnedToDashboard: false,
+  );
+
+  final sampleLog = Log(
+    id: 'l-1',
+    templateId: 't-gym',
+    name: 'Bench Press',
+    numeric1: 100.0,
+    numeric2: 10.0,
+    logTime: DateTime(2026, 10, 20, 10, 0),
+    createdAt: DateTime(2026, 10, 20, 10, 0),
+    updatedAt: DateTime(2026, 10, 20, 10, 0),
+  );
+
+  group('Category UX & TemplateDetailScreen Tests', () {
+    testWidgets('TemplateDetailScreen does not mention standard or grouped category', (tester) async {
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [sampleTemplate]));
+      final logsBloc = FakeLogsBloc(LogsState(logs: [sampleLog]));
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: TemplateDetailScreen(template: sampleTemplate),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Should not mention standard category or grouped sessions
+      expect(find.text('Standard Category'), findsNothing);
+      expect(find.text('Standard'), findsNothing);
+      expect(find.text('Grouped'), findsNothing);
+      expect(find.text('Grouped Sessions'), findsNothing);
+
+      // Should not show Upcoming Modules
+      expect(find.text('Upcoming Modules'), findsNothing);
+      expect(find.text('Goals & Targets'), findsNothing);
+      expect(find.text('Insights & Dashboards'), findsNothing);
+
+      // Category name should only appear ONCE in the hero body (not in AppBar title)
+      expect(find.text('Gym'), findsOneWidget);
+    });
+
+    testWidgets('TemplateDetailScreen renders display format pattern using chips without + or edit buttons', (tester) async {
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [sampleTemplate]));
+      final logsBloc = FakeLogsBloc(LogsState(logs: [sampleLog]));
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: TemplateDetailScreen(template: sampleTemplate),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Display Format Pattern header is present
+      expect(find.text('Display Format Pattern'), findsOneWidget);
+
+      // Chips rendered with icons
+      expect(find.text('Weight'), findsWidgets);
+      expect(find.text('kg'), findsWidgets);
+      expect(find.text('Reps'), findsWidgets);
+      expect(find.text('reps'), findsWidgets);
+      expect(find.byIcon(Icons.tag), findsWidgets);
+      expect(find.byIcon(Icons.straighten), findsWidgets);
+
+      // Ensure no raw string or edit/add controls inside display format container
+      expect(find.byTooltip('Add text at beginning'), findsNothing);
+      expect(find.byTooltip('Delete last chip'), findsNothing);
+    });
+
+    testWidgets('Tapping recent log on TemplateDetailScreen opens edit/log sheet with delete icon', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [sampleTemplate]));
+      final logsBloc = FakeLogsBloc(LogsState(logs: [sampleLog]));
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: TemplateDetailScreen(template: sampleTemplate),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap recent log
+      await tester.tap(find.text('Bench Press'));
+      await tester.pumpAndSettle();
+
+      // Opens QuickLogBottomSheet in edit mode
+      expect(find.byType(QuickLogBottomSheet), findsOneWidget);
+      expect(find.text('Edit Log Entry'), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    });
+
+    testWidgets('Narrow screen width (320px) does not overflow on TemplateDetailScreen', (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [sampleTemplate]));
+      final logsBloc = FakeLogsBloc(LogsState(logs: [sampleLog]));
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: TemplateDetailScreen(template: sampleTemplate),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('TemplatesScreen UX Tests', () {
+    testWidgets('TemplatesScreen does not mention standard or grouped and has bottom scroll clearance for FAB', (tester) async {
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [sampleTemplate]));
+      final logsBloc = FakeLogsBloc(const LogsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+            ],
+            child: const TemplatesScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // No Standard or Grouped label
+      expect(find.text('Standard'), findsNothing);
+      expect(find.text('Grouped'), findsNothing);
+
+      // Check ListView has bottom padding >= 80 to prevent FAB obscuring the last entry's + button
+      final listViewFinder = find.byType(ListView);
+      final ListView listView = tester.widget(listViewFinder);
+      final padding = listView.padding as EdgeInsets;
+      expect(padding.bottom, greaterThanOrEqualTo(80.0));
+    });
+  });
+
+  group('Tag Icon Selection & TagManagerModal Tests', () {
+    testWidgets('Tapping emoji selector in TagManagerModal opens shared IconPickerModal with custom emoji input and categories', (tester) async {
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: BlocProvider<TagsBloc>.value(
+              value: tagsBloc,
+              child: const TagManagerModal(templateId: 't-gym', templateName: 'Gym'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap emoji selector box
+      await tester.tap(find.text('🏷️'));
+      await tester.pumpAndSettle();
+
+      // Shared IconPickerModal opens with title 'Select Tag Icon'
+      expect(find.byType(IconPickerModal), findsOneWidget);
+      expect(find.text('Select Tag Icon'), findsOneWidget);
+      expect(find.text('Type or paste a single emoji...'), findsOneWidget);
+      expect(find.text('Fitness & Health'), findsOneWidget);
+      expect(find.text('Food & Nutrition'), findsOneWidget);
+      expect(find.text('Productivity & Work'), findsOneWidget);
+
+      // Selecting an emoji in IconPickerModal sets it and closes the modal
+      final pickerEmoji = find.descendant(
+        of: find.byType(IconPickerModal),
+        matching: find.text('🥊'),
+      );
+      expect(pickerEmoji, findsOneWidget);
+      await tester.tap(pickerEmoji);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(IconPickerModal), findsNothing);
+      expect(find.text('🥊'), findsOneWidget);
+    });
+
+    testWidgets('TagManagerModal header does not overflow on narrow screens (300px)', (tester) async {
+      tester.view.physicalSize = const Size(300, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: BlocProvider<TagsBloc>.value(
+              value: tagsBloc,
+              child: const TagManagerModal(
+                templateId: 't-gym',
+                templateName: 'Very Long Category Name That Might Overflow',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('DisplayFormatHelper Chip Parser Tests', () {
+    test('parseFormatChips parses numeric, unit, and separator tokens', () {
+      final chips = DisplayFormatHelper.parseFormatChips(
+        format: '[Weight] [kg] • [Reps] [reps]',
+        numericLabels: ['Weight', 'Reps'],
+        unitLabels: ['kg', 'reps'],
+      );
+
+      expect(chips.length, 5);
+      expect(chips[0].type, FormatChipType.numeric);
+      expect(chips[0].label, 'Weight');
+      expect(chips[1].type, FormatChipType.unit);
+      expect(chips[1].label, 'kg');
+      expect(chips[2].type, FormatChipType.text);
+      expect(chips[2].label, '•');
+      expect(chips[3].type, FormatChipType.numeric);
+      expect(chips[3].label, 'Reps');
+      expect(chips[4].type, FormatChipType.unit);
+      expect(chips[4].label, 'reps');
+    });
+  });
+}

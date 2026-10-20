@@ -5,6 +5,7 @@ import '../../blocs/logs/logs_event.dart';
 import '../../blocs/logs/logs_state.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_state.dart';
+import '../../blocs/tags/tags_bloc.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_format_helper.dart';
@@ -13,6 +14,7 @@ import 'edit_log_bottom_sheet.dart';
 
 export 'log_card.dart';
 export 'edit_log_bottom_sheet.dart';
+export 'log_detail_screen.dart';
 
 /// The central chronological ledger screen displaying all user activity grouped by day.
 class LogsScreen extends StatefulWidget {
@@ -79,35 +81,38 @@ class _LogsScreenState extends State<LogsScreen> {
     final colorScheme = theme.colorScheme;
     final styles = theme.extension<AppStyles>();
 
+    final tagsBloc = _findTagsBloc(context);
+
     return Scaffold(
       body: SafeArea(
         child: BlocBuilder<TemplatesBloc, TemplatesState>(
           builder: (context, templatesState) {
             final templateMap = {for (final t in templatesState.templates) t.id: t};
 
-            return BlocBuilder<LogsBloc, LogsState>(
-              builder: (context, logsState) {
-                if (logsState.status == LogsStatus.loading && logsState.logs.isEmpty) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+            Widget buildLogsContent(List<Tag> allTags) {
+              return BlocBuilder<LogsBloc, LogsState>(
+                builder: (context, logsState) {
+                  if (logsState.status == LogsStatus.loading && logsState.logs.isEmpty) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-                if (logsState.status == LogsStatus.failure) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.error_outline, size: 48, color: colorScheme.error),
-                        const SizedBox(height: 12),
-                        Text('Failed to load logs', style: theme.textTheme.titleMedium),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: () => context.read<LogsBloc>().add(const LoadLogsRequested()),
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
+                  if (logsState.status == LogsStatus.failure) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.error_outline, size: 48, color: colorScheme.error),
+                          const SizedBox(height: 12),
+                          Text('Failed to load logs', style: theme.textTheme.titleMedium),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: () => context.read<LogsBloc>().add(const LoadLogsRequested()),
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
 
                 // Filter logs by template and search
                 final filteredLogs = logsState.logs.where((log) {
@@ -279,7 +284,7 @@ class _LogsScreenState extends State<LogsScreen> {
                                         final template = templateMap[log.templateId];
                                         return Padding(
                                           padding: const EdgeInsets.only(bottom: 8.0),
-                                          child: _buildLogCard(context, log, template),
+                                          child: _buildLogCard(context, log, template, allTags),
                                         );
                                       }),
                                     ],
@@ -292,16 +297,35 @@ class _LogsScreenState extends State<LogsScreen> {
                 );
               },
             );
-          },
-        ),
+          }
+
+          if (tagsBloc == null) {
+            return buildLogsContent(const []);
+          }
+
+          return BlocBuilder<TagsBloc, TagsState>(
+            bloc: tagsBloc,
+            builder: (context, tagsState) => buildLogsContent(tagsState.tags),
+          );
+        },
       ),
-    );
+    ),
+  );
   }
 
-  Widget _buildLogCard(BuildContext context, Log log, Template? template) {
+  TagsBloc? _findTagsBloc(BuildContext context) {
+    try {
+      return context.read<TagsBloc>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _buildLogCard(BuildContext context, Log log, Template? template, List<Tag> allTags) {
     return LogCard.fromLog(
       log: log,
       template: template,
+      allTags: allTags,
       formattedTime: _formatTime(log.logTime),
       onTap: () => EditLogBottomSheet.show(context, log: log, template: template),
     );

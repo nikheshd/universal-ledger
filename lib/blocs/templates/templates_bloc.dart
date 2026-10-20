@@ -1,6 +1,7 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:universal_ledger/database/database.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:uuid/uuid.dart';
+import 'package:universal_ledger/database/database.dart';
 
 import 'templates_event.dart';
 import 'templates_state.dart';
@@ -56,8 +57,10 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
       }
 
       emit(state.copyWith(status: TemplatesStatus.loading));
+      final templateId = const Uuid().v4();
       await _database.into(_database.templates).insert(
         TemplatesCompanion.insert(
+          id: Value(templateId),
           name: event.name,
           description: Value(event.description),
           templateType: Value(event.templateType),
@@ -77,6 +80,14 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
           isPinnedToDashboard: Value(event.isPinnedToDashboard),
         ),
       );
+
+      if (event.initialTags != null && event.initialTags!.isNotEmpty) {
+        for (final tag in event.initialTags!) {
+          await _database.into(_database.tags).insert(
+            tag.copyWith(templateId: Value(templateId)),
+          );
+        }
+      }
 
       // Re-fetch all templates after insertion to update the UI
       final templates = await (_database.select(_database.templates)

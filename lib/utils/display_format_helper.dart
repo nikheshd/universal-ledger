@@ -181,4 +181,142 @@ class DisplayFormatHelper {
     if (parts.length == 1) return parts.first;
     return parts.join(' • ');
   }
+
+  /// Parses a raw format string (e.g. `"[Weight] [kg] • [Reps] [reps]"`) into
+  /// a list of typed [FormatChipModel] instances for read-only chip display in category views.
+  static List<FormatChipModel> parseFormatChips({
+    required String format,
+    List<String?>? numericLabels,
+    List<String?>? unitLabels,
+  }) {
+    final chips = <FormatChipModel>[];
+    final tokenRegex = RegExp(r'\[([^\]]+)\]');
+    int lastEnd = 0;
+
+    for (final match in tokenRegex.allMatches(format)) {
+      if (match.start > lastEnd) {
+        final sep = format.substring(lastEnd, match.start);
+        if (sep.trim().isNotEmpty) {
+          chips.add(FormatChipModel(type: FormatChipType.text, label: sep.trim()));
+        }
+      }
+
+      final inside = match.group(1)!.trim();
+
+      // Pass 1: Try exact case match first (e.g. 'Reps' vs 'reps')
+      int matchedNum = -1;
+      int matchedUnit = -1;
+
+      if (numericLabels != null) {
+        for (int i = 0; i < numericLabels.length; i++) {
+          final lbl = numericLabels[i]?.trim();
+          if (lbl != null && lbl.isNotEmpty && lbl == inside) {
+            matchedNum = i;
+            break;
+          }
+        }
+      }
+
+      if (unitLabels != null) {
+        for (int i = 0; i < unitLabels.length; i++) {
+          final u = unitLabels[i]?.trim();
+          if (u != null && u.isNotEmpty && u == inside) {
+            matchedUnit = i;
+            break;
+          }
+        }
+      }
+
+      // Pass 2: If neither had exact match, try case-insensitive and positional matching
+      if (matchedNum == -1 && matchedUnit == -1) {
+        if (numericLabels != null) {
+          for (int i = 0; i < numericLabels.length; i++) {
+            final lbl = numericLabels[i]?.trim();
+            if (lbl != null && lbl.isNotEmpty && lbl.toLowerCase() == inside.toLowerCase()) {
+              matchedNum = i;
+              break;
+            }
+            if (inside.toLowerCase() == 'num ${i + 1}' || inside.toLowerCase() == 'numeric ${i + 1}') {
+              matchedNum = i;
+              break;
+            }
+          }
+        }
+
+        if (matchedNum == -1 && unitLabels != null) {
+          for (int i = 0; i < unitLabels.length; i++) {
+            final u = unitLabels[i]?.trim();
+            if (u != null && u.isNotEmpty && u.toLowerCase() == inside.toLowerCase()) {
+              matchedUnit = i;
+              break;
+            }
+            if (inside.toLowerCase() == 'unit ${i + 1}') {
+              matchedUnit = i;
+              break;
+            }
+          }
+        }
+      }
+
+      if (matchedNum != -1) {
+        chips.add(FormatChipModel(
+          type: FormatChipType.numeric,
+          label: inside,
+          fieldIndex: matchedNum,
+        ));
+      } else if (matchedUnit != -1) {
+        chips.add(FormatChipModel(
+          type: FormatChipType.unit,
+          label: inside,
+          fieldIndex: matchedUnit,
+        ));
+      } else {
+        chips.add(FormatChipModel(
+          type: FormatChipType.numeric,
+          label: inside,
+        ));
+      }
+
+      lastEnd = match.end;
+    }
+
+    if (lastEnd < format.length) {
+      final trailing = format.substring(lastEnd);
+      if (trailing.trim().isNotEmpty) {
+        chips.add(FormatChipModel(type: FormatChipType.text, label: trailing.trim()));
+      }
+    }
+
+    return chips;
+  }
+}
+
+/// The semantic type of token in a display format pattern.
+enum FormatChipType {
+  /// A numeric variable field token (e.g. `[Weight]`, `[Reps]`).
+  numeric,
+
+  /// A unit label token (e.g. `[kg]`, `[reps]`).
+  unit,
+
+  /// Static text / separator token (e.g. `' • '`, `' - '`, `'/'`, custom words).
+  text,
+}
+
+/// A parsed token represented as a display chip.
+class FormatChipModel {
+  /// Semantic token type.
+  final FormatChipType type;
+
+  /// Label or text to display.
+  final String label;
+
+  /// Optional numeric/unit field index (0 to 3).
+  final int? fieldIndex;
+
+  const FormatChipModel({
+    required this.type,
+    required this.label,
+    this.fieldIndex,
+  });
 }

@@ -124,7 +124,7 @@ void main() {
     expect(find.text('Finances'), findsOneWidget);
   });
 
-  testWidgets('When log value is short, badge is compact and does not stretch across card', (tester) async {
+  testWidgets('When log value is short, title and right-aligned value appear in first row', (tester) async {
     final template = Template(
       id: 't1',
       name: 'Finances',
@@ -150,20 +150,20 @@ void main() {
     await tester.pumpWidget(buildTestCard(log: log, template: template, screenWidth: 500));
     await tester.pumpAndSettle();
 
-    // Find the badge Container containing the value '20 rs'
-    final badgeFinder = find.ancestor(
-      of: find.text('20 rs'),
-      matching: find.byType(Container),
-    );
-    expect(badgeFinder, findsWidgets);
+    expect(find.text('Dining'), findsOneWidget);
+    expect(find.text('20 rs'), findsOneWidget);
 
-    final badgeRenderBox = tester.renderObject(badgeFinder.first) as RenderBox;
-    // Badge width should be compact (well under 150px on a 500px screen)
-    expect(badgeRenderBox.size.width < 120.0, isTrue,
-        reason: 'Badge should be compact, actual: ${badgeRenderBox.size.width}');
+    final titleBox = tester.renderObject(find.text('Dining')) as RenderBox;
+    final valueBox = tester.renderObject(find.text('20 rs')) as RenderBox;
+
+    final titlePos = titleBox.localToGlobal(Offset.zero);
+    final valuePos = valueBox.localToGlobal(Offset.zero);
+
+    // Value should be to the right of title
+    expect(valuePos.dx > titlePos.dx + titleBox.size.width, isTrue);
   });
 
-  testWidgets('Date/time is always aligned to the right', (tester) async {
+  testWidgets('Date/time is always aligned to the right in second row', (tester) async {
     final template = Template(
       id: 't1',
       name: 'Finances',
@@ -196,122 +196,34 @@ void main() {
     final timeRenderBox = tester.renderObject(timeFinder) as RenderBox;
     final timePosition = timeRenderBox.localToGlobal(Offset.zero);
 
-    // The time should be positioned near the right edge of the card
-    // Right padding of card is 10px, so time right edge should be very close to screen width (e.g. > 320)
     final timeRightEdge = timePosition.dx + timeRenderBox.size.width;
     expect(timeRightEdge > 340.0, isTrue,
         reason: 'Time right edge should be near right edge of 400px screen, actual: $timeRightEdge');
   });
 
-  testWidgets('Log name disables auto crawl but supports manual scroll when it is too big', (tester) async {
+  testWidgets('Compact two-liner displays tags on the left and right-aligned timestamp in second row', (tester) async {
     final template = Template(
       id: 't1',
-      name: 'Finances',
+      name: 'Fitness',
       templateType: 'standard',
       allowsSelfGrouping: false,
-      numeric1Label: 'Expense',
-      unit1Label: 'rs',
-      displayFormat: '[Expense] [rs]',
-      colorSeed: 0xFF4CAF50,
+      numeric1Label: 'Weight',
+      unit1Label: 'kg',
+      displayFormat: '[Weight] [kg]',
+      colorSeed: 0xFF2196F3,
       isPinnedToDashboard: false,
     );
 
-    const veryLongName = 'Very Extravagant Fine Dining At The Luxury Palace Hotel With Colleagues';
     final log = Log(
       id: 'l1',
       templateId: 't1',
       logTime: DateTime.now(),
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
-      numeric1: 20.0,
-      name: veryLongName,
-    );
-
-    // Render with 320px width where the long name definitely overflows its allocated share
-    await tester.pumpWidget(buildTestCard(log: log, template: template, screenWidth: 320));
-    await tester.pumpAndSettle();
-
-    // Verify CrawlerText is used for the very long log name
-    final crawlerFinder = find.ancestor(
-      of: find.text(veryLongName),
-      matching: find.byType(CrawlerText),
-    );
-    expect(crawlerFinder, findsOneWidget);
-
-    final titleCrawler = tester.widget<CrawlerText>(crawlerFinder);
-    expect(titleCrawler.autoCrawl, isFalse, reason: 'Log title must have autoCrawl disabled');
-
-    // Value badge should still have autoCrawl enabled
-    final badgeCrawlerFinder = find.ancestor(
-      of: find.text('20 rs'),
-      matching: find.byType(CrawlerText),
-    );
-    expect(badgeCrawlerFinder, findsOneWidget);
-    final badgeCrawler = tester.widget<CrawlerText>(badgeCrawlerFinder);
-    expect(badgeCrawler.autoCrawl, isTrue, reason: 'Value badge must retain autoCrawl enabled');
-
-    // Title should render a SingleChildScrollView for manual swipe/scroll
-    final scrollFinder = find.descendant(
-      of: crawlerFinder,
-      matching: find.byType(SingleChildScrollView),
-    );
-    expect(scrollFinder, findsOneWidget);
-
-    // Title scroll offset should remain 0 over time (no auto crawling)
-    final scrollable = tester.widget<SingleChildScrollView>(scrollFinder);
-    final controller = scrollable.controller!;
-    expect(controller.position.pixels, equals(0.0));
-
-    await tester.pump(const Duration(seconds: 2));
-    expect(controller.position.pixels, equals(0.0), reason: 'Title should not auto-crawl over time');
-
-    // User can manually scroll the title
-    await tester.drag(scrollFinder, const Offset(-50, 0));
-    await tester.pumpAndSettle();
-    expect(controller.position.pixels, greaterThan(0.0), reason: 'User should be able to manually scroll title');
-  });
-
-  testWidgets('Value display begins at a uniform horizontal position across different cards regardless of title length', (tester) async {
-    final template = Template(
-      id: 't1',
-      name: 'Finances',
-      templateType: 'standard',
-      allowsSelfGrouping: false,
-      numeric1Label: 'Expense',
-      unit1Label: 'rs',
-      displayFormat: '[Expense] [rs]',
-      colorSeed: 0xFF4CAF50,
-      isPinnedToDashboard: false,
-    );
-
-    final log1 = Log(
-      id: 'l1',
-      templateId: 't1',
-      logTime: DateTime.now(),
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-      numeric1: 10.0,
-      name: 'Tea',
-    );
-
-    final log2 = Log(
-      id: 'l2',
-      templateId: 't1',
-      logTime: DateTime.now(),
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-      numeric1: 20.0,
-      name: 'Dining',
-    );
-
-    final log3 = Log(
-      id: 'l3',
-      templateId: 't1',
-      logTime: DateTime.now(),
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-      numeric1: 30.0,
-      name: 'Very Long Dining Log Name At An Expensive Restaurant In The City',
+      numeric1: 80.0,
+      name: 'Bench Press',
+      tag1: 'Morning',
+      tag2: 'Gym',
     );
 
     await tester.pumpWidget(
@@ -320,12 +232,10 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             width: 400,
-            child: Column(
-              children: [
-                LogCard.fromLog(log: log1, template: template, formattedTime: '10:00 AM'),
-                LogCard.fromLog(log: log2, template: template, formattedTime: '10:15 AM'),
-                LogCard.fromLog(log: log3, template: template, formattedTime: '10:30 AM'),
-              ],
+            child: LogCard.fromLog(
+              log: log,
+              template: template,
+              formattedTime: '08:30 AM',
             ),
           ),
         ),
@@ -333,15 +243,66 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final badge1 = tester.renderObject(find.ancestor(of: find.text('10 rs'), matching: find.byType(Container)).first) as RenderBox;
-    final badge2 = tester.renderObject(find.ancestor(of: find.text('20 rs'), matching: find.byType(Container)).first) as RenderBox;
-    final badge3 = tester.renderObject(find.ancestor(of: find.text('30 rs'), matching: find.byType(Container)).first) as RenderBox;
+    // Verify Row 1: Title & Value
+    expect(find.text('Bench Press'), findsOneWidget);
+    expect(find.text('80 kg'), findsOneWidget);
 
-    final x1 = badge1.localToGlobal(Offset.zero).dx;
-    final x2 = badge2.localToGlobal(Offset.zero).dx;
-    final x3 = badge3.localToGlobal(Offset.zero).dx;
+    // Verify Row 2: Tags & Time
+    expect(find.text('Morning'), findsOneWidget);
+    expect(find.text('Gym'), findsOneWidget);
+    expect(find.text('08:30 AM'), findsOneWidget);
+  });
 
-    expect(x1, equals(x2));
-    expect(x2, equals(x3));
+  testWidgets('Compact two-liner formats tags with category icons from allTags', (tester) async {
+    final template = Template(
+      id: 't1',
+      name: 'Fitness',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      numeric1Label: 'Weight',
+      unit1Label: 'kg',
+      displayFormat: '[Weight] [kg]',
+      colorSeed: 0xFF2196F3,
+      isPinnedToDashboard: false,
+    );
+
+    final log = Log(
+      id: 'l1',
+      templateId: 't1',
+      logTime: DateTime.now(),
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      numeric1: 80.0,
+      name: 'Bench Press',
+      tag1: 'Morning',
+      tag2: 'Gym',
+    );
+
+    final allTags = [
+      Tag(id: '1', templateId: 't1', name: 'Morning', icon: '🌅', colorSeed: null),
+      Tag(id: '2', templateId: 't1', name: 'Gym', icon: '🏋️', colorSeed: null),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            child: LogCard.fromLog(
+              log: log,
+              template: template,
+              allTags: allTags,
+              formattedTime: '08:30 AM',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // With allTags icons provided, the tags should render with their icons
+    expect(find.text('🌅 Morning'), findsOneWidget);
+    expect(find.text('🏋️ Gym'), findsOneWidget);
   });
 }

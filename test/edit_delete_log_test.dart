@@ -10,6 +10,7 @@ import 'package:universal_ledger/blocs/templates/templates_event.dart';
 import 'package:universal_ledger/blocs/templates/templates_state.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/screens/logs/logs_screen.dart';
+import 'package:universal_ledger/screens/logs/quick_log_bottom_sheet.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
@@ -256,7 +257,7 @@ void main() {
   });
 
   group('LogsScreen Edit Log Integration Tests', () {
-    testWidgets('Tapping a LogCard on LogsScreen opens EditLogBottomSheet', (tester) async {
+    testWidgets('Tapping a LogCard on LogsScreen opens EditLogBottomSheet directly', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -288,12 +289,14 @@ void main() {
       // Verify the log card exists
       expect(find.text('Bench Press'), findsOneWidget);
 
-      // Tap on the LogCard
+      // Tap on the LogCard -> opens EditLogBottomSheet
       await tester.tap(find.text('Bench Press'));
       await tester.pumpAndSettle();
 
-      // EditLogBottomSheet should open with 'Edit Log Entry'
+      // EditLogBottomSheet should open with 'Edit Log Entry' and 'Save Changes'
+      expect(find.byType(QuickLogBottomSheet), findsOneWidget);
       expect(find.text('Edit Log Entry'), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
       expect(find.widgetWithText(ElevatedButton, 'Save Changes'), findsOneWidget);
     });
   });

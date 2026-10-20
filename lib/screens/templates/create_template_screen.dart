@@ -1,15 +1,19 @@
 import 'dart:math';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_event.dart';
+import '../../blocs/tags/tags_bloc.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
 import '../logs/log_card.dart';
+import '../tags/tag_manager_modal.dart';
+import '../../widgets/icon_picker_modal.dart';
 
 const List<int> kTemplateColorPalette = [
   0xFF4CAF50, // Green
@@ -175,6 +179,8 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   final Map<String, TextEditingController> _tokenControllers = {};
   final Map<String, FocusNode> _tokenFocusNodes = {};
   Map<int, String> _numFormulas = {};
+  List<PresetTag> _categoryTags = [];
+  bool _initializedTags = false;
 
   void _onFieldChanged() {
     if (_isAuto) {
@@ -235,6 +241,29 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     }
   }
 
+  TagsBloc? _findTagsBloc(BuildContext context) {
+    try {
+      return context.read<TagsBloc>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initializedTags) {
+      _initializedTags = true;
+      if (widget.existingTemplate != null) {
+        final tagsBloc = _findTagsBloc(context);
+        if (tagsBloc != null) {
+          final existingDbTags = tagsBloc.state.tagsForTemplate(widget.existingTemplate!.id);
+          _categoryTags = existingDbTags.map((t) => PresetTag(t.name, t.icon ?? '🏷️')).toList();
+        }
+      }
+    }
+  }
+
   @override
   void dispose() {
     _nameController.removeListener(_onFieldChanged);
@@ -289,6 +318,12 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       existingJson: widget.existingTemplate?.fieldsConfigJson,
     );
 
+    final initialTags = _categoryTags.map((t) => TagsCompanion.insert(
+      templateId: '',
+      name: t.name,
+      icon: Value(t.icon),
+    )).toList();
+
     final event = widget.existingTemplate == null
         ? SaveTemplateRequested(
             name: enteredName,
@@ -304,6 +339,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
             displayFormat: savedFormat.isEmpty ? null : savedFormat,
             fieldsConfigJson: savedFieldsConfig,
             isPinnedToDashboard: false,
+            initialTags: initialTags,
           )
         : UpdateTemplateRequested(
             id: widget.existingTemplate!.id,
@@ -322,7 +358,13 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
             isPinnedToDashboard: widget.existingTemplate!.isPinnedToDashboard,
           );
 
+    final tagsBloc = _findTagsBloc(context);
     context.read<TemplatesBloc>().add(event);
+    if (widget.existingTemplate == null && tagsBloc != null) {
+      Future.delayed(const Duration(milliseconds: 100), () {
+        tagsBloc.add(const LoadTagsRequested());
+      });
+    }
     Navigator.of(context).pop();
   }
 
@@ -587,20 +629,8 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                   _buildTextInput(context, 'Description (Optional)', controller: _descController),
                   const SizedBox(height: 16),
 
-                  // Line 3: Tags
-                  _buildBox(
-                    context: context,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Tags', style: textTheme.titleMedium?.copyWith(color: colorScheme.onSurfaceVariant)),
-                        Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
-                      ],
-                    ),
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tag creation coming in a later chunk!')));
-                    },
-                  ),
+                  // Line 3: Category Tags
+                  _buildTagsSection(context),
                   const SizedBox(height: 16),
 
                   // Active Numerics
@@ -643,40 +673,6 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                   if (_showAdvanced) ...[
                     const SizedBox(height: 16),
                     _buildDisplayFormatSection(context),
-                    const SizedBox(height: 24),
-
-                    // Grouping Configuration
-                    _buildBox(
-                      context: context,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildSwitchRow(
-                            context,
-                            'Grouped Category',
-                            'Enable for gym workouts, meals, etc.',
-                            _templateType == 'grouped',
-                            (val) => setState(() => _templateType = val ? 'grouped' : 'standard'),
-                          ),
-                          if (_templateType == 'grouped') ...[
-                            Divider(color: colorScheme.outlineVariant),
-                            const SizedBox(height: 8),
-                            _buildSectionHeader(context, 'Parent Category'),
-                            _buildTextInput(context, 'Select Parent (Dropdown later)'),
-                          ],
-                          if (_templateType == 'standard') ...[
-                            Divider(color: colorScheme.outlineVariant),
-                            _buildSwitchRow(
-                              context,
-                              'Self-Grouped Sessions',
-                              'Log multiple entries of this category in one timer session.',
-                              _allowsSelfGrouping,
-                              (val) => setState(() => _allowsSelfGrouping = val),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
                   ],
 
                   const SizedBox(height: 24),
@@ -2672,278 +2668,13 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   }
 
   void _showIconPicker(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final styles = theme.extension<AppStyles>();
-    final customEmojiController = TextEditingController();
-
-    String selectedIcon = _icon;
-    String? inputError;
-
-    final categories = <String, List<String>>{
-      'Fitness & Health': [
-        '⚖️', '🏋️', '🏃', '🚴', '🏊', '🧘', '🚶', '🧗', '🥊', '⚽',
-        '🏀', '🎾', '🥋', '🤸', '🥩', '💊', '🩺', '❤️', '🩸', '🧬',
-      ],
-      'Food & Nutrition': [
-        '🥗', '🍎', '🥑', '🍳', '☕', '🍵', '💧', '🥤', '🍞', '🍗',
-        '🍚', '🥛', '🥪', '🍕', '🍲', '🍪', '🍫', '🍏', '🍉', '🍇',
-      ],
-      'Productivity & Work': [
-        '📚', '💻', '📝', '⏱️', '🎯', '📊', '📅', '📌', '✉️', '🧠',
-        '💡', '⏰', '📈', '💼', '🔨', '⚙️', '🔍', '🚀', '🎓', '📖',
-      ],
-      'Finance & Money': [
-        '💰', '💳', '💵', '🪙', '🧾', '🛒', '🏦', '🏷️', '💎', '💸',
-        '📉', '💹', '👛',
-      ],
-      'Lifestyle & Habits': [
-        '💤', '🌿', '🌱', '☀️', '🌙', '⭐', '🏠', '🚗', '✈️', '🎮',
-        '🎵', '🎨', '📸', '🐶', '🐱', '🧹', '🚿', '🚬', '🍷', '🍺',
-      ],
-    };
-
-    bool isSingleEmoji(String str) {
-      final trimmed = str.trim();
-      if (trimmed.isEmpty) return false;
-      // Disallow any alphabetic letters or numeric digits from any language
-      if (RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(trimmed)) {
-        return false;
-      }
-      // Must be a single grapheme cluster (one emoji / glyph)
-      return trimmed.characters.length == 1;
-    }
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(styles?.radiusLarge ?? 28.0)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final viewInsets = MediaQuery.of(ctx).viewInsets;
-            final isKeyboardOpen = viewInsets.bottom > 0;
-            final screenHeight = MediaQuery.of(ctx).size.height;
-            final maxSheetHeight = isKeyboardOpen
-                ? (screenHeight - viewInsets.bottom - (MediaQuery.of(ctx).padding.top + 20)).clamp(280.0, screenHeight)
-                : screenHeight * 0.85;
-
-            return Padding(
-              padding: EdgeInsets.only(bottom: viewInsets.bottom),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: maxSheetHeight,
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      styles?.spacingMedium ?? 16.0,
-                      styles?.spacingSmall ?? 8.0,
-                      styles?.spacingMedium ?? 16.0,
-                      styles?.spacingMedium ?? 16.0,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Drag Handle
-                        Container(
-                          width: 36,
-                          height: 4,
-                          margin: const EdgeInsets.only(bottom: 12),
-                          decoration: BoxDecoration(
-                            color: colorScheme.outlineVariant,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                        // Header
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Select Category Icon',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onSurface,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant),
-                              onPressed: () => Navigator.of(ctx).pop(),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        // Scrollable Middle Section: Preview, Custom Input, Categories
-                        Expanded(
-                          child: ListView(
-                            padding: EdgeInsets.zero,
-                            children: [
-                              // Top Preview & Selection indicator
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: Color(_colorSeed).withValues(alpha: 0.2),
-                                        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
-                                        border: Border.all(color: Color(_colorSeed).withValues(alpha: 0.4), width: 1.5),
-                                      ),
-                                      child: Center(
-                                        child: Text(selectedIcon, style: const TextStyle(fontSize: 22)),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Selected Icon',
-                                            style: theme.textTheme.labelMedium?.copyWith(
-                                              color: colorScheme.onSurface,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          Text(
-                                            'Choose a preset below or type a custom emoji',
-                                            style: theme.textTheme.bodySmall?.copyWith(
-                                              color: colorScheme.onSurfaceVariant,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              // Custom Emoji Input
-                              TextField(
-                                controller: customEmojiController,
-                                textInputAction: TextInputAction.done,
-                                onSubmitted: (val) {
-                                  final trimmed = val.trim();
-                                  if (isSingleEmoji(trimmed)) {
-                                    setState(() => _icon = trimmed);
-                                    Navigator.of(ctx).pop();
-                                  } else {
-                                    FocusScope.of(ctx).unfocus();
-                                  }
-                                },
-                                inputFormatters: [
-                                  // Deny letters and digits directly as the user types
-                                  FilteringTextInputFormatter.deny(RegExp(r'[\p{L}\p{N}]', unicode: true)),
-                                ],
-                                decoration: InputDecoration(
-                                  hintText: 'Type or paste a single emoji...',
-                                  errorText: inputError,
-                                  suffixIcon: isSingleEmoji(customEmojiController.text.trim())
-                                      ? IconButton(
-                                          icon: Icon(Icons.check, color: colorScheme.primary),
-                                          tooltip: 'Confirm emoji',
-                                          onPressed: () {
-                                            setState(() => _icon = customEmojiController.text.trim());
-                                            Navigator.of(ctx).pop();
-                                          },
-                                        )
-                                      : null,
-                                  contentPadding: EdgeInsets.symmetric(
-                                    horizontal: styles?.spacingMedium ?? 16.0,
-                                    vertical: styles?.spacingSmall ?? 8.0,
-                                  ),
-                                ),
-                                onChanged: (val) {
-                                  setModalState(() {
-                                    final trimmed = val.trim();
-                                    if (trimmed.isEmpty) {
-                                      inputError = null;
-                                    } else if (!isSingleEmoji(trimmed)) {
-                                      inputError = 'Only a single emoji is allowed (no words)';
-                                    } else {
-                                      inputError = null;
-                                      selectedIcon = trimmed;
-                                      setState(() => _icon = trimmed);
-                                    }
-                                  });
-                                },
-                              ),
-                              const SizedBox(height: 12),
-                              // Categorized Emojis List
-                              ...categories.entries.map((entry) {
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 6.0),
-                                      child: Text(
-                                        entry.key,
-                                        style: theme.textTheme.labelMedium?.copyWith(
-                                          color: colorScheme.primary,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: entry.value.map((emoji) {
-                                        final isSelected = selectedIcon == emoji;
-                                        return InkWell(
-                                          borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
-                                          onTap: () {
-                                            setState(() => _icon = emoji);
-                                            Navigator.of(ctx).pop();
-                                          },
-                                          child: Container(
-                                            width: 46,
-                                            height: 46,
-                                            decoration: BoxDecoration(
-                                              color: isSelected
-                                                  ? colorScheme.primaryContainer
-                                                  : colorScheme.surfaceContainerHighest,
-                                              borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
-                                              border: isSelected
-                                                  ? Border.all(color: colorScheme.primary, width: 2)
-                                                  : null,
-                                            ),
-                                            child: Center(
-                                              child: Text(
-                                                emoji,
-                                                style: const TextStyle(fontSize: 22),
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      }).toList(),
-                                    ),
-                                    const SizedBox(height: 10),
-                                  ],
-                                );
-                              }),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
+    IconPickerModal.show(
+      context,
+      initialIcon: _icon,
+      title: 'Select Category Icon',
+      accentColor: Color(_colorSeed),
+      onSelected: (emoji) {
+        setState(() => _icon = emoji);
       },
     );
   }
@@ -3120,27 +2851,106 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   );
   }
 
-  Widget _buildSwitchRow(BuildContext context, String title, String subtitle, bool value, ValueChanged<bool> onChanged) {
+  Widget _buildTagsSection(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+
+    return _buildBox(
+      context: context,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: theme.textTheme.titleMedium?.copyWith(color: colorScheme.onSurface)),
-                Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant)),
-              ],
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.label_outline_rounded, size: 20, color: colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Category Tags',
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Add Tag'),
+                onPressed: () {
+                  TagManagerModal.show(
+                    context,
+                    templateId: widget.existingTemplate?.id ?? '',
+                    templateName: _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : 'Category',
+                    inMemoryTagNames: widget.existingTemplate == null ? _categoryTags.map((t) => t.name.toLowerCase()).toList() : null,
+                    onInMemoryTagAdded: widget.existingTemplate == null
+                        ? (preset) {
+                            setState(() {
+                              if (!_categoryTags.any((t) => t.name.toLowerCase() == preset.name.toLowerCase())) {
+                                _categoryTags.add(preset);
+                              }
+                            });
+                          }
+                        : null,
+                    onTagSelected: widget.existingTemplate != null
+                        ? (tag) {
+                            setState(() {
+                              if (!_categoryTags.any((t) => t.name.toLowerCase() == tag.name.toLowerCase())) {
+                                _categoryTags.add(PresetTag(tag.name, tag.icon ?? '🏷️'));
+                              }
+                            });
+                          }
+                        : null,
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_categoryTags.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              child: Text(
+                'No tags configured yet. Add tags to quickly organize and filter logs.',
+                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _categoryTags.map((tag) {
+                return Chip(
+                  avatar: Text(tag.icon, style: const TextStyle(fontSize: 14)),
+                  label: Text(tag.name),
+                  deleteIcon: const Icon(Icons.close, size: 14),
+                  onDeleted: () {
+                    setState(() {
+                      _categoryTags.removeWhere((t) => t.name == tag.name);
+                    });
+                    if (widget.existingTemplate != null) {
+                      final tagsBloc = _findTagsBloc(context);
+                      if (tagsBloc != null) {
+                        final dbTag = tagsBloc.state.findByName(widget.existingTemplate!.id, tag.name);
+                        if (dbTag != null) {
+                          tagsBloc.add(
+                            DeleteTagRequested(tagId: dbTag.id, templateId: widget.existingTemplate!.id),
+                          );
+                        }
+                      }
+                    }
+                  },
+                );
+              }).toList(),
             ),
-          ),
-          Switch(
-            value: value, 
-            onChanged: onChanged,
-          ),
         ],
       ),
     );

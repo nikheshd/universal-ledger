@@ -4,8 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_state.dart';
+import '../../blocs/logs/logs_bloc.dart';
 import '../../database/database.dart';
 import '../logs/quick_log_bottom_sheet.dart';
+import 'template_detail_screen.dart';
 
 /// A screen that displays the library of all available tracking templates.
 /// 
@@ -69,7 +71,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 child: filteredTemplates.isEmpty
                     ? const Center(child: Text('No templates found.'))
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                        padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 96.0),
                         itemCount: filteredTemplates.length,
                         itemBuilder: (context, index) {
                           final template = filteredTemplates[index];
@@ -119,7 +121,23 @@ class _TemplateCard extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(Theme.of(context).extension<AppStyles>()!.radiusMedium),
         onTap: () {
-          context.push('/create-template', extra: template);
+          if (GoRouter.maybeOf(context) != null) {
+            context.push('/template-detail', extra: template);
+          } else {
+            final templatesBloc = context.read<TemplatesBloc>();
+            final logsBloc = context.read<LogsBloc>();
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => MultiBlocProvider(
+                  providers: [
+                    BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+                    BlocProvider<LogsBloc>.value(value: logsBloc),
+                  ],
+                  child: TemplateDetailScreen(template: template),
+                ),
+              ),
+            );
+          }
         },
         child: Padding(
           padding: const EdgeInsets.all(12.0),
@@ -153,23 +171,6 @@ class _TemplateCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          template.templateType == 'grouped'
-                              ? Icons.layers
-                              : Icons.fiber_manual_record,
-                          size: 12,
-                          color: iconColor,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          template.templateType == 'grouped' ? 'Grouped' : 'Standard',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                        ),
-                      ],
                     ),
                   ],
                 ),

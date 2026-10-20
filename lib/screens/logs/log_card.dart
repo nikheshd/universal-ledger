@@ -181,14 +181,13 @@ class _CrawlerTextState extends State<CrawlerText> {
   }
 }
 
-/// The unified single-line compact log card used across the Logs screen and Template Live Preview.
+/// The unified compact two-liner log card used across the Logs screen, Template Detail, and Live Preview.
 ///
 /// Features:
-/// 1. Compact 1-line layout with boxed category icon, log title, formatted value badge, and time.
-/// 2. If log value or log title fits comfortably, they remain compact and do not stretch.
-/// 3. If either log title or log value overflows allotted space, it smoothly crawls (`CrawlerText`).
-/// 4. Date/time is always pinned to the far right.
-/// 5. Category accent color styling is applied across the card background and borders.
+/// 1. Left boxed category icon.
+/// 2. First row: Title (left), right-aligned formatted log value (right).
+/// 3. Second row: Category tags (left), right-aligned log date/time set by user (right).
+/// 4. Category accent color styling is applied across background tint, borders, and badges.
 class LogCard extends StatelessWidget {
   /// The emoji or icon string representing the log's category.
   final String icon;
@@ -205,6 +204,9 @@ class LogCard extends StatelessWidget {
   /// The category theme color used for background tint, borders, and badge accents.
   final Color accentColor;
 
+  /// Tags attached to this log entry.
+  final List<String> tags;
+
   /// Optional callback invoked when the user taps anywhere on the card.
   final VoidCallback? onTap;
 
@@ -216,6 +218,7 @@ class LogCard extends StatelessWidget {
     required this.formattedValue,
     required this.timeText,
     required this.accentColor,
+    this.tags = const [],
     this.onTap,
   });
 
@@ -224,6 +227,7 @@ class LogCard extends StatelessWidget {
     Key? key,
     required Log log,
     required Template? template,
+    List<Tag>? allTags,
     String? formattedTime,
     VoidCallback? onTap,
   }) {
@@ -234,6 +238,25 @@ class LogCard extends StatelessWidget {
     final icon = template?.icon ?? '📁';
     final timeStr = formattedTime ?? _defaultFormatTime(log.logTime);
 
+    // Extract tags from log
+    final rawTags = [log.tag1, log.tag2, log.tag3]
+        .where((t) => t != null && t.trim().isNotEmpty)
+        .cast<String>()
+        .toList();
+
+    final formattedTags = rawTags.map((name) {
+      if (allTags != null) {
+        final match = allTags.firstWhere(
+          (t) => t.name.toLowerCase() == name.toLowerCase(),
+          orElse: () => Tag(id: '', templateId: '', name: name),
+        );
+        if (match.icon != null && match.icon!.isNotEmpty) {
+          return '${match.icon} ${match.name}';
+        }
+      }
+      return name;
+    }).toList();
+
     return LogCard(
       key: key,
       icon: icon,
@@ -241,6 +264,7 @@ class LogCard extends StatelessWidget {
       formattedValue: formattedValue,
       timeText: timeStr,
       accentColor: accent,
+      tags: formattedTags,
       onTap: onTap,
     );
   }
@@ -250,27 +274,6 @@ class LogCard extends StatelessWidget {
     final minute = dt.minute.toString().padLeft(2, '0');
     final ampm = dt.hour >= 12 ? 'PM' : 'AM';
     return '$hour:$minute $ampm';
-  }
-
-  Widget _buildValueBadge(
-    BuildContext context,
-    String text,
-    TextStyle? style,
-    Color accentColor,
-  ) {
-    final styles = Theme.of(context).extension<AppStyles>();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: accentColor.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 10.0),
-        border: Border.all(color: accentColor.withValues(alpha: 0.35), width: 1),
-      ),
-      child: CrawlerText(
-        text: text,
-        style: style,
-      ),
-    );
   }
 
   @override
@@ -297,8 +300,8 @@ class LogCard extends StatelessWidget {
         children: [
           // Left: Boxed Category Icon
           Container(
-            width: 34,
-            height: 34,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color: accentColor.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 10.0),
@@ -312,57 +315,81 @@ class LogCard extends StatelessWidget {
           ),
           const SizedBox(width: 10),
 
-          // Middle Columns: Uniform Title Column & Format Display Column
-          if (formattedValue.isEmpty) ...[
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: CrawlerText(
-                  text: title,
-                  style: titleStyle,
-                  autoCrawl: false,
+          // Middle & Right: Two-Liner Column
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // First Row: Title (left), Right Aligned Formatted Log Value
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: titleStyle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (formattedValue.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        formattedValue,
+                        style: valueStyle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
                 ),
-              ),
-            ),
-          ] else ...[
-            // Column 1: Title (Uniformly bounded flex: 3)
-            Expanded(
-              flex: 3,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: CrawlerText(
-                  text: title,
-                  style: titleStyle,
-                  autoCrawl: false,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
+                const SizedBox(height: 3),
 
-            // Column 2: Log Format Display (Uniformly aligned flex: 4)
-            Expanded(
-              flex: 4,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _buildValueBadge(
-                  context,
-                  formattedValue,
-                  valueStyle,
-                  accentColor,
+                // Second Row: Tags (left), Right Aligned Log Date/Time set by user
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: tags.isNotEmpty
+                          ? SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: tags.map((t) {
+                                  return Container(
+                                    margin: const EdgeInsets.only(right: 4.0),
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: accentColor.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      t,
+                                      style: theme.textTheme.labelSmall?.copyWith(
+                                        fontSize: 10,
+                                        color: accentColor,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      timeText,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
+                      maxLines: 1,
+                    ),
+                  ],
                 ),
-              ),
+              ],
             ),
-          ],
-          const SizedBox(width: 8),
-
-          // Right: Date/Time (always pinned to the far right)
-          Text(
-            timeText,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              fontSize: 11,
-            ),
-            maxLines: 1,
           ),
         ],
       ),

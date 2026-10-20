@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
+import '../../blocs/tags/tags_bloc.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formula_evaluator.dart';
+import '../tags/tag_manager_modal.dart';
 
 /// Frictionless, high-speed bottom sheet for logging entries for Standard templates.
 ///
@@ -32,6 +34,12 @@ class QuickLogBottomSheet extends StatefulWidget {
     Log? existingLog,
   }) {
     final styles = Theme.of(context).extension<AppStyles>();
+    final logsBloc = context.read<LogsBloc>();
+    TagsBloc? tagsBloc;
+    try {
+      tagsBloc = context.read<TagsBloc>();
+    } catch (_) {}
+
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -42,9 +50,15 @@ class QuickLogBottomSheet extends StatefulWidget {
           top: Radius.circular(styles?.radiusLarge ?? 28.0),
         ),
       ),
-      builder: (ctx) => QuickLogBottomSheet(
-        template: template,
-        existingLog: existingLog,
+      builder: (ctx) => MultiBlocProvider(
+        providers: [
+          BlocProvider<LogsBloc>.value(value: logsBloc),
+          if (tagsBloc != null) BlocProvider<TagsBloc>.value(value: tagsBloc),
+        ],
+        child: QuickLogBottomSheet(
+          template: template,
+          existingLog: existingLog,
+        ),
       ),
     );
   }
@@ -76,6 +90,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   final _logNameController = TextEditingController();
   final _notesController = TextEditingController();
   bool _showNotes = false;
+
+  /// Selected tag names for this log entry (up to 3).
+  List<String> _selectedTags = [];
 
   late DateTime _selectedTime;
   late final List<_NumericFieldInfo> _fields;
@@ -112,6 +129,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         _showNotes = true;
         _notesController.text = existing.string1!.trim();
       }
+      final rawTags = [existing.tag1, existing.tag2, existing.tag3]
+          .where((t) => t != null && t.trim().isNotEmpty)
+          .cast<String>()
+          .toList();
+      _selectedTags = List.from(rawTags);
       if (existing.numeric1 != null) _expressions[1] = _formatNumber(existing.numeric1!);
       if (existing.numeric2 != null) _expressions[2] = _formatNumber(existing.numeric2!);
       if (existing.numeric3 != null) _expressions[3] = _formatNumber(existing.numeric3!);
@@ -473,6 +495,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     }
 
     final logsBloc = context.read<LogsBloc>();
+    final tag1 = _selectedTags.isNotEmpty ? _selectedTags[0] : null;
+    final tag2 = _selectedTags.length > 1 ? _selectedTags[1] : null;
+    final tag3 = _selectedTags.length > 2 ? _selectedTags[2] : null;
 
     if (isEditing) {
       logsBloc.add(
@@ -489,9 +514,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           string1: notes.isNotEmpty ? notes : null,
           string2: widget.existingLog!.string2,
           string3: widget.existingLog!.string3,
-          tag1: widget.existingLog!.tag1,
-          tag2: widget.existingLog!.tag2,
-          tag3: widget.existingLog!.tag3,
+          tag1: tag1,
+          tag2: tag2,
+          tag3: tag3,
           metadataJson: widget.existingLog!.metadataJson,
         ),
       );
@@ -516,6 +541,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           numeric3: num3,
           numeric4: num4,
           string1: notes.isNotEmpty ? notes : null,
+          tag1: tag1,
+          tag2: tag2,
+          tag3: tag3,
         ),
       );
 
@@ -770,6 +798,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 ),
               ],
 
+              // Tag Selector Row
+              _buildTagsSelector(context, accentColor),
+
               // If multi-field template, show field selector tabs
               if (_fields.length > 1) ...[
               const SizedBox(height: 10),
@@ -1017,6 +1048,170 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           ),
         );
       }).toList(),
+    );
+  }
+
+  /// Builds a compact horizontal selector for category-specific tags, allowing up to 3 selections
+  /// and launching [TagManagerModal] for on-the-fly tag creation.
+  Widget _buildTagsSelector(BuildContext context, Color accentColor) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    TagsBloc? tagsBloc;
+    try {
+      tagsBloc = context.read<TagsBloc>();
+    } catch (_) {}
+
+    if (tagsBloc == null) {
+      if (_selectedTags.isEmpty) return const SizedBox.shrink();
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        width: double.infinity,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: _selectedTags.map((tagName) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 6.0),
+                child: FilterChip(
+                  selected: true,
+                  avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
+                  label: Text(tagName),
+                  selectedColor: accentColor.withValues(alpha: 0.22),
+                  checkmarkColor: accentColor,
+                  side: BorderSide(color: accentColor),
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  onSelected: (_) => setState(() => _selectedTags.remove(tagName)),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      );
+    }
+
+    return BlocBuilder<TagsBloc, TagsState>(
+      bloc: tagsBloc,
+      builder: (context, tagsState) {
+        final categoryTags = tagsState.tagsForTemplate(widget.template.id);
+        final categoryTagNames = categoryTags.map((t) => t.name).toSet();
+        final extraSelected = _selectedTags.where((name) => !categoryTagNames.contains(name)).toList();
+
+        return Container(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          width: double.infinity,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                // "+ Tag" button to create or pick tags
+                ActionChip(
+                  avatar: Icon(Icons.add, size: 14, color: accentColor),
+                  label: Text(
+                    'Tag',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: accentColor,
+                    ),
+                  ),
+                  backgroundColor: accentColor.withValues(alpha: 0.1),
+                  side: BorderSide(color: accentColor.withValues(alpha: 0.35)),
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  onPressed: () {
+                    TagManagerModal.show(
+                      context,
+                      templateId: widget.template.id,
+                      templateName: widget.template.name,
+                      onTagSelected: (newTag) {
+                        setState(() {
+                          if (!_selectedTags.contains(newTag.name) && _selectedTags.length < 3) {
+                            _selectedTags.add(newTag.name);
+                          }
+                        });
+                      },
+                    );
+                  },
+                ),
+                const SizedBox(width: 6),
+                ...categoryTags.map((tag) {
+                  final isSelected = _selectedTags.contains(tag.name);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6.0),
+                    child: FilterChip(
+                      selected: isSelected,
+                      avatar: Text(
+                        tag.icon ?? '🏷️',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      label: Text(tag.name),
+                      labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
+                      ),
+                      selectedColor: accentColor.withValues(alpha: 0.22),
+                      checkmarkColor: accentColor,
+                      side: BorderSide(
+                        color: isSelected
+                            ? accentColor
+                            : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      onSelected: (selected) {
+                        setState(() {
+                          if (selected) {
+                            if (_selectedTags.length < 3) {
+                              _selectedTags.add(tag.name);
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Maximum 3 tags per log entry.'),
+                                  duration: Duration(seconds: 1),
+                                ),
+                              );
+                            }
+                          } else {
+                            _selectedTags.remove(tag.name);
+                          }
+                        });
+                      },
+                    ),
+                  );
+                }),
+                ...extraSelected.map((tagName) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6.0),
+                    child: FilterChip(
+                      selected: true,
+                      avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
+                      label: Text(tagName),
+                      labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: accentColor,
+                      ),
+                      selectedColor: accentColor.withValues(alpha: 0.22),
+                      checkmarkColor: accentColor,
+                      side: BorderSide(color: accentColor),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      onSelected: (_) {
+                        setState(() {
+                          _selectedTags.remove(tagName);
+                        });
+                      },
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

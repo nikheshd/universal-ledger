@@ -9,8 +9,10 @@ import 'blocs/templates/templates_bloc.dart';
 import 'blocs/logs/logs_bloc.dart';
 import 'blocs/templates/templates_event.dart';
 import 'blocs/logs/logs_event.dart';
+import 'blocs/tags/tags_bloc.dart';
 import 'screens/main_navigation_screen.dart';
 import 'screens/templates/create_template_screen.dart';
+import 'screens/templates/template_detail_screen.dart';
 import 'screens/logs/logs_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -60,10 +62,32 @@ class MyApp extends StatelessWidget {
         },
       ),
       GoRoute(
+        path: '/template-detail',
+        builder: (context, state) {
+          final template = state.extra as Template;
+          return TemplateDetailScreen(template: template);
+        },
+      ),
+      GoRoute(
         path: '/logs',
         builder: (context, state) {
           final templateId = state.extra as String?;
           return LogsScreen(initialTemplateId: templateId);
+        },
+      ),
+      GoRoute(
+        path: '/log-detail',
+        builder: (context, state) {
+          if (state.extra is Map<String, dynamic>) {
+            final extra = state.extra as Map<String, dynamic>;
+            return LogDetailScreen(
+              log: extra['log'] as Log,
+              template: extra['template'] as Template?,
+            );
+          } else if (state.extra is Log) {
+            return LogDetailScreen(log: state.extra as Log);
+          }
+          throw ArgumentError('Invalid extra for /log-detail: ${state.extra}');
         },
       ),
     ],
@@ -78,6 +102,9 @@ class MyApp extends StatelessWidget {
         ),
         BlocProvider<LogsBloc>(
           create: (context) => LogsBloc(database: database)..add(const LoadLogsRequested()),
+        ),
+        BlocProvider<TagsBloc>(
+          create: (context) => TagsBloc(database: database)..add(const LoadTagsRequested()),
         ),
       ],
       child: MaterialApp.router(
