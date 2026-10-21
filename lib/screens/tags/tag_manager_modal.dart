@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/tags/tags_bloc.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/edit_tag_modal.dart';
 import '../../widgets/icon_picker_modal.dart';
 
 /// Predefined suggested tag template.
@@ -346,15 +347,16 @@ class _TagManagerModalState extends State<TagManagerModal> {
                   ),
                   const SizedBox(height: 8),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: existingDbTags.map((tag) {
-                      return Chip(
-                        avatar: tag.icon != null
-                            ? Text(tag.icon!, style: const TextStyle(fontSize: 14))
-                            : const Icon(Icons.tag, size: 14),
+                      return InputChip(
+                        avatar: Text(
+                          tag.icon ?? '🏷️',
+                          style: const TextStyle(fontSize: 13),
+                        ),
                         label: Text(tag.name),
-                        deleteIcon: const Icon(Icons.close, size: 14),
+                        deleteIcon: const Icon(Icons.close, size: 13),
                         onDeleted: () {
                           context.read<TagsBloc>().add(
                             DeleteTagRequested(
@@ -363,6 +365,18 @@ class _TagManagerModalState extends State<TagManagerModal> {
                             ),
                           );
                         },
+                        onPressed: () {
+                          EditTagModal.show(
+                            context,
+                            templateId: widget.templateId,
+                            tag: tag,
+                          );
+                        },
+                        tooltip: 'Tap to edit tag',
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        labelPadding: const EdgeInsets.only(left: 2, right: 2),
                       );
                     }).toList(),
                   ),

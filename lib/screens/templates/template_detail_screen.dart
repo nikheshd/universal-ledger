@@ -15,6 +15,7 @@ import '../../utils/formula_evaluator.dart';
 import '../logs/logs_screen.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import '../tags/tag_manager_modal.dart';
+import '../../widgets/edit_tag_modal.dart';
 import 'create_template_screen.dart';
 
 /// A dedicated view page for a Category / Template.
@@ -342,10 +343,11 @@ class TemplateDetailScreen extends StatelessWidget {
     );
   }
 
-  /// Builds the Category Tags section with chip list, deletion, and "+ Add Tag" button.
+  /// Builds the Category Tags section with compact chip list, edit support, and "+ Add Tag" button.
   Widget _buildTagsSection(BuildContext context, Template currentTemplate, Color accentColor) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final styles = theme.extension<AppStyles>();
     final tagsBloc = _findTagsBloc(context);
 
     if (tagsBloc == null) return const SizedBox.shrink();
@@ -357,7 +359,7 @@ class TemplateDetailScreen extends StatelessWidget {
 
         return Card(
           child: Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.all(12.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -367,7 +369,7 @@ class TemplateDetailScreen extends StatelessWidget {
                     Expanded(
                       child: Row(
                         children: [
-                          Icon(Icons.label_outline_rounded, size: 20, color: accentColor),
+                          Icon(Icons.label_outline_rounded, size: 18, color: accentColor),
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
@@ -386,6 +388,10 @@ class TemplateDetailScreen extends StatelessWidget {
                     TextButton.icon(
                       icon: const Icon(Icons.add, size: 16),
                       label: const Text('Add Tag'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      ),
                       onPressed: () {
                         TagManagerModal.show(
                           context,
@@ -396,7 +402,7 @@ class TemplateDetailScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 if (categoryTags.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -407,15 +413,22 @@ class TemplateDetailScreen extends StatelessWidget {
                   )
                 else
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: categoryTags.map((tag) {
-                      return Chip(
-                        avatar: tag.icon != null
-                            ? Text(tag.icon!, style: const TextStyle(fontSize: 14))
-                            : const Icon(Icons.tag, size: 14),
-                        label: Text(tag.name),
-                        deleteIcon: const Icon(Icons.close, size: 14),
+                      return InputChip(
+                        avatar: Text(
+                          tag.icon ?? '🏷️',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        label: Text(
+                          tag.name,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        deleteIcon: const Icon(Icons.close, size: 13),
                         onDeleted: () {
                           context.read<TagsBloc>().add(
                                 DeleteTagRequested(
@@ -424,6 +437,24 @@ class TemplateDetailScreen extends StatelessWidget {
                                 ),
                               );
                         },
+                        onPressed: () {
+                          EditTagModal.show(
+                            context,
+                            templateId: currentTemplate.id,
+                            tag: tag,
+                            accentColor: accentColor,
+                          );
+                        },
+                        tooltip: 'Tap to edit tag',
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        labelPadding: const EdgeInsets.only(left: 2, right: 2),
+                        backgroundColor: accentColor.withValues(alpha: 0.1),
+                        side: BorderSide(color: accentColor.withValues(alpha: 0.3)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 8.0),
+                        ),
                       );
                     }).toList(),
                   ),

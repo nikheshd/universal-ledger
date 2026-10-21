@@ -16,6 +16,7 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
       : super(const TagsState()) {
     on<LoadTagsRequested>(_onLoadTagsRequested);
     on<CreateTagRequested>(_onCreateTagRequested);
+    on<UpdateTagRequested>(_onUpdateTagRequested);
     on<DeleteTagRequested>(_onDeleteTagRequested);
     on<SaveMultipleTagsRequested>(_onSaveMultipleTagsRequested);
   }
@@ -66,6 +67,51 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
         ),
       );
 
+      final allTags = await (database.select(database.tags)
+            ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
+          .get();
+
+      emit(state.copyWith(status: TagsStatus.success, tags: allTags));
+    } catch (e) {
+      emit(state.copyWith(status: TagsStatus.failure, error: e.toString()));
+    }
+  }
+
+  /// Handles updating a tag's name and/or icon, and cascading the rename to all existing logs for this template.
+  Future<void> _onUpdateTagRequested(
+    UpdateTagRequested event,
+    Emitter<TagsState> emit,
+  ) async {
+    final trimmedNewName = event.newName.trim();
+    if (trimmedNewName.isEmpty) return;
+
+    try {
+      // 1. Update the tag in database.tags
+      await (database.update(database.tags)..where((t) => t.id.equals(event.tagId))).write(
+        TagsCompanion(
+          name: Value(trimmedNewName),
+          icon: Value(event.newIcon),
+          colorSeed: Value(event.newColorSeed),
+        ),
+      );
+
+      // 2. Cascade rename to all existing logs of this template where oldName was saved
+      final trimmedOldName = event.oldName.trim();
+      if (trimmedOldName.isNotEmpty && trimmedOldName.toLowerCase() != trimmedNewName.toLowerCase()) {
+        await (database.update(database.logs)
+              ..where((l) => l.templateId.equals(event.templateId) & l.tag1.equals(trimmedOldName)))
+            .write(LogsCompanion(tag1: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
+
+        await (database.update(database.logs)
+              ..where((l) => l.templateId.equals(event.templateId) & l.tag2.equals(trimmedOldName)))
+            .write(LogsCompanion(tag2: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
+
+        await (database.update(database.logs)
+              ..where((l) => l.templateId.equals(event.templateId) & l.tag3.equals(trimmedOldName)))
+            .write(LogsCompanion(tag3: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
+      }
+
+      // 3. Re-fetch all tags
       final allTags = await (database.select(database.tags)
             ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
           .get();

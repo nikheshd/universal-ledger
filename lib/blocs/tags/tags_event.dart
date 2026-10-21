@@ -36,6 +36,28 @@ class CreateTagRequested extends TagsEvent {
   List<Object?> get props => [templateId, name, icon, colorSeed];
 }
 
+/// Dispatched to update an existing tag's name and/or icon, updating associated logs.
+class UpdateTagRequested extends TagsEvent {
+  final String tagId;
+  final String templateId;
+  final String oldName;
+  final String newName;
+  final String? newIcon;
+  final int? newColorSeed;
+
+  const UpdateTagRequested({
+    required this.tagId,
+    required this.templateId,
+    required this.oldName,
+    required this.newName,
+    this.newIcon,
+    this.newColorSeed,
+  });
+
+  @override
+  List<Object?> get props => [tagId, templateId, oldName, newName, newIcon, newColorSeed];
+}
+
 /// Dispatched to delete an existing tag by [tagId].
 class DeleteTagRequested extends TagsEvent {
   final String tagId;

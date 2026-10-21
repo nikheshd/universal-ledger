@@ -1,3 +1,5 @@
+import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,7 @@ import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
 import 'package:universal_ledger/screens/templates/templates_screen.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 import 'package:universal_ledger/utils/display_format_helper.dart';
+import 'package:universal_ledger/widgets/edit_tag_modal.dart';
 import 'package:universal_ledger/widgets/icon_picker_modal.dart';
 
 class FakeTemplatesBloc extends Fake implements TemplatesBloc {
@@ -235,6 +238,44 @@ void main() {
       final buttonBox = tester.renderObject(buttonFinder) as RenderBox;
       expect(buttonBox.size.height, lessThanOrEqualTo(42.0));
     });
+
+    testWidgets('Tags in category view are displayed compactly as InputChips with small gaps and tapping opens EditTagModal', (tester) async {
+      final sampleTag = Tag(id: 'tag-1', templateId: 't-gym', name: 'Chest', icon: '💪');
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [sampleTemplate]));
+      final logsBloc = FakeLogsBloc(LogsState(logs: [sampleLog]));
+      final tagsBloc = FakeTagsBloc(TagsState(status: TagsStatus.success, tags: [sampleTag]));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: TemplateDetailScreen(template: sampleTemplate),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Find the tag chip
+      final chipFinder = find.byType(InputChip);
+      expect(chipFinder, findsOneWidget);
+      final InputChip chip = tester.widget(chipFinder);
+      expect(chip.visualDensity, equals(VisualDensity.compact));
+      expect(chip.materialTapTargetSize, equals(MaterialTapTargetSize.shrinkWrap));
+
+      // Tap on the chip -> opens EditTagModal
+      await tester.tap(chipFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EditTagModal), findsOneWidget);
+      expect(find.text('Edit Tag'), findsOneWidget);
+      expect(find.text('Chest'), findsWidgets);
+      expect(find.text('💪'), findsWidgets);
+    });
   });
 
   group('Log Edit Tags Visibility Tests', () {
@@ -422,6 +463,91 @@ void main() {
       expect(chips[3].label, 'Reps');
       expect(chips[4].type, FormatChipType.unit);
       expect(chips[4].label, 'reps');
+    });
+  });
+
+  group('Tag Edit and Cascade to Logs Tests', () {
+    test('UpdateTagRequested updates tag in DB and cascades renamed tag to all logs for that template', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      final tagsBloc = TagsBloc(database: database);
+
+      // 1. Create a template
+      await database.into(database.templates).insert(
+        TemplatesCompanion.insert(
+          id: const Value('tpl-1'),
+          name: 'Gym',
+          templateType: const Value('standard'),
+          allowsSelfGrouping: const Value(false),
+          isPinnedToDashboard: const Value(false),
+        ),
+      );
+
+      // 2. Create a tag
+      await database.into(database.tags).insert(
+        TagsCompanion.insert(
+          id: const Value('tag-1'),
+          templateId: 'tpl-1',
+          name: 'Chest',
+          icon: const Value('💪'),
+        ),
+      );
+
+      // 3. Create logs referencing 'Chest' in tag1, tag2
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('log-1'),
+          templateId: 'tpl-1',
+          logTime: DateTime.now(),
+          tag1: const Value('Chest'),
+          tag2: const Value('Warmup'),
+        ),
+      );
+
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('log-2'),
+          templateId: 'tpl-1',
+          logTime: DateTime.now(),
+          tag1: const Value('Legs'),
+          tag2: const Value('Chest'),
+        ),
+      );
+
+      // 4. Dispatch UpdateTagRequested
+      tagsBloc.add(
+        const UpdateTagRequested(
+          tagId: 'tag-1',
+          templateId: 'tpl-1',
+          oldName: 'Chest',
+          newName: 'Upper Chest',
+          newIcon: '🏋️',
+        ),
+      );
+
+      // Wait for BLoC processing
+      await expectLater(
+        tagsBloc.stream,
+        emitsThrough(predicate<TagsState>((state) {
+          return state.tags.any((t) => t.name == 'Upper Chest' && t.icon == '🏋️');
+        })),
+      );
+
+      // 5. Verify database.tags
+      final updatedTag = await (database.select(database.tags)..where((t) => t.id.equals('tag-1'))).getSingle();
+      expect(updatedTag.name, equals('Upper Chest'));
+      expect(updatedTag.icon, equals('🏋️'));
+
+      // 6. Verify database.logs: both log-1 and log-2 should have 'Chest' replaced by 'Upper Chest'!
+      final log1 = await (database.select(database.logs)..where((l) => l.id.equals('log-1'))).getSingle();
+      expect(log1.tag1, equals('Upper Chest'));
+      expect(log1.tag2, equals('Warmup'));
+
+      final log2 = await (database.select(database.logs)..where((l) => l.id.equals('log-2'))).getSingle();
+      expect(log2.tag1, equals('Legs'));
+      expect(log2.tag2, equals('Upper Chest'));
+
+      await tagsBloc.close();
+      await database.close();
     });
   });
 }

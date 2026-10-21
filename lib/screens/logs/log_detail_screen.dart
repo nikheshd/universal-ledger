@@ -14,6 +14,7 @@ import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
 import '../templates/template_detail_screen.dart';
 import 'edit_log_bottom_sheet.dart';
+import 'log_card.dart';
 
 /// A dedicated view page for an individual Log entry.
 ///
@@ -349,6 +350,7 @@ class LogDetailScreen extends StatelessWidget {
                     children: rawTags.map((name) {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        constraints: const BoxConstraints(maxWidth: 160),
                         decoration: BoxDecoration(
                           color: accentColor.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
@@ -359,11 +361,14 @@ class LogDetailScreen extends StatelessWidget {
                           children: [
                             const Text('🏷️', style: TextStyle(fontSize: 12)),
                             const SizedBox(width: 4),
-                            Text(
-                              name,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: accentColor,
-                                fontWeight: FontWeight.bold,
+                            Flexible(
+                              child: CrawlerText(
+                                text: name,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: accentColor,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                autoCrawl: false,
                               ),
                             ),
                           ],
@@ -387,6 +392,7 @@ class LogDetailScreen extends StatelessWidget {
                         final iconStr = match?.icon ?? '🏷️';
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          constraints: const BoxConstraints(maxWidth: 160),
                           decoration: BoxDecoration(
                             color: accentColor.withValues(alpha: 0.16),
                             borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
@@ -397,11 +403,14 @@ class LogDetailScreen extends StatelessWidget {
                             children: [
                               Text(iconStr, style: const TextStyle(fontSize: 12)),
                               const SizedBox(width: 4),
-                              Text(
-                                name,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: accentColor,
-                                  fontWeight: FontWeight.bold,
+                              Flexible(
+                                child: CrawlerText(
+                                  text: name,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: accentColor,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  autoCrawl: false,
                                 ),
                               ),
                             ],

@@ -445,4 +445,128 @@ void main() {
     // Time is aligned to the right in Row 2
     expect(timePos.dx, greaterThan(tagPos.dx + tagBox.size.width));
   });
+
+  testWidgets('Display log occupies more space than 50% when title is short', (tester) async {
+    final template = Template(
+      id: 't1',
+      name: 'Run',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      numeric1Label: 'Distance',
+      unit1Label: 'km',
+      displayFormat: '[Distance] [km] • Pace 5:12 • Elev 120m • Heart 150 bpm',
+      colorSeed: 0xFF4CAF50,
+      isPinnedToDashboard: false,
+    );
+
+    final log = Log(
+      id: 'l1',
+      templateId: 't1',
+      logTime: DateTime.now(),
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      numeric1: 10.5,
+      name: 'Run', // short title
+      tag1: 'Morning',
+    );
+
+    // Screen width 400
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            child: LogCard.fromLog(
+              log: log,
+              template: template,
+              formattedTime: '06:30 AM',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify Title and Value are present
+    expect(find.text('Run'), findsOneWidget);
+    final valueFinder = find.byWidgetPredicate(
+      (w) => w is CrawlerText && w.autoCrawl == true,
+    );
+    expect(valueFinder, findsOneWidget);
+
+    final titleBox = tester.renderObject(find.text('Run')) as RenderBox;
+    final valueBox = tester.renderObject(valueFinder) as RenderBox;
+
+    // Total row space available is roughly 400 - card padding (20) - icon (38) - icon space (10) = ~332px
+    // Title "Run" is very short (~30px).
+    // The display log box should occupy significantly more than 50% of the available row (> 170px)
+    expect(valueBox.size.width, greaterThan(180.0),
+        reason: 'Display log should occupy more than 50% when title is short, actual: ${valueBox.size.width}');
+    expect(titleBox.size.width, lessThan(80.0));
+  });
+
+  testWidgets('Tags getting displayed on log card have a manual scroller and max width if a tag name is too big', (tester) async {
+    final template = Template(
+      id: 't1',
+      name: 'Fitness',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      numeric1Label: 'Weight',
+      unit1Label: 'kg',
+      displayFormat: '[Weight] [kg]',
+      colorSeed: 0xFF2196F3,
+      isPinnedToDashboard: false,
+    );
+
+    const extraLongTag = 'Super Ultra Mega Long Category Tag Name That Is Definitely Too Big';
+    final log = Log(
+      id: 'l1',
+      templateId: 't1',
+      logTime: DateTime.now(),
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      numeric1: 85.0,
+      name: 'Bench Press',
+      tag1: extraLongTag,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            child: LogCard.fromLog(
+              log: log,
+              template: template,
+              formattedTime: '09:15 AM',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Find the tag widget
+    expect(find.text(extraLongTag), findsOneWidget);
+
+    // Verify the tag's container has constraints max width 120
+    final tagContainer = tester.widget<Container>(
+      find.ancestor(
+        of: find.text(extraLongTag),
+        matching: find.byType(Container),
+      ).first,
+    );
+    expect(tagContainer.constraints?.maxWidth, equals(120.0));
+
+    // Verify the tag text is wrapped in CrawlerText with autoCrawl: false (manual scroller)
+    final tagCrawlerFinder = find.descendant(
+      of: find.ancestor(of: find.text(extraLongTag), matching: find.byType(Container)).first,
+      matching: find.byType(CrawlerText),
+    );
+    expect(tagCrawlerFinder, findsOneWidget);
+    final CrawlerText tagCrawler = tester.widget(tagCrawlerFinder);
+    expect(tagCrawler.autoCrawl, isFalse, reason: 'Extra long tag should have a manual scroller without auto-crawling');
+  });
 }

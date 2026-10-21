@@ -331,62 +331,103 @@ class LogCard extends StatelessWidget {
 
           // Middle & Right: Dynamic 1-Row or 2-Row Layout
           Expanded(
-            child: hasTags
-                ? Column(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final totalWidth = constraints.maxWidth;
+                final textPainter = TextPainter(
+                  text: TextSpan(text: title, style: titleStyle),
+                  maxLines: 1,
+                  textDirection: TextDirection.ltr,
+                )..layout();
+                final titleIntrinsicWidth = textPainter.width;
+
+                // Dynamic title width:
+                // If title is short, it only takes its intrinsic width, allowing the display log
+                // to occupy more than 50% of the row!
+                // If title is long, it is capped at ~50% so neither title nor display log is starved.
+                final maxTitleCap = (totalWidth - 16.0) * 0.5;
+                final double titleWidth;
+                if (formattedValue.isEmpty && hasTags) {
+                  titleWidth = totalWidth;
+                } else {
+                  final cap = maxTitleCap > 24.0 ? maxTitleCap : totalWidth * 0.5;
+                  titleWidth = titleIntrinsicWidth > 0
+                      ? titleIntrinsicWidth.clamp(20.0, cap)
+                      : 0.0;
+                }
+
+                if (hasTags) {
+                  return Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // First Row: 50% Title (manual slider) + 50% Formatted Value (auto-crawler)
+                      // First Row: Dynamic Title (manual slider) + Display Log (auto-crawler, >50% if title short)
                       Row(
                         children: [
-                          Expanded(
+                          SizedBox(
+                            width: titleWidth,
                             child: CrawlerText(
                               text: title,
                               style: titleStyle,
                               autoCrawl: false,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: CrawlerText(
-                                text: formattedValue,
-                                style: valueStyle,
-                                autoCrawl: true,
+                          if (formattedValue.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: CrawlerText(
+                                  text: formattedValue,
+                                  style: valueStyle,
+                                  autoCrawl: true,
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 3),
 
-                      // Second Row: Tags on left, right-aligned date/time
+                      // Second Row: Tags on left (with manual scroller if too big), right-aligned date/time
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: tags.map((t) {
-                                  return Container(
-                                    margin: const EdgeInsets.only(right: 4.0),
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                    decoration: BoxDecoration(
-                                      color: accentColor.withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      t,
-                                      style: theme.textTheme.labelSmall?.copyWith(
-                                        fontSize: 10,
-                                        color: accentColor,
-                                        fontWeight: FontWeight.w600,
+                            child: ScrollConfiguration(
+                              behavior: ScrollConfiguration.of(context).copyWith(
+                                dragDevices: {
+                                  PointerDeviceKind.touch,
+                                  PointerDeviceKind.mouse,
+                                  PointerDeviceKind.trackpad,
+                                  PointerDeviceKind.stylus,
+                                },
+                              ),
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                physics: const BouncingScrollPhysics(),
+                                child: Row(
+                                  children: tags.map((t) {
+                                    return Container(
+                                      margin: const EdgeInsets.only(right: 4.0),
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                      constraints: const BoxConstraints(maxWidth: 120),
+                                      decoration: BoxDecoration(
+                                        color: accentColor.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(6),
                                       ),
-                                    ),
-                                  );
-                                }).toList(),
+                                      child: CrawlerText(
+                                        text: t,
+                                        style: theme.textTheme.labelSmall?.copyWith(
+                                          fontSize: 10,
+                                          color: accentColor,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        autoCrawl: false,
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
                               ),
                             ),
                           ),
@@ -402,50 +443,53 @@ class LogCard extends StatelessWidget {
                         ],
                       ),
                     ],
-                  )
-                : Row(
-                    children: [
-                      // Left Half: Title with slider but without auto-crawler
-                      Expanded(
-                        child: CrawlerText(
-                          text: title,
-                          style: titleStyle,
-                          autoCrawl: false,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
+                  );
+                }
 
-                      // Right Half: Formatted log with auto-crawler + right-aligned timeText
-                      Expanded(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            if (formattedValue.isNotEmpty) ...[
-                              Expanded(
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: CrawlerText(
-                                    text: formattedValue,
-                                    style: valueStyle,
-                                    autoCrawl: true,
-                                  ),
+                // 1-Row Mode: Dynamic Title on left, Display Log + right-aligned timeText on right
+                return Row(
+                  children: [
+                    SizedBox(
+                      width: titleWidth,
+                      child: CrawlerText(
+                        text: title,
+                        style: titleStyle,
+                        autoCrawl: false,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (formattedValue.isNotEmpty) ...[
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: CrawlerText(
+                                  text: formattedValue,
+                                  style: valueStyle,
+                                  autoCrawl: true,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                            ],
-                            Text(
-                              timeText,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                fontSize: 11,
-                              ),
-                              maxLines: 1,
                             ),
+                            const SizedBox(width: 8),
                           ],
-                        ),
+                          Text(
+                            timeText,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 11,
+                            ),
+                            maxLines: 1,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),
