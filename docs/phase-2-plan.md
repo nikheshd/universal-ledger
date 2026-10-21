@@ -78,3 +78,26 @@ The work for Phase 2 is broken down into the following ordered chunks:
   - **Template Creation**: UI for the "Grouped" template path. Allow selecting a single Standard template as the child. Build UI to define aggregation AST formulas for the Grouped template's numerics.
   - **Logging**: Tapping a Grouped template card immediately creates the parent log and opens the Session UI.
   - **Session UI**: Displays active timer, child logs, and a tray of the permitted child template type to quickly add entries.
+
+
+7 and 8 designs have been slightly modified (simplified)
+
+What is left is grouped categories, now again there are types here
+
+self grouping, user should specify how this is calculated. like the aggregation, if not, default is SUM
+mix groups, user can add other category types as child, then, aggregation doesn't work, parent type stays independantly
+For all grouped logs, the parent log will have an additional param - count representing the number of child logs under it
+
+So, only for self grouping, we will let user edit the aggregation, default is sum
+
+Lets also add numeric5 and numeric6 for category and log schemas and corresponding labels, units.. params to account for any additional loggings
+
+User can set upto 5 numerics now, the remaining one is dedicated to count for group log
+
+While creating a log, user will have an option to add child logs,
+Now user can select to create new log or pick from existing logs
+if user selects the same category, the rules of self grouping will follow, additional count will also be added, if user selects a different category, only count gets updated... 
+
+Makes sense or do you have a better design?
+
+The log chip view should now show the grouped icon (layered one) with count next to it

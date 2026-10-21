@@ -508,6 +508,14 @@ class TemplateDetailScreen extends StatelessWidget {
         formula: formulas[4],
       ));
     }
+    if (currentTemplate.numeric5Label != null && currentTemplate.numeric5Label!.isNotEmpty) {
+      fields.add(_FieldConfig(
+        index: 5,
+        label: currentTemplate.numeric5Label!,
+        unit: currentTemplate.unit5Label,
+        formula: formulas[5],
+      ));
+    }
 
     final fieldLabelsMap = {for (final f in fields) f.index: f.label};
 
@@ -668,12 +676,14 @@ class TemplateDetailScreen extends StatelessWidget {
                           currentTemplate.numeric2Label,
                           currentTemplate.numeric3Label,
                           currentTemplate.numeric4Label,
+                          currentTemplate.numeric5Label,
                         ],
                         unitLabels: [
                           currentTemplate.unit1Label,
                           currentTemplate.unit2Label,
                           currentTemplate.unit3Label,
                           currentTemplate.unit4Label,
+                          currentTemplate.unit5Label,
                         ],
                       );
 

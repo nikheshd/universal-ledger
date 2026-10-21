@@ -95,22 +95,25 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider<TemplatesBloc>(
-          create: (context) => TemplatesBloc(database: database)..add(LoadTemplatesRequested()),
+    return RepositoryProvider<AppDatabase>.value(
+      value: database,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<TemplatesBloc>(
+            create: (context) => TemplatesBloc(database: database)..add(LoadTemplatesRequested()),
+          ),
+          BlocProvider<LogsBloc>(
+            create: (context) => LogsBloc(database: database)..add(const LoadLogsRequested()),
+          ),
+          BlocProvider<TagsBloc>(
+            create: (context) => TagsBloc(database: database)..add(const LoadTagsRequested()),
+          ),
+        ],
+        child: MaterialApp.router(
+          title: 'Vidhā',
+          theme: AppTheme.darkTheme,
+          routerConfig: _router,
         ),
-        BlocProvider<LogsBloc>(
-          create: (context) => LogsBloc(database: database)..add(const LoadLogsRequested()),
-        ),
-        BlocProvider<TagsBloc>(
-          create: (context) => TagsBloc(database: database)..add(const LoadTagsRequested()),
-        ),
-      ],
-      child: MaterialApp.router(
-        title: 'Vidhā',
-        theme: AppTheme.darkTheme,
-        routerConfig: _router,
       ),
     );
   }

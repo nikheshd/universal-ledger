@@ -143,6 +143,28 @@ class $TemplatesTable extends Templates
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _numeric5LabelMeta = const VerificationMeta(
+    'numeric5Label',
+  );
+  @override
+  late final GeneratedColumn<String> numeric5Label = GeneratedColumn<String>(
+    'numeric5_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric6LabelMeta = const VerificationMeta(
+    'numeric6Label',
+  );
+  @override
+  late final GeneratedColumn<String> numeric6Label = GeneratedColumn<String>(
+    'numeric6_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _unit1LabelMeta = const VerificationMeta(
     'unit1Label',
   );
@@ -182,6 +204,28 @@ class $TemplatesTable extends Templates
   @override
   late final GeneratedColumn<String> unit4Label = GeneratedColumn<String>(
     'unit4_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit5LabelMeta = const VerificationMeta(
+    'unit5Label',
+  );
+  @override
+  late final GeneratedColumn<String> unit5Label = GeneratedColumn<String>(
+    'unit5_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit6LabelMeta = const VerificationMeta(
+    'unit6Label',
+  );
+  @override
+  late final GeneratedColumn<String> unit6Label = GeneratedColumn<String>(
+    'unit6_label',
     aliasedName,
     true,
     type: DriftSqlType.string,
@@ -256,10 +300,14 @@ class $TemplatesTable extends Templates
     numeric2Label,
     numeric3Label,
     numeric4Label,
+    numeric5Label,
+    numeric6Label,
     unit1Label,
     unit2Label,
     unit3Label,
     unit4Label,
+    unit5Label,
+    unit6Label,
     string1Label,
     string2Label,
     string3Label,
@@ -373,6 +421,24 @@ class $TemplatesTable extends Templates
         ),
       );
     }
+    if (data.containsKey('numeric5_label')) {
+      context.handle(
+        _numeric5LabelMeta,
+        numeric5Label.isAcceptableOrUnknown(
+          data['numeric5_label']!,
+          _numeric5LabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('numeric6_label')) {
+      context.handle(
+        _numeric6LabelMeta,
+        numeric6Label.isAcceptableOrUnknown(
+          data['numeric6_label']!,
+          _numeric6LabelMeta,
+        ),
+      );
+    }
     if (data.containsKey('unit1_label')) {
       context.handle(
         _unit1LabelMeta,
@@ -395,6 +461,18 @@ class $TemplatesTable extends Templates
       context.handle(
         _unit4LabelMeta,
         unit4Label.isAcceptableOrUnknown(data['unit4_label']!, _unit4LabelMeta),
+      );
+    }
+    if (data.containsKey('unit5_label')) {
+      context.handle(
+        _unit5LabelMeta,
+        unit5Label.isAcceptableOrUnknown(data['unit5_label']!, _unit5LabelMeta),
+      );
+    }
+    if (data.containsKey('unit6_label')) {
+      context.handle(
+        _unit6LabelMeta,
+        unit6Label.isAcceptableOrUnknown(data['unit6_label']!, _unit6LabelMeta),
       );
     }
     if (data.containsKey('string1_label')) {
@@ -499,6 +577,14 @@ class $TemplatesTable extends Templates
         DriftSqlType.string,
         data['${effectivePrefix}numeric4_label'],
       ),
+      numeric5Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}numeric5_label'],
+      ),
+      numeric6Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}numeric6_label'],
+      ),
       unit1Label: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}unit1_label'],
@@ -514,6 +600,14 @@ class $TemplatesTable extends Templates
       unit4Label: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}unit4_label'],
+      ),
+      unit5Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit5_label'],
+      ),
+      unit6Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit6_label'],
       ),
       string1Label: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -574,10 +668,14 @@ class Template extends DataClass implements Insertable<Template> {
   final String? numeric2Label;
   final String? numeric3Label;
   final String? numeric4Label;
+  final String? numeric5Label;
+  final String? numeric6Label;
   final String? unit1Label;
   final String? unit2Label;
   final String? unit3Label;
   final String? unit4Label;
+  final String? unit5Label;
+  final String? unit6Label;
   final String? string1Label;
   final String? string2Label;
   final String? string3Label;
@@ -602,10 +700,14 @@ class Template extends DataClass implements Insertable<Template> {
     this.numeric2Label,
     this.numeric3Label,
     this.numeric4Label,
+    this.numeric5Label,
+    this.numeric6Label,
     this.unit1Label,
     this.unit2Label,
     this.unit3Label,
     this.unit4Label,
+    this.unit5Label,
+    this.unit6Label,
     this.string1Label,
     this.string2Label,
     this.string3Label,
@@ -641,6 +743,12 @@ class Template extends DataClass implements Insertable<Template> {
     if (!nullToAbsent || numeric4Label != null) {
       map['numeric4_label'] = Variable<String>(numeric4Label);
     }
+    if (!nullToAbsent || numeric5Label != null) {
+      map['numeric5_label'] = Variable<String>(numeric5Label);
+    }
+    if (!nullToAbsent || numeric6Label != null) {
+      map['numeric6_label'] = Variable<String>(numeric6Label);
+    }
     if (!nullToAbsent || unit1Label != null) {
       map['unit1_label'] = Variable<String>(unit1Label);
     }
@@ -652,6 +760,12 @@ class Template extends DataClass implements Insertable<Template> {
     }
     if (!nullToAbsent || unit4Label != null) {
       map['unit4_label'] = Variable<String>(unit4Label);
+    }
+    if (!nullToAbsent || unit5Label != null) {
+      map['unit5_label'] = Variable<String>(unit5Label);
+    }
+    if (!nullToAbsent || unit6Label != null) {
+      map['unit6_label'] = Variable<String>(unit6Label);
     }
     if (!nullToAbsent || string1Label != null) {
       map['string1_label'] = Variable<String>(string1Label);
@@ -697,6 +811,12 @@ class Template extends DataClass implements Insertable<Template> {
       numeric4Label: numeric4Label == null && nullToAbsent
           ? const Value.absent()
           : Value(numeric4Label),
+      numeric5Label: numeric5Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric5Label),
+      numeric6Label: numeric6Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric6Label),
       unit1Label: unit1Label == null && nullToAbsent
           ? const Value.absent()
           : Value(unit1Label),
@@ -709,6 +829,12 @@ class Template extends DataClass implements Insertable<Template> {
       unit4Label: unit4Label == null && nullToAbsent
           ? const Value.absent()
           : Value(unit4Label),
+      unit5Label: unit5Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit5Label),
+      unit6Label: unit6Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit6Label),
       string1Label: string1Label == null && nullToAbsent
           ? const Value.absent()
           : Value(string1Label),
@@ -747,10 +873,14 @@ class Template extends DataClass implements Insertable<Template> {
       numeric2Label: serializer.fromJson<String?>(json['numeric2Label']),
       numeric3Label: serializer.fromJson<String?>(json['numeric3Label']),
       numeric4Label: serializer.fromJson<String?>(json['numeric4Label']),
+      numeric5Label: serializer.fromJson<String?>(json['numeric5Label']),
+      numeric6Label: serializer.fromJson<String?>(json['numeric6Label']),
       unit1Label: serializer.fromJson<String?>(json['unit1Label']),
       unit2Label: serializer.fromJson<String?>(json['unit2Label']),
       unit3Label: serializer.fromJson<String?>(json['unit3Label']),
       unit4Label: serializer.fromJson<String?>(json['unit4Label']),
+      unit5Label: serializer.fromJson<String?>(json['unit5Label']),
+      unit6Label: serializer.fromJson<String?>(json['unit6Label']),
       string1Label: serializer.fromJson<String?>(json['string1Label']),
       string2Label: serializer.fromJson<String?>(json['string2Label']),
       string3Label: serializer.fromJson<String?>(json['string3Label']),
@@ -774,10 +904,14 @@ class Template extends DataClass implements Insertable<Template> {
       'numeric2Label': serializer.toJson<String?>(numeric2Label),
       'numeric3Label': serializer.toJson<String?>(numeric3Label),
       'numeric4Label': serializer.toJson<String?>(numeric4Label),
+      'numeric5Label': serializer.toJson<String?>(numeric5Label),
+      'numeric6Label': serializer.toJson<String?>(numeric6Label),
       'unit1Label': serializer.toJson<String?>(unit1Label),
       'unit2Label': serializer.toJson<String?>(unit2Label),
       'unit3Label': serializer.toJson<String?>(unit3Label),
       'unit4Label': serializer.toJson<String?>(unit4Label),
+      'unit5Label': serializer.toJson<String?>(unit5Label),
+      'unit6Label': serializer.toJson<String?>(unit6Label),
       'string1Label': serializer.toJson<String?>(string1Label),
       'string2Label': serializer.toJson<String?>(string2Label),
       'string3Label': serializer.toJson<String?>(string3Label),
@@ -799,10 +933,14 @@ class Template extends DataClass implements Insertable<Template> {
     Value<String?> numeric2Label = const Value.absent(),
     Value<String?> numeric3Label = const Value.absent(),
     Value<String?> numeric4Label = const Value.absent(),
+    Value<String?> numeric5Label = const Value.absent(),
+    Value<String?> numeric6Label = const Value.absent(),
     Value<String?> unit1Label = const Value.absent(),
     Value<String?> unit2Label = const Value.absent(),
     Value<String?> unit3Label = const Value.absent(),
     Value<String?> unit4Label = const Value.absent(),
+    Value<String?> unit5Label = const Value.absent(),
+    Value<String?> unit6Label = const Value.absent(),
     Value<String?> string1Label = const Value.absent(),
     Value<String?> string2Label = const Value.absent(),
     Value<String?> string3Label = const Value.absent(),
@@ -829,10 +967,18 @@ class Template extends DataClass implements Insertable<Template> {
     numeric4Label: numeric4Label.present
         ? numeric4Label.value
         : this.numeric4Label,
+    numeric5Label: numeric5Label.present
+        ? numeric5Label.value
+        : this.numeric5Label,
+    numeric6Label: numeric6Label.present
+        ? numeric6Label.value
+        : this.numeric6Label,
     unit1Label: unit1Label.present ? unit1Label.value : this.unit1Label,
     unit2Label: unit2Label.present ? unit2Label.value : this.unit2Label,
     unit3Label: unit3Label.present ? unit3Label.value : this.unit3Label,
     unit4Label: unit4Label.present ? unit4Label.value : this.unit4Label,
+    unit5Label: unit5Label.present ? unit5Label.value : this.unit5Label,
+    unit6Label: unit6Label.present ? unit6Label.value : this.unit6Label,
     string1Label: string1Label.present ? string1Label.value : this.string1Label,
     string2Label: string2Label.present ? string2Label.value : this.string2Label,
     string3Label: string3Label.present ? string3Label.value : this.string3Label,
@@ -873,6 +1019,12 @@ class Template extends DataClass implements Insertable<Template> {
       numeric4Label: data.numeric4Label.present
           ? data.numeric4Label.value
           : this.numeric4Label,
+      numeric5Label: data.numeric5Label.present
+          ? data.numeric5Label.value
+          : this.numeric5Label,
+      numeric6Label: data.numeric6Label.present
+          ? data.numeric6Label.value
+          : this.numeric6Label,
       unit1Label: data.unit1Label.present
           ? data.unit1Label.value
           : this.unit1Label,
@@ -885,6 +1037,12 @@ class Template extends DataClass implements Insertable<Template> {
       unit4Label: data.unit4Label.present
           ? data.unit4Label.value
           : this.unit4Label,
+      unit5Label: data.unit5Label.present
+          ? data.unit5Label.value
+          : this.unit5Label,
+      unit6Label: data.unit6Label.present
+          ? data.unit6Label.value
+          : this.unit6Label,
       string1Label: data.string1Label.present
           ? data.string1Label.value
           : this.string1Label,
@@ -918,10 +1076,14 @@ class Template extends DataClass implements Insertable<Template> {
           ..write('numeric2Label: $numeric2Label, ')
           ..write('numeric3Label: $numeric3Label, ')
           ..write('numeric4Label: $numeric4Label, ')
+          ..write('numeric5Label: $numeric5Label, ')
+          ..write('numeric6Label: $numeric6Label, ')
           ..write('unit1Label: $unit1Label, ')
           ..write('unit2Label: $unit2Label, ')
           ..write('unit3Label: $unit3Label, ')
           ..write('unit4Label: $unit4Label, ')
+          ..write('unit5Label: $unit5Label, ')
+          ..write('unit6Label: $unit6Label, ')
           ..write('string1Label: $string1Label, ')
           ..write('string2Label: $string2Label, ')
           ..write('string3Label: $string3Label, ')
@@ -945,10 +1107,14 @@ class Template extends DataClass implements Insertable<Template> {
     numeric2Label,
     numeric3Label,
     numeric4Label,
+    numeric5Label,
+    numeric6Label,
     unit1Label,
     unit2Label,
     unit3Label,
     unit4Label,
+    unit5Label,
+    unit6Label,
     string1Label,
     string2Label,
     string3Label,
@@ -971,10 +1137,14 @@ class Template extends DataClass implements Insertable<Template> {
           other.numeric2Label == this.numeric2Label &&
           other.numeric3Label == this.numeric3Label &&
           other.numeric4Label == this.numeric4Label &&
+          other.numeric5Label == this.numeric5Label &&
+          other.numeric6Label == this.numeric6Label &&
           other.unit1Label == this.unit1Label &&
           other.unit2Label == this.unit2Label &&
           other.unit3Label == this.unit3Label &&
           other.unit4Label == this.unit4Label &&
+          other.unit5Label == this.unit5Label &&
+          other.unit6Label == this.unit6Label &&
           other.string1Label == this.string1Label &&
           other.string2Label == this.string2Label &&
           other.string3Label == this.string3Label &&
@@ -995,10 +1165,14 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
   final Value<String?> numeric2Label;
   final Value<String?> numeric3Label;
   final Value<String?> numeric4Label;
+  final Value<String?> numeric5Label;
+  final Value<String?> numeric6Label;
   final Value<String?> unit1Label;
   final Value<String?> unit2Label;
   final Value<String?> unit3Label;
   final Value<String?> unit4Label;
+  final Value<String?> unit5Label;
+  final Value<String?> unit6Label;
   final Value<String?> string1Label;
   final Value<String?> string2Label;
   final Value<String?> string3Label;
@@ -1018,10 +1192,14 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     this.numeric2Label = const Value.absent(),
     this.numeric3Label = const Value.absent(),
     this.numeric4Label = const Value.absent(),
+    this.numeric5Label = const Value.absent(),
+    this.numeric6Label = const Value.absent(),
     this.unit1Label = const Value.absent(),
     this.unit2Label = const Value.absent(),
     this.unit3Label = const Value.absent(),
     this.unit4Label = const Value.absent(),
+    this.unit5Label = const Value.absent(),
+    this.unit6Label = const Value.absent(),
     this.string1Label = const Value.absent(),
     this.string2Label = const Value.absent(),
     this.string3Label = const Value.absent(),
@@ -1042,10 +1220,14 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     this.numeric2Label = const Value.absent(),
     this.numeric3Label = const Value.absent(),
     this.numeric4Label = const Value.absent(),
+    this.numeric5Label = const Value.absent(),
+    this.numeric6Label = const Value.absent(),
     this.unit1Label = const Value.absent(),
     this.unit2Label = const Value.absent(),
     this.unit3Label = const Value.absent(),
     this.unit4Label = const Value.absent(),
+    this.unit5Label = const Value.absent(),
+    this.unit6Label = const Value.absent(),
     this.string1Label = const Value.absent(),
     this.string2Label = const Value.absent(),
     this.string3Label = const Value.absent(),
@@ -1066,10 +1248,14 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     Expression<String>? numeric2Label,
     Expression<String>? numeric3Label,
     Expression<String>? numeric4Label,
+    Expression<String>? numeric5Label,
+    Expression<String>? numeric6Label,
     Expression<String>? unit1Label,
     Expression<String>? unit2Label,
     Expression<String>? unit3Label,
     Expression<String>? unit4Label,
+    Expression<String>? unit5Label,
+    Expression<String>? unit6Label,
     Expression<String>? string1Label,
     Expression<String>? string2Label,
     Expression<String>? string3Label,
@@ -1092,10 +1278,14 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
       if (numeric2Label != null) 'numeric2_label': numeric2Label,
       if (numeric3Label != null) 'numeric3_label': numeric3Label,
       if (numeric4Label != null) 'numeric4_label': numeric4Label,
+      if (numeric5Label != null) 'numeric5_label': numeric5Label,
+      if (numeric6Label != null) 'numeric6_label': numeric6Label,
       if (unit1Label != null) 'unit1_label': unit1Label,
       if (unit2Label != null) 'unit2_label': unit2Label,
       if (unit3Label != null) 'unit3_label': unit3Label,
       if (unit4Label != null) 'unit4_label': unit4Label,
+      if (unit5Label != null) 'unit5_label': unit5Label,
+      if (unit6Label != null) 'unit6_label': unit6Label,
       if (string1Label != null) 'string1_label': string1Label,
       if (string2Label != null) 'string2_label': string2Label,
       if (string3Label != null) 'string3_label': string3Label,
@@ -1118,10 +1308,14 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     Value<String?>? numeric2Label,
     Value<String?>? numeric3Label,
     Value<String?>? numeric4Label,
+    Value<String?>? numeric5Label,
+    Value<String?>? numeric6Label,
     Value<String?>? unit1Label,
     Value<String?>? unit2Label,
     Value<String?>? unit3Label,
     Value<String?>? unit4Label,
+    Value<String?>? unit5Label,
+    Value<String?>? unit6Label,
     Value<String?>? string1Label,
     Value<String?>? string2Label,
     Value<String?>? string3Label,
@@ -1142,10 +1336,14 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
       numeric2Label: numeric2Label ?? this.numeric2Label,
       numeric3Label: numeric3Label ?? this.numeric3Label,
       numeric4Label: numeric4Label ?? this.numeric4Label,
+      numeric5Label: numeric5Label ?? this.numeric5Label,
+      numeric6Label: numeric6Label ?? this.numeric6Label,
       unit1Label: unit1Label ?? this.unit1Label,
       unit2Label: unit2Label ?? this.unit2Label,
       unit3Label: unit3Label ?? this.unit3Label,
       unit4Label: unit4Label ?? this.unit4Label,
+      unit5Label: unit5Label ?? this.unit5Label,
+      unit6Label: unit6Label ?? this.unit6Label,
       string1Label: string1Label ?? this.string1Label,
       string2Label: string2Label ?? this.string2Label,
       string3Label: string3Label ?? this.string3Label,
@@ -1194,6 +1392,12 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     if (numeric4Label.present) {
       map['numeric4_label'] = Variable<String>(numeric4Label.value);
     }
+    if (numeric5Label.present) {
+      map['numeric5_label'] = Variable<String>(numeric5Label.value);
+    }
+    if (numeric6Label.present) {
+      map['numeric6_label'] = Variable<String>(numeric6Label.value);
+    }
     if (unit1Label.present) {
       map['unit1_label'] = Variable<String>(unit1Label.value);
     }
@@ -1205,6 +1409,12 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     }
     if (unit4Label.present) {
       map['unit4_label'] = Variable<String>(unit4Label.value);
+    }
+    if (unit5Label.present) {
+      map['unit5_label'] = Variable<String>(unit5Label.value);
+    }
+    if (unit6Label.present) {
+      map['unit6_label'] = Variable<String>(unit6Label.value);
     }
     if (string1Label.present) {
       map['string1_label'] = Variable<String>(string1Label.value);
@@ -1242,10 +1452,14 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
           ..write('numeric2Label: $numeric2Label, ')
           ..write('numeric3Label: $numeric3Label, ')
           ..write('numeric4Label: $numeric4Label, ')
+          ..write('numeric5Label: $numeric5Label, ')
+          ..write('numeric6Label: $numeric6Label, ')
           ..write('unit1Label: $unit1Label, ')
           ..write('unit2Label: $unit2Label, ')
           ..write('unit3Label: $unit3Label, ')
           ..write('unit4Label: $unit4Label, ')
+          ..write('unit5Label: $unit5Label, ')
+          ..write('unit6Label: $unit6Label, ')
           ..write('string1Label: $string1Label, ')
           ..write('string2Label: $string2Label, ')
           ..write('string3Label: $string3Label, ')
@@ -1448,6 +1662,46 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _numeric5Meta = const VerificationMeta(
+    'numeric5',
+  );
+  @override
+  late final GeneratedColumn<double> numeric5 = GeneratedColumn<double>(
+    'numeric5',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit5Meta = const VerificationMeta('unit5');
+  @override
+  late final GeneratedColumn<String> unit5 = GeneratedColumn<String>(
+    'unit5',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric6Meta = const VerificationMeta(
+    'numeric6',
+  );
+  @override
+  late final GeneratedColumn<double> numeric6 = GeneratedColumn<double>(
+    'numeric6',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit6Meta = const VerificationMeta('unit6');
+  @override
+  late final GeneratedColumn<String> unit6 = GeneratedColumn<String>(
+    'unit6',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _string1Meta = const VerificationMeta(
     'string1',
   );
@@ -1512,6 +1766,10 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     unit3,
     numeric4,
     unit4,
+    numeric5,
+    unit5,
+    numeric6,
+    unit6,
     string1,
     string2,
     string3,
@@ -1641,6 +1899,30 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         unit4.isAcceptableOrUnknown(data['unit4']!, _unit4Meta),
       );
     }
+    if (data.containsKey('numeric5')) {
+      context.handle(
+        _numeric5Meta,
+        numeric5.isAcceptableOrUnknown(data['numeric5']!, _numeric5Meta),
+      );
+    }
+    if (data.containsKey('unit5')) {
+      context.handle(
+        _unit5Meta,
+        unit5.isAcceptableOrUnknown(data['unit5']!, _unit5Meta),
+      );
+    }
+    if (data.containsKey('numeric6')) {
+      context.handle(
+        _numeric6Meta,
+        numeric6.isAcceptableOrUnknown(data['numeric6']!, _numeric6Meta),
+      );
+    }
+    if (data.containsKey('unit6')) {
+      context.handle(
+        _unit6Meta,
+        unit6.isAcceptableOrUnknown(data['unit6']!, _unit6Meta),
+      );
+    }
     if (data.containsKey('string1')) {
       context.handle(
         _string1Meta,
@@ -1749,6 +2031,22 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         DriftSqlType.string,
         data['${effectivePrefix}unit4'],
       ),
+      numeric5: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric5'],
+      ),
+      unit5: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit5'],
+      ),
+      numeric6: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric6'],
+      ),
+      unit6: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit6'],
+      ),
       string1: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}string1'],
@@ -1799,6 +2097,12 @@ class Log extends DataClass implements Insertable<Log> {
   final String? unit3;
   final double? numeric4;
   final String? unit4;
+  final double? numeric5;
+  final String? unit5;
+
+  /// Holds child log count for grouped parent logs, or custom 6th numeric.
+  final double? numeric6;
+  final String? unit6;
   final String? string1;
   final String? string2;
   final String? string3;
@@ -1824,6 +2128,10 @@ class Log extends DataClass implements Insertable<Log> {
     this.unit3,
     this.numeric4,
     this.unit4,
+    this.numeric5,
+    this.unit5,
+    this.numeric6,
+    this.unit6,
     this.string1,
     this.string2,
     this.string3,
@@ -1875,6 +2183,18 @@ class Log extends DataClass implements Insertable<Log> {
     }
     if (!nullToAbsent || unit4 != null) {
       map['unit4'] = Variable<String>(unit4);
+    }
+    if (!nullToAbsent || numeric5 != null) {
+      map['numeric5'] = Variable<double>(numeric5);
+    }
+    if (!nullToAbsent || unit5 != null) {
+      map['unit5'] = Variable<String>(unit5);
+    }
+    if (!nullToAbsent || numeric6 != null) {
+      map['numeric6'] = Variable<double>(numeric6);
+    }
+    if (!nullToAbsent || unit6 != null) {
+      map['unit6'] = Variable<String>(unit6);
     }
     if (!nullToAbsent || string1 != null) {
       map['string1'] = Variable<String>(string1);
@@ -1929,6 +2249,18 @@ class Log extends DataClass implements Insertable<Log> {
       unit4: unit4 == null && nullToAbsent
           ? const Value.absent()
           : Value(unit4),
+      numeric5: numeric5 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric5),
+      unit5: unit5 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit5),
+      numeric6: numeric6 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric6),
+      unit6: unit6 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit6),
       string1: string1 == null && nullToAbsent
           ? const Value.absent()
           : Value(string1),
@@ -1968,6 +2300,10 @@ class Log extends DataClass implements Insertable<Log> {
       unit3: serializer.fromJson<String?>(json['unit3']),
       numeric4: serializer.fromJson<double?>(json['numeric4']),
       unit4: serializer.fromJson<String?>(json['unit4']),
+      numeric5: serializer.fromJson<double?>(json['numeric5']),
+      unit5: serializer.fromJson<String?>(json['unit5']),
+      numeric6: serializer.fromJson<double?>(json['numeric6']),
+      unit6: serializer.fromJson<String?>(json['unit6']),
       string1: serializer.fromJson<String?>(json['string1']),
       string2: serializer.fromJson<String?>(json['string2']),
       string3: serializer.fromJson<String?>(json['string3']),
@@ -1996,6 +2332,10 @@ class Log extends DataClass implements Insertable<Log> {
       'unit3': serializer.toJson<String?>(unit3),
       'numeric4': serializer.toJson<double?>(numeric4),
       'unit4': serializer.toJson<String?>(unit4),
+      'numeric5': serializer.toJson<double?>(numeric5),
+      'unit5': serializer.toJson<String?>(unit5),
+      'numeric6': serializer.toJson<double?>(numeric6),
+      'unit6': serializer.toJson<String?>(unit6),
       'string1': serializer.toJson<String?>(string1),
       'string2': serializer.toJson<String?>(string2),
       'string3': serializer.toJson<String?>(string3),
@@ -2022,6 +2362,10 @@ class Log extends DataClass implements Insertable<Log> {
     Value<String?> unit3 = const Value.absent(),
     Value<double?> numeric4 = const Value.absent(),
     Value<String?> unit4 = const Value.absent(),
+    Value<double?> numeric5 = const Value.absent(),
+    Value<String?> unit5 = const Value.absent(),
+    Value<double?> numeric6 = const Value.absent(),
+    Value<String?> unit6 = const Value.absent(),
     Value<String?> string1 = const Value.absent(),
     Value<String?> string2 = const Value.absent(),
     Value<String?> string3 = const Value.absent(),
@@ -2045,6 +2389,10 @@ class Log extends DataClass implements Insertable<Log> {
     unit3: unit3.present ? unit3.value : this.unit3,
     numeric4: numeric4.present ? numeric4.value : this.numeric4,
     unit4: unit4.present ? unit4.value : this.unit4,
+    numeric5: numeric5.present ? numeric5.value : this.numeric5,
+    unit5: unit5.present ? unit5.value : this.unit5,
+    numeric6: numeric6.present ? numeric6.value : this.numeric6,
+    unit6: unit6.present ? unit6.value : this.unit6,
     string1: string1.present ? string1.value : this.string1,
     string2: string2.present ? string2.value : this.string2,
     string3: string3.present ? string3.value : this.string3,
@@ -2074,6 +2422,10 @@ class Log extends DataClass implements Insertable<Log> {
       unit3: data.unit3.present ? data.unit3.value : this.unit3,
       numeric4: data.numeric4.present ? data.numeric4.value : this.numeric4,
       unit4: data.unit4.present ? data.unit4.value : this.unit4,
+      numeric5: data.numeric5.present ? data.numeric5.value : this.numeric5,
+      unit5: data.unit5.present ? data.unit5.value : this.unit5,
+      numeric6: data.numeric6.present ? data.numeric6.value : this.numeric6,
+      unit6: data.unit6.present ? data.unit6.value : this.unit6,
       string1: data.string1.present ? data.string1.value : this.string1,
       string2: data.string2.present ? data.string2.value : this.string2,
       string3: data.string3.present ? data.string3.value : this.string3,
@@ -2104,6 +2456,10 @@ class Log extends DataClass implements Insertable<Log> {
           ..write('unit3: $unit3, ')
           ..write('numeric4: $numeric4, ')
           ..write('unit4: $unit4, ')
+          ..write('numeric5: $numeric5, ')
+          ..write('unit5: $unit5, ')
+          ..write('numeric6: $numeric6, ')
+          ..write('unit6: $unit6, ')
           ..write('string1: $string1, ')
           ..write('string2: $string2, ')
           ..write('string3: $string3, ')
@@ -2132,6 +2488,10 @@ class Log extends DataClass implements Insertable<Log> {
     unit3,
     numeric4,
     unit4,
+    numeric5,
+    unit5,
+    numeric6,
+    unit6,
     string1,
     string2,
     string3,
@@ -2159,6 +2519,10 @@ class Log extends DataClass implements Insertable<Log> {
           other.unit3 == this.unit3 &&
           other.numeric4 == this.numeric4 &&
           other.unit4 == this.unit4 &&
+          other.numeric5 == this.numeric5 &&
+          other.unit5 == this.unit5 &&
+          other.numeric6 == this.numeric6 &&
+          other.unit6 == this.unit6 &&
           other.string1 == this.string1 &&
           other.string2 == this.string2 &&
           other.string3 == this.string3 &&
@@ -2184,6 +2548,10 @@ class LogsCompanion extends UpdateCompanion<Log> {
   final Value<String?> unit3;
   final Value<double?> numeric4;
   final Value<String?> unit4;
+  final Value<double?> numeric5;
+  final Value<String?> unit5;
+  final Value<double?> numeric6;
+  final Value<String?> unit6;
   final Value<String?> string1;
   final Value<String?> string2;
   final Value<String?> string3;
@@ -2208,6 +2576,10 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.unit3 = const Value.absent(),
     this.numeric4 = const Value.absent(),
     this.unit4 = const Value.absent(),
+    this.numeric5 = const Value.absent(),
+    this.unit5 = const Value.absent(),
+    this.numeric6 = const Value.absent(),
+    this.unit6 = const Value.absent(),
     this.string1 = const Value.absent(),
     this.string2 = const Value.absent(),
     this.string3 = const Value.absent(),
@@ -2233,6 +2605,10 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.unit3 = const Value.absent(),
     this.numeric4 = const Value.absent(),
     this.unit4 = const Value.absent(),
+    this.numeric5 = const Value.absent(),
+    this.unit5 = const Value.absent(),
+    this.numeric6 = const Value.absent(),
+    this.unit6 = const Value.absent(),
     this.string1 = const Value.absent(),
     this.string2 = const Value.absent(),
     this.string3 = const Value.absent(),
@@ -2259,6 +2635,10 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Expression<String>? unit3,
     Expression<double>? numeric4,
     Expression<String>? unit4,
+    Expression<double>? numeric5,
+    Expression<String>? unit5,
+    Expression<double>? numeric6,
+    Expression<String>? unit6,
     Expression<String>? string1,
     Expression<String>? string2,
     Expression<String>? string3,
@@ -2284,6 +2664,10 @@ class LogsCompanion extends UpdateCompanion<Log> {
       if (unit3 != null) 'unit3': unit3,
       if (numeric4 != null) 'numeric4': numeric4,
       if (unit4 != null) 'unit4': unit4,
+      if (numeric5 != null) 'numeric5': numeric5,
+      if (unit5 != null) 'unit5': unit5,
+      if (numeric6 != null) 'numeric6': numeric6,
+      if (unit6 != null) 'unit6': unit6,
       if (string1 != null) 'string1': string1,
       if (string2 != null) 'string2': string2,
       if (string3 != null) 'string3': string3,
@@ -2311,6 +2695,10 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Value<String?>? unit3,
     Value<double?>? numeric4,
     Value<String?>? unit4,
+    Value<double?>? numeric5,
+    Value<String?>? unit5,
+    Value<double?>? numeric6,
+    Value<String?>? unit6,
     Value<String?>? string1,
     Value<String?>? string2,
     Value<String?>? string3,
@@ -2336,6 +2724,10 @@ class LogsCompanion extends UpdateCompanion<Log> {
       unit3: unit3 ?? this.unit3,
       numeric4: numeric4 ?? this.numeric4,
       unit4: unit4 ?? this.unit4,
+      numeric5: numeric5 ?? this.numeric5,
+      unit5: unit5 ?? this.unit5,
+      numeric6: numeric6 ?? this.numeric6,
+      unit6: unit6 ?? this.unit6,
       string1: string1 ?? this.string1,
       string2: string2 ?? this.string2,
       string3: string3 ?? this.string3,
@@ -2401,6 +2793,18 @@ class LogsCompanion extends UpdateCompanion<Log> {
     if (unit4.present) {
       map['unit4'] = Variable<String>(unit4.value);
     }
+    if (numeric5.present) {
+      map['numeric5'] = Variable<double>(numeric5.value);
+    }
+    if (unit5.present) {
+      map['unit5'] = Variable<String>(unit5.value);
+    }
+    if (numeric6.present) {
+      map['numeric6'] = Variable<double>(numeric6.value);
+    }
+    if (unit6.present) {
+      map['unit6'] = Variable<String>(unit6.value);
+    }
     if (string1.present) {
       map['string1'] = Variable<String>(string1.value);
     }
@@ -2440,6 +2844,10 @@ class LogsCompanion extends UpdateCompanion<Log> {
           ..write('unit3: $unit3, ')
           ..write('numeric4: $numeric4, ')
           ..write('unit4: $unit4, ')
+          ..write('numeric5: $numeric5, ')
+          ..write('unit5: $unit5, ')
+          ..write('numeric6: $numeric6, ')
+          ..write('unit6: $unit6, ')
           ..write('string1: $string1, ')
           ..write('string2: $string2, ')
           ..write('string3: $string3, ')
@@ -2804,12 +3212,340 @@ class TagsCompanion extends UpdateCompanion<Tag> {
   }
 }
 
+class $LogRelationsTable extends LogRelations
+    with TableInfo<$LogRelationsTable, LogRelation> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LogRelationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => uuid.v4(),
+  );
+  static const VerificationMeta _parentLogIdMeta = const VerificationMeta(
+    'parentLogId',
+  );
+  @override
+  late final GeneratedColumn<String> parentLogId = GeneratedColumn<String>(
+    'parent_log_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES logs (id)',
+    ),
+  );
+  static const VerificationMeta _childLogIdMeta = const VerificationMeta(
+    'childLogId',
+  );
+  @override
+  late final GeneratedColumn<String> childLogId = GeneratedColumn<String>(
+    'child_log_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES logs (id)',
+    ),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    parentLogId,
+    childLogId,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'log_relations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LogRelation> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('parent_log_id')) {
+      context.handle(
+        _parentLogIdMeta,
+        parentLogId.isAcceptableOrUnknown(
+          data['parent_log_id']!,
+          _parentLogIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_parentLogIdMeta);
+    }
+    if (data.containsKey('child_log_id')) {
+      context.handle(
+        _childLogIdMeta,
+        childLogId.isAcceptableOrUnknown(
+          data['child_log_id']!,
+          _childLogIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_childLogIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LogRelation map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LogRelation(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      parentLogId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_log_id'],
+      )!,
+      childLogId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}child_log_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LogRelationsTable createAlias(String alias) {
+    return $LogRelationsTable(attachedDatabase, alias);
+  }
+}
+
+class LogRelation extends DataClass implements Insertable<LogRelation> {
+  final String id;
+  final String parentLogId;
+  final String childLogId;
+  final DateTime createdAt;
+  const LogRelation({
+    required this.id,
+    required this.parentLogId,
+    required this.childLogId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['parent_log_id'] = Variable<String>(parentLogId);
+    map['child_log_id'] = Variable<String>(childLogId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  LogRelationsCompanion toCompanion(bool nullToAbsent) {
+    return LogRelationsCompanion(
+      id: Value(id),
+      parentLogId: Value(parentLogId),
+      childLogId: Value(childLogId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory LogRelation.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LogRelation(
+      id: serializer.fromJson<String>(json['id']),
+      parentLogId: serializer.fromJson<String>(json['parentLogId']),
+      childLogId: serializer.fromJson<String>(json['childLogId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'parentLogId': serializer.toJson<String>(parentLogId),
+      'childLogId': serializer.toJson<String>(childLogId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  LogRelation copyWith({
+    String? id,
+    String? parentLogId,
+    String? childLogId,
+    DateTime? createdAt,
+  }) => LogRelation(
+    id: id ?? this.id,
+    parentLogId: parentLogId ?? this.parentLogId,
+    childLogId: childLogId ?? this.childLogId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  LogRelation copyWithCompanion(LogRelationsCompanion data) {
+    return LogRelation(
+      id: data.id.present ? data.id.value : this.id,
+      parentLogId: data.parentLogId.present
+          ? data.parentLogId.value
+          : this.parentLogId,
+      childLogId: data.childLogId.present
+          ? data.childLogId.value
+          : this.childLogId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LogRelation(')
+          ..write('id: $id, ')
+          ..write('parentLogId: $parentLogId, ')
+          ..write('childLogId: $childLogId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, parentLogId, childLogId, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LogRelation &&
+          other.id == this.id &&
+          other.parentLogId == this.parentLogId &&
+          other.childLogId == this.childLogId &&
+          other.createdAt == this.createdAt);
+}
+
+class LogRelationsCompanion extends UpdateCompanion<LogRelation> {
+  final Value<String> id;
+  final Value<String> parentLogId;
+  final Value<String> childLogId;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const LogRelationsCompanion({
+    this.id = const Value.absent(),
+    this.parentLogId = const Value.absent(),
+    this.childLogId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LogRelationsCompanion.insert({
+    this.id = const Value.absent(),
+    required String parentLogId,
+    required String childLogId,
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : parentLogId = Value(parentLogId),
+       childLogId = Value(childLogId);
+  static Insertable<LogRelation> custom({
+    Expression<String>? id,
+    Expression<String>? parentLogId,
+    Expression<String>? childLogId,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (parentLogId != null) 'parent_log_id': parentLogId,
+      if (childLogId != null) 'child_log_id': childLogId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LogRelationsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? parentLogId,
+    Value<String>? childLogId,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return LogRelationsCompanion(
+      id: id ?? this.id,
+      parentLogId: parentLogId ?? this.parentLogId,
+      childLogId: childLogId ?? this.childLogId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (parentLogId.present) {
+      map['parent_log_id'] = Variable<String>(parentLogId.value);
+    }
+    if (childLogId.present) {
+      map['child_log_id'] = Variable<String>(childLogId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LogRelationsCompanion(')
+          ..write('id: $id, ')
+          ..write('parentLogId: $parentLogId, ')
+          ..write('childLogId: $childLogId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $TemplatesTable templates = $TemplatesTable(this);
   late final $LogsTable logs = $LogsTable(this);
   late final $TagsTable tags = $TagsTable(this);
+  late final $LogRelationsTable logRelations = $LogRelationsTable(this);
   late final Index idxTemplatesName = Index(
     'idx_templates_name',
     'CREATE INDEX idx_templates_name ON templates (name)',
@@ -2822,6 +3558,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_logs_time',
     'CREATE INDEX idx_logs_time ON logs (log_time)',
   );
+  late final Index idxLogRelationsParent = Index(
+    'idx_log_relations_parent',
+    'CREATE INDEX idx_log_relations_parent ON log_relations (parent_log_id)',
+  );
+  late final Index idxLogRelationsChild = Index(
+    'idx_log_relations_child',
+    'CREATE INDEX idx_log_relations_child ON log_relations (child_log_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2830,9 +3574,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     templates,
     logs,
     tags,
+    logRelations,
     idxTemplatesName,
     idxLogsTemplateId,
     idxLogsTime,
+    idxLogRelationsParent,
+    idxLogRelationsChild,
   ];
 }
 
@@ -2849,10 +3596,14 @@ typedef $$TemplatesTableCreateCompanionBuilder = TemplatesCompanion Function({
   Value<String?> numeric2Label,
   Value<String?> numeric3Label,
   Value<String?> numeric4Label,
+  Value<String?> numeric5Label,
+  Value<String?> numeric6Label,
   Value<String?> unit1Label,
   Value<String?> unit2Label,
   Value<String?> unit3Label,
   Value<String?> unit4Label,
+  Value<String?> unit5Label,
+  Value<String?> unit6Label,
   Value<String?> string1Label,
   Value<String?> string2Label,
   Value<String?> string3Label,
@@ -2873,10 +3624,14 @@ typedef $$TemplatesTableUpdateCompanionBuilder = TemplatesCompanion Function({
   Value<String?> numeric2Label,
   Value<String?> numeric3Label,
   Value<String?> numeric4Label,
+  Value<String?> numeric5Label,
+  Value<String?> numeric6Label,
   Value<String?> unit1Label,
   Value<String?> unit2Label,
   Value<String?> unit3Label,
   Value<String?> unit4Label,
+  Value<String?> unit5Label,
+  Value<String?> unit6Label,
   Value<String?> string1Label,
   Value<String?> string2Label,
   Value<String?> string3Label,
@@ -2997,6 +3752,16 @@ class $$TemplatesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get numeric5Label => $composableBuilder(
+    column: $table.numeric5Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get numeric6Label => $composableBuilder(
+    column: $table.numeric6Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get unit1Label => $composableBuilder(
     column: $table.unit1Label,
     builder: (column) => ColumnFilters(column),
@@ -3014,6 +3779,16 @@ class $$TemplatesTableFilterComposer
 
   ColumnFilters<String> get unit4Label => $composableBuilder(
     column: $table.unit4Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit5Label => $composableBuilder(
+    column: $table.unit5Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit6Label => $composableBuilder(
+    column: $table.unit6Label,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3162,6 +3937,16 @@ class $$TemplatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get numeric5Label => $composableBuilder(
+    column: $table.numeric5Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get numeric6Label => $composableBuilder(
+    column: $table.numeric6Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get unit1Label => $composableBuilder(
     column: $table.unit1Label,
     builder: (column) => ColumnOrderings(column),
@@ -3179,6 +3964,16 @@ class $$TemplatesTableOrderingComposer
 
   ColumnOrderings<String> get unit4Label => $composableBuilder(
     column: $table.unit4Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit5Label => $composableBuilder(
+    column: $table.unit5Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit6Label => $composableBuilder(
+    column: $table.unit6Label,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -3269,6 +4064,16 @@ class $$TemplatesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get numeric5Label => $composableBuilder(
+    column: $table.numeric5Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get numeric6Label => $composableBuilder(
+    column: $table.numeric6Label,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get unit1Label => $composableBuilder(
     column: $table.unit1Label,
     builder: (column) => column,
@@ -3286,6 +4091,16 @@ class $$TemplatesTableAnnotationComposer
 
   GeneratedColumn<String> get unit4Label => $composableBuilder(
     column: $table.unit4Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit5Label => $composableBuilder(
+    column: $table.unit5Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit6Label => $composableBuilder(
+    column: $table.unit6Label,
     builder: (column) => column,
   );
 
@@ -3405,10 +4220,14 @@ class $$TemplatesTableTableManager
                 Value<String?> numeric2Label = const Value.absent(),
                 Value<String?> numeric3Label = const Value.absent(),
                 Value<String?> numeric4Label = const Value.absent(),
+                Value<String?> numeric5Label = const Value.absent(),
+                Value<String?> numeric6Label = const Value.absent(),
                 Value<String?> unit1Label = const Value.absent(),
                 Value<String?> unit2Label = const Value.absent(),
                 Value<String?> unit3Label = const Value.absent(),
                 Value<String?> unit4Label = const Value.absent(),
+                Value<String?> unit5Label = const Value.absent(),
+                Value<String?> unit6Label = const Value.absent(),
                 Value<String?> string1Label = const Value.absent(),
                 Value<String?> string2Label = const Value.absent(),
                 Value<String?> string3Label = const Value.absent(),
@@ -3428,10 +4247,14 @@ class $$TemplatesTableTableManager
                 numeric2Label: numeric2Label,
                 numeric3Label: numeric3Label,
                 numeric4Label: numeric4Label,
+                numeric5Label: numeric5Label,
+                numeric6Label: numeric6Label,
                 unit1Label: unit1Label,
                 unit2Label: unit2Label,
                 unit3Label: unit3Label,
                 unit4Label: unit4Label,
+                unit5Label: unit5Label,
+                unit6Label: unit6Label,
                 string1Label: string1Label,
                 string2Label: string2Label,
                 string3Label: string3Label,
@@ -3453,10 +4276,14 @@ class $$TemplatesTableTableManager
                 Value<String?> numeric2Label = const Value.absent(),
                 Value<String?> numeric3Label = const Value.absent(),
                 Value<String?> numeric4Label = const Value.absent(),
+                Value<String?> numeric5Label = const Value.absent(),
+                Value<String?> numeric6Label = const Value.absent(),
                 Value<String?> unit1Label = const Value.absent(),
                 Value<String?> unit2Label = const Value.absent(),
                 Value<String?> unit3Label = const Value.absent(),
                 Value<String?> unit4Label = const Value.absent(),
+                Value<String?> unit5Label = const Value.absent(),
+                Value<String?> unit6Label = const Value.absent(),
                 Value<String?> string1Label = const Value.absent(),
                 Value<String?> string2Label = const Value.absent(),
                 Value<String?> string3Label = const Value.absent(),
@@ -3476,10 +4303,14 @@ class $$TemplatesTableTableManager
                 numeric2Label: numeric2Label,
                 numeric3Label: numeric3Label,
                 numeric4Label: numeric4Label,
+                numeric5Label: numeric5Label,
+                numeric6Label: numeric6Label,
                 unit1Label: unit1Label,
                 unit2Label: unit2Label,
                 unit3Label: unit3Label,
                 unit4Label: unit4Label,
+                unit5Label: unit5Label,
+                unit6Label: unit6Label,
                 string1Label: string1Label,
                 string2Label: string2Label,
                 string3Label: string3Label,
@@ -3568,6 +4399,10 @@ typedef $$LogsTableCreateCompanionBuilder = LogsCompanion Function({
   Value<String?> unit3,
   Value<double?> numeric4,
   Value<String?> unit4,
+  Value<double?> numeric5,
+  Value<String?> unit5,
+  Value<double?> numeric6,
+  Value<String?> unit6,
   Value<String?> string1,
   Value<String?> string2,
   Value<String?> string3,
@@ -3593,6 +4428,10 @@ typedef $$LogsTableUpdateCompanionBuilder = LogsCompanion Function({
   Value<String?> unit3,
   Value<double?> numeric4,
   Value<String?> unit4,
+  Value<double?> numeric5,
+  Value<String?> unit5,
+  Value<double?> numeric6,
+  Value<String?> unit6,
   Value<String?> string1,
   Value<String?> string2,
   Value<String?> string3,
@@ -3618,6 +4457,42 @@ final class $$LogsTableReferences
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$LogRelationsTable, List<LogRelation>>
+  _childRelationsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.logRelations,
+    aliasName: 'logs__id__log_relations__parent_log_id',
+  );
+
+  $$LogRelationsTableProcessedTableManager get childRelations {
+    final manager = $$LogRelationsTableTableManager(
+      $_db,
+      $_db.logRelations,
+    ).filter((f) => f.parentLogId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_childRelationsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$LogRelationsTable, List<LogRelation>>
+  _parentRelationsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.logRelations,
+    aliasName: 'logs__id__log_relations__child_log_id',
+  );
+
+  $$LogRelationsTableProcessedTableManager get parentRelations {
+    final manager = $$LogRelationsTableTableManager(
+      $_db,
+      $_db.logRelations,
+    ).filter((f) => f.childLogId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_parentRelationsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
     );
   }
 }
@@ -3715,6 +4590,26 @@ class $$LogsTableFilterComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<double> get numeric5 => $composableBuilder(
+    column: $table.numeric5,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit5 => $composableBuilder(
+    column: $table.unit5,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric6 => $composableBuilder(
+    column: $table.numeric6,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit6 => $composableBuilder(
+    column: $table.unit6,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get string1 => $composableBuilder(
     column: $table.string1,
     builder: (column) => ColumnFilters(column),
@@ -3756,6 +4651,56 @@ class $$LogsTableFilterComposer extends Composer<_$AppDatabase, $LogsTable> {
           ),
     );
     return composer;
+  }
+
+  Expression<bool> childRelations(
+    Expression<bool> Function($$LogRelationsTableFilterComposer f) f,
+  ) {
+    final $$LogRelationsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.logRelations,
+      getReferencedColumn: (t) => t.parentLogId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LogRelationsTableFilterComposer(
+            $db: $db,
+            $table: $db.logRelations,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> parentRelations(
+    Expression<bool> Function($$LogRelationsTableFilterComposer f) f,
+  ) {
+    final $$LogRelationsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.logRelations,
+      getReferencedColumn: (t) => t.childLogId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LogRelationsTableFilterComposer(
+            $db: $db,
+            $table: $db.logRelations,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -3849,6 +4794,26 @@ class $$LogsTableOrderingComposer extends Composer<_$AppDatabase, $LogsTable> {
 
   ColumnOrderings<String> get unit4 => $composableBuilder(
     column: $table.unit4,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric5 => $composableBuilder(
+    column: $table.numeric5,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit5 => $composableBuilder(
+    column: $table.unit5,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric6 => $composableBuilder(
+    column: $table.numeric6,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit6 => $composableBuilder(
+    column: $table.unit6,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -3958,6 +4923,18 @@ class $$LogsTableAnnotationComposer
   GeneratedColumn<String> get unit4 =>
       $composableBuilder(column: $table.unit4, builder: (column) => column);
 
+  GeneratedColumn<double> get numeric5 =>
+      $composableBuilder(column: $table.numeric5, builder: (column) => column);
+
+  GeneratedColumn<String> get unit5 =>
+      $composableBuilder(column: $table.unit5, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric6 =>
+      $composableBuilder(column: $table.numeric6, builder: (column) => column);
+
+  GeneratedColumn<String> get unit6 =>
+      $composableBuilder(column: $table.unit6, builder: (column) => column);
+
   GeneratedColumn<String> get string1 =>
       $composableBuilder(column: $table.string1, builder: (column) => column);
 
@@ -3994,6 +4971,56 @@ class $$LogsTableAnnotationComposer
     );
     return composer;
   }
+
+  Expression<T> childRelations<T extends Object>(
+    Expression<T> Function($$LogRelationsTableAnnotationComposer a) f,
+  ) {
+    final $$LogRelationsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.logRelations,
+      getReferencedColumn: (t) => t.parentLogId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LogRelationsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.logRelations,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> parentRelations<T extends Object>(
+    Expression<T> Function($$LogRelationsTableAnnotationComposer a) f,
+  ) {
+    final $$LogRelationsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.logRelations,
+      getReferencedColumn: (t) => t.childLogId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LogRelationsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.logRelations,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$LogsTableTableManager
@@ -4009,7 +5036,11 @@ class $$LogsTableTableManager
           $$LogsTableUpdateCompanionBuilder,
           (Log, $$LogsTableReferences),
           Log,
-          PrefetchHooks Function({bool templateId})
+          PrefetchHooks Function({
+            bool templateId,
+            bool childRelations,
+            bool parentRelations,
+          })
         > {
   $$LogsTableTableManager(_$AppDatabase db, $LogsTable table)
     : super(
@@ -4042,6 +5073,10 @@ class $$LogsTableTableManager
                 Value<String?> unit3 = const Value.absent(),
                 Value<double?> numeric4 = const Value.absent(),
                 Value<String?> unit4 = const Value.absent(),
+                Value<double?> numeric5 = const Value.absent(),
+                Value<String?> unit5 = const Value.absent(),
+                Value<double?> numeric6 = const Value.absent(),
+                Value<String?> unit6 = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
                 Value<String?> string2 = const Value.absent(),
                 Value<String?> string3 = const Value.absent(),
@@ -4066,6 +5101,10 @@ class $$LogsTableTableManager
                 unit3: unit3,
                 numeric4: numeric4,
                 unit4: unit4,
+                numeric5: numeric5,
+                unit5: unit5,
+                numeric6: numeric6,
+                unit6: unit6,
                 string1: string1,
                 string2: string2,
                 string3: string3,
@@ -4092,6 +5131,10 @@ class $$LogsTableTableManager
                 Value<String?> unit3 = const Value.absent(),
                 Value<double?> numeric4 = const Value.absent(),
                 Value<String?> unit4 = const Value.absent(),
+                Value<double?> numeric5 = const Value.absent(),
+                Value<String?> unit5 = const Value.absent(),
+                Value<double?> numeric6 = const Value.absent(),
+                Value<String?> unit6 = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
                 Value<String?> string2 = const Value.absent(),
                 Value<String?> string3 = const Value.absent(),
@@ -4116,6 +5159,10 @@ class $$LogsTableTableManager
                 unit3: unit3,
                 numeric4: numeric4,
                 unit4: unit4,
+                numeric5: numeric5,
+                unit5: unit5,
+                numeric6: numeric6,
+                unit6: unit6,
                 string1: string1,
                 string2: string2,
                 string3: string3,
@@ -4130,46 +5177,86 @@ class $$LogsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({templateId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (templateId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.templateId,
-                        referencedTable: $$LogsTableReferences._templateIdTable(
-                          db,
-                        ),
-                        referencedColumn: $$LogsTableReferences
-                            ._templateIdTable(db)
-                            .id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({
+                templateId = false,
+                childRelations = false,
+                parentRelations = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (childRelations) db.logRelations,
+                    if (parentRelations) db.logRelations,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (templateId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.templateId,
+                            referencedTable: $$LogsTableReferences
+                                ._templateIdTable(db),
+                            referencedColumn: $$LogsTableReferences
+                                ._templateIdTable(db)
+                                .id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (childRelations)
+                        await $_getPrefetchedData<Log, $LogsTable, LogRelation>(
+                          currentTable: table,
+                          referencedTable: $$LogsTableReferences
+                              ._childRelationsTable(db),
+                          managerFromTypedResult: (p0) => $$LogsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).childRelations,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.parentLogId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (parentRelations)
+                        await $_getPrefetchedData<Log, $LogsTable, LogRelation>(
+                          currentTable: table,
+                          referencedTable: $$LogsTableReferences
+                              ._parentRelationsTable(db),
+                          managerFromTypedResult: (p0) => $$LogsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).parentRelations,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.childLogId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -4186,7 +5273,11 @@ typedef $$LogsTableProcessedTableManager =
       $$LogsTableUpdateCompanionBuilder,
       (Log, $$LogsTableReferences),
       Log,
-      PrefetchHooks Function({bool templateId})
+      PrefetchHooks Function({
+        bool templateId,
+        bool childRelations,
+        bool parentRelations,
+      })
     >;
 typedef $$TagsTableCreateCompanionBuilder = TagsCompanion Function({
   Value<String> id,
@@ -4500,6 +5591,386 @@ typedef $$TagsTableProcessedTableManager =
       Tag,
       PrefetchHooks Function({bool templateId})
     >;
+typedef $$LogRelationsTableCreateCompanionBuilder =
+    LogRelationsCompanion Function({
+      Value<String> id,
+      required String parentLogId,
+      required String childLogId,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+typedef $$LogRelationsTableUpdateCompanionBuilder =
+    LogRelationsCompanion Function({
+      Value<String> id,
+      Value<String> parentLogId,
+      Value<String> childLogId,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$LogRelationsTableReferences
+    extends BaseReferences<_$AppDatabase, $LogRelationsTable, LogRelation> {
+  $$LogRelationsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $LogsTable _parentLogIdTable(_$AppDatabase db) =>
+      db.logs.createAlias('log_relations__parent_log_id__logs__id');
+
+  $$LogsTableProcessedTableManager get parentLogId {
+    final $_column = $_itemColumn<String>('parent_log_id')!;
+
+    final manager = $$LogsTableTableManager(
+      $_db,
+      $_db.logs,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_parentLogIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $LogsTable _childLogIdTable(_$AppDatabase db) =>
+      db.logs.createAlias('log_relations__child_log_id__logs__id');
+
+  $$LogsTableProcessedTableManager get childLogId {
+    final $_column = $_itemColumn<String>('child_log_id')!;
+
+    final manager = $$LogsTableTableManager(
+      $_db,
+      $_db.logs,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_childLogIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$LogRelationsTableFilterComposer
+    extends Composer<_$AppDatabase, $LogRelationsTable> {
+  $$LogRelationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$LogsTableFilterComposer get parentLogId {
+    final $$LogsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentLogId,
+      referencedTable: $db.logs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LogsTableFilterComposer(
+            $db: $db,
+            $table: $db.logs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$LogsTableFilterComposer get childLogId {
+    final $$LogsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.childLogId,
+      referencedTable: $db.logs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LogsTableFilterComposer(
+            $db: $db,
+            $table: $db.logs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LogRelationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LogRelationsTable> {
+  $$LogRelationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$LogsTableOrderingComposer get parentLogId {
+    final $$LogsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentLogId,
+      referencedTable: $db.logs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LogsTableOrderingComposer(
+            $db: $db,
+            $table: $db.logs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$LogsTableOrderingComposer get childLogId {
+    final $$LogsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.childLogId,
+      referencedTable: $db.logs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LogsTableOrderingComposer(
+            $db: $db,
+            $table: $db.logs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LogRelationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LogRelationsTable> {
+  $$LogRelationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$LogsTableAnnotationComposer get parentLogId {
+    final $$LogsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentLogId,
+      referencedTable: $db.logs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LogsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.logs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$LogsTableAnnotationComposer get childLogId {
+    final $$LogsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.childLogId,
+      referencedTable: $db.logs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LogsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.logs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LogRelationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LogRelationsTable,
+          LogRelation,
+          $$LogRelationsTableFilterComposer,
+          $$LogRelationsTableOrderingComposer,
+          $$LogRelationsTableAnnotationComposer,
+          $$LogRelationsTableCreateCompanionBuilder,
+          $$LogRelationsTableUpdateCompanionBuilder,
+          (LogRelation, $$LogRelationsTableReferences),
+          LogRelation,
+          PrefetchHooks Function({bool parentLogId, bool childLogId})
+        > {
+  $$LogRelationsTableTableManager(_$AppDatabase db, $LogRelationsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LogRelationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LogRelationsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LogRelationsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> parentLogId = const Value.absent(),
+                Value<String> childLogId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LogRelationsCompanion(
+                id: id,
+                parentLogId: parentLogId,
+                childLogId: childLogId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                required String parentLogId,
+                required String childLogId,
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LogRelationsCompanion.insert(
+                id: id,
+                parentLogId: parentLogId,
+                childLogId: childLogId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LogRelationsTable, LogRelation>(table),
+                  $$LogRelationsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({parentLogId = false, childLogId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (parentLogId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.parentLogId,
+                        referencedTable: $$LogRelationsTableReferences
+                            ._parentLogIdTable(db),
+                        referencedColumn: $$LogRelationsTableReferences
+                            ._parentLogIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (childLogId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.childLogId,
+                        referencedTable: $$LogRelationsTableReferences
+                            ._childLogIdTable(db),
+                        referencedColumn: $$LogRelationsTableReferences
+                            ._childLogIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$LogRelationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LogRelationsTable,
+      LogRelation,
+      $$LogRelationsTableFilterComposer,
+      $$LogRelationsTableOrderingComposer,
+      $$LogRelationsTableAnnotationComposer,
+      $$LogRelationsTableCreateCompanionBuilder,
+      $$LogRelationsTableUpdateCompanionBuilder,
+      (LogRelation, $$LogRelationsTableReferences),
+      LogRelation,
+      PrefetchHooks Function({bool parentLogId, bool childLogId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4508,4 +5979,6 @@ class $AppDatabaseManager {
       $$TemplatesTableTableManager(_db, _db.templates);
   $$LogsTableTableManager get logs => $$LogsTableTableManager(_db, _db.logs);
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
+  $$LogRelationsTableTableManager get logRelations =>
+      $$LogRelationsTableTableManager(_db, _db.logRelations);
 }

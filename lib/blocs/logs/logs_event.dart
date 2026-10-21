@@ -29,6 +29,9 @@ class SaveLogRequested extends LogsEvent {
   final double? numeric2;
   final double? numeric3;
   final double? numeric4;
+  final double? numeric5;
+  /// Dedicated count for grouped logs or 6th numeric
+  final double? numeric6;
   
   // Generic string fields
   final String? string1;
@@ -42,6 +45,9 @@ class SaveLogRequested extends LogsEvent {
 
   final String? metadataJson;
 
+  /// Optional list of child log IDs to attach to this parent immediately upon creation.
+  final List<String>? initialChildLogIds;
+
   const SaveLogRequested({
     required this.templateId,
     required this.logTime,
@@ -51,6 +57,8 @@ class SaveLogRequested extends LogsEvent {
     this.numeric2,
     this.numeric3,
     this.numeric4,
+    this.numeric5,
+    this.numeric6,
     this.string1,
     this.string2,
     this.string3,
@@ -58,6 +66,7 @@ class SaveLogRequested extends LogsEvent {
     this.tag2,
     this.tag3,
     this.metadataJson,
+    this.initialChildLogIds,
   });
 
   @override
@@ -70,6 +79,8 @@ class SaveLogRequested extends LogsEvent {
         numeric2,
         numeric3,
         numeric4,
+        numeric5,
+        numeric6,
         string1,
         string2,
         string3,
@@ -77,6 +88,7 @@ class SaveLogRequested extends LogsEvent {
         tag2,
         tag3,
         metadataJson,
+        initialChildLogIds,
       ];
 }
 
@@ -97,11 +109,13 @@ class UpdateLogRequested extends LogsEvent {
   /// Optional parent session log ID for grouped categories.
   final String? parentLogId;
 
-  /// Generic numeric values 1..4 mapped by the category's UI configuration.
+  /// Generic numeric values 1..6 mapped by the category's UI configuration.
   final double? numeric1;
   final double? numeric2;
   final double? numeric3;
   final double? numeric4;
+  final double? numeric5;
+  final double? numeric6;
 
   /// Generic string values 1..3 (e.g. custom notes, comments, mood).
   final String? string1;
@@ -127,6 +141,8 @@ class UpdateLogRequested extends LogsEvent {
     this.numeric2,
     this.numeric3,
     this.numeric4,
+    this.numeric5,
+    this.numeric6,
     this.string1,
     this.string2,
     this.string3,
@@ -147,6 +163,8 @@ class UpdateLogRequested extends LogsEvent {
         numeric2,
         numeric3,
         numeric4,
+        numeric5,
+        numeric6,
         string1,
         string2,
         string3,
@@ -155,6 +173,48 @@ class UpdateLogRequested extends LogsEvent {
         tag3,
         metadataJson,
       ];
+}
+
+/// Dispatched when child logs are attached to a parent log.
+class AttachChildLogsRequested extends LogsEvent {
+  final String parentLogId;
+  final List<String> childLogIds;
+
+  const AttachChildLogsRequested({
+    required this.parentLogId,
+    required this.childLogIds,
+  });
+
+  @override
+  List<Object?> get props => [parentLogId, childLogIds];
+}
+
+/// Dispatched when a child log is detached from a parent log.
+class DetachChildLogRequested extends LogsEvent {
+  final String parentLogId;
+  final String childLogId;
+
+  const DetachChildLogRequested({
+    required this.parentLogId,
+    required this.childLogId,
+  });
+
+  @override
+  List<Object?> get props => [parentLogId, childLogId];
+}
+
+/// Dispatched when a child log is permanently deleted while viewing a parent log.
+class DeleteChildLogInParentRequested extends LogsEvent {
+  final String parentLogId;
+  final String childLogId;
+
+  const DeleteChildLogInParentRequested({
+    required this.parentLogId,
+    required this.childLogId,
+  });
+
+  @override
+  List<Object?> get props => [parentLogId, childLogId];
 }
 
 /// Dispatched when the user deletes an existing Log.

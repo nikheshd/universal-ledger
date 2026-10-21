@@ -55,6 +55,18 @@ class SaveTemplateRequested extends TemplatesEvent {
   /// Unit for numeric slot 4.
   final String? unit4Label;
 
+  /// Label for numeric slot 5.
+  final String? numeric5Label;
+
+  /// Unit for numeric slot 5.
+  final String? unit5Label;
+
+  /// Label for numeric slot 6 (optional/reserved for count).
+  final String? numeric6Label;
+
+  /// Unit for numeric slot 6.
+  final String? unit6Label;
+
   /// Serialized JSON string containing numeric formulas and grouped configs.
   final String? fieldsConfigJson;
 
@@ -83,6 +95,10 @@ class SaveTemplateRequested extends TemplatesEvent {
     this.unit3Label,
     this.numeric4Label,
     this.unit4Label,
+    this.numeric5Label,
+    this.unit5Label,
+    this.numeric6Label,
+    this.unit6Label,
     this.fieldsConfigJson,
     this.displayFormat,
     this.isPinnedToDashboard = false,
@@ -94,6 +110,7 @@ class SaveTemplateRequested extends TemplatesEvent {
         name, description, templateType, allowsSelfGrouping, icon, colorSeed,
         numeric1Label, unit1Label, numeric2Label, unit2Label,
         numeric3Label, unit3Label, numeric4Label, unit4Label,
+        numeric5Label, unit5Label, numeric6Label, unit6Label,
         fieldsConfigJson, displayFormat, isPinnedToDashboard, initialTags,
       ];
 }
@@ -145,6 +162,18 @@ class UpdateTemplateRequested extends TemplatesEvent {
   /// Unit for numeric slot 4.
   final String? unit4Label;
 
+  /// Label for numeric slot 5.
+  final String? numeric5Label;
+
+  /// Unit for numeric slot 5.
+  final String? unit5Label;
+
+  /// Label for numeric slot 6 (optional/reserved for count).
+  final String? numeric6Label;
+
+  /// Unit for numeric slot 6.
+  final String? unit6Label;
+
   /// Serialized JSON string containing numeric formulas and grouped configs.
   final String? fieldsConfigJson;
 
@@ -171,6 +200,10 @@ class UpdateTemplateRequested extends TemplatesEvent {
     this.unit3Label,
     this.numeric4Label,
     this.unit4Label,
+    this.numeric5Label,
+    this.unit5Label,
+    this.numeric6Label,
+    this.unit6Label,
     this.fieldsConfigJson,
     this.displayFormat,
     this.isPinnedToDashboard = false,
@@ -181,6 +214,7 @@ class UpdateTemplateRequested extends TemplatesEvent {
         id, name, description, templateType, allowsSelfGrouping, icon, colorSeed,
         numeric1Label, unit1Label, numeric2Label, unit2Label,
         numeric3Label, unit3Label, numeric4Label, unit4Label,
+        numeric5Label, unit5Label, numeric6Label, unit6Label,
         fieldsConfigJson, displayFormat, isPinnedToDashboard,
       ];
 }

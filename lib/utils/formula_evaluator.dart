@@ -84,7 +84,7 @@ class FormulaEvaluator {
 
     // Build case-insensitive variable lookup dictionary
     final vars = <String, double?>{};
-    for (int i = 1; i <= 4; i++) {
+    for (int i = 1; i <= 5; i++) {
       final val = numericValues[i];
       vars['num$i'] = val;
       vars['numeric$i'] = val;
@@ -160,7 +160,7 @@ class FormulaEvaluator {
 
     // Try parsing with mock values
     final mockVars = <String, double?>{};
-    for (int i = 1; i <= 4; i++) {
+    for (int i = 1; i <= 5; i++) {
       mockVars['num$i'] = 10.0;
       mockVars['numeric$i'] = 10.0;
       if (fieldLabels != null && fieldLabels.containsKey(i)) {
@@ -195,7 +195,7 @@ class FormulaEvaluator {
     if (fieldLabels == null || fieldLabels.isEmpty) return formula;
 
     String result = formula;
-    for (int i = 1; i <= 4; i++) {
+    for (int i = 1; i <= 5; i++) {
       final label = fieldLabels[i]?.trim();
       if (label != null && label.isNotEmpty) {
         result = result.replaceAll(RegExp('\\bnum$i\\b', caseSensitive: false), label);
@@ -207,7 +207,7 @@ class FormulaEvaluator {
 
   /// Parses all numeric formulas stored in [fieldsConfigJson].
   ///
-  /// Returns a map of numeric index (1..4) to formula string.
+  /// Returns a map of numeric index (1..5) to formula string.
   /// For example: `{3: "num2 + num1", 4: "(num2*num1)/100"}`.
   static Map<int, String> parseFormulasFromConfig(String? fieldsConfigJson) {
     if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) {
@@ -219,7 +219,7 @@ class FormulaEvaluator {
       if (decoded is! Map<String, dynamic>) return {};
 
       final result = <int, String>{};
-      for (int i = 1; i <= 4; i++) {
+      for (int i = 1; i <= 5; i++) {
         final key = 'numeric${i}Formula';
         final val = decoded[key];
         if (val is String && val.trim().isNotEmpty) {
@@ -249,7 +249,7 @@ class FormulaEvaluator {
       } catch (_) {}
     }
 
-    for (int i = 1; i <= 4; i++) {
+    for (int i = 1; i <= 5; i++) {
       final key = 'numeric${i}Formula';
       final formula = formulas[i]?.trim();
       if (formula != null && formula.isNotEmpty) {
@@ -257,6 +257,60 @@ class FormulaEvaluator {
       } else {
         map.remove(key);
       }
+    }
+
+    if (map.isEmpty) return null;
+    return jsonEncode(map);
+  }
+
+  /// Parses self-grouping aggregation configurations from [fieldsConfigJson].
+  /// Returns a map of numeric index (1..5) to aggregation rule string (e.g. `{1: 'SUM', 2: 'AVG'}`).
+  static Map<int, String> parseAggregationsFromConfig(String? fieldsConfigJson) {
+    if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) return {};
+    try {
+      final decoded = jsonDecode(fieldsConfigJson);
+      if (decoded is! Map<String, dynamic>) return {};
+      final raw = decoded['aggregations'];
+      if (raw is! Map) return {};
+      final result = <int, String>{};
+      for (int i = 1; i <= 5; i++) {
+        final val = raw['numeric$i'];
+        if (val is String && val.trim().isNotEmpty) {
+          result[i] = val.trim().toUpperCase();
+        }
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Encodes self-grouping aggregations into JSON string for [fieldsConfigJson].
+  static String? encodeAggregationsToConfig({
+    required Map<int, String?> aggregations,
+    String? existingJson,
+  }) {
+    Map<String, dynamic> map = {};
+    if (existingJson != null && existingJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(existingJson);
+        if (decoded is Map<String, dynamic>) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
+    final aggMap = <String, String>{};
+    for (int i = 1; i <= 5; i++) {
+      final agg = aggregations[i]?.trim();
+      if (agg != null && agg.isNotEmpty) {
+        aggMap['numeric$i'] = agg.toUpperCase();
+      }
+    }
+    if (aggMap.isNotEmpty) {
+      map['aggregations'] = aggMap;
+    } else {
+      map.remove('aggregations');
     }
 
     if (map.isEmpty) return null;

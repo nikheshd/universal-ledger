@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
 
 import 'logs_event.dart';
 import 'logs_state.dart';
@@ -9,12 +10,17 @@ import 'logs_state.dart';
 class LogsBloc extends Bloc<LogsEvent, LogsState> {
   final AppDatabase _database;
 
+  AppDatabase get database => _database;
+
   LogsBloc({required this._database})
       : super(const LogsState()) {
     on<LoadLogsRequested>(_onLoadLogsRequested);
     on<SaveLogRequested>(_onSaveLogRequested);
     on<UpdateLogRequested>(_onUpdateLogRequested);
     on<DeleteLogRequested>(_onDeleteLogRequested);
+    on<AttachChildLogsRequested>(_onAttachChildLogsRequested);
+    on<DetachChildLogRequested>(_onDetachChildLogRequested);
+    on<DeleteChildLogInParentRequested>(_onDeleteChildLogInParentRequested);
   }
 
   /// Handles fetching logs from the database.
@@ -54,8 +60,10 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     emit(state.copyWith(status: LogsStatus.loading));
 
     try {
+      final logId = const Uuid().v4();
       await _database.into(_database.logs).insert(
         LogsCompanion.insert(
+          id: Value(logId),
           templateId: event.templateId,
           logTime: event.logTime,
           name: Value(event.name),
@@ -64,6 +72,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
           numeric2: Value(event.numeric2),
           numeric3: Value(event.numeric3),
           numeric4: Value(event.numeric4),
+          numeric5: Value(event.numeric5),
+          numeric6: Value(event.numeric6),
           string1: Value(event.string1),
           string2: Value(event.string2),
           string3: Value(event.string3),
@@ -73,6 +83,22 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
           metadataJson: Value(event.metadataJson),
         ),
       );
+
+      // If initial child logs are provided, attach and recalculate parent aggregations
+      if (event.initialChildLogIds != null && event.initialChildLogIds!.isNotEmpty) {
+        await _database.attachChildLogs(
+          parentLogId: logId,
+          childLogIds: event.initialChildLogIds!,
+        );
+      }
+
+      // If this log was created directly inside a parent, attach to the parent
+      if (event.parentLogId != null) {
+        await _database.attachChildLogs(
+          parentLogId: event.parentLogId!,
+          childLogIds: [logId],
+        );
+      }
 
       emit(state.copyWith(status: LogsStatus.success));
       
@@ -106,6 +132,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
           numeric2: Value(event.numeric2),
           numeric3: Value(event.numeric3),
           numeric4: Value(event.numeric4),
+          numeric5: Value(event.numeric5),
+          numeric6: Value(event.numeric6),
           string1: Value(event.string1),
           string2: Value(event.string2),
           string3: Value(event.string3),
@@ -115,6 +143,17 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
           metadataJson: Value(event.metadataJson),
         ),
       );
+
+      // If this log is a child of any parents, recalculate those parents
+      final parentRelations = await (_database.select(_database.logRelations)
+            ..where((r) => r.childLogId.equals(event.id)))
+          .get();
+      for (final rel in parentRelations) {
+        await _database.recalculateParentGroup(rel.parentLogId);
+      }
+
+      // If this log is a parent itself, recalculate its own aggregations
+      await _database.recalculateParentGroup(event.id);
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
@@ -134,12 +173,73 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     emit(state.copyWith(status: LogsStatus.loading));
 
     try {
+      // Find any parent groups this log was part of to re-aggregate them after deletion
+      final parentRelations = await (_database.select(_database.logRelations)
+            ..where((r) => r.childLogId.equals(event.logId)))
+          .get();
+      final parentIdsToRecalculate = parentRelations.map((r) => r.parentLogId).toSet();
+
+      // Delete relations where this log is parent or child
+      await (_database.delete(_database.logRelations)
+            ..where((r) => r.parentLogId.equals(event.logId) | r.childLogId.equals(event.logId)))
+          .go();
+
+      // Delete the log entity itself
       await (_database.delete(_database.logs)..where((l) => l.id.equals(event.logId))).go();
+
+      // Recalculate remaining parents
+      for (final pId in parentIdsToRecalculate) {
+        await _database.recalculateParentGroup(pId);
+      }
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
     } catch (e) {
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
+  }
+
+  /// Handles attaching existing or newly-created child logs to a parent log.
+  Future<void> _onAttachChildLogsRequested(
+    AttachChildLogsRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    emit(state.copyWith(status: LogsStatus.loading));
+    try {
+      await _database.attachChildLogs(
+        parentLogId: event.parentLogId,
+        childLogIds: event.childLogIds,
+      );
+      emit(state.copyWith(status: LogsStatus.success));
+      add(const LoadLogsRequested());
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  /// Handles detaching a child log from a specific parent log.
+  Future<void> _onDetachChildLogRequested(
+    DetachChildLogRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    emit(state.copyWith(status: LogsStatus.loading));
+    try {
+      await _database.detachChildLog(
+        parentLogId: event.parentLogId,
+        childLogId: event.childLogId,
+      );
+      emit(state.copyWith(status: LogsStatus.success));
+      add(const LoadLogsRequested());
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  /// Handles deleting a child log permanently while viewing a parent log.
+  Future<void> _onDeleteChildLogInParentRequested(
+    DeleteChildLogInParentRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    add(DeleteLogRequested(logId: event.childLogId));
   }
 }

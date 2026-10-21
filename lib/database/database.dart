@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -49,12 +50,16 @@ class Templates extends Table {
   TextColumn get numeric2Label => text().nullable()();
   TextColumn get numeric3Label => text().nullable()();
   TextColumn get numeric4Label => text().nullable()();
+  TextColumn get numeric5Label => text().nullable()();
+  TextColumn get numeric6Label => text().nullable()();
 
   // --- Unit labels paired with each numeric (e.g. "kg", "reps") ---
   TextColumn get unit1Label => text().nullable()();
   TextColumn get unit2Label => text().nullable()();
   TextColumn get unit3Label => text().nullable()();
   TextColumn get unit4Label => text().nullable()();
+  TextColumn get unit5Label => text().nullable()();
+  TextColumn get unit6Label => text().nullable()();
 
   // --- String field labels (user-defined names, e.g. "Notes", "Mood") ---
   TextColumn get string1Label => text().nullable()();
@@ -105,6 +110,11 @@ class Logs extends Table {
   TextColumn get unit3 => text().nullable()();
   RealColumn get numeric4 => real().nullable()();
   TextColumn get unit4 => text().nullable()();
+  RealColumn get numeric5 => real().nullable()();
+  TextColumn get unit5 => text().nullable()();
+  /// Holds child log count for grouped parent logs, or custom 6th numeric.
+  RealColumn get numeric6 => real().nullable()();
+  TextColumn get unit6 => text().nullable()();
 
   TextColumn get string1 => text().nullable()();
   TextColumn get string2 => text().nullable()();
@@ -129,6 +139,21 @@ class Tags extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Links parent logs to child logs for grouped tracking (supports both self-grouping and mix-groups).
+@TableIndex(name: 'idx_log_relations_parent', columns: {#parentLogId})
+@TableIndex(name: 'idx_log_relations_child', columns: {#childLogId})
+class LogRelations extends Table {
+  TextColumn get id => text().clientDefault(() => uuid.v4())();
+  @ReferenceName('childRelations')
+  TextColumn get parentLogId => text().references(Logs, #id)();
+  @ReferenceName('parentRelations')
+  TextColumn get childLogId => text().references(Logs, #id)();
+  DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dbFolder = await getApplicationDocumentsDirectory();
@@ -137,12 +162,12 @@ LazyDatabase _openConnection() {
   });
 }
 
-@DriftDatabase(tables: [Templates, Logs, Tags])
+@DriftDatabase(tables: [Templates, Logs, Tags, LogRelations])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   /// Executes only when the app is installed for the very first time.
   @override
@@ -155,6 +180,7 @@ class AppDatabase extends _$AppDatabase {
       // During development the schema changes frequently.
       // Drop and recreate everything on upgrade so there are no stale column errors.
       onUpgrade: (Migrator m, int from, int to) async {
+        await m.drop(logRelations);
         await m.drop(tags);
         await m.drop(logs);
         await m.drop(templates);
@@ -173,6 +199,159 @@ class AppDatabase extends _$AppDatabase {
         numeric1Label: const Value('Weight'),
         unit1Label: const Value('kg'),
         isPinnedToDashboard: const Value(true),
+      ),
+    );
+  }
+
+  /// Fetches all child logs attached to a given [parentLogId], ordered chronologically.
+  Future<List<Log>> getChildLogsForParent(String parentLogId) async {
+    final relations = await (select(logRelations)
+          ..where((r) => r.parentLogId.equals(parentLogId))
+          ..orderBy([(r) => OrderingTerm(expression: r.createdAt, mode: OrderingMode.asc)]))
+        .get();
+    if (relations.isEmpty) return [];
+    final childIds = relations.map((r) => r.childLogId).toList();
+    final allChildren = await (select(logs)
+          ..where((l) => l.id.isIn(childIds)))
+        .get();
+    // Maintain relation ordering
+    final idMap = {for (final l in allChildren) l.id: l};
+    return childIds.map((id) => idMap[id]).whereType<Log>().toList();
+  }
+
+  /// Fetches all parent logs that the given [childLogId] belongs to.
+  Future<List<Log>> getParentLogsForChild(String childLogId) async {
+    final relations = await (select(logRelations)
+          ..where((r) => r.childLogId.equals(childLogId))
+          ..orderBy([(r) => OrderingTerm(expression: r.createdAt, mode: OrderingMode.desc)]))
+        .get();
+    if (relations.isEmpty) return [];
+    final parentIds = relations.map((r) => r.parentLogId).toList();
+    final allParents = await (select(logs)
+          ..where((l) => l.id.isIn(parentIds)))
+        .get();
+    final idMap = {for (final l in allParents) l.id: l};
+    return parentIds.map((id) => idMap[id]).whereType<Log>().toList();
+  }
+
+  /// Attaches one or more child logs to a parent log, ignoring already-linked pairs,
+  /// and updates parent's numeric aggregations and count.
+  Future<void> attachChildLogs({
+    required String parentLogId,
+    required List<String> childLogIds,
+  }) async {
+    final existingRelations = await (select(logRelations)
+          ..where((r) => r.parentLogId.equals(parentLogId)))
+        .get();
+    final existingChildIds = existingRelations.map((r) => r.childLogId).toSet();
+
+    for (final childId in childLogIds) {
+      if (childId == parentLogId || existingChildIds.contains(childId)) continue;
+      await into(logRelations).insert(
+        LogRelationsCompanion.insert(
+          parentLogId: parentLogId,
+          childLogId: childId,
+        ),
+      );
+    }
+    await recalculateParentGroup(parentLogId);
+  }
+
+  /// Detaches a child log from a specific parent log and recalculates the parent's aggregations and count.
+  Future<void> detachChildLog({
+    required String parentLogId,
+    required String childLogId,
+  }) async {
+    await (delete(logRelations)
+          ..where((r) => r.parentLogId.equals(parentLogId) & r.childLogId.equals(childLogId)))
+        .go();
+    await recalculateParentGroup(parentLogId);
+  }
+
+  /// Recalculates parent log numerics based on child logs:
+  /// - Self-grouping (child template matches parent): applies configured aggregation (SUM, AVG, MIN, MAX, COUNT, LAST).
+  /// - Mixed-groups: leaves parent numerics independent.
+  /// - Updates numeric6 to reflect total child log count.
+  Future<void> recalculateParentGroup(String parentLogId) async {
+    final parent = await (select(logs)..where((l) => l.id.equals(parentLogId))).getSingleOrNull();
+    if (parent == null) return;
+
+    final template = await (select(templates)..where((t) => t.id.equals(parent.templateId))).getSingleOrNull();
+    final relations = await (select(logRelations)..where((r) => r.parentLogId.equals(parentLogId))).get();
+
+    if (relations.isEmpty) {
+      await (update(logs)..where((l) => l.id.equals(parentLogId))).write(
+        const LogsCompanion(
+          numeric6: Value(0.0),
+        ),
+      );
+      return;
+    }
+
+    final childIds = relations.map((r) => r.childLogId).toList();
+    final childLogs = await (select(logs)
+          ..where((l) => l.id.isIn(childIds))
+          ..orderBy([(l) => OrderingTerm(expression: l.logTime, mode: OrderingMode.asc)]))
+        .get();
+
+    final childCount = childLogs.length.toDouble();
+    final sameCategoryChildren = childLogs.where((c) => c.templateId == parent.templateId).toList();
+
+    if (sameCategoryChildren.isEmpty) {
+      await (update(logs)..where((l) => l.id.equals(parentLogId))).write(
+        LogsCompanion(
+          numeric6: Value(childCount),
+        ),
+      );
+      return;
+    }
+
+    Map<String, dynamic> aggregations = {};
+    final configJson = template?.fieldsConfigJson;
+    if (configJson != null && configJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(configJson) as Map<String, dynamic>;
+        if (decoded.containsKey('aggregations') && decoded['aggregations'] is Map) {
+          aggregations = Map<String, dynamic>.from(decoded['aggregations'] as Map);
+        }
+      } catch (_) {}
+    }
+
+    double? aggregateField(int index, List<double?> values) {
+      final valid = values.whereType<double>().toList();
+      if (valid.isEmpty) return null;
+      final aggRule = (aggregations['numeric$index'] ?? 'SUM').toString().toUpperCase();
+      switch (aggRule) {
+        case 'AVG':
+          return valid.reduce((a, b) => a + b) / valid.length;
+        case 'MIN':
+          return valid.reduce((a, b) => a < b ? a : b);
+        case 'MAX':
+          return valid.reduce((a, b) => a > b ? a : b);
+        case 'COUNT':
+          return valid.length.toDouble();
+        case 'LAST':
+          return valid.last;
+        case 'SUM':
+        default:
+          return valid.reduce((a, b) => a + b);
+      }
+    }
+
+    final num1 = aggregateField(1, sameCategoryChildren.map((c) => c.numeric1).toList());
+    final num2 = aggregateField(2, sameCategoryChildren.map((c) => c.numeric2).toList());
+    final num3 = aggregateField(3, sameCategoryChildren.map((c) => c.numeric3).toList());
+    final num4 = aggregateField(4, sameCategoryChildren.map((c) => c.numeric4).toList());
+    final num5 = aggregateField(5, sameCategoryChildren.map((c) => c.numeric5).toList());
+
+    await (update(logs)..where((l) => l.id.equals(parentLogId))).write(
+      LogsCompanion(
+        numeric1: Value(num1),
+        numeric2: Value(num2),
+        numeric3: Value(num3),
+        numeric4: Value(num4),
+        numeric5: Value(num5),
+        numeric6: Value(childCount),
       ),
     );
   }

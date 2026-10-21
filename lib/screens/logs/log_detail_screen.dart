@@ -255,36 +255,64 @@ class LogDetailScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Category Pill
-          InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _openTemplateDetail(context, currentTemplate),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.2),
+          // Category Pill & Group Badge
+          Row(
+            children: [
+              InkWell(
                 borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    currentTemplate.icon ?? '📁',
-                    style: const TextStyle(fontSize: 16),
+                onTap: () => _openTemplateDetail(context, currentTemplate),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    currentTemplate.name,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: accentColor,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        currentTemplate.icon ?? '📁',
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        currentTemplate.name,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: accentColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(Icons.arrow_forward_ios, size: 10, color: accentColor),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.arrow_forward_ios, size: 10, color: accentColor),
-                ],
+                ),
               ),
-            ),
+              if (currentLog.numeric6 != null && currentLog.numeric6! > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.layers_rounded, size: 14, color: colorScheme.onSecondaryContainer),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${currentLog.numeric6!.toInt()} sub-logs',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 16),
 
@@ -446,6 +474,7 @@ class LogDetailScreen extends StatelessWidget {
       currentLog.numeric2,
       currentLog.numeric3,
       currentLog.numeric4,
+      currentLog.numeric5,
     ];
 
     final numLabels = [
@@ -453,6 +482,7 @@ class LogDetailScreen extends StatelessWidget {
       currentTemplate.numeric2Label,
       currentTemplate.numeric3Label,
       currentTemplate.numeric4Label,
+      currentTemplate.numeric5Label,
     ];
 
     final unitLabels = [
@@ -460,10 +490,11 @@ class LogDetailScreen extends StatelessWidget {
       currentTemplate.unit2Label,
       currentTemplate.unit3Label,
       currentTemplate.unit4Label,
+      currentTemplate.unit5Label,
     ];
 
     final activeFields = <_LoggedField>[];
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
       final val = numValues[i];
       final label = numLabels[i];
       final unit = unitLabels[i];

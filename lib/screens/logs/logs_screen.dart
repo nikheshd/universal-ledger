@@ -17,12 +17,63 @@ export 'edit_log_bottom_sheet.dart';
 export 'log_detail_screen.dart';
 
 /// The central chronological ledger screen displaying all user activity grouped by day.
+/// Also supports selection mode for picking existing child logs into a parent group.
 class LogsScreen extends StatefulWidget {
   /// Optional template ID to initially filter logs by upon loading.
   final String? initialTemplateId;
 
-  /// Creates a [LogsScreen] with an optional [initialTemplateId] filter.
-  const LogsScreen({super.key, this.initialTemplateId});
+  /// Whether this screen is functioning as a multi-selection picker for existing logs.
+  final bool isSelectionMode;
+
+  /// Optional log ID to exclude from selection (e.g. current parent log).
+  final String? excludeLogId;
+
+  /// Initially selected log IDs in selection mode.
+  final Set<String>? initialSelectedLogIds;
+
+  /// Creates a [LogsScreen] with an optional [initialTemplateId] filter or selection mode.
+  const LogsScreen({
+    super.key,
+    this.initialTemplateId,
+    this.isSelectionMode = false,
+    this.excludeLogId,
+    this.initialSelectedLogIds,
+  });
+
+  /// Displays [LogsScreen] in a modal sheet for picking existing child logs.
+  static Future<Set<String>?> showPicker(
+    BuildContext context, {
+    required String parentLogId,
+    Set<String>? initialSelectedLogIds,
+  }) {
+    final logsBloc = context.read<LogsBloc>();
+    final templatesBloc = context.read<TemplatesBloc>();
+    TagsBloc? tagsBloc;
+    try {
+      tagsBloc = context.read<TagsBloc>();
+    } catch (_) {}
+
+    return showModalBottomSheet<Set<String>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => MultiBlocProvider(
+        providers: [
+          BlocProvider<LogsBloc>.value(value: logsBloc),
+          BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+          if (tagsBloc != null) BlocProvider<TagsBloc>.value(value: tagsBloc),
+        ],
+        child: FractionallySizedBox(
+          heightFactor: 0.9,
+          child: LogsScreen(
+            isSelectionMode: true,
+            excludeLogId: parentLogId,
+            initialSelectedLogIds: initialSelectedLogIds,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   State<LogsScreen> createState() => _LogsScreenState();
@@ -31,11 +82,13 @@ class LogsScreen extends StatefulWidget {
 class _LogsScreenState extends State<LogsScreen> {
   String? _selectedTemplateId; // null = Show all
   final String _searchQuery = '';
+  late Set<String> _selectedLogIds;
 
   @override
   void initState() {
     super.initState();
     _selectedTemplateId = widget.initialTemplateId;
+    _selectedLogIds = Set<String>.from(widget.initialSelectedLogIds ?? {});
   }
 
   /// Formats [dt] into human-readable 12-hour time (e.g. `'2:30 PM'`).
@@ -116,6 +169,16 @@ class _LogsScreenState extends State<LogsScreen> {
 
                 // Filter logs by template and search
                 final filteredLogs = logsState.logs.where((log) {
+                  if (widget.isSelectionMode) {
+                    // Exclude the parent log itself
+                    if (widget.excludeLogId != null && log.id == widget.excludeLogId) {
+                      return false;
+                    }
+                    // Filter out logs that are already grouped parents
+                    if (log.numeric6 != null && log.numeric6! > 0) {
+                      return false;
+                    }
+                  }
                   if (_selectedTemplateId != null && log.templateId != _selectedTemplateId) {
                     return false;
                   }
@@ -153,41 +216,65 @@ class _LogsScreenState extends State<LogsScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            if (Navigator.of(context).canPop()) ...[
+                            if (widget.isSelectionMode) ...[
                               IconButton(
-                                icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
+                                icon: const Icon(Icons.close),
                                 onPressed: () => Navigator.of(context).pop(),
                               ),
                               const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Select Logs (${_selectedLogIds.length})',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              FilledButton.icon(
+                                icon: const Icon(Icons.check, size: 18),
+                                label: const Text('Attach'),
+                                onPressed: () => Navigator.of(context).pop(_selectedLogIds),
+                              ),
+                            ] else ...[
+                              if (Navigator.of(context).canPop()) ...[
+                                IconButton(
+                                  icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
+                                  onPressed: () => Navigator.of(context).pop(),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  _selectedTemplateId != null && templateMap.containsKey(_selectedTemplateId)
+                                      ? '${templateMap[_selectedTemplateId]!.name} Logs'
+                                      : 'Logs History',
+                                  style: theme.textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
+                                ),
+                                child: Text(
+                                  '${filteredLogs.length} ${filteredLogs.length == 1 ? 'entry' : 'entries'}',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ],
-                            Expanded(
-                              child: Text(
-                                _selectedTemplateId != null && templateMap.containsKey(_selectedTemplateId)
-                                    ? '${templateMap[_selectedTemplateId]!.name} Logs'
-                                    : 'Logs History',
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onSurface,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
-                              ),
-                              child: Text(
-                                '${filteredLogs.length} ${filteredLogs.length == 1 ? 'entry' : 'entries'}',
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -322,6 +409,50 @@ class _LogsScreenState extends State<LogsScreen> {
   }
 
   Widget _buildLogCard(BuildContext context, Log log, Template? template, List<Tag> allTags) {
+    if (widget.isSelectionMode) {
+      final isSelected = _selectedLogIds.contains(log.id);
+      return InkWell(
+        borderRadius: BorderRadius.circular(14.0),
+        onTap: () {
+          setState(() {
+            if (isSelected) {
+              _selectedLogIds.remove(log.id);
+            } else {
+              _selectedLogIds.add(log.id);
+            }
+          });
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2.0),
+          child: Row(
+            children: [
+              Checkbox(
+                value: isSelected,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
+                onChanged: (val) {
+                  setState(() {
+                    if (val == true) {
+                      _selectedLogIds.add(log.id);
+                    } else {
+                      _selectedLogIds.remove(log.id);
+                    }
+                  });
+                },
+              ),
+              Expanded(
+                child: LogCard.fromLog(
+                  log: log,
+                  template: template,
+                  allTags: allTags,
+                  formattedTime: _formatTime(log.logTime),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return LogCard.fromLog(
       log: log,
       template: template,

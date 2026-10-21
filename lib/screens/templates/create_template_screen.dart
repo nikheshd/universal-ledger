@@ -159,9 +159,11 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     TextEditingController(),
     TextEditingController(),
     TextEditingController(),
+    TextEditingController(),
   ];
 
   final List<TextEditingController> _unitLabelControllers = [
+    TextEditingController(),
     TextEditingController(),
     TextEditingController(),
     TextEditingController(),
@@ -179,6 +181,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   final Map<String, TextEditingController> _tokenControllers = {};
   final Map<String, FocusNode> _tokenFocusNodes = {};
   Map<int, String> _numFormulas = {};
+  Map<int, String> _numAggregations = {};
   List<PresetTag> _categoryTags = [];
   bool _initializedTags = false;
 
@@ -213,8 +216,10 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       if (t.numeric2Label != null) { _activeNumerics = 2; _numLabelControllers[1].text = t.numeric2Label!; _unitLabelControllers[1].text = t.unit2Label ?? ''; }
       if (t.numeric3Label != null) { _activeNumerics = 3; _numLabelControllers[2].text = t.numeric3Label!; _unitLabelControllers[2].text = t.unit3Label ?? ''; }
       if (t.numeric4Label != null) { _activeNumerics = 4; _numLabelControllers[3].text = t.numeric4Label!; _unitLabelControllers[3].text = t.unit4Label ?? ''; }
+      if (t.numeric5Label != null) { _activeNumerics = 5; _numLabelControllers[4].text = t.numeric5Label!; _unitLabelControllers[4].text = t.unit5Label ?? ''; }
 
       _numFormulas = FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson);
+      _numAggregations = FormulaEvaluator.parseAggregationsFromConfig(t.fieldsConfigJson);
 
       final existingFormat = t.displayFormat;
       if (existingFormat != null && existingFormat.trim().isNotEmpty) {
@@ -313,9 +318,13 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     String? getUnit(int i) => _activeNumerics > i && _unitLabelControllers[i].text.trim().isNotEmpty ? _unitLabelControllers[i].text.trim() : null;
 
     final savedFormat = _serializePattern();
-    final savedFieldsConfig = FormulaEvaluator.encodeFormulasToConfig(
+    var savedFieldsConfig = FormulaEvaluator.encodeFormulasToConfig(
       formulas: _numFormulas,
       existingJson: widget.existingTemplate?.fieldsConfigJson,
+    );
+    savedFieldsConfig = FormulaEvaluator.encodeAggregationsToConfig(
+      aggregations: _numAggregations,
+      existingJson: savedFieldsConfig,
     );
 
     final initialTags = _categoryTags.map((t) => TagsCompanion.insert(
@@ -336,6 +345,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
             numeric2Label: getNum(1), unit2Label: getUnit(1),
             numeric3Label: getNum(2), unit3Label: getUnit(2),
             numeric4Label: getNum(3), unit4Label: getUnit(3),
+            numeric5Label: getNum(4), unit5Label: getUnit(4),
             displayFormat: savedFormat.isEmpty ? null : savedFormat,
             fieldsConfigJson: savedFieldsConfig,
             isPinnedToDashboard: false,
@@ -353,6 +363,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
             numeric2Label: getNum(1), unit2Label: getUnit(1),
             numeric3Label: getNum(2), unit3Label: getUnit(2),
             numeric4Label: getNum(3), unit4Label: getUnit(3),
+            numeric5Label: getNum(4), unit5Label: getUnit(4),
             displayFormat: savedFormat.isEmpty ? null : savedFormat,
             fieldsConfigJson: savedFieldsConfig,
             isPinnedToDashboard: widget.existingTemplate!.isPinnedToDashboard,
@@ -454,9 +465,13 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       String? getNum(int i) => _activeNumerics > i && _numLabelControllers[i].text.trim().isNotEmpty ? _numLabelControllers[i].text.trim() : null;
       String? getUnit(int i) => _activeNumerics > i && _unitLabelControllers[i].text.trim().isNotEmpty ? _unitLabelControllers[i].text.trim() : null;
       final savedFormat = _serializePattern();
-      final clonedFieldsConfig = FormulaEvaluator.encodeFormulasToConfig(
+      var clonedFieldsConfig = FormulaEvaluator.encodeFormulasToConfig(
         formulas: _numFormulas,
         existingJson: template.fieldsConfigJson,
+      );
+      clonedFieldsConfig = FormulaEvaluator.encodeAggregationsToConfig(
+        aggregations: _numAggregations,
+        existingJson: clonedFieldsConfig,
       );
 
       bloc.add(SaveTemplateRequested(
@@ -470,6 +485,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         numeric2Label: getNum(1), unit2Label: getUnit(1),
         numeric3Label: getNum(2), unit3Label: getUnit(2),
         numeric4Label: getNum(3), unit4Label: getUnit(3),
+        numeric5Label: getNum(4), unit5Label: getUnit(4),
         displayFormat: savedFormat.isEmpty ? null : savedFormat,
         fieldsConfigJson: clonedFieldsConfig,
         isPinnedToDashboard: false,
@@ -640,7 +656,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                   ],
 
                   // Add Numeric Button
-                  if (_activeNumerics < 4)
+                  if (_activeNumerics < 5)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
@@ -791,6 +807,39 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                 onPressed: () => _openFormulaEditor(context, numIndex),
               ),
             ],
+            const SizedBox(width: 8),
+            // Aggregation Chip for Grouped Logs
+            PopupMenuButton<String>(
+              initialValue: _numAggregations[numIndex] ?? 'SUM',
+              tooltip: 'Set aggregation rule',
+              onSelected: (val) {
+                setState(() {
+                  _numAggregations[numIndex] = val;
+                });
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'SUM', child: Text('SUM (Total)')),
+                PopupMenuItem(value: 'AVG', child: Text('AVG (Average)')),
+                PopupMenuItem(value: 'MAX', child: Text('MAX (Highest)')),
+                PopupMenuItem(value: 'MIN', child: Text('MIN (Lowest)')),
+                PopupMenuItem(value: 'COUNT', child: Text('COUNT (Items)')),
+                PopupMenuItem(value: 'LAST', child: Text('LAST (Most Recent)')),
+              ],
+              child: ActionChip(
+                avatar: Icon(Icons.calculate_outlined, size: 14, color: colorScheme.primary),
+                label: Text(
+                  'Agg: ${_numAggregations[numIndex] ?? 'SUM'}',
+                  style: TextStyle(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+                backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                onPressed: null,
+              ),
+            ),
           ],
         ),
       ],
@@ -1599,7 +1648,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
 
     const sepChar = '•';
 
-    for (int i = 0; i < _activeNumerics && i < 4; i++) {
+    for (int i = 0; i < _activeNumerics && i < 5; i++) {
       if (i > 0) {
         tokens.add(FormatToken(
           id: 'sep_auto_$i',
@@ -1688,7 +1737,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
 
       final insideToken = match.group(1)!.trim();
       int matchedNumIndex = -1;
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; i < 5; i++) {
         final label = i < _numLabelControllers.length ? _numLabelControllers[i].text.trim() : '';
         if (label.isNotEmpty && label.toLowerCase() == insideToken.toLowerCase()) {
           matchedNumIndex = i;
@@ -1701,7 +1750,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       }
 
       int matchedUnitIndex = -1;
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; i < 5; i++) {
         final unit = i < _unitLabelControllers.length ? _unitLabelControllers[i].text.trim() : '';
         if (unit.isNotEmpty && unit.toLowerCase() == insideToken.toLowerCase()) {
           matchedUnitIndex = i;

@@ -26,18 +26,20 @@ class DisplayFormatHelper {
     required Template? template,
   }) {
     final format = template?.displayFormat;
-    final numValues = [log.numeric1, log.numeric2, log.numeric3, log.numeric4];
+    final numValues = [log.numeric1, log.numeric2, log.numeric3, log.numeric4, log.numeric5];
     final numLabels = [
       template?.numeric1Label,
       template?.numeric2Label,
       template?.numeric3Label,
       template?.numeric4Label,
+      template?.numeric5Label,
     ];
     final unitLabels = [
       template?.unit1Label,
       template?.unit2Label,
       template?.unit3Label,
       template?.unit4Label,
+      template?.unit5Label,
     ];
 
     if (format != null && format.trim().isNotEmpty) {
@@ -52,7 +54,7 @@ class DisplayFormatHelper {
 
     // Default fallback when no displayFormat is defined
     final parts = <String>[];
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < numValues.length; i++) {
       final v = numValues[i];
       if (v != null) {
         final unit = unitLabels[i]?.trim() ?? '';
@@ -79,9 +81,10 @@ class DisplayFormatHelper {
     required List<String?> unitLabels,
   }) {
     String result = format;
+    final totalSlots = numericLabels.length > unitLabels.length ? numericLabels.length : unitLabels.length;
 
     // Pass 1: Replace explicit [Unit: label] or positional [Unit 1] tokens first
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < totalSlots; i++) {
       final unitLabel = (i < unitLabels.length && unitLabels[i] != null) ? unitLabels[i]!.trim() : '';
       if (unitLabel.isNotEmpty) {
         result = result.replaceAll(
@@ -96,7 +99,7 @@ class DisplayFormatHelper {
     }
 
     // Pass 2: Replace numeric tokens
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < totalSlots; i++) {
       final numStr = i < numericValues.length ? numericValues[i] : '';
       final numLabel = (i < numericLabels.length && numericLabels[i] != null) ? numericLabels[i]!.trim() : '';
       final unitLabel = (i < unitLabels.length && unitLabels[i] != null) ? unitLabels[i]!.trim() : '';
@@ -117,7 +120,7 @@ class DisplayFormatHelper {
     }
 
     // Pass 3: Replace remaining unit tokens
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < totalSlots; i++) {
       final numLabel = (i < numericLabels.length && numericLabels[i] != null) ? numericLabels[i]!.trim() : '';
       final unitLabel = (i < unitLabels.length && unitLabels[i] != null) ? unitLabels[i]!.trim() : '';
 
@@ -140,13 +143,14 @@ class DisplayFormatHelper {
     required List<String> unitLabels,
     int activeCount = 0,
   }) {
-    final sampleValues = ['80', '12', '4', '1'];
+    final sampleValues = ['80', '12', '4', '1', '10'];
 
     if (format.trim().isEmpty) {
       final parts = <String>[];
-      for (int i = 0; i < activeCount && i < 4; i++) {
+      for (int i = 0; i < activeCount && i < numericLabels.length; i++) {
         final unit = i < unitLabels.length && unitLabels[i].trim().isNotEmpty ? ' ${unitLabels[i].trim()}' : '';
-        parts.add('${sampleValues[i]}$unit');
+        final sVal = i < sampleValues.length ? sampleValues[i] : '0';
+        parts.add('$sVal$unit');
       }
       return parts.isNotEmpty ? parts.join(' • ') : '—';
     }
@@ -169,7 +173,7 @@ class DisplayFormatHelper {
   }) {
     if (activeCount == 0) return '';
     final parts = <String>[];
-    for (int i = 0; i < activeCount && i < 4; i++) {
+    for (int i = 0; i < activeCount && i < numericLabels.length; i++) {
       final numToken = (i < numericLabels.length && numericLabels[i].trim().isNotEmpty)
           ? '[${numericLabels[i].trim()}]'
           : '[Num ${i + 1}]';

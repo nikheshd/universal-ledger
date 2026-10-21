@@ -7,8 +7,10 @@ import '../../blocs/tags/tags_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
 import '../tags/tag_manager_modal.dart';
+import 'logs_screen.dart';
 
 /// Frictionless, high-speed bottom sheet for logging entries for Standard templates.
 ///
@@ -21,11 +23,15 @@ class QuickLogBottomSheet extends StatefulWidget {
   /// Optional existing log entry to edit. If provided, the bottom sheet opens in edit mode.
   final Log? existingLog;
 
+  /// Optional parent log ID if this log is being created as a child of a grouped session.
+  final String? parentLogId;
+
   /// Creates a [QuickLogBottomSheet] for the specified [template] and optional [existingLog].
   const QuickLogBottomSheet({
     super.key,
     required this.template,
     this.existingLog,
+    this.parentLogId,
   });
 
   /// Displays the [QuickLogBottomSheet] for the given [template] and optional [existingLog].
@@ -33,6 +39,7 @@ class QuickLogBottomSheet extends StatefulWidget {
     BuildContext context, {
     required Template template,
     Log? existingLog,
+    String? parentLogId,
   }) {
     final styles = Theme.of(context).extension<AppStyles>();
     final logsBloc = context.read<LogsBloc>();
@@ -64,6 +71,7 @@ class QuickLogBottomSheet extends StatefulWidget {
         child: QuickLogBottomSheet(
           template: template,
           existingLog: existingLog,
+          parentLogId: parentLogId,
         ),
       ),
     );
@@ -107,14 +115,18 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   /// Whether this bottom sheet is editing an existing log rather than creating a new one.
   bool get isEditing => widget.existingLog != null;
 
-  /// Stores the active keypad entry or calculation string for each numeric index (1..4).
-  final Map<int, String> _expressions = {1: '', 2: '', 3: '', 4: ''};
+  /// Stores the active keypad entry or calculation string for each numeric index (1..5).
+  final Map<int, String> _expressions = {1: '', 2: '', 3: '', 4: '', 5: ''};
 
-  /// Map of numeric index (1..4) to formula expression string defined in the template.
+  /// Map of numeric index (1..5) to formula expression string defined in the template.
   late final Map<int, String> _formulas;
 
   /// Tracks numeric indices where the user manually typed over the auto-calculated formula value.
   final Set<int> _manuallyOverridden = {};
+
+  List<Log> _childLogs = [];
+  List<Log> _parentLogs = [];
+  final Set<String> _pendingChildLogIds = {};
 
   @override
   void dispose() {
@@ -132,6 +144,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         try {
           context.read<TagsBloc>().add(const LoadTagsRequested());
         } catch (_) {}
+        _loadRelations();
       }
     });
 
@@ -153,6 +166,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       if (existing.numeric2 != null) _expressions[2] = _formatNumber(existing.numeric2!);
       if (existing.numeric3 != null) _expressions[3] = _formatNumber(existing.numeric3!);
       if (existing.numeric4 != null) _expressions[4] = _formatNumber(existing.numeric4!);
+      if (existing.numeric5 != null) _expressions[5] = _formatNumber(existing.numeric5!);
     } else {
       _selectedTime = DateTime.now();
     }
@@ -172,6 +186,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     }
     if (t.numeric4Label != null && t.numeric4Label!.isNotEmpty) {
       list.add(_NumericFieldInfo(index: 4, label: t.numeric4Label!, unit: t.unit4Label ?? ''));
+    }
+    if (t.numeric5Label != null && t.numeric5Label!.isNotEmpty) {
+      list.add(_NumericFieldInfo(index: 5, label: t.numeric5Label!, unit: t.unit5Label ?? ''));
     }
 
     if (list.isEmpty) {
@@ -207,6 +224,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           if (t.numeric4Label != null && t.numeric4Label!.isNotEmpty) {
             list.add(_NumericFieldInfo(index: 4, label: t.numeric4Label!, unit: t.unit4Label ?? ''));
           }
+          if (t.numeric5Label != null && t.numeric5Label!.isNotEmpty) {
+            list.add(_NumericFieldInfo(index: 5, label: t.numeric5Label!, unit: t.unit5Label ?? ''));
+          }
           if (list.isNotEmpty) {
             setState(() {
               _fields.clear();
@@ -236,7 +256,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     if (_formulas.isEmpty) return;
 
     final currentValues = <int, double?>{};
-    for (int i = 1; i <= 4; i++) {
+    for (int i = 1; i <= 5; i++) {
       currentValues[i] = _evaluate(_expressions[i] ?? '');
     }
 
@@ -540,10 +560,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final num2 = _evaluate(_expressions[2] ?? '');
     final num3 = _evaluate(_expressions[3] ?? '');
     final num4 = _evaluate(_expressions[4] ?? '');
+    final num5 = _evaluate(_expressions[5] ?? '');
     final notes = _notesController.text.trim();
     final logName = _logNameController.text.trim();
 
-    if (num1 == null && num2 == null && num3 == null && num4 == null && notes.isEmpty && logName.isEmpty) {
+    if (num1 == null && num2 == null && num3 == null && num4 == null && num5 == null && notes.isEmpty && logName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter at least one value or note.')),
       );
@@ -556,6 +577,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final tag3 = _selectedTags.length > 2 ? _selectedTags[2] : null;
 
     if (isEditing) {
+      final childCountVal = _childLogs.isNotEmpty
+          ? _childLogs.length.toDouble()
+          : (widget.existingLog!.numeric6);
+
       logsBloc.add(
         UpdateLogRequested(
           id: widget.existingLog!.id,
@@ -567,6 +592,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           numeric2: num2,
           numeric3: num3,
           numeric4: num4,
+          numeric5: num5,
+          numeric6: childCountVal,
           string1: notes.isNotEmpty ? notes : null,
           string2: widget.existingLog!.string2,
           string3: widget.existingLog!.string3,
@@ -586,20 +613,27 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         ),
       );
     } else {
+      final childCountVal = _pendingChildLogIds.isNotEmpty
+          ? _pendingChildLogIds.length.toDouble()
+          : null;
+
       logsBloc.add(
         SaveLogRequested(
           templateId: widget.template.id,
           logTime: _selectedTime,
           name: logName.isNotEmpty ? logName : null,
-          parentLogId: null,
+          parentLogId: widget.parentLogId,
           numeric1: num1,
           numeric2: num2,
           numeric3: num3,
           numeric4: num4,
+          numeric5: num5,
+          numeric6: childCountVal,
           string1: notes.isNotEmpty ? notes : null,
           tag1: tag1,
           tag2: tag2,
           tag3: tag3,
+          initialChildLogIds: _pendingChildLogIds.isNotEmpty ? _pendingChildLogIds.toList() : null,
         ),
       );
 
@@ -986,6 +1020,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             // Keypad Grid with Inbuilt Calculator
             _buildKeypad(context, accentColor),
 
+            // Parent Groups Section (if this log is part of parent groups)
+            _buildParentGroupsSection(context),
+
+            // Child Logs Section (for session/grouped tracking)
+            _buildChildLogsSection(context, accentColor),
+
             const SizedBox(height: 14),
 
             // Prominent "Confirm" / "Save Changes" Pill Button
@@ -1029,6 +1069,445 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   ),
 );
 }
+
+  Future<void> _loadRelations() async {
+    if (!mounted || widget.existingLog == null) return;
+    try {
+      final db = context.read<LogsBloc>().database;
+      final logId = widget.existingLog!.id;
+      final children = await db.getChildLogsForParent(logId);
+      final parents = await db.getParentLogsForChild(logId);
+      if (mounted) {
+        setState(() {
+          _childLogs = children;
+          _parentLogs = parents;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _refreshParentState() async {
+    if (!mounted || widget.existingLog == null) return;
+    try {
+      final db = context.read<LogsBloc>().database;
+      final logId = widget.existingLog!.id;
+      await db.recalculateParentGroup(logId);
+      final updatedParent = await (db.select(db.logs)..where((l) => l.id.equals(logId))).getSingleOrNull();
+      final children = await db.getChildLogsForParent(logId);
+      final parents = await db.getParentLogsForChild(logId);
+
+      if (mounted) {
+        setState(() {
+          _childLogs = children;
+          _parentLogs = parents;
+          if (updatedParent != null) {
+            if (updatedParent.numeric1 != null) _expressions[1] = _formatNumber(updatedParent.numeric1!);
+            if (updatedParent.numeric2 != null) _expressions[2] = _formatNumber(updatedParent.numeric2!);
+            if (updatedParent.numeric3 != null) _expressions[3] = _formatNumber(updatedParent.numeric3!);
+            if (updatedParent.numeric4 != null) _expressions[4] = _formatNumber(updatedParent.numeric4!);
+            if (updatedParent.numeric5 != null) _expressions[5] = _formatNumber(updatedParent.numeric5!);
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _pickExistingChildLogs() async {
+    final currentIds = widget.existingLog != null
+        ? _childLogs.map((c) => c.id).toSet()
+        : _pendingChildLogIds;
+
+    final selected = await LogsScreen.showPicker(
+      context,
+      parentLogId: widget.existingLog?.id ?? 'temp_new_parent',
+      initialSelectedLogIds: currentIds,
+    );
+
+    if (selected == null || !mounted) return;
+
+    if (widget.existingLog != null) {
+      final db = context.read<LogsBloc>().database;
+      final parentId = widget.existingLog!.id;
+
+      final newlyAdded = selected.difference(currentIds).toList();
+      final removed = currentIds.difference(selected).toList();
+
+      if (newlyAdded.isNotEmpty) {
+        await db.attachChildLogs(parentLogId: parentId, childLogIds: newlyAdded);
+      }
+      for (final remId in removed) {
+        await db.detachChildLog(parentLogId: parentId, childLogId: remId);
+      }
+
+      await _refreshParentState();
+    } else {
+      setState(() {
+        _pendingChildLogIds.clear();
+        _pendingChildLogIds.addAll(selected);
+      });
+    }
+  }
+
+  TemplatesBloc? _findTemplatesBloc(BuildContext context) {
+    try {
+      return context.read<TemplatesBloc>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _createNewChildLog() async {
+    final templatesBloc = _findTemplatesBloc(context);
+    final templates = templatesBloc?.state.templates ?? [widget.template];
+    Template? selectedTemplate;
+
+    if (templates.length <= 1) {
+      selectedTemplate = widget.template;
+    } else {
+      selectedTemplate = await showModalBottomSheet<Template>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Text('Choose Category for Sub-Log', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: templates.length,
+                  itemBuilder: (ctx, idx) {
+                    final t = templates[idx];
+                    return ListTile(
+                      leading: Text(t.icon ?? '📁', style: const TextStyle(fontSize: 22)),
+                      title: Text(t.name),
+                      subtitle: Text(t.description ?? ''),
+                      onTap: () => Navigator.of(ctx).pop(t),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (selectedTemplate == null || !mounted) return;
+
+    await QuickLogBottomSheet.show(
+      context,
+      template: selectedTemplate,
+      parentLogId: widget.existingLog?.id,
+    );
+
+    await _refreshParentState();
+  }
+
+  Future<void> _detachChild(String childId) async {
+    if (widget.existingLog != null) {
+      final db = context.read<LogsBloc>().database;
+      await db.detachChildLog(parentLogId: widget.existingLog!.id, childLogId: childId);
+      await _refreshParentState();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sub-log detached'), duration: Duration(seconds: 2)),
+        );
+      }
+    } else {
+      setState(() {
+        _pendingChildLogIds.remove(childId);
+      });
+    }
+  }
+
+  Future<void> _deleteChild(Log childLog) async {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete Sub-Log?'),
+        content: const Text(
+          'Are you sure you want to permanently delete this sub-log? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      context.read<LogsBloc>().add(DeleteLogRequested(logId: childLog.id));
+      await Future.delayed(const Duration(milliseconds: 150));
+      await _refreshParentState();
+    }
+  }
+
+  Future<void> _detachFromParent(String parentLogId) async {
+    if (widget.existingLog == null) return;
+    final db = context.read<LogsBloc>().database;
+    await db.detachChildLog(parentLogId: parentLogId, childLogId: widget.existingLog!.id);
+    await _loadRelations();
+    if (mounted) {
+      context.read<LogsBloc>().add(const LoadLogsRequested());
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Detached from parent group'), duration: Duration(seconds: 2)),
+      );
+    }
+  }
+
+  void _openAddChildMenu(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.add_circle_outline),
+              title: const Text('Create New Log'),
+              subtitle: const Text('Record a new entry directly under this group'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _createNewChildLog();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.playlist_add_check_rounded),
+              title: const Text('Add Existing Logs'),
+              subtitle: const Text('Pick from your unassigned chronological log history'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _pickExistingChildLogs();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildParentGroupsSection(BuildContext context) {
+    if (_parentLogs.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final templatesBloc = _findTemplatesBloc(context);
+    final templates = templatesBloc?.state.templates ?? [widget.template];
+    final templateMap = {for (final t in templates) t.id: t};
+
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.folder_shared_outlined, size: 16, color: colorScheme.primary),
+              const SizedBox(width: 6),
+              Text(
+                'Part of Groups (${_parentLogs.length})',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ..._parentLogs.map((parent) {
+            final parentTemplate = templateMap[parent.templateId];
+            final parentName = parent.name?.isNotEmpty == true
+                ? parent.name!
+                : (parentTemplate?.name ?? 'Parent Group');
+            final parentIcon = parentTemplate?.icon ?? '📁';
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: colorScheme.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Text(parentIcon, style: const TextStyle(fontSize: 16)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          parentName,
+                          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          _formatTime(parent.logTime),
+                          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      side: BorderSide(color: colorScheme.error.withValues(alpha: 0.6)),
+                      foregroundColor: colorScheme.error,
+                    ),
+                    icon: const Icon(Icons.link_off_rounded, size: 14),
+                    label: const Text('Detach', style: TextStyle(fontSize: 11)),
+                    onPressed: () => _detachFromParent(parent.id),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChildLogsSection(BuildContext context, Color accentColor) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final templatesBloc = _findTemplatesBloc(context);
+    final templates = templatesBloc?.state.templates ?? [widget.template];
+    final templateMap = {for (final t in templates) t.id: t};
+
+    final displayCount = isEditing ? _childLogs.length : _pendingChildLogIds.length;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.layers_rounded, size: 16, color: accentColor),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Child Logs ($displayCount)',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: accentColor,
+                    ),
+                  ),
+                ],
+              ),
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                ),
+                icon: const Icon(Icons.add, size: 14),
+                label: const Text('Add Sub-Log', style: TextStyle(fontSize: 12)),
+                onPressed: () => _openAddChildMenu(context),
+              ),
+            ],
+          ),
+          if (displayCount == 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              'No child logs attached yet. Tap "+ Add Sub-Log" to record or link child entries.',
+              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            ..._childLogs.map((child) {
+              final childTemplate = templateMap[child.templateId];
+              final childTitle = child.name?.isNotEmpty == true
+                  ? child.name!
+                  : (childTemplate?.name ?? 'Log');
+              final childValue = DisplayFormatHelper.formatLogValue(log: child, template: childTemplate);
+              final childIcon = childTemplate?.icon ?? '📁';
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                decoration: BoxDecoration(
+                  color: colorScheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  leading: Text(childIcon, style: const TextStyle(fontSize: 18)),
+                  title: Text(childTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  subtitle: Text(
+                    '${childValue.isNotEmpty ? '$childValue • ' : ''}${_formatTime(child.logTime)}',
+                    style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                  ),
+                  trailing: PopupMenuButton<String>(
+                    icon: Icon(Icons.more_vert, size: 18, color: colorScheme.onSurfaceVariant),
+                    onSelected: (action) {
+                      if (action == 'edit') {
+                        EditLogBottomSheet.show(context, log: child, template: childTemplate)
+                            .then((_) => _refreshParentState());
+                      } else if (action == 'detach') {
+                        _detachChild(child.id);
+                      } else if (action == 'delete') {
+                        _deleteChild(child);
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Row(children: [Icon(Icons.edit_outlined, size: 16), SizedBox(width: 8), Text('Edit Log')]),
+                      ),
+                      const PopupMenuItem(
+                        value: 'detach',
+                        child: Row(children: [Icon(Icons.link_off_rounded, size: 16), SizedBox(width: 8), Text('Detach Log')]),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(children: [Icon(Icons.delete_outline, size: 16, color: colorScheme.error), SizedBox(width: 8), Text('Delete Log', style: TextStyle(color: colorScheme.error))]),
+                      ),
+                    ],
+                  ),
+                  onTap: () {
+                    EditLogBottomSheet.show(context, log: child, template: childTemplate)
+                        .then((_) => _refreshParentState());
+                  },
+                ),
+              );
+            }),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _buildKeypad(BuildContext context, Color accentColor) {
     final theme = Theme.of(context);

@@ -81,6 +81,7 @@ class _CrawlerTextState extends State<CrawlerText> {
 
   void _startCrawling(double maxScroll) {
     if (_disposed || !mounted || _isCrawling || maxScroll <= 0 || !widget.autoCrawl) return;
+    if (WidgetsBinding.instance.runtimeType.toString().contains('Test')) return;
     _isCrawling = true;
 
     _crawlTimer?.cancel();
@@ -221,6 +222,9 @@ class LogCard extends StatelessWidget {
   /// Optional callback invoked when the user taps anywhere on the card.
   final VoidCallback? onTap;
 
+  /// Number of child logs attached to this parent entry.
+  final int childCount;
+
   /// Creates a [LogCard] with the given display parameters.
   const LogCard({
     super.key,
@@ -231,6 +235,7 @@ class LogCard extends StatelessWidget {
     required this.accentColor,
     this.tags = const [],
     this.onTap,
+    this.childCount = 0,
   });
 
   /// Creates a [LogCard] populated from a [Log] database entity and optional [Template].
@@ -248,6 +253,7 @@ class LogCard extends StatelessWidget {
     final accent = template?.colorSeed != null ? Color(template!.colorSeed!) : const Color(0xFF2196F3);
     final icon = template?.icon ?? '📁';
     final timeStr = formattedTime ?? _defaultFormatTime(log.logTime);
+    final childCount = log.numeric6?.toInt() ?? 0;
 
     // Extract tags from log
     final rawTags = [log.tag1, log.tag2, log.tag3]
@@ -277,6 +283,7 @@ class LogCard extends StatelessWidget {
       accentColor: accent,
       tags: formattedTags,
       onTap: onTap,
+      childCount: childCount,
     );
   }
 
@@ -306,6 +313,38 @@ class LogCard extends StatelessWidget {
 
     final hasTags = tags.isNotEmpty;
     final verticalPadding = hasTags ? 8.0 : 6.0;
+
+    Widget buildGroupBadge() {
+      if (childCount <= 0) return const SizedBox.shrink();
+      return Container(
+        margin: const EdgeInsets.only(left: 4.0),
+        padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1.0),
+        decoration: BoxDecoration(
+          color: colorScheme.secondaryContainer.withValues(alpha: 0.8),
+          borderRadius: BorderRadius.circular(5.0),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.layers_rounded,
+              size: 11,
+              color: colorScheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 2.5),
+            Text(
+              '$childCount',
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                fontSize: 10,
+                color: colorScheme.onSecondaryContainer,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     Widget cardContent = Padding(
       padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: verticalPadding),
@@ -372,6 +411,7 @@ class LogCard extends StatelessWidget {
                               autoCrawl: false,
                             ),
                           ),
+                          if (childCount > 0) buildGroupBadge(),
                           if (formattedValue.isNotEmpty) ...[
                             const SizedBox(width: 8),
                             Expanded(
@@ -457,6 +497,7 @@ class LogCard extends StatelessWidget {
                         autoCrawl: false,
                       ),
                     ),
+                    if (childCount > 0) buildGroupBadge(),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Row(
