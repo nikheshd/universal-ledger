@@ -344,7 +344,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   /// - Typing a numeric key or decimal replaces the auto-calculated value (manual override).
   /// - Pressing 'C' clears the override and resets the field back to auto-calculation.
   void _onKeyPress(String key) {
-    FocusScope.of(context).unfocus();
     HapticFeedback.lightImpact();
 
     if (key == '✓') {
@@ -424,6 +423,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       }
 
       _recomputeFormulas();
+
+      if (_showNumpad && _scrollController.hasClients) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scrollController.hasClients) {
+            _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+          }
+        });
+      }
     });
   }
 
@@ -703,21 +710,27 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           top: styles?.spacingSmall ?? 8.0,
           bottom: bottomInset + (styles?.spacingSmall ?? 8.0),
         ),
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Drag handle
-              Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Drag handle
+            Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(2),
               ),
+            ),
+
+            // Scrollable Content Area: Header, Name, Notes, Tags, Parents, Children, Field Tabs, Value Display
+            Flexible(
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
 
               // Top Header: Category Icon + Name + Timestamp + Optional Delete + Close
               Row(
@@ -1083,18 +1096,23 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 ),
               ),
 
-              if (_showNumpad) ...[
-                const SizedBox(height: 14),
-                // Keypad Grid with Inbuilt Calculator
-                _buildKeypad(context, accentColor),
-              ],
+                  ],
+                ),
+              ),
+            ),
 
-            const SizedBox(height: 14),
+            // Fixed / Docked Numpad (attached to bottom of screen at all times when open)
+            if (_showNumpad) ...[
+              const SizedBox(height: 10),
+              _buildKeypad(context, accentColor),
+            ],
 
-            // Prominent "Confirm" / "Save Changes" Pill Button
+            const SizedBox(height: 10),
+
+            // Prominent "Confirm" / "Save Changes" Pill Button (docked at bottom)
             SizedBox(
               width: double.infinity,
-              height: 52,
+              height: 50,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: accentColor,
@@ -1102,7 +1120,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       ? colorScheme.surface
                       : colorScheme.onPrimary,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(25),
                   ),
                   elevation: 0,
                 ),
@@ -1129,8 +1147,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         ),
       ),
     ),
-  ),
-);
+  );
 }
 
   Future<void> _loadRelations() async {
