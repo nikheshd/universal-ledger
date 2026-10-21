@@ -688,6 +688,8 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                   // Line 6+: Advanced Features
                   if (_showAdvanced) ...[
                     const SizedBox(height: 16),
+                    _buildAggregationRulesSection(context),
+                    const SizedBox(height: 16),
                     _buildDisplayFormatSection(context),
                   ],
 
@@ -807,39 +809,6 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                 onPressed: () => _openFormulaEditor(context, numIndex),
               ),
             ],
-            const SizedBox(width: 8),
-            // Aggregation Chip for Grouped Logs
-            PopupMenuButton<String>(
-              initialValue: _numAggregations[numIndex] ?? 'SUM',
-              tooltip: 'Set aggregation rule',
-              onSelected: (val) {
-                setState(() {
-                  _numAggregations[numIndex] = val;
-                });
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'SUM', child: Text('SUM (Total)')),
-                PopupMenuItem(value: 'AVG', child: Text('AVG (Average)')),
-                PopupMenuItem(value: 'MAX', child: Text('MAX (Highest)')),
-                PopupMenuItem(value: 'MIN', child: Text('MIN (Lowest)')),
-                PopupMenuItem(value: 'COUNT', child: Text('COUNT (Items)')),
-                PopupMenuItem(value: 'LAST', child: Text('LAST (Most Recent)')),
-              ],
-              child: ActionChip(
-                avatar: Icon(Icons.calculate_outlined, size: 14, color: colorScheme.primary),
-                label: Text(
-                  'Agg: ${_numAggregations[numIndex] ?? 'SUM'}',
-                  style: TextStyle(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-                backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
-                onPressed: null,
-              ),
-            ),
           ],
         ),
       ],
@@ -1903,6 +1872,139 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         _patternTokens.insert(clampedIndex, payload.token);
       }
     });
+  }
+
+  Widget _buildAggregationRulesSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final styles = theme.extension<AppStyles>();
+
+    return _buildBox(
+      context: context,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.functions_rounded, size: 20, color: colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Child Log Aggregations',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Customize how parent logs calculate numbers from attached child logs.',
+            style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          if (_activeNumerics == 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              child: Text(
+                'No numeric fields added yet. Add numeric fields above to configure aggregation rules.',
+                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+              ),
+            )
+          else
+            for (int i = 0; i < _activeNumerics; i++) ...[
+            Builder(builder: (ctx) {
+              final numIndex = i + 1;
+              final label = _numLabelControllers[i].text.trim().isNotEmpty
+                  ? _numLabelControllers[i].text.trim()
+                  : 'Numeric $numIndex';
+              final currentAgg = _numAggregations[numIndex] ?? 'SUM';
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'num$numIndex',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              label,
+                              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      initialValue: currentAgg,
+                      tooltip: 'Select Aggregation Rule',
+                      onSelected: (val) {
+                        setState(() {
+                          _numAggregations[numIndex] = val;
+                        });
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(value: 'SUM', child: Text('SUM (Total)')),
+                        PopupMenuItem(value: 'AVG', child: Text('AVG (Average)')),
+                        PopupMenuItem(value: 'MAX', child: Text('MAX (Highest)')),
+                        PopupMenuItem(value: 'MIN', child: Text('MIN (Lowest)')),
+                        PopupMenuItem(value: 'COUNT', child: Text('COUNT (Items)')),
+                        PopupMenuItem(value: 'LAST', child: Text('LAST (Most Recent)')),
+                      ],
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12),
+                          border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.calculate_outlined, size: 14, color: colorScheme.primary),
+                            const SizedBox(width: 6),
+                            Text(
+                              currentAgg,
+                              style: TextStyle(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(Icons.arrow_drop_down, size: 16, color: colorScheme.onSurfaceVariant),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _buildDisplayFormatSection(BuildContext context) {

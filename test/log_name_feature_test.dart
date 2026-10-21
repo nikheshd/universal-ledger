@@ -80,6 +80,10 @@ void main() {
       await tester.enterText(logNameFinder, 'Dining');
       await tester.pumpAndSettle();
 
+      // Tap numeric display to open numpad
+      await tester.tap(find.byKey(const Key('numeric_value_display')));
+      await tester.pumpAndSettle();
+
       // Enter value 20 on calculator: tap '2', then '0'
       await tester.tap(find.widgetWithText(InkWell, '2').first);
       await tester.pumpAndSettle();

@@ -103,7 +103,9 @@ class _NumericFieldInfo {
 class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   final _logNameController = TextEditingController();
   final _notesController = TextEditingController();
+  late final FocusNode _logNameFocusNode;
   bool _showNotes = false;
+  bool _showNumpad = false;
 
   /// Selected tag names for this log entry (up to 3).
   List<String> _selectedTags = [];
@@ -128,16 +130,28 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   List<Log> _parentLogs = [];
   final Set<String> _pendingChildLogIds = {};
 
+  TemplatesBloc? _findTemplatesBloc(BuildContext context) {
+    try {
+      return context.read<TemplatesBloc>();
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   void dispose() {
     _logNameController.dispose();
     _notesController.dispose();
+    _logNameFocusNode.dispose();
     super.dispose();
   }
 
   @override
   void initState() {
     super.initState();
+    _logNameFocusNode = FocusNode();
+    _showNumpad = false;
+
     // Ensure tags are loaded from DB into TagsBloc for category tag selection
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -145,6 +159,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           context.read<TagsBloc>().add(const LoadTagsRequested());
         } catch (_) {}
         _loadRelations();
+        if (!isEditing) {
+          _logNameFocusNode.requestFocus();
+        }
       }
     });
 
@@ -206,9 +223,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     // enrich it from TemplatesBloc if available.
     if (_fields.length == 1 && _fields.first.label == widget.template.name && widget.template.numeric1Label == null) {
       try {
-        final templatesBloc = context.read<TemplatesBloc>();
-        final targetId = widget.existingLog?.templateId ?? widget.template.id;
-        final matches = templatesBloc.state.templates.where((t) => t.id == targetId);
+        final templatesBloc = _findTemplatesBloc(context);
+        if (templatesBloc != null) {
+          final targetId = widget.existingLog?.templateId ?? widget.template.id;
+          final matches = templatesBloc.state.templates.where((t) => t.id == targetId);
         if (matches.isNotEmpty) {
           final t = matches.first;
           final list = <_NumericFieldInfo>[];
@@ -239,9 +257,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             });
           }
         }
-      } catch (_) {}
-    }
+      }
+    } catch (_) {}
   }
+}
 
   String get _currentExpr => _expressions[_activeFieldIndex] ?? '';
   set _currentExpr(String val) => _expressions[_activeFieldIndex] = val;
@@ -285,13 +304,26 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   /// Handles calculator keypad presses.
   ///
-  /// Supports numbers, decimal points, standard arithmetic operators, backspace, and clear.
+  /// Supports numbers, decimal points, standard arithmetic operators, parentheses, backspace, clear, and done.
   /// If the active field has an auto-calculating formula:
   /// - Typing a numeric key or decimal replaces the auto-calculated value (manual override).
   /// - Pressing 'C' clears the override and resets the field back to auto-calculation.
   void _onKeyPress(String key) {
     FocusScope.of(context).unfocus();
     HapticFeedback.lightImpact();
+
+    if (key == '✓') {
+      setState(() {
+        final eval = _evaluate(_currentExpr);
+        if (eval != null) {
+          _currentExpr = _formatNumber(eval);
+        }
+        _showNumpad = false;
+        _recomputeFormulas();
+      });
+      return;
+    }
+
     setState(() {
       var current = _currentExpr;
 
@@ -304,7 +336,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         } else {
           if (!_manuallyOverridden.contains(_activeFieldIndex)) {
             _manuallyOverridden.add(_activeFieldIndex);
-            if (key != '+' && key != '−' && key != '×' && key != '÷') {
+            if (key != '+' && key != '−' && key != '×' && key != '÷' && key != '(' && key != ')') {
               current = '';
               _currentExpr = '';
             }
@@ -318,6 +350,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         if (current.isNotEmpty) {
           _currentExpr = current.substring(0, current.length - 1).trimRight();
         }
+      } else if (key == '(') {
+        final trimmed = current.trimRight();
+        if (trimmed.isNotEmpty && (RegExp(r'[0-9.]$').hasMatch(trimmed) || trimmed.endsWith(')'))) {
+          _currentExpr = '$trimmed × (';
+        } else {
+          _currentExpr = '$current(';
+        }
+      } else if (key == ')') {
+        _currentExpr = '$current)';
       } else if (key == '+' || key == '−' || key == '×' || key == '÷') {
         if (current.isEmpty) {
           if (key == '−') _currentExpr = '−';
@@ -331,7 +372,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           _currentExpr = '$trimmed $key ';
         }
       } else if (key == '.') {
-        final parts = current.split(RegExp(r'[+−×÷]'));
+        final parts = current.split(RegExp(r'[+−×÷()]'));
         final lastPart = parts.isNotEmpty ? parts.last.trim() : '';
         if (lastPart.contains('.')) return;
         if (lastPart.isEmpty) {
@@ -351,92 +392,37 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     });
   }
 
-  /// Evaluates a raw mathematical calculation string using two-pass operator precedence.
+  /// Evaluates a raw mathematical calculation string using [FormulaEvaluator].
   ///
-  /// Pass 1 resolves multiplication (`*`) and division (`/`).
-  /// Pass 2 resolves addition (`+`) and subtraction (`-`).
-  /// Returns `` `null` `` on empty string, invalid syntax, or division by zero.
+  /// Supports numbers, parentheses `()`, standard operators, and order of operations.
+  /// Returns `null` on empty string, invalid syntax, or math error.
   double? _evaluate(String input) {
     if (input.trim().isEmpty) return null;
     String expr = input.replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-').replaceAll(' ', '');
-    while (expr.isNotEmpty && (expr.endsWith('+') || expr.endsWith('-') || expr.endsWith('*') || expr.endsWith('/') || expr.endsWith('.'))) {
+    while (expr.isNotEmpty && (expr.endsWith('+') || expr.endsWith('-') || expr.endsWith('*') || expr.endsWith('/') || expr.endsWith('.') || expr.endsWith('('))) {
       expr = expr.substring(0, expr.length - 1);
     }
     if (expr.isEmpty) return null;
 
-    try {
-      final tokens = <String>[];
-      String currentNumber = '';
-      for (int i = 0; i < expr.length; i++) {
-        final char = expr[i];
-        if (char == '+' || char == '*' || char == '/') {
-          if (currentNumber.isNotEmpty) {
-            tokens.add(currentNumber);
-            currentNumber = '';
-          }
-          tokens.add(char);
-        } else if (char == '-') {
-          if (currentNumber.isEmpty &&
-              (tokens.isEmpty || tokens.last == '+' || tokens.last == '-' || tokens.last == '*' || tokens.last == '/')) {
-            currentNumber += '-';
-          } else {
-            if (currentNumber.isNotEmpty) {
-              tokens.add(currentNumber);
-              currentNumber = '';
-            }
-            tokens.add('-');
-          }
-        } else {
-          currentNumber += char;
-        }
+    // Auto-balance unclosed open parentheses so expression evaluates live while typing inside brackets
+    int openCount = 0;
+    for (int i = 0; i < expr.length; i++) {
+      if (expr[i] == '(') openCount++;
+      if (expr[i] == ')') {
+        if (openCount > 0) openCount--;
       }
-      if (currentNumber.isNotEmpty) {
-        tokens.add(currentNumber);
-      }
-
-      if (tokens.isEmpty) return null;
-
-      // Pass 1: Multiplication and Division
-      final pass1 = <String>[];
-      int i = 0;
-      while (i < tokens.length) {
-        final token = tokens[i];
-        if (token == '*' || token == '/') {
-          if (pass1.isEmpty || i + 1 >= tokens.length) return null;
-          final left = double.tryParse(pass1.removeLast());
-          final right = double.tryParse(tokens[i + 1]);
-          if (left == null || right == null) return null;
-          if (token == '/' && right == 0) return null;
-          final res = token == '*' ? left * right : left / right;
-          pass1.add(res.toString());
-          i += 2;
-        } else {
-          pass1.add(token);
-          i++;
-        }
-      }
-
-      // Pass 2: Addition and Subtraction
-      if (pass1.isEmpty) return null;
-      double result = double.tryParse(pass1[0]) ?? 0.0;
-      int j = 1;
-      while (j < pass1.length) {
-        final op = pass1[j];
-        if (j + 1 >= pass1.length) break;
-        final right = double.tryParse(pass1[j + 1]);
-        if (right == null) return null;
-        if (op == '+') {
-          result += right;
-        } else if (op == '-') {
-          result -= right;
-        }
-        j += 2;
-      }
-
-      return result;
-    } catch (_) {
-      return null;
     }
+    while (openCount > 0) {
+      expr += ')';
+      openCount--;
+    }
+
+    try {
+      final res = FormulaEvaluator.evaluate(formula: expr, numericValues: {});
+      if (res != null) return res;
+    } catch (_) {}
+
+    return double.tryParse(expr);
   }
 
   /// Formats a numeric [val] into a concise string, removing trailing decimal zeroes.
@@ -785,7 +771,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 ),
                 child: TextField(
                   controller: _logNameController,
+                  focusNode: _logNameFocusNode,
                   textInputAction: TextInputAction.done,
+                  onTap: () {
+                    if (_showNumpad) {
+                      setState(() => _showNumpad = false);
+                    }
+                  },
                   onSubmitted: (_) => FocusScope.of(context).unfocus(),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w500,
@@ -852,6 +844,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   child: TextField(
                     controller: _notesController,
                     textInputAction: TextInputAction.done,
+                    onTap: () {
+                      if (_showNumpad) {
+                        setState(() => _showNumpad = false);
+                      }
+                    },
                     onSubmitted: (_) => FocusScope.of(context).unfocus(),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w500,
@@ -891,140 +888,171 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               // Tag Selector Row
               _buildTagsSelector(context, accentColor),
 
+              // Parent Groups Section (if this log is part of parent groups)
+              _buildParentGroupsSection(context),
+
+              // Child Logs Section (for session/grouped tracking)
+              _buildChildLogsSection(context, accentColor),
+
               // If multi-field template, show field selector tabs
               if (_fields.length > 1) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 36,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _fields.length,
-                  separatorBuilder: (_, index) => const SizedBox(width: 8),
-                  itemBuilder: (context, idx) {
-                    final field = _fields[idx];
-                    final isSelected = field.index == _activeFieldIndex;
-                    final fieldVal = _evaluate(_expressions[field.index] ?? '');
-                    final valText = fieldVal != null ? ' (${_formatNumber(fieldVal)})' : '';
-                    final hasFormula = _formulas.containsKey(field.index);
-                    final isAuto = hasFormula && !_manuallyOverridden.contains(field.index);
-                    final fxTag = isAuto ? ' [fx]' : (hasFormula ? ' [fx*]' : '');
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 36,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _fields.length,
+                    separatorBuilder: (_, index) => const SizedBox(width: 8),
+                    itemBuilder: (context, idx) {
+                      final field = _fields[idx];
+                      final isSelected = field.index == _activeFieldIndex;
+                      final fieldVal = _evaluate(_expressions[field.index] ?? '');
+                      final valText = fieldVal != null ? ' (${_formatNumber(fieldVal)})' : '';
+                      final hasFormula = _formulas.containsKey(field.index);
+                      final isAuto = hasFormula && !_manuallyOverridden.contains(field.index);
+                      final fxTag = isAuto ? ' [fx]' : (hasFormula ? ' [fx*]' : '');
 
-                    return ChoiceChip(
-                      label: Text('${field.label}$fxTag$valText'),
-                      selected: isSelected,
-                      selectedColor: accentColor.withValues(alpha: 0.25),
-                      labelStyle: TextStyle(
-                        color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      ),
-                      side: isSelected ? BorderSide(color: accentColor, width: 1.5) : BorderSide.none,
-                      onSelected: (_) {
-                        setState(() => _activeFieldIndex = field.index);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 14),
-
-            // Large Centered Value Display Area
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 24.0),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (_formulas.containsKey(_activeFieldIndex))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6.0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12),
+                      return ChoiceChip(
+                        label: Text('${field.label}$fxTag$valText'),
+                        selected: isSelected,
+                        selectedColor: accentColor.withValues(alpha: 0.25),
+                        labelStyle: TextStyle(
+                          color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.functions, size: 14, color: accentColor),
-                            const SizedBox(width: 4),
+                        side: isSelected ? BorderSide(color: accentColor, width: 1.5) : BorderSide.none,
+                        onSelected: (_) {
+                          FocusScope.of(context).unfocus();
+                          setState(() {
+                            _activeFieldIndex = field.index;
+                            _showNumpad = true;
+                          });
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 14),
+
+              // Large Centered Value Display Area
+              GestureDetector(
+                key: const Key('numeric_value_display'),
+                onTap: () {
+                  FocusScope.of(context).unfocus();
+                  setState(() => _showNumpad = true);
+                },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 24.0),
+                    border: _showNumpad
+                        ? Border.all(color: accentColor.withValues(alpha: 0.6), width: 1.5)
+                        : null,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (_formulas.containsKey(_activeFieldIndex))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6.0),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: accentColor.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.functions, size: 14, color: accentColor),
+                                const SizedBox(width: 4),
+                                Text(
+                                  _manuallyOverridden.contains(_activeFieldIndex)
+                                      ? 'Manual Override (fx: $activeFormulaText)'
+                                      : 'Auto: $activeFormulaText',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: accentColor,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (hasExpression)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 2.0),
+                          child: Text(
+                            _currentExpr,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              letterSpacing: 1.2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _getDisplayText(evaluatedCurrent, hasExpression),
+                              style: theme.textTheme.headlineLarge?.copyWith(
+                                fontSize: 40,
+                                fontWeight: FontWeight.bold,
+                                color: _currentExpr.isEmpty
+                                    ? colorScheme.onSurface.withValues(alpha: 0.3)
+                                    : colorScheme.onSurface,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (_activeField.unit.isNotEmpty) ...[
+                            const SizedBox(width: 8),
                             Text(
-                              _manuallyOverridden.contains(_activeFieldIndex)
-                                  ? 'Manual Override (fx: $activeFormulaText)'
-                                  : 'Auto: $activeFormulaText',
-                              style: theme.textTheme.labelSmall?.copyWith(
+                              _activeField.unit,
+                              style: theme.textTheme.titleLarge?.copyWith(
                                 color: accentColor,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ],
-                        ),
+                        ],
                       ),
-                    ),
-                  if (hasExpression)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2.0),
-                      child: Text(
-                        _currentExpr,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          letterSpacing: 1.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _getDisplayText(evaluatedCurrent, hasExpression),
-                          style: theme.textTheme.headlineLarge?.copyWith(
-                            fontSize: 40,
-                            fontWeight: FontWeight.bold,
-                            color: _currentExpr.isEmpty
-                                ? colorScheme.onSurface.withValues(alpha: 0.3)
-                                : colorScheme.onSurface,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (_activeField.unit.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          _activeField.unit,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            color: accentColor,
-                            fontWeight: FontWeight.bold,
-                          ),
+                      if (!_showNumpad) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.edit_outlined, size: 12, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Tap to edit numeric value',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
 
-            const SizedBox(height: 14),
-
-            // Keypad Grid with Inbuilt Calculator
-            _buildKeypad(context, accentColor),
-
-            // Parent Groups Section (if this log is part of parent groups)
-            _buildParentGroupsSection(context),
-
-            // Child Logs Section (for session/grouped tracking)
-            _buildChildLogsSection(context, accentColor),
+              if (_showNumpad) ...[
+                const SizedBox(height: 14),
+                // Keypad Grid with Inbuilt Calculator
+                _buildKeypad(context, accentColor),
+              ],
 
             const SizedBox(height: 14),
 
@@ -1145,14 +1173,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         _pendingChildLogIds.clear();
         _pendingChildLogIds.addAll(selected);
       });
-    }
-  }
-
-  TemplatesBloc? _findTemplatesBloc(BuildContext context) {
-    try {
-      return context.read<TemplatesBloc>();
-    } catch (_) {
-      return null;
     }
   }
 
@@ -1516,10 +1536,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final radius = styles?.radiusSmall ?? 16.0;
 
     final keypadLayout = [
-      ['7', '8', '9', '÷'],
-      ['4', '5', '6', '×'],
-      ['1', '2', '3', '−'],
-      ['.', '0', '⌫', '+'],
+      ['(', ')', '⌫', '÷'],
+      ['7', '8', '9', '×'],
+      ['4', '5', '6', '−'],
+      ['1', '2', '3', '+'],
+      ['.', '0', 'C', '✓'],
     ];
 
     return Column(
@@ -1530,16 +1551,29 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             children: row.map((key) {
               final isOperator = key == '+' || key == '−' || key == '×' || key == '÷';
               final isAction = key == '⌫' || key == 'C';
+              final isTick = key == '✓';
+              final isBracket = key == '(' || key == ')';
 
               Color btnColor;
               Color textColor;
 
-              if (isOperator) {
+              if (isTick) {
+                btnColor = accentColor;
+                textColor = accentColor.computeLuminance() > 0.5
+                    ? colorScheme.surface
+                    : colorScheme.onPrimary;
+              } else if (isOperator) {
                 btnColor = accentColor.withValues(alpha: 0.2);
                 textColor = accentColor;
-              } else if (isAction) {
+              } else if (key == 'C') {
                 btnColor = colorScheme.surfaceContainerHighest;
                 textColor = colorScheme.error;
+              } else if (isAction) {
+                btnColor = colorScheme.surfaceContainerHighest;
+                textColor = colorScheme.onSurface;
+              } else if (isBracket) {
+                btnColor = colorScheme.surfaceContainerHighest;
+                textColor = accentColor;
               } else {
                 btnColor = colorScheme.surfaceContainerHighest;
                 textColor = colorScheme.onSurface;
@@ -1549,11 +1583,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4.0),
                   child: SizedBox(
-                    height: 50,
+                    height: 48,
                     child: Material(
                       color: btnColor,
                       borderRadius: BorderRadius.circular(radius),
                       child: InkWell(
+                        key: key == '✓' ? const Key('numpad_tick_button') : null,
                         borderRadius: BorderRadius.circular(radius),
                         onTap: () => _onKeyPress(key),
                         onLongPress: key == '⌫'
@@ -1564,15 +1599,19 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                             : null,
                         child: Center(
                           child: key == '⌫'
-                              ? Icon(Icons.backspace_outlined, size: 22, color: textColor)
-                              : Text(
-                                  key,
-                                  style: TextStyle(
-                                    fontSize: isOperator ? 22 : 20,
-                                    fontWeight: isOperator ? FontWeight.bold : FontWeight.w600,
-                                    color: textColor,
-                                  ),
-                                ),
+                              ? Icon(Icons.backspace_outlined, size: 20, color: textColor)
+                              : key == '✓'
+                                  ? Icon(Icons.check, size: 24, color: textColor)
+                                  : Text(
+                                      key,
+                                      style: TextStyle(
+                                        fontSize: isOperator || isBracket ? 22 : 20,
+                                        fontWeight: isOperator || isBracket || isTick
+                                            ? FontWeight.bold
+                                            : FontWeight.w600,
+                                        color: textColor,
+                                      ),
+                                    ),
                         ),
                       ),
                     ),

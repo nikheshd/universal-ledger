@@ -60,6 +60,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Tap numeric display to open numpad
+    await tester.tap(find.byKey(const Key('numeric_value_display')));
+    await tester.pumpAndSettle();
+
     // Tap '2' on calculator
     await tester.tap(find.widgetWithText(InkWell, '2').first);
     await tester.pumpAndSettle();
@@ -100,6 +104,10 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+
+    // Tap numeric display to open numpad
+    await tester.tap(find.byKey(const Key('numeric_value_display')));
     await tester.pumpAndSettle();
 
     // Tap '2', '.', '5'
@@ -152,7 +160,11 @@ void main() {
 
     expect(FocusScope.of(tester.element(logNameFinder)).hasFocus, isTrue);
 
-    // Tap outside (on keypad key '5')
+    // Tap outside / on numeric display to open numpad
+    await tester.tap(find.byKey(const Key('numeric_value_display')));
+    await tester.pumpAndSettle();
+
+    // Tap on keypad key '5'
     await tester.tap(find.widgetWithText(InkWell, '5').first);
     await tester.pumpAndSettle();
 

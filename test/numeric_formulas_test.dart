@@ -191,6 +191,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Tap numeric display to open numpad
+      await tester.tap(find.byKey(const Key('numeric_value_display')));
+      await tester.pumpAndSettle();
+
       // Active field is num1 (Weight). Enter '8', '0'
       await tester.tap(find.widgetWithText(InkWell, '8').first);
       await tester.pumpAndSettle();
@@ -242,6 +246,10 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+
+      // Tap numeric display to open numpad
+      await tester.tap(find.byKey(const Key('numeric_value_display')));
       await tester.pumpAndSettle();
 
       // Enter 80 for Weight
@@ -344,6 +352,10 @@ void main() {
       expect(find.text('Weight (100)'), findsOneWidget);
       expect(find.text('Reps (5)'), findsOneWidget);
       expect(find.text('Volume [fx] (500)'), findsOneWidget);
+
+      // Tap numeric display to open numpad
+      await tester.tap(find.byKey(const Key('numeric_value_display')));
+      await tester.pumpAndSettle();
 
       // Active field is Weight (100). Use keypad to change 100 -> 120
       // Backspace 3 times

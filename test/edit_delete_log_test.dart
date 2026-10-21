@@ -139,6 +139,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Tap numeric display to open numpad
+      await tester.tap(find.byKey(const Key('numeric_value_display')));
+      await tester.pumpAndSettle();
+
       // Modify active field ('Weight' starting with 80) using keypad:
       // Tap backspace (80 -> 8), then '5' (-> 85), then '.' (-> 85.), then '5' (-> 85.5)
       await tester.tap(find.byIcon(Icons.backspace_outlined));
