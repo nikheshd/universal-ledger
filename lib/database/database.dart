@@ -177,15 +177,33 @@ class AppDatabase extends _$AppDatabase {
         await m.createAll();
         await _seedInitialData();
       },
-      // During development the schema changes frequently.
-      // Drop and recreate everything on upgrade so there are no stale column errors.
       onUpgrade: (Migrator m, int from, int to) async {
-        await m.drop(logRelations);
-        await m.drop(tags);
-        await m.drop(logs);
-        await m.drop(templates);
-        await m.createAll();
-        await _seedInitialData();
+        if (from < 2) {
+          try {
+            await m.createTable(tags);
+          } catch (_) {}
+        }
+        if (from < 3) {
+          Future<void> addColumnSafely(TableInfo<Table, dynamic> table, GeneratedColumn column) async {
+            try {
+              await m.addColumn(table, column);
+            } catch (_) {}
+          }
+
+          await addColumnSafely(templates, templates.numeric5Label);
+          await addColumnSafely(templates, templates.numeric6Label);
+          await addColumnSafely(templates, templates.unit5Label);
+          await addColumnSafely(templates, templates.unit6Label);
+
+          await addColumnSafely(logs, logs.numeric5);
+          await addColumnSafely(logs, logs.numeric6);
+          await addColumnSafely(logs, logs.unit5);
+          await addColumnSafely(logs, logs.unit6);
+
+          try {
+            await m.createTable(logRelations);
+          } catch (_) {}
+        }
       },
     );
   }
