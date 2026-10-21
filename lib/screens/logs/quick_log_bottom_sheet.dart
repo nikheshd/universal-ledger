@@ -104,6 +104,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   final _logNameController = TextEditingController();
   final _notesController = TextEditingController();
   late final FocusNode _logNameFocusNode;
+  late final ScrollController _scrollController;
   bool _showNotes = false;
   bool _showNumpad = false;
 
@@ -143,6 +144,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     _logNameController.dispose();
     _notesController.dispose();
     _logNameFocusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -150,6 +152,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   void initState() {
     super.initState();
     _logNameFocusNode = FocusNode();
+    _scrollController = ScrollController();
     _showNumpad = false;
 
     // Ensure tags are loaded from DB into TagsBloc for category tag selection
@@ -301,6 +304,38 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   }
 
   // --- Calculator Logic ---
+
+  /// Opens the custom numpad and smoothly scrolls the bottom sheet down to ensure the
+  /// entire keypad and confirm action button are fully visible on screen.
+  void _openNumpad() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _showNumpad = true;
+    });
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+    // In case a software keyboard was open and is animating closed, re-check scroll offset
+    Future.delayed(const Duration(milliseconds: 200), () {
+      if (mounted && _scrollController.hasClients && _showNumpad) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
 
   /// Handles calculator keypad presses.
   ///
@@ -669,6 +704,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           bottom: bottomInset + (styles?.spacingSmall ?? 8.0),
         ),
         child: SingleChildScrollView(
+          controller: _scrollController,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -927,6 +963,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                             _activeFieldIndex = field.index;
                             _showNumpad = true;
                           });
+                          _scrollToBottom();
                         },
                       );
                     },
@@ -939,10 +976,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               // Large Centered Value Display Area
               GestureDetector(
                 key: const Key('numeric_value_display'),
-                onTap: () {
-                  FocusScope.of(context).unfocus();
-                  setState(() => _showNumpad = true);
-                },
+                behavior: HitTestBehavior.opaque,
+                onTap: _openNumpad,
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),

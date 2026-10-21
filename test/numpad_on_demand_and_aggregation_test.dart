@@ -5,7 +5,6 @@ import 'package:universal_ledger/blocs/logs/logs_bloc.dart';
 import 'package:universal_ledger/blocs/logs/logs_event.dart';
 import 'package:universal_ledger/blocs/logs/logs_state.dart';
 import 'package:universal_ledger/blocs/tags/tags_bloc.dart';
-import 'package:universal_ledger/blocs/tags/tags_state.dart';
 import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_state.dart';
 import 'package:universal_ledger/database/database.dart';
@@ -239,7 +238,7 @@ void main() {
   });
 
   group('TemplateDetailScreen Aggregation Visibility Tests', () {
-    testWidgets('Template with default SUM aggregations does NOT display Child Log Aggregations card', (tester) async {
+    testWidgets('Template with default SUM aggregations does NOT display separate card or agg badge', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -250,11 +249,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Child Log Aggregations card should NOT appear because aggregations are defaults (SUM)
+      // Child Log Aggregations card should NOT appear
       expect(find.text('Child Log Aggregations'), findsNothing);
+      expect(find.text('agg'), findsNothing);
     });
 
-    testWidgets('Template with non-default aggregation (AVG) displays Child Log Aggregations card in category view', (tester) async {
+    testWidgets('Template with non-default aggregation (AVG) infuses agg badge directly into Configured Fields without extra box', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -278,10 +278,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Child Log Aggregations card must appear because it was updated from default to AVG!
-      expect(find.text('Child Log Aggregations'), findsOneWidget);
-      expect(find.text('AVG'), findsWidgets);
-      expect(find.text('Custom rules applied when child logs are grouped under this category.'), findsOneWidget);
+      // Extra standalone box must NOT exist
+      expect(find.text('Child Log Aggregations'), findsNothing);
+      expect(find.text('Custom rules applied when child logs are grouped under this category.'), findsNothing);
+
+      // Infused agg badge must be visible inside Configured Fields
+      expect(find.text('Configured Fields'), findsOneWidget);
+      expect(find.text('agg'), findsOneWidget);
+      expect(find.text('AVG'), findsOneWidget);
     });
   });
 }

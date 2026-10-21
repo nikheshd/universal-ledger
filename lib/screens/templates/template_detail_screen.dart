@@ -213,13 +213,7 @@ class TemplateDetailScreen extends StatelessWidget {
                   _buildSchemaSection(context, currentTemplate, accentColor),
                   const SizedBox(height: 16),
 
-                  // 4. Child Log Aggregations (shown if updated from defaults)
-                  if (_hasCustomAggregations(currentTemplate)) ...[
-                    _buildAggregationSection(context, currentTemplate, accentColor),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // 5. Recent Activity / Logs
+                  // 4. Recent Activity / Logs
                   _buildRecentLogsSection(context, currentTemplate),
                   const SizedBox(height: 24),
                 ],
@@ -600,28 +594,26 @@ class TemplateDetailScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    f.label,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.onSurface,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (f.aggregation != null && f.aggregation!.trim().toUpperCase() != 'SUM') ...[
-                                  const SizedBox(width: 6),
+                            Text(
+                              f.label,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSurface,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (f.aggregation != null && f.aggregation!.trim().toUpperCase() != 'SUM') ...[
+                              const SizedBox(height: 2),
+                              Row(
+                                children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                                     decoration: BoxDecoration(
                                       color: colorScheme.secondaryContainer,
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text(
-                                      'Agg: ${f.aggregation}',
+                                      'agg',
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.bold,
@@ -629,9 +621,17 @@ class TemplateDetailScreen extends StatelessWidget {
                                       ),
                                     ),
                                   ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    f.aggregation!.toUpperCase(),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.secondary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ],
-                              ],
-                            ),
+                              ),
+                            ],
                             if (f.formula != null && f.formula!.isNotEmpty) ...[
                               const SizedBox(height: 2),
                               Row(
@@ -911,136 +911,6 @@ class TemplateDetailScreen extends StatelessWidget {
     return BlocBuilder<TagsBloc, TagsState>(
       bloc: tagsBloc,
       builder: (context, tagsState) => buildLogsColumn(tagsState.tags),
-    );
-  }
-
-  bool _hasCustomAggregations(Template currentTemplate) {
-    final aggregations = FormulaEvaluator.parseAggregationsFromConfig(currentTemplate.fieldsConfigJson);
-    return aggregations.values.any((rule) => rule.trim().toUpperCase() != 'SUM');
-  }
-
-  Widget _buildAggregationSection(BuildContext context, Template currentTemplate, Color accentColor) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final styles = theme.extension<AppStyles>();
-    final aggregations = FormulaEvaluator.parseAggregationsFromConfig(currentTemplate.fieldsConfigJson);
-
-    final fields = <_FieldConfig>[];
-    if (currentTemplate.numeric1Label != null && currentTemplate.numeric1Label!.isNotEmpty) {
-      fields.add(_FieldConfig(index: 1, label: currentTemplate.numeric1Label!, unit: currentTemplate.unit1Label, aggregation: aggregations[1]));
-    }
-    if (currentTemplate.numeric2Label != null && currentTemplate.numeric2Label!.isNotEmpty) {
-      fields.add(_FieldConfig(index: 2, label: currentTemplate.numeric2Label!, unit: currentTemplate.unit2Label, aggregation: aggregations[2]));
-    }
-    if (currentTemplate.numeric3Label != null && currentTemplate.numeric3Label!.isNotEmpty) {
-      fields.add(_FieldConfig(index: 3, label: currentTemplate.numeric3Label!, unit: currentTemplate.unit3Label, aggregation: aggregations[3]));
-    }
-    if (currentTemplate.numeric4Label != null && currentTemplate.numeric4Label!.isNotEmpty) {
-      fields.add(_FieldConfig(index: 4, label: currentTemplate.numeric4Label!, unit: currentTemplate.unit4Label, aggregation: aggregations[4]));
-    }
-    if (currentTemplate.numeric5Label != null && currentTemplate.numeric5Label!.isNotEmpty) {
-      fields.add(_FieldConfig(index: 5, label: currentTemplate.numeric5Label!, unit: currentTemplate.unit5Label, aggregation: aggregations[5]));
-    }
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.functions_rounded, size: 20, color: colorScheme.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Child Log Aggregations',
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Custom rules applied when child logs are grouped under this category.',
-              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 12),
-            ...fields.map((f) {
-              final rule = (f.aggregation ?? 'SUM').toUpperCase();
-              final isCustom = rule != 'SUM';
-
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8.0),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isCustom
-                      ? colorScheme.primary.withValues(alpha: 0.08)
-                      : colorScheme.surface,
-                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
-                  border: isCustom
-                      ? Border.all(color: colorScheme.primary.withValues(alpha: 0.3))
-                      : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            'num${f.index}',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          f.label,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isCustom
-                            ? colorScheme.primaryContainer
-                            : colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        rule,
-                        style: TextStyle(
-                          color: isCustom
-                              ? colorScheme.onPrimaryContainer
-                              : colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
     );
   }
 }
