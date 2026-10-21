@@ -688,9 +688,9 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                   // Line 6+: Advanced Features
                   if (_showAdvanced) ...[
                     const SizedBox(height: 16),
-                    _buildAggregationRulesSection(context),
-                    const SizedBox(height: 16),
                     _buildDisplayFormatSection(context),
+                    const SizedBox(height: 16),
+                    _buildAggregationRulesSection(context),
                   ],
 
                   const SizedBox(height: 24),

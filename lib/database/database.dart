@@ -157,7 +157,26 @@ class LogRelations extends Table {
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'universal_ledger.sqlite'));
+    final file = File(p.join(dbFolder.path, 'vidha.sqlite'));
+    final oldFile = File(p.join(dbFolder.path, 'universal_ledger.sqlite'));
+
+    // Seamless migration: If legacy database exists and new one does not, migrate to vidha.sqlite
+    if (!await file.exists() && await oldFile.exists()) {
+      try {
+        await oldFile.rename(file.path);
+        final oldWal = File('${oldFile.path}-wal');
+        final newWal = File('${file.path}-wal');
+        if (await oldWal.exists()) await oldWal.rename(newWal.path);
+        final oldShm = File('${oldFile.path}-shm');
+        final newShm = File('${file.path}-shm');
+        if (await oldShm.exists()) await oldShm.rename(newShm.path);
+      } catch (_) {
+        try {
+          await oldFile.copy(file.path);
+        } catch (_) {}
+      }
+    }
+
     return NativeDatabase(file);
   });
 }

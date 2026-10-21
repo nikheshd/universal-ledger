@@ -4,11 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ledger/blocs/logs/logs_bloc.dart';
 import 'package:universal_ledger/blocs/logs/logs_event.dart';
 import 'package:universal_ledger/blocs/logs/logs_state.dart';
+import 'package:universal_ledger/blocs/tags/tags_bloc.dart';
+import 'package:universal_ledger/blocs/tags/tags_state.dart';
 import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_state.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/screens/logs/quick_log_bottom_sheet.dart';
 import 'package:universal_ledger/screens/templates/create_template_screen.dart';
+import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 
 class FakeLogsBloc extends Fake implements LogsBloc {
@@ -31,9 +34,17 @@ class FakeTemplatesBloc extends Fake implements TemplatesBloc {
   Stream<TemplatesState> get stream => const Stream.empty();
 }
 
+class FakeTagsBloc extends Fake implements TagsBloc {
+  @override
+  final TagsState state = const TagsState();
+  @override
+  Stream<TagsState> get stream => const Stream.empty();
+}
+
 void main() {
   late FakeLogsBloc fakeLogsBloc;
   late FakeTemplatesBloc fakeTemplatesBloc;
+  late FakeTagsBloc fakeTagsBloc;
 
   final testTemplate = Template(
     id: 't-gym',
@@ -51,6 +62,7 @@ void main() {
   setUp(() {
     fakeLogsBloc = FakeLogsBloc();
     fakeTemplatesBloc = FakeTemplatesBloc();
+    fakeTagsBloc = FakeTagsBloc();
   });
 
   Widget buildTestWidget(Widget child) {
@@ -61,6 +73,7 @@ void main() {
           providers: [
             BlocProvider<LogsBloc>.value(value: fakeLogsBloc),
             BlocProvider<TemplatesBloc>.value(value: fakeTemplatesBloc),
+            BlocProvider<TagsBloc>.value(value: fakeTagsBloc),
           ],
           child: child,
         ),
@@ -213,6 +226,62 @@ void main() {
       expect(find.text('MIN (Lowest)'), findsOneWidget);
       expect(find.text('COUNT (Items)'), findsOneWidget);
       expect(find.text('LAST (Most Recent)'), findsOneWidget);
+
+      // Dismiss menu
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // Verify Child Log Aggregations is placed at the end of advanced options (below Log Display Format)
+      final displayFormatTop = tester.getTopLeft(find.text('Log Display Format')).dy;
+      final aggregationTop = tester.getTopLeft(find.text('Child Log Aggregations')).dy;
+      expect(displayFormatTop < aggregationTop, isTrue);
+    });
+  });
+
+  group('TemplateDetailScreen Aggregation Visibility Tests', () {
+    testWidgets('Template with default SUM aggregations does NOT display Child Log Aggregations card', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        buildTestWidget(TemplateDetailScreen(template: testTemplate)),
+      );
+      await tester.pumpAndSettle();
+
+      // Child Log Aggregations card should NOT appear because aggregations are defaults (SUM)
+      expect(find.text('Child Log Aggregations'), findsNothing);
+    });
+
+    testWidgets('Template with non-default aggregation (AVG) displays Child Log Aggregations card in category view', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final customTemplate = Template(
+        id: 't-gym-avg',
+        name: 'Gym Workout',
+        templateType: 'standard',
+        allowsSelfGrouping: true,
+        icon: '🏋️',
+        numeric1Label: 'Weight',
+        unit1Label: 'kg',
+        fieldsConfigJson: '{"aggregations":{"numeric1":"AVG"}}',
+        displayFormat: '[Weight] [kg]',
+        isPinnedToDashboard: false,
+      );
+
+      await tester.pumpWidget(
+        buildTestWidget(TemplateDetailScreen(template: customTemplate)),
+      );
+      await tester.pumpAndSettle();
+
+      // Child Log Aggregations card must appear because it was updated from default to AVG!
+      expect(find.text('Child Log Aggregations'), findsOneWidget);
+      expect(find.text('AVG'), findsWidgets);
+      expect(find.text('Custom rules applied when child logs are grouped under this category.'), findsOneWidget);
     });
   });
 }
