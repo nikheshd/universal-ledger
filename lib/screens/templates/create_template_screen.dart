@@ -1937,7 +1937,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              'num$numIndex',
+                              '#$numIndex',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.onSurfaceVariant,

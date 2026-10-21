@@ -213,6 +213,9 @@ void main() {
       // Child Log Aggregations section must now be visible with clean dropdown chip
       expect(find.text('Child Log Aggregations'), findsOneWidget);
       expect(find.text('SUM'), findsWidgets);
+      // Aggregations must show #1, #2 instead of num1, num2
+      expect(find.text('#1'), findsOneWidget);
+      expect(find.text('num1'), findsNothing);
 
       // Tap on SUM aggregation dropdown
       await tester.tap(find.text('SUM').first);
