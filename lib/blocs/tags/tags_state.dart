@@ -39,6 +39,17 @@ class TagsState extends Equatable {
     }
   }
 
+  /// Finds a tag by its name across all templates.
+  Tag? findGlobalByName(String name) {
+    try {
+      return tags.firstWhere(
+        (t) => t.name.toLowerCase() == name.trim().toLowerCase(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   TagsState copyWith({
     TagsStatus? status,
     List<Tag>? tags,

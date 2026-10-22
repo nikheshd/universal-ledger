@@ -46,8 +46,8 @@ const List<String> kTagPresetEmojis = [
   '💧', '💊', '🍎', '☕', '🧘', '🚶', '🚴', '🏊', '🥊', '🎉',
 ];
 
-/// Modal bottom sheet allowing users to create new tags or select from pre-existing tags
-/// for a specific category.
+/// Modal bottom sheet allowing users to create new tags, select from their own created tags
+/// across categories, or choose from suggestions.
 class TagManagerModal extends StatefulWidget {
   /// The parent category template ID.
   final String templateId;
@@ -111,6 +111,14 @@ class _TagManagerModalState extends State<TagManagerModal> {
   String _selectedEmoji = '🏷️';
 
   @override
+  void initState() {
+    super.initState();
+    _nameController.addListener(() {
+      setState(() {});
+    });
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     super.dispose();
@@ -120,8 +128,32 @@ class _TagManagerModalState extends State<TagManagerModal> {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
 
+    // Check if tag is already in this category
+    final existingDbTags =
+        context.read<TagsBloc>().state.tagsForTemplate(widget.templateId);
+    final existingNames = widget.inMemoryTagNames ??
+        existingDbTags.map((t) => t.name.toLowerCase()).toList();
+
+    if (existingNames.contains(trimmed.toLowerCase())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Tag "$trimmed" already exists in this category.'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    // Preserve existing icon if tag already exists in any category
+    final allTags = context.read<TagsBloc>().state.tags;
+    final existingGlobal = allTags.cast<Tag?>().firstWhere(
+      (t) => t?.name.trim().toLowerCase() == trimmed.toLowerCase(),
+      orElse: () => null,
+    );
+    final effectiveIcon = existingGlobal?.icon ?? icon;
+
     if (widget.onInMemoryTagAdded != null) {
-      widget.onInMemoryTagAdded!(PresetTag(trimmed, icon));
+      widget.onInMemoryTagAdded!(PresetTag(trimmed, effectiveIcon));
       _nameController.clear();
       return;
     }
@@ -131,7 +163,7 @@ class _TagManagerModalState extends State<TagManagerModal> {
       CreateTagRequested(
         templateId: widget.templateId,
         name: trimmed,
-        icon: icon,
+        icon: effectiveIcon,
       ),
     );
 
@@ -139,12 +171,11 @@ class _TagManagerModalState extends State<TagManagerModal> {
 
     // Call onTagSelected if provided
     if (widget.onTagSelected != null) {
-      // Find or build temporary Tag instance
       final created = Tag(
         id: trimmed,
         templateId: widget.templateId,
         name: trimmed,
-        icon: icon,
+        icon: effectiveIcon,
         colorSeed: null,
       );
       widget.onTagSelected!(created);
@@ -164,10 +195,39 @@ class _TagManagerModalState extends State<TagManagerModal> {
         final existingNames = widget.inMemoryTagNames ??
             existingDbTags.map((t) => t.name.toLowerCase()).toList();
 
-        // Filter suggested tags that aren't already created
+        // Unique user-created tags across all categories in the database
+        final Map<String, Tag> allUserTagsByName = {};
+        for (final tag in tagsState.tags) {
+          final key = tag.name.trim().toLowerCase();
+          if (!allUserTagsByName.containsKey(key)) {
+            allUserTagsByName[key] = tag;
+          }
+        }
+
+        // Available user-created tags not yet added to this category
+        final availableUserTags = allUserTagsByName.values
+            .where((tag) => !existingNames.contains(tag.name.trim().toLowerCase()))
+            .toList();
+
+        // Filter suggested preset tags that aren't already created in user tags or this category
         final availableSuggestions = kDefaultPresetTags.where(
-          (preset) => !existingNames.contains(preset.name.toLowerCase()),
+          (preset) =>
+              !existingNames.contains(preset.name.toLowerCase()) &&
+              !allUserTagsByName.containsKey(preset.name.toLowerCase()),
         ).toList();
+
+        // Validation for the current input text
+        final input = _nameController.text.trim();
+        final inputLower = input.toLowerCase();
+        final bool isAlreadyInCurrent = input.isNotEmpty && existingNames.contains(inputLower);
+        final Tag? matchedUserTag =
+            input.isNotEmpty ? allUserTagsByName[inputLower] : null;
+        final PresetTag? matchedPresetTag = input.isNotEmpty
+            ? kDefaultPresetTags.cast<PresetTag?>().firstWhere(
+                  (p) => p?.name.toLowerCase() == inputLower,
+                  orElse: () => null,
+                )
+            : null;
 
         return Container(
           padding: EdgeInsets.only(
@@ -275,12 +335,25 @@ class _TagManagerModalState extends State<TagManagerModal> {
                         textInputAction: TextInputAction.done,
                         onSubmitted: (val) {
                           if (val.trim().isNotEmpty) {
-                            _createTag(val, _selectedEmoji);
+                            if (isAlreadyInCurrent) {
+                              return;
+                            }
+                            if (matchedUserTag != null) {
+                              _createTag(
+                                matchedUserTag.name,
+                                matchedUserTag.icon ?? _selectedEmoji,
+                              );
+                            } else if (matchedPresetTag != null) {
+                              _createTag(matchedPresetTag.name, matchedPresetTag.icon);
+                            } else {
+                              _createTag(val, _selectedEmoji);
+                            }
                           }
                         },
                         decoration: InputDecoration(
                           hintText: 'New tag name...',
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -294,21 +367,202 @@ class _TagManagerModalState extends State<TagManagerModal> {
                     // Add Button
                     FilledButton(
                       style: FilledButton.styleFrom(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       ),
-                      onPressed: () {
-                        if (_nameController.text.trim().isNotEmpty) {
-                          _createTag(_nameController.text, _selectedEmoji);
-                        }
-                      },
+                      onPressed: isAlreadyInCurrent
+                          ? null
+                          : () {
+                              if (_nameController.text.trim().isNotEmpty) {
+                                if (matchedUserTag != null) {
+                                  _createTag(
+                                    matchedUserTag.name,
+                                    matchedUserTag.icon ?? _selectedEmoji,
+                                  );
+                                } else if (matchedPresetTag != null) {
+                                  _createTag(
+                                    matchedPresetTag.name,
+                                    matchedPresetTag.icon,
+                                  );
+                                } else {
+                                  _createTag(
+                                    _nameController.text,
+                                    _selectedEmoji,
+                                  );
+                                }
+                              }
+                            },
                       child: const Text('Add'),
                     ),
                   ],
                 ),
+
+                // Inline Tag Exists Warning / Option to Select
+                if (isAlreadyInCurrent) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: colorScheme.errorContainer.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: colorScheme.error.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.info_outline, size: 16, color: colorScheme.error),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Tag "$input" is already added to this category.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onErrorContainer,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else if (matchedUserTag != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: colorScheme.primary.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          matchedUserTag.icon ?? '🏷️',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Tag "${matchedUserTag.name}" already exists.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                          ),
+                          icon: const Icon(Icons.check, size: 16),
+                          label: const Text('Select Tag'),
+                          onPressed: () {
+                            _createTag(
+                              matchedUserTag.name,
+                              matchedUserTag.icon ?? _selectedEmoji,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else if (matchedPresetTag != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: colorScheme.secondary.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          matchedPresetTag.icon,
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Tag "${matchedPresetTag.name}" found in suggestions.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSecondaryContainer,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                          ),
+                          icon: const Icon(Icons.check, size: 16),
+                          label: const Text('Select Tag'),
+                          onPressed: () {
+                            _createTag(matchedPresetTag.name, matchedPresetTag.icon);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
                 const SizedBox(height: 16),
 
-                // Suggested Preset Tags
+                // USER CREATED TAGS (across other categories)
+                if (availableUserTags.isNotEmpty) ...[
+                  Row(
+                    children: [
+                      Icon(Icons.person_outline, size: 16, color: colorScheme.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Your Tags',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: availableUserTags.map((tag) {
+                      return ActionChip(
+                        avatar: Text(
+                          tag.icon ?? '🏷️',
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                        label: Text(tag.name),
+                        backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.2),
+                        side: BorderSide(
+                          color: colorScheme.primary.withValues(alpha: 0.3),
+                        ),
+                        onPressed: () {
+                          _createTag(tag.name, tag.icon ?? '🏷️');
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                // SUGGESTED PRESET TAGS
                 if (availableSuggestions.isNotEmpty) ...[
                   Text(
                     'Suggested Tags',
@@ -326,7 +580,9 @@ class _TagManagerModalState extends State<TagManagerModal> {
                         avatar: Text(preset.icon, style: const TextStyle(fontSize: 14)),
                         label: Text(preset.name),
                         backgroundColor: colorScheme.surfaceContainerHighest,
-                        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+                        side: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+                        ),
                         onPressed: () {
                           _createTag(preset.name, preset.icon);
                         },
@@ -336,7 +592,7 @@ class _TagManagerModalState extends State<TagManagerModal> {
                   const SizedBox(height: 16),
                 ],
 
-                // Active Category Tags
+                // ACTIVE CATEGORY TAGS
                 if (existingDbTags.isNotEmpty && widget.inMemoryTagNames == null) ...[
                   Text(
                     'Active Tags for this Category',
@@ -390,4 +646,3 @@ class _TagManagerModalState extends State<TagManagerModal> {
     );
   }
 }
-

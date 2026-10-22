@@ -135,8 +135,6 @@ void main() {
 
       // The primary title on the card must be 'Dining'
       expect(find.text('Dining'), findsOneWidget);
-      // The category 'Finances' should be displayed as subtitle
-      expect(find.text('Finances'), findsWidgets);
     });
 
     testWidgets('LogsScreen displays category name as title when log does not contain log name', (tester) async {

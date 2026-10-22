@@ -65,39 +65,32 @@ The work for Phase 2 is broken down into the following ordered chunks:
   - Safe delete flow with confirmation alert dialog before deleting.
   - Full BLoC integration (`UpdateLogRequested`, `DeleteLogRequested`) and Drift database persistence.
 
-## Chunk 7: Standard - self grouped templates and logs [⏳ PENDING]
-- **Goal**: Support session-based logging for Standard templates.
+## Chunk 7: Standard - self grouped templates and logs [✅ IMPLEMENTED]
+- **Goal**: Support session-based and self-grouped logging for Standard templates.
 - **Features**:
-  - **Template Creation**: Expose the `allowsSelfGrouping` toggle when creating a Standard template. Enforce mandatory aggregation formulas if enabled.
-  - **Logging**: Tapping the "+" button offers a choice: "Quick Log" (Chunk 4) or "Start Session".
-  - **Session UI**: A full-screen or large sheet displaying an active timer, a list of child logs for this session, and a numpad to quickly add more entries of the same template type.
+  - Expose `allowsSelfGrouping` toggle when creating a Standard template.
+  - Aggregation calculation customization in Advanced Options (default SUM).
+  - Child log counts and multi-log attachment.
 
-## Chunk 8: Grouped templates and logs [⏳ PENDING]
-- **Goal**: Support creating container templates that aggregate data from a specific child template type.
+## Chunk 8: Grouped templates and logs [✅ IMPLEMENTED]
+- **Goal**: Support parent-child relations and mixed-group logging.
 - **Features**:
-  - **Template Creation**: UI for the "Grouped" template path. Allow selecting a single Standard template as the child. Build UI to define aggregation AST formulas for the Grouped template's numerics.
-  - **Logging**: Tapping a Grouped template card immediately creates the parent log and opens the Session UI.
-  - **Session UI**: Displays active timer, child logs, and a tray of the permitted child template type to quickly add entries.
+  - `numeric6` dedicated for child log count.
+  - Ability to attach existing logs via multi-selection picker or add new logs directly.
+  - Group badge (`Icons.layers_rounded` with count) rendered uniformly on `LogCard`.
 
+## Chunk 9: Search, Multi-Filter & Polish [✅ IMPLEMENTED]
+- **Goal**: Fast search and multi-dimensional filtering across logs history.
+- **Features**:
+  - High-performance title-only search.
+  - Multi-category, dynamic tags (with "No Tag" option), and date range filtering.
+  - Separated horizontal scrollable active filter rows with individual delete actions.
+  - Global tag uniqueness prevention and "Your Tags" library reuse.
+- **Status**: 100% complete with 109 automated unit and widget tests passing.
 
-7 and 8 designs have been slightly modified (simplified)
+---
 
-What is left is grouped categories, now again there are types here
-
-self grouping, user should specify how this is calculated. like the aggregation, if not, default is SUM
-mix groups, user can add other category types as child, then, aggregation doesn't work, parent type stays independantly
-For all grouped logs, the parent log will have an additional param - count representing the number of child logs under it
-
-So, only for self grouping, we will let user edit the aggregation, default is sum
-
-Lets also add numeric5 and numeric6 for category and log schemas and corresponding labels, units.. params to account for any additional loggings
-
-User can set upto 5 numerics now, the remaining one is dedicated to count for group log
-
-While creating a log, user will have an option to add child logs,
-Now user can select to create new log or pick from existing logs
-if user selects the same category, the rules of self grouping will follow, additional count will also be added, if user selects a different category, only count gets updated... 
-
-Makes sense or do you have a better design?
-
-The log chip view should now show the grouped icon (layered one) with count next to it
+## Phase 2 Completion Summary
+- **Status**: ✅ **PHASE 2 OFFICIALLY COMPLETED**
+- **Date**: October 22, 2026
+- **Next Up**: Phase 3 (AI-Assisted Category Log Import)

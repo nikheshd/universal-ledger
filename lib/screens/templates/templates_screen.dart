@@ -13,79 +13,43 @@ import 'template_detail_screen.dart';
 /// 
 /// Provides a sticky search bar, dynamic category filter chips, and a grid 
 /// of template cards for users to browse and quickly initiate new logs.
-class TemplatesScreen extends StatefulWidget {
+class TemplatesScreen extends StatelessWidget {
   const TemplatesScreen({super.key});
 
-  @override
-  State<TemplatesScreen> createState() => _TemplatesScreenState();
-}
-
-class _TemplatesScreenState extends State<TemplatesScreen> {
-  final String _searchQuery = '';
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: BlocBuilder<TemplatesBloc, TemplatesState>(
-        builder: (context, state) {
-          if (state.status == TemplatesStatus.loading) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          builder: (context, state) {
+            if (state.status == TemplatesStatus.loading) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-          if (state.status == TemplatesStatus.failure) {
-            return Center(child: Text('Error: ${state.error}'));
-          }
+            if (state.status == TemplatesStatus.failure) {
+              return Center(child: Text('Error: ${state.error}'));
+            }
 
-          final allTemplates = state.templates;
-          // Filter templates
-          final filteredTemplates = allTemplates.where((t) {
-            return t.name.toLowerCase().contains(_searchQuery.toLowerCase());
-          }).toList();
+            final allTemplates = state.templates;
 
-          return Column(
-            children: [
-              // Top Header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.search),
-                      onPressed: () {
-                        // TODO: Implement search overlay/expansion
-                      },
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.filter_list),
-                      onPressed: () {
-                        // TODO: Implement filter bottom sheet
-                      },
-                    ),
-                  ],
-                ),
-              ),
+            if (allTemplates.isEmpty) {
+              return const Center(child: Text('No templates found.'));
+            }
 
-              // Main Content Area (Vertical List of thick blocks)
-              Expanded(
-                child: filteredTemplates.isEmpty
-                    ? const Center(child: Text('No templates found.'))
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 96.0),
-                        itemCount: filteredTemplates.length,
-                        itemBuilder: (context, index) {
-                          final template = filteredTemplates[index];
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 12.0),
-                            child: _TemplateCard(template: template),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          );
-        },
-      )),
+            return ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 96.0),
+              itemCount: allTemplates.length,
+              itemBuilder: (context, index) {
+                final template = allTemplates[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12.0),
+                  child: _TemplateCard(template: template),
+                );
+              },
+            );
+          },
+        ),
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           context.push('/create-template');

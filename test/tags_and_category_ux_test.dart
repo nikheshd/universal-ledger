@@ -442,6 +442,58 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('TagManagerModal displays user created tags under "Your Tags" and warns when typing duplicate name', (tester) async {
+      final existingUserTag = Tag(
+        id: 'tag-cardio',
+        templateId: 't-other',
+        name: 'Cardio',
+        icon: '🏃',
+      );
+      final currentCategoryTag = Tag(
+        id: 'tag-strength',
+        templateId: 't-gym',
+        name: 'Strength',
+        icon: '💪',
+      );
+      final tagsBloc = FakeTagsBloc(TagsState(tags: [existingUserTag, currentCategoryTag]));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: BlocProvider<TagsBloc>.value(
+              value: tagsBloc,
+              child: const TagManagerModal(templateId: 't-gym', templateName: 'Gym'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // "Your Tags" should be displayed with "Cardio" (from other category)
+      expect(find.text('Your Tags'), findsOneWidget);
+      expect(find.text('Cardio'), findsOneWidget);
+
+      // Current category tag "Strength" is under "Active Tags for this Category"
+      expect(find.text('Active Tags for this Category'), findsOneWidget);
+      expect(find.text('Strength'), findsOneWidget);
+
+      final textField = find.byType(TextField);
+
+      // Type "Strength" (which already exists in this category)
+      await tester.enterText(textField, 'Strength');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tag "Strength" is already added to this category.'), findsOneWidget);
+
+      // Type "Cardio" (exists in another category)
+      await tester.enterText(textField, 'Cardio');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tag "Cardio" already exists.'), findsOneWidget);
+      expect(find.text('Select Tag'), findsOneWidget);
+    });
   });
 
   group('DisplayFormatHelper Chip Parser Tests', () {

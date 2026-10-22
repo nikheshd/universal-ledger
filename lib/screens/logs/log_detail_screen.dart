@@ -208,7 +208,13 @@ class LogDetailScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
 
-                      // 3. Notes Section
+                      // 3. Child Logs Section (if this entry has sub-logs)
+                      if (currentLog.numeric6 != null && currentLog.numeric6! > 0) ...[
+                        _buildChildLogsCard(context, currentLog),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // 4. Notes Section
                       _buildNotesCard(context, currentLog, currentTemplate),
                       const SizedBox(height: 16),
 
@@ -613,6 +619,81 @@ class LogDetailScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// Builds the child logs card for grouped parent logs.
+  Widget _buildChildLogsCard(BuildContext context, Log currentLog) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final database = context.read<AppDatabase>();
+    final templatesBloc = context.read<TemplatesBloc>();
+    final templateMap = {for (final t in templatesBloc.state.templates) t.id: t};
+
+    TagsBloc? tagsBloc;
+    try {
+      tagsBloc = context.read<TagsBloc>();
+    } catch (_) {}
+    final allTags = tagsBloc?.state.tags;
+
+    return FutureBuilder<List<Log>>(
+      future: database.getChildLogsForParent(currentLog.id),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final children = snapshot.data!;
+
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.layers_rounded, size: 20, color: colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Sub-Logs (${children.length})',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ...children.map((child) {
+                  final childTemplate = templateMap[child.templateId];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6.0),
+                    child: LogCard.fromLog(
+                      log: child,
+                      template: childTemplate,
+                      allTags: allTags,
+                      onTap: () {
+                        if (GoRouter.maybeOf(context) != null) {
+                          context.push('/log-detail', extra: child);
+                        } else {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => LogDetailScreen(
+                                log: child,
+                                template: childTemplate,
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

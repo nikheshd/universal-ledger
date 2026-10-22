@@ -10,6 +10,9 @@ Welcome to the project documentation! To keep things organized, our rules and ph
 - [🎨 ledger-final-design-doc.md](./docs/ledger-final-design-doc.md): The overarching product design, feature requirements, and architecture plan.
 - [📁 PROJECT_STRUCTURE.md](./docs/PROJECT_STRUCTURE.md): A beginner-friendly breakdown of how this Flutter project is organized.
 - [📝 phase-1-plan.md](./docs/phase-1-plan.md): Progress tracker and checklist for Phase 1 (Foundation & Dogfooding).
+- [📝 phase-2-plan.md](./docs/phase-2-plan.md): Progress tracker and checklist for Phase 2 (Cool & Usable UI).
+- [📥 import-logs-design-doc.md](./docs/import-logs-design-doc.md): System architecture and design specification for AI-assisted category log import.
+- [📝 phase-3-import-plan.md](./docs/phase-3-import-plan.md): Implementation checklist and progress tracker for Phase 3 (Import Engine).
 
 ## Getting Started
 

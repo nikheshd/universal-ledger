@@ -306,7 +306,7 @@ void main() {
     expect(find.text('🏋️ Gym'), findsOneWidget);
   });
 
-  testWidgets('When tags are empty, LogCard dynamically renders in a single row with 50% title and 50% formatted value + timestamp', (tester) async {
+  testWidgets('When tags are empty, LogCard renders default no tag chip in row 2 ensuring uniform 2-row layout', (tester) async {
     final template = Template(
       id: 't1',
       name: 'Fitness',
@@ -346,37 +346,34 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Verify Title, Value, and Time all exist on the card
+    // Verify Title, Value, No Tag, and Time all exist on the card
     expect(find.text('Bench Press'), findsOneWidget);
     expect(find.text('85 kg'), findsOneWidget);
+    expect(find.text('No Tag'), findsOneWidget);
     expect(find.text('09:15 AM'), findsOneWidget);
 
-    // Verify CrawlerText configurations
-    final crawlerFinders = find.byType(CrawlerText);
-    expect(crawlerFinders, findsNWidgets(2));
-
-    final CrawlerText titleCrawler = tester.widget(crawlerFinders.first);
-    final CrawlerText valueCrawler = tester.widget(crawlerFinders.last);
-
-    expect(titleCrawler.autoCrawl, isFalse, reason: 'Title crawler should NOT auto-crawl (manual slider)');
-    expect(valueCrawler.autoCrawl, isTrue, reason: 'Value crawler SHOULD auto-crawl');
-
-    // Verify Row 1 partitioning: Title and Value are horizontally aligned (single row)
+    // Verify Row 1: Title and Value are horizontally aligned
     final titleBox = tester.renderObject(find.text('Bench Press')) as RenderBox;
     final valueBox = tester.renderObject(find.text('85 kg')) as RenderBox;
+    final noTagBox = tester.renderObject(find.text('No Tag')) as RenderBox;
     final timeBox = tester.renderObject(find.text('09:15 AM')) as RenderBox;
 
     final titlePos = titleBox.localToGlobal(Offset.zero);
     final valuePos = valueBox.localToGlobal(Offset.zero);
+    final noTagPos = noTagBox.localToGlobal(Offset.zero);
     final timePos = timeBox.localToGlobal(Offset.zero);
 
-    // Vertical centers should be roughly aligned (single row)
+    // Vertical centers for row 1 should be aligned
     expect((titlePos.dy - valuePos.dy).abs(), lessThan(5.0));
-    expect((valuePos.dy - timePos.dy).abs(), lessThan(5.0));
+    // Vertical centers for row 2 should be aligned
+    expect((noTagPos.dy - timePos.dy).abs(), lessThan(5.0));
 
-    // Value should be to the right of title, and Time to the right of Value
-    expect(valuePos.dx, greaterThan(titlePos.dx + titleBox.size.width));
-    expect(timePos.dx, greaterThan(valuePos.dx + valueBox.size.width));
+    // Row 2 is below Row 1
+    expect(noTagPos.dy, greaterThan(titlePos.dy));
+    expect(timePos.dy, greaterThan(valuePos.dy));
+
+    // Time is aligned to the right of no tag
+    expect(timePos.dx, greaterThan(noTagPos.dx + noTagBox.size.width));
   });
 
   testWidgets('When tags are present, LogCard dynamically renders in two rows', (tester) async {

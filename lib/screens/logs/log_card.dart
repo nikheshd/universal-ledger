@@ -225,6 +225,9 @@ class LogCard extends StatelessWidget {
   /// Number of child logs attached to this parent entry.
   final int childCount;
 
+  /// Optional trailing widget displayed on the far right (e.g. a menu button).
+  final Widget? trailing;
+
   /// Creates a [LogCard] with the given display parameters.
   const LogCard({
     super.key,
@@ -233,9 +236,10 @@ class LogCard extends StatelessWidget {
     required this.formattedValue,
     required this.timeText,
     required this.accentColor,
-    this.tags = const [],
+    this.tags = const ['No Tag'],
     this.onTap,
     this.childCount = 0,
+    this.trailing,
   });
 
   /// Creates a [LogCard] populated from a [Log] database entity and optional [Template].
@@ -246,6 +250,7 @@ class LogCard extends StatelessWidget {
     List<Tag>? allTags,
     String? formattedTime,
     VoidCallback? onTap,
+    Widget? trailing,
   }) {
     final hasLogName = log.name != null && log.name!.trim().isNotEmpty;
     final displayName = hasLogName ? log.name!.trim() : (template?.name ?? 'Category');
@@ -261,18 +266,23 @@ class LogCard extends StatelessWidget {
         .cast<String>()
         .toList();
 
-    final formattedTags = rawTags.map((name) {
-      if (allTags != null) {
-        final match = allTags.firstWhere(
-          (t) => t.name.toLowerCase() == name.toLowerCase(),
-          orElse: () => Tag(id: '', templateId: '', name: name),
-        );
-        if (match.icon != null && match.icon!.isNotEmpty) {
-          return '${match.icon} ${match.name}';
+    final List<String> formattedTags;
+    if (rawTags.isEmpty) {
+      formattedTags = const ['No Tag'];
+    } else {
+      formattedTags = rawTags.map((name) {
+        if (allTags != null) {
+          final match = allTags.firstWhere(
+            (t) => t.name.toLowerCase() == name.toLowerCase(),
+            orElse: () => Tag(id: '', templateId: '', name: name),
+          );
+          if (match.icon != null && match.icon!.isNotEmpty) {
+            return '${match.icon} ${match.name}';
+          }
         }
-      }
-      return name;
-    }).toList();
+        return name;
+      }).toList();
+    }
 
     return LogCard(
       key: key,
@@ -284,6 +294,7 @@ class LogCard extends StatelessWidget {
       tags: formattedTags,
       onTap: onTap,
       childCount: childCount,
+      trailing: trailing,
     );
   }
 
@@ -311,8 +322,8 @@ class LogCard extends StatelessWidget {
       color: accentColor,
     );
 
-    final hasTags = tags.isNotEmpty;
-    final verticalPadding = hasTags ? 8.0 : 6.0;
+    final effectiveTags = tags.isEmpty ? const ['No Tag'] : tags;
+    const verticalPadding = 7.0;
 
     Widget buildGroupBadge() {
       if (childCount <= 0) return const SizedBox.shrink();
@@ -347,7 +358,7 @@ class LogCard extends StatelessWidget {
     }
 
     Widget cardContent = Padding(
-      padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: verticalPadding),
+      padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: verticalPadding),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -368,7 +379,7 @@ class LogCard extends StatelessWidget {
           ),
           const SizedBox(width: 10),
 
-          // Middle & Right: Dynamic 1-Row or 2-Row Layout
+          // Middle: Dynamic 2-Row Layout
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -386,7 +397,7 @@ class LogCard extends StatelessWidget {
                 // If title is long, it is capped at ~50% so neither title nor display log is starved.
                 final maxTitleCap = (totalWidth - 16.0) * 0.5;
                 final double titleWidth;
-                if (formattedValue.isEmpty && hasTags) {
+                if (formattedValue.isEmpty) {
                   titleWidth = totalWidth;
                 } else {
                   final cap = maxTitleCap > 24.0 ? maxTitleCap : totalWidth * 0.5;
@@ -395,143 +406,102 @@ class LogCard extends StatelessWidget {
                       : 0.0;
                 }
 
-                if (hasTags) {
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // First Row: Dynamic Title (manual slider) + Display Log (auto-crawler, >50% if title short)
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: titleWidth,
-                            child: CrawlerText(
-                              text: title,
-                              style: titleStyle,
-                              autoCrawl: false,
-                            ),
-                          ),
-                          if (childCount > 0) buildGroupBadge(),
-                          if (formattedValue.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: CrawlerText(
-                                  text: formattedValue,
-                                  style: valueStyle,
-                                  autoCrawl: true,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-
-                      // Second Row: Tags on left (with manual scroller if too big), right-aligned date/time
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: ScrollConfiguration(
-                              behavior: ScrollConfiguration.of(context).copyWith(
-                                dragDevices: {
-                                  PointerDeviceKind.touch,
-                                  PointerDeviceKind.mouse,
-                                  PointerDeviceKind.trackpad,
-                                  PointerDeviceKind.stylus,
-                                },
-                              ),
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                physics: const BouncingScrollPhysics(),
-                                child: Row(
-                                  children: tags.map((t) {
-                                    return Container(
-                                      margin: const EdgeInsets.only(right: 4.0),
-                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                      constraints: const BoxConstraints(maxWidth: 120),
-                                      decoration: BoxDecoration(
-                                        color: accentColor.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: CrawlerText(
-                                        text: t,
-                                        style: theme.textTheme.labelSmall?.copyWith(
-                                          fontSize: 10,
-                                          color: accentColor,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                        autoCrawl: false,
-                                      ),
-                                    );
-                                  }).toList(),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            timeText,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              fontSize: 11,
-                            ),
-                            maxLines: 1,
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                }
-
-                // 1-Row Mode: Dynamic Title on left, Display Log + right-aligned timeText on right
-                return Row(
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: titleWidth,
-                      child: CrawlerText(
-                        text: title,
-                        style: titleStyle,
-                        autoCrawl: false,
-                      ),
-                    ),
-                    if (childCount > 0) buildGroupBadge(),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (formattedValue.isNotEmpty) ...[
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: CrawlerText(
-                                  text: formattedValue,
-                                  style: valueStyle,
-                                  autoCrawl: true,
-                                ),
+                    // First Row: Dynamic Title (manual slider) + Display Log (auto-crawler, >50% if title short)
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: titleWidth,
+                          child: CrawlerText(
+                            text: title,
+                            style: titleStyle,
+                            autoCrawl: false,
+                          ),
+                        ),
+                        if (childCount > 0) buildGroupBadge(),
+                        if (formattedValue.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: CrawlerText(
+                                text: formattedValue,
+                                style: valueStyle,
+                                autoCrawl: true,
                               ),
                             ),
-                            const SizedBox(width: 8),
-                          ],
-                          Text(
-                            timeText,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              fontSize: 11,
-                            ),
-                            maxLines: 1,
                           ),
                         ],
-                      ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+
+                    // Second Row: Tags on left (with manual scroller if too big), right-aligned date/time
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: ScrollConfiguration(
+                            behavior: ScrollConfiguration.of(context).copyWith(
+                              dragDevices: {
+                                PointerDeviceKind.touch,
+                                PointerDeviceKind.mouse,
+                                PointerDeviceKind.trackpad,
+                                PointerDeviceKind.stylus,
+                              },
+                            ),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              child: Row(
+                                children: effectiveTags.map((t) {
+                                  return Container(
+                                    margin: const EdgeInsets.only(right: 4.0),
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    constraints: const BoxConstraints(maxWidth: 120),
+                                    decoration: BoxDecoration(
+                                      color: accentColor.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: CrawlerText(
+                                      text: t,
+                                      style: theme.textTheme.labelSmall?.copyWith(
+                                        fontSize: 10,
+                                        color: accentColor,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      autoCrawl: false,
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          timeText,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: 11,
+                          ),
+                          maxLines: 1,
+                        ),
+                      ],
                     ),
                   ],
                 );
               },
             ),
           ),
+
+          if (trailing != null) ...[
+            const SizedBox(width: 4),
+            trailing!,
+          ],
         ],
       ),
     );

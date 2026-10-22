@@ -7,7 +7,6 @@ import '../../blocs/tags/tags_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
-import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
 import '../tags/tag_manager_modal.dart';
 import 'logs_screen.dart';
@@ -1520,29 +1519,28 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             const SizedBox(height: 8),
             ..._childLogs.map((child) {
               final childTemplate = templateMap[child.templateId];
-              final childTitle = child.name?.isNotEmpty == true
-                  ? child.name!
-                  : (childTemplate?.name ?? 'Log');
-              final childValue = DisplayFormatHelper.formatLogValue(log: child, template: childTemplate);
-              final childIcon = childTemplate?.icon ?? '📁';
 
-              return Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                decoration: BoxDecoration(
-                  color: colorScheme.surface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ListTile(
-                  dense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                  leading: Text(childIcon, style: const TextStyle(fontSize: 18)),
-                  title: Text(childTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  subtitle: Text(
-                    '${childValue.isNotEmpty ? '$childValue • ' : ''}${_formatTime(child.logTime)}',
-                    style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
-                  ),
+              TagsBloc? tagsBloc;
+              try {
+                tagsBloc = context.read<TagsBloc>();
+              } catch (_) {}
+              final allTags = tagsBloc?.state.tags;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6.0),
+                child: LogCard.fromLog(
+                  log: child,
+                  template: childTemplate,
+                  allTags: allTags,
+                  formattedTime: _formatTime(child.logTime),
+                  onTap: () {
+                    EditLogBottomSheet.show(context, log: child, template: childTemplate)
+                        .then((_) => _refreshParentState());
+                  },
                   trailing: PopupMenuButton<String>(
                     icon: Icon(Icons.more_vert, size: 18, color: colorScheme.onSurfaceVariant),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
                     onSelected: (action) {
                       if (action == 'edit') {
                         EditLogBottomSheet.show(context, log: child, template: childTemplate)
@@ -1568,10 +1566,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       ),
                     ],
                   ),
-                  onTap: () {
-                    EditLogBottomSheet.show(context, log: child, template: childTemplate)
-                        .then((_) => _refreshParentState());
-                  },
                 ),
               );
             }),
@@ -1693,31 +1687,52 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         : widget.template.id).trim();
 
     if (tagsBloc == null) {
-      if (_selectedTags.isEmpty) return const SizedBox.shrink();
       return Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
         width: double.infinity,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: _selectedTags.map((tagName) {
-              return Padding(
-                padding: const EdgeInsets.only(right: 6.0),
-                child: FilterChip(
-                  selected: true,
-                  avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
-                  label: Text(tagName),
-                  selectedColor: accentColor.withValues(alpha: 0.22),
-                  checkmarkColor: accentColor,
-                  side: BorderSide(color: accentColor),
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  onSelected: (_) => setState(() {
-                    _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tagName.trim().toLowerCase());
-                  }),
+            children: [
+              if (_selectedTags.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6.0),
+                  child: FilterChip(
+                    selected: true,
+                    avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
+                    label: const Text('No Tag'),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: accentColor,
+                    ),
+                    selectedColor: accentColor.withValues(alpha: 0.22),
+                    checkmarkColor: accentColor,
+                    side: BorderSide(color: accentColor),
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    onSelected: (_) {},
+                  ),
                 ),
-              );
-            }).toList(),
+              ..._selectedTags.map((tagName) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6.0),
+                  child: FilterChip(
+                    selected: true,
+                    avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
+                    label: Text(tagName),
+                    selectedColor: accentColor.withValues(alpha: 0.22),
+                    checkmarkColor: accentColor,
+                    side: BorderSide(color: accentColor),
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    onSelected: (_) => setState(() {
+                      _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tagName.trim().toLowerCase());
+                    }),
+                  ),
+                );
+              }),
+            ],
           ),
         ),
       );
@@ -1773,6 +1788,28 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   },
                 ),
                 const SizedBox(width: 6),
+                if (_selectedTags.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6.0),
+                    child: FilterChip(
+                      selected: true,
+                      avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
+                      label: const Text('No Tag'),
+                      labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: accentColor,
+                      ),
+                      selectedColor: accentColor.withValues(alpha: 0.22),
+                      checkmarkColor: accentColor,
+                      side: BorderSide(color: accentColor),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      onSelected: (_) {
+                        // Already in no-tag state
+                      },
+                    ),
+                  ),
                 ...categoryTags.map((tag) {
                   final isSelected = _selectedTags.any((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
                   return Padding(
