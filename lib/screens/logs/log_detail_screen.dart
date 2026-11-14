@@ -364,11 +364,30 @@ class LogDetailScreen extends StatelessWidget {
           // Optional Tags
           Builder(
             builder: (context) {
-              final rawTags = [currentLog.tag1, currentLog.tag2, currentLog.tag3]
+              final rawTags = [
+                currentLog.tag1,
+                currentLog.tag2,
+                currentLog.tag3,
+                currentLog.tag4,
+                currentLog.tag5,
+              ]
                   .where((t) => t != null && t.trim().isNotEmpty)
                   .cast<String>()
                   .toList();
               if (rawTags.isEmpty) return const SizedBox.shrink();
+
+              // Prioritize special tags ('Repetitive', 'Imported') to come before any other tags
+              bool isSpecialTag(String t) {
+                final l = t.trim().toLowerCase();
+                return l == 'repetitive' || l == 'imported' || l == '🔁' || l == '⤓' || l.startsWith('🔁') || l.startsWith('⤓');
+              }
+              rawTags.sort((a, b) {
+                final aSp = isSpecialTag(a);
+                final bSp = isSpecialTag(b);
+                if (aSp && !bSp) return -1;
+                if (!aSp && bSp) return 1;
+                return 0;
+              });
 
               TagsBloc? tagsBloc;
               try {
@@ -382,6 +401,8 @@ class LogDetailScreen extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 6,
                     children: rawTags.map((name) {
+                      final isImported = name.toLowerCase() == 'imported' || name == '⤓' || name == 'file_download_outlined';
+                      final isRepetitive = name.toLowerCase() == 'repetitive' || name == '🔁' || name == 'repeat_rounded' || name == 'repeat';
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         constraints: const BoxConstraints(maxWidth: 160),
@@ -393,7 +414,12 @@ class LogDetailScreen extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text('🏷️', style: TextStyle(fontSize: 12)),
+                            if (isImported)
+                              Icon(Icons.file_download_outlined, size: 13, color: accentColor)
+                            else if (isRepetitive)
+                              Icon(Icons.repeat_rounded, size: 13, color: accentColor)
+                            else
+                              const Text('🏷️', style: TextStyle(fontSize: 12)),
                             const SizedBox(width: 4),
                             Flexible(
                               child: CrawlerText(
@@ -423,6 +449,14 @@ class LogDetailScreen extends StatelessWidget {
                       runSpacing: 6,
                       children: rawTags.map((name) {
                         final match = tagsState.findByName(currentTemplate.id, name);
+                        final isImported = name.toLowerCase() == 'imported' ||
+                            name == '⤓' ||
+                            match?.icon == 'file_download_outlined' ||
+                            match?.icon == '⤓';
+                        final isRepetitive = name.toLowerCase() == 'repetitive' ||
+                            name == '🔁' ||
+                            match?.icon == 'repeat_rounded' ||
+                            match?.icon == '🔁';
                         final iconStr = match?.icon ?? '🏷️';
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -435,7 +469,12 @@ class LogDetailScreen extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(iconStr, style: const TextStyle(fontSize: 12)),
+                              if (isImported)
+                                Icon(Icons.file_download_outlined, size: 13, color: accentColor)
+                              else if (isRepetitive)
+                                Icon(Icons.repeat_rounded, size: 13, color: accentColor)
+                              else
+                                Text(iconStr, style: const TextStyle(fontSize: 12)),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: CrawlerText(

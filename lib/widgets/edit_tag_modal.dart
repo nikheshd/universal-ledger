@@ -77,11 +77,16 @@ class EditTagModal extends StatefulWidget {
 class _EditTagModalState extends State<EditTagModal> {
   late final TextEditingController _nameController;
   late String _selectedEmoji;
+  late final String _initialName;
+  late final String _initialEmoji;
   String? _errorMessage;
+  bool _canPopNow = false;
 
   @override
   void initState() {
     super.initState();
+    _initialName = widget.tag.name.trim();
+    _initialEmoji = widget.tag.icon ?? '🏷️';
     _nameController = TextEditingController(text: widget.tag.name);
     _selectedEmoji = widget.tag.icon ?? '🏷️';
   }
@@ -90,6 +95,47 @@ class _EditTagModalState extends State<EditTagModal> {
   void dispose() {
     _nameController.dispose();
     super.dispose();
+  }
+
+  bool _hasUserModifiedInput() {
+    return _nameController.text.trim() != _initialName || _selectedEmoji != _initialEmoji;
+  }
+
+  Future<void> _handleBackPress() async {
+    if (!_hasUserModifiedInput()) {
+      if (mounted) {
+        setState(() => _canPopNow = true);
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('You have unsaved changes. Discard changes?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Keep Editing'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogCtx).colorScheme.error,
+              foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+
+    if (discard == true && mounted) {
+      setState(() => _canPopNow = true);
+      Navigator.of(context).pop();
+    }
   }
 
   void _saveChanges() {
@@ -114,6 +160,7 @@ class _EditTagModalState extends State<EditTagModal> {
       context.read<LogsBloc>().add(const LoadLogsRequested());
     } catch (_) {}
 
+    _canPopNow = true;
     Navigator.of(context).pop();
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -131,7 +178,13 @@ class _EditTagModalState extends State<EditTagModal> {
     final styles = theme.extension<AppStyles>();
     final accent = widget.accentColor ?? colorScheme.primary;
 
-    return Padding(
+    return PopScope(
+      canPop: _canPopNow,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBackPress();
+      },
+      child: Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom + 16.0,
         left: 16.0,
@@ -249,7 +302,7 @@ class _EditTagModalState extends State<EditTagModal> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               TextButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _handleBackPress,
                 child: const Text('Cancel'),
               ),
               const SizedBox(width: 8),
@@ -269,6 +322,7 @@ class _EditTagModalState extends State<EditTagModal> {
           ),
         ],
       ),
+    ),
     );
   }
 }

@@ -3,7 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../blocs/logs/logs_bloc.dart';
+import '../../blocs/logs/logs_event.dart';
 import '../../blocs/logs/logs_state.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_event.dart';
 import '../../blocs/templates/templates_state.dart';
@@ -17,6 +20,7 @@ import '../logs/quick_log_bottom_sheet.dart';
 import '../tags/tag_manager_modal.dart';
 import '../../widgets/edit_tag_modal.dart';
 import 'create_template_screen.dart';
+import 'import_logs_modal.dart';
 
 /// A dedicated view page for a Category / Template.
 ///
@@ -167,6 +171,8 @@ class TemplateDetailScreen extends StatelessWidget {
                       _confirmDeleteCategory(context, currentTemplate);
                     } else if (val == 'logs') {
                       _viewAllLogs(context, currentTemplate);
+                    } else if (val == 'import') {
+                      ImportLogsModal.show(context, template: currentTemplate);
                     }
                   },
                   itemBuilder: (context) => [
@@ -177,6 +183,16 @@ class TemplateDetailScreen extends StatelessWidget {
                           Icon(Icons.list_alt, size: 20),
                           SizedBox(width: 8),
                           Text('View All Logs'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'import',
+                      child: Row(
+                        children: [
+                          Icon(Icons.file_download_outlined, size: 20),
+                          SizedBox(width: 8),
+                          Text('Import Logs'),
                         ],
                       ),
                     ),
@@ -244,7 +260,7 @@ class TemplateDetailScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Icon Box
               Container(
@@ -262,41 +278,62 @@ class TemplateDetailScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              // Category Name & Type
+              // Category Name, Pinned Badge & Description
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      currentTemplate.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    if (currentTemplate.isPinnedToDashboard) ...[
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.push_pin, size: 10, color: colorScheme.onPrimaryContainer),
-                            const SizedBox(width: 3),
-                            Text(
-                              'Pinned',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: colorScheme.onPrimaryContainer,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 10,
-                              ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            currentTemplate.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
                             ),
-                          ],
+                          ),
                         ),
+                        if (currentTemplate.isPinnedToDashboard) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.push_pin, size: 10, color: colorScheme.onPrimaryContainer),
+                                const SizedBox(width: 3),
+                                Text(
+                                  'Pinned',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onPrimaryContainer,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (currentTemplate.description != null &&
+                        currentTemplate.description!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        currentTemplate.description!.trim(),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
+                          fontSize: 12,
+                          height: 1.3,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ],
@@ -305,38 +342,55 @@ class TemplateDetailScreen extends StatelessWidget {
             ],
           ),
 
-          if (currentTemplate.description != null &&
-              currentTemplate.description!.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              currentTemplate.description!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+          const SizedBox(height: 12),
 
-          const SizedBox(height: 10),
-
-          // Primary Quick Action: + Log Entry
-          SizedBox(
-            width: double.infinity,
-            height: 38,
-            child: FilledButton.icon(
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              style: FilledButton.styleFrom(
-                backgroundColor: accentColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+          // Primary Quick Actions: + Log Entry & Import Logs
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: SizedBox(
+                  height: 38,
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: accentColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+                      ),
+                    ),
+                    onPressed: () {
+                      QuickLogBottomSheet.show(context, template: currentTemplate);
+                    },
+                  ),
                 ),
               ),
-              onPressed: () {
-                QuickLogBottomSheet.show(context, template: currentTemplate);
-              },
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: SizedBox(
+                  height: 38,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.file_download_outlined, size: 18),
+                    label: const Text('Import', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accentColor,
+                      side: BorderSide(color: accentColor.withValues(alpha: 0.4)),
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+                      ),
+                    ),
+                    onPressed: () {
+                      ImportLogsModal.show(context, template: currentTemplate);
+                    },
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -416,11 +470,17 @@ class TemplateDetailScreen extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 6,
                     children: categoryTags.map((tag) {
+                      final isImported = tag.name.toLowerCase() == 'imported' || tag.icon == 'file_download_outlined' || tag.icon == '⤓';
+                      final isRepetitive = tag.name.toLowerCase() == 'repetitive' || tag.icon == 'repeat_rounded' || tag.icon == '🔁';
                       return InputChip(
-                        avatar: Text(
-                          tag.icon ?? '🏷️',
-                          style: const TextStyle(fontSize: 13),
-                        ),
+                        avatar: isImported
+                            ? Icon(Icons.file_download_outlined, size: 14, color: accentColor)
+                            : (isRepetitive
+                                ? Icon(Icons.repeat_rounded, size: 14, color: accentColor)
+                                : Text(
+                                    tag.icon ?? '🏷️',
+                                    style: const TextStyle(fontSize: 13),
+                                  )),
                         label: Text(
                           tag.name,
                           style: theme.textTheme.labelSmall?.copyWith(
@@ -436,6 +496,12 @@ class TemplateDetailScreen extends StatelessWidget {
                                   templateId: currentTemplate.id,
                                 ),
                               );
+                          try {
+                            context.read<LogsBloc>().add(const LoadLogsRequested());
+                          } catch (_) {}
+                          try {
+                            context.read<RepetitiveLogsBloc>().add(const LoadRepetitiveLogsRequested());
+                          } catch (_) {}
                         },
                         onPressed: () {
                           EditTagModal.show(

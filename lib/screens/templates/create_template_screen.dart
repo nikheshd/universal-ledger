@@ -7,6 +7,10 @@ import 'package:go_router/go_router.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_event.dart';
 import '../../blocs/tags/tags_bloc.dart';
+import '../../blocs/logs/logs_bloc.dart';
+import '../../blocs/logs/logs_event.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_format_helper.dart';
@@ -185,6 +189,20 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   List<PresetTag> _categoryTags = [];
   bool _initializedTags = false;
 
+  late final String _initialName;
+  late final String _initialDesc;
+  late final String _initialIcon;
+  late final int _initialColorSeed;
+  late final int _initialActiveNumerics;
+  late final List<String> _initialNumLabels;
+  late final List<String> _initialUnitLabels;
+  late final bool _initialAllowsSelfGrouping;
+  late final Map<int, String> _initialFormulas;
+  late final Map<int, String> _initialAggregations;
+  late List<String> _initialCategoryTagNames;
+  late final String _initialPatternString;
+  bool _canPopNow = false;
+
   void _onFieldChanged() {
     if (_isAuto) {
       _syncAutoPattern();
@@ -244,6 +262,19 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       _isAuto = true;
       _syncAutoPattern();
     }
+
+    _initialName = _nameController.text.trim();
+    _initialDesc = _descController.text.trim();
+    _initialIcon = _icon;
+    _initialColorSeed = _colorSeed;
+    _initialActiveNumerics = _activeNumerics;
+    _initialNumLabels = _numLabelControllers.map((c) => c.text.trim()).toList();
+    _initialUnitLabels = _unitLabelControllers.map((c) => c.text.trim()).toList();
+    _initialAllowsSelfGrouping = _allowsSelfGrouping;
+    _initialFormulas = Map.from(_numFormulas);
+    _initialAggregations = Map.from(_numAggregations);
+    _initialCategoryTagNames = _categoryTags.map((t) => t.name.trim().toLowerCase()).toList();
+    _initialPatternString = _serializePattern();
   }
 
   TagsBloc? _findTagsBloc(BuildContext context) {
@@ -264,8 +295,77 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         if (tagsBloc != null) {
           final existingDbTags = tagsBloc.state.tagsForTemplate(widget.existingTemplate!.id);
           _categoryTags = existingDbTags.map((t) => PresetTag(t.name, t.icon ?? '🏷️')).toList();
+          _initialCategoryTagNames = _categoryTags.map((t) => t.name.trim().toLowerCase()).toList();
         }
       }
+    }
+  }
+
+  bool _hasUserModifiedInput() {
+    if (_nameController.text.trim() != _initialName) return true;
+    if (_descController.text.trim() != _initialDesc) return true;
+    if (_icon != _initialIcon) return true;
+    if (_colorSeed != _initialColorSeed) return true;
+    if (_activeNumerics != _initialActiveNumerics) return true;
+    for (int i = 0; i < 5; i++) {
+      if (_numLabelControllers[i].text.trim() != _initialNumLabels[i]) return true;
+      if (_unitLabelControllers[i].text.trim() != _initialUnitLabels[i]) return true;
+    }
+    if (_allowsSelfGrouping != _initialAllowsSelfGrouping) return true;
+    if (_serializePattern() != _initialPatternString) return true;
+    if (_numFormulas.length != _initialFormulas.length) return true;
+    for (final e in _numFormulas.entries) {
+      if (_initialFormulas[e.key] != e.value) return true;
+    }
+    if (_numAggregations.length != _initialAggregations.length) return true;
+    for (final e in _numAggregations.entries) {
+      if (_initialAggregations[e.key] != e.value) return true;
+    }
+    final currentTagNames = _categoryTags.map((t) => t.name.trim().toLowerCase()).toList();
+    if (currentTagNames.length != _initialCategoryTagNames.length ||
+        !currentTagNames.every((t) => _initialCategoryTagNames.contains(t))) {
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _handleBackPress() async {
+    if (!_hasUserModifiedInput()) {
+      if (mounted) {
+        setState(() => _canPopNow = true);
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+
+    final isEditing = widget.existingTemplate != null;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(isEditing ? 'Discard changes?' : 'Discard category?'),
+        content: Text(isEditing
+            ? 'You have unsaved changes. Discard changes?'
+            : 'You have unsaved changes. Discard category?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Keep Editing'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogCtx).colorScheme.error,
+              foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+
+    if (discard == true && mounted) {
+      setState(() => _canPopNow = true);
+      Navigator.of(context).pop();
     }
   }
 
@@ -376,6 +476,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         tagsBloc.add(const LoadTagsRequested());
       });
     }
+    _canPopNow = true;
     Navigator.of(context).pop();
   }
 
@@ -491,6 +592,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         isPinnedToDashboard: false,
       ));
 
+      _canPopNow = true;
       navigator.pop();
       messenger.showSnackBar(
         SnackBar(content: Text('Category "$finalName" cloned successfully.')),
@@ -528,6 +630,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
 
     if (confirmed == true) {
       bloc.add(DeleteTemplateRequested(template.id));
+      _canPopNow = true;
       navigator.pop();
     }
   }
@@ -540,22 +643,28 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     final isEditing = widget.existingTemplate != null;
     final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
-    return Scaffold(
-      body: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: SafeArea(
-        child: Column(
-          children: [
-            // Header
-            Padding(
-              padding: EdgeInsets.all(Theme.of(context).extension<AppStyles>()!.spacingMedium),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
+    return PopScope(
+      canPop: _canPopNow,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBackPress();
+      },
+      child: Scaffold(
+        body: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: SafeArea(
+          child: Column(
+            children: [
+              // Header
+              Padding(
+                padding: EdgeInsets.all(Theme.of(context).extension<AppStyles>()!.spacingMedium),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
+                      onPressed: _handleBackPress,
+                    ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -714,7 +823,8 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         ),
       ),
     ),
-  );
+  ),
+);
 }
 
   /// Builds the row editor for a numeric field, including label, unit, delete button, and formula chip.
@@ -3095,6 +3205,12 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                           tagsBloc.add(
                             DeleteTagRequested(tagId: dbTag.id, templateId: widget.existingTemplate!.id),
                           );
+                          try {
+                            context.read<LogsBloc>().add(const LoadLogsRequested());
+                          } catch (_) {}
+                          try {
+                            context.read<RepetitiveLogsBloc>().add(const LoadRepetitiveLogsRequested());
+                          } catch (_) {}
                         }
                       }
                     }

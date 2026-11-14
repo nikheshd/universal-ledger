@@ -2,6 +2,10 @@ import 'package:drift/drift.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../database/database.dart';
+import '../logs/logs_bloc.dart';
+import '../logs/logs_event.dart';
+import '../repetitive_logs/repetitive_logs_bloc.dart';
+import '../repetitive_logs/repetitive_logs_event.dart';
 import 'tags_event.dart';
 import 'tags_state.dart';
 
@@ -11,9 +15,14 @@ export 'tags_state.dart';
 /// The BLoC responsible for managing category-specific tags.
 class TagsBloc extends Bloc<TagsEvent, TagsState> {
   final AppDatabase database;
+  final LogsBloc? logsBloc;
+  final RepetitiveLogsBloc? repetitiveLogsBloc;
 
-  TagsBloc({required this.database})
-      : super(const TagsState()) {
+  TagsBloc({
+    required this.database,
+    this.logsBloc,
+    this.repetitiveLogsBloc,
+  }) : super(const TagsState()) {
     on<LoadTagsRequested>(_onLoadTagsRequested);
     on<CreateTagRequested>(_onCreateTagRequested);
     on<UpdateTagRequested>(_onUpdateTagRequested);
@@ -95,7 +104,7 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
         ),
       );
 
-      // 2. Cascade rename to all existing logs of this template where oldName was saved
+      // 2. Cascade rename to all existing logs and repetitive logs of this template where oldName was saved
       final trimmedOldName = event.oldName.trim();
       if (trimmedOldName.isNotEmpty && trimmedOldName.toLowerCase() != trimmedNewName.toLowerCase()) {
         await (database.update(database.logs)
@@ -109,6 +118,34 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
         await (database.update(database.logs)
               ..where((l) => l.templateId.equals(event.templateId) & l.tag3.equals(trimmedOldName)))
             .write(LogsCompanion(tag3: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
+
+        await (database.update(database.logs)
+              ..where((l) => l.templateId.equals(event.templateId) & l.tag4.equals(trimmedOldName)))
+            .write(LogsCompanion(tag4: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
+
+        await (database.update(database.logs)
+              ..where((l) => l.templateId.equals(event.templateId) & l.tag5.equals(trimmedOldName)))
+            .write(LogsCompanion(tag5: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
+
+        await (database.update(database.repetitiveLogs)
+              ..where((r) => r.templateId.equals(event.templateId) & r.tag1.equals(trimmedOldName)))
+            .write(RepetitiveLogsCompanion(tag1: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
+
+        await (database.update(database.repetitiveLogs)
+              ..where((r) => r.templateId.equals(event.templateId) & r.tag2.equals(trimmedOldName)))
+            .write(RepetitiveLogsCompanion(tag2: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
+
+        await (database.update(database.repetitiveLogs)
+              ..where((r) => r.templateId.equals(event.templateId) & r.tag3.equals(trimmedOldName)))
+            .write(RepetitiveLogsCompanion(tag3: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
+
+        await (database.update(database.repetitiveLogs)
+              ..where((r) => r.templateId.equals(event.templateId) & r.tag4.equals(trimmedOldName)))
+            .write(RepetitiveLogsCompanion(tag4: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
+
+        await (database.update(database.repetitiveLogs)
+              ..where((r) => r.templateId.equals(event.templateId) & r.tag5.equals(trimmedOldName)))
+            .write(RepetitiveLogsCompanion(tag5: Value(trimmedNewName), updatedAt: Value(DateTime.now())));
       }
 
       // 3. Re-fetch all tags
@@ -116,23 +153,32 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
             ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
           .get();
 
+      logsBloc?.add(const LoadLogsRequested());
+      repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
+
       emit(state.copyWith(status: TagsStatus.success, tags: allTags));
     } catch (e) {
       emit(state.copyWith(status: TagsStatus.failure, error: e.toString()));
     }
   }
 
-  /// Handles deleting a tag from the database.
+  /// Handles deleting a tag from the database, cascading removal to associated logs and repetitive logs.
   Future<void> _onDeleteTagRequested(
     DeleteTagRequested event,
     Emitter<TagsState> emit,
   ) async {
     try {
-      await (database.delete(database.tags)..where((t) => t.id.equals(event.tagId))).go();
+      await database.removeTagFromCategory(
+        tagId: event.tagId,
+        templateId: event.templateId,
+      );
 
       final allTags = await (database.select(database.tags)
             ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
           .get();
+
+      logsBloc?.add(const LoadLogsRequested());
+      repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
 
       emit(state.copyWith(status: TagsStatus.success, tags: allTags));
     } catch (e) {

@@ -6,10 +6,15 @@ import '../../blocs/logs/logs_state.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_state.dart';
 import '../../blocs/tags/tags_bloc.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_state.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/repetition_calculator.dart';
 import 'log_card.dart';
 import 'edit_log_bottom_sheet.dart';
+import 'quick_log_bottom_sheet.dart';
 import 'log_filter_bottom_sheet.dart';
 
 export 'log_card.dart';
@@ -84,17 +89,102 @@ class LogsScreen extends StatefulWidget {
 class _LogsScreenState extends State<LogsScreen> {
   late LogFilterCriteria _filterCriteria;
   late Set<String> _selectedLogIds;
+  bool _isMultiSelectMode = false;
   bool _isSearchOpen = false;
   final TextEditingController _searchController = TextEditingController();
+  int _selectedTab = 0; // 0 = Logs, 1 = Upcoming
+  int _timeExpansionStage = 0; // 0 = Last 7 days, 1 = This Month, 2 = Last 2 Months, 3 = Last 3 Months...
+
+  static DateTimeRange _getDateRangeForStage(int stage, DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    final end = today;
+    DateTime start;
+
+    if (stage == 0) {
+      start = today.subtract(const Duration(days: 6));
+    } else if (stage == 1) {
+      final startOf7Days = today.subtract(const Duration(days: 6));
+      final startOfMonth = DateTime(today.year, today.month, 1);
+      start = startOfMonth.isBefore(startOf7Days)
+          ? startOfMonth
+          : DateTime(today.year, today.month - 1, 1);
+    } else {
+      final monthsBack = stage;
+      start = DateTime(today.year, today.month - (monthsBack - 1), 1);
+    }
+
+    return DateTimeRange(start: start, end: end);
+  }
+
+  String _getNextStageLabel() {
+    if (_timeExpansionStage == 0) {
+      return 'This Month';
+    } else if (_timeExpansionStage == 1) {
+      return 'Last 2 Months';
+    } else if (_timeExpansionStage == 2) {
+      return 'Last 3 Months';
+    } else {
+      return 'Last ${_timeExpansionStage + 1} Months';
+    }
+  }
+
+  void _expandTimeWindow() {
+    setState(() {
+      _timeExpansionStage++;
+      final now = DateTime.now();
+      final newRange = _getDateRangeForStage(_timeExpansionStage, now);
+      _filterCriteria = _filterCriteria.copyWith(dateRange: () => newRange);
+    });
+  }
+
+  static String _getDateRangeChipLabel(DateTimeRange range) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final expected7Days = today.subtract(const Duration(days: 6));
+    if (range.start == expected7Days && range.end == today) {
+      return 'Last 7 Days';
+    }
+    final startOfMonth = DateTime(today.year, today.month, 1);
+    if (range.start == startOfMonth && range.end == today) {
+      return 'This Month';
+    }
+    for (int m = 2; m <= 36; m++) {
+      final startOfM = DateTime(today.year, today.month - (m - 1), 1);
+      if (range.start == startOfM && range.end == today) {
+        return 'Last $m Months';
+      }
+    }
+    return LogFilterBottomSheet.formatDateRange(range);
+  }
+
+  RepetitiveLogsBloc? _findRepetitiveLogsBloc(BuildContext context) {
+    try {
+      return context.read<RepetitiveLogsBloc>();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    final defaultDateRange = !widget.isSelectionMode
+        ? _getDateRangeForStage(0, now)
+        : null;
+
     _filterCriteria = LogFilterCriteria(
       selectedCategoryIds:
           widget.initialTemplateId != null ? {widget.initialTemplateId!} : const {},
+      dateRange: defaultDateRange,
     );
     _selectedLogIds = Set<String>.from(widget.initialSelectedLogIds ?? {});
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _findRepetitiveLogsBloc(context)?.add(const LoadRepetitiveLogsRequested());
+      }
+    });
   }
 
   @override
@@ -144,7 +234,7 @@ class _LogsScreenState extends State<LogsScreen> {
         return '${templateMap[catId]!.name} Logs';
       }
     }
-    return 'Logs History';
+    return 'Logs';
   }
 
   Future<void> _openFilterSheet(List<Template> templates, List<Tag> allTags) async {
@@ -169,15 +259,26 @@ class _LogsScreenState extends State<LogsScreen> {
 
     final tagsBloc = _findTagsBloc(context);
 
-    return Scaffold(
-      body: SafeArea(
-        child: BlocBuilder<TemplatesBloc, TemplatesState>(
-          builder: (context, templatesState) {
-            final templateMap = {for (final t in templatesState.templates) t.id: t};
+    return PopScope(
+      canPop: !_isMultiSelectMode,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (_isMultiSelectMode) {
+          setState(() {
+            _isMultiSelectMode = false;
+            _selectedLogIds.clear();
+          });
+        }
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: BlocBuilder<TemplatesBloc, TemplatesState>(
+            builder: (context, templatesState) {
+              final templateMap = {for (final t in templatesState.templates) t.id: t};
 
-            Widget buildLogsContent(List<Tag> allTags) {
-              return BlocBuilder<LogsBloc, LogsState>(
-                builder: (context, logsState) {
+              Widget buildLogsContent(List<Tag> allTags, RepetitiveLogsState repState) {
+                return BlocBuilder<LogsBloc, LogsState>(
+                  builder: (context, logsState) {
                   if (logsState.status == LogsStatus.loading && logsState.logs.isEmpty) {
                     return const Center(child: CircularProgressIndicator());
                   }
@@ -234,7 +335,7 @@ class _LogsScreenState extends State<LogsScreen> {
                   final query = _searchController.text.trim().toLowerCase();
                   final hasSearch = query.isNotEmpty;
 
-                  // High-performance single-pass filter
+                  // High-performance single-pass filter for historical logs
                   final filteredLogs = logsState.logs.where((log) {
                     // 1. Selection mode exclusions
                     if (widget.isSelectionMode) {
@@ -261,12 +362,14 @@ class _LogsScreenState extends State<LogsScreen> {
                     // 4. Multi-tag filter (O(1) Set lookup)
                     if (hasTagFilter) {
                       final isUntagged =
-                          log.tag1 == null && log.tag2 == null && log.tag3 == null;
+                          log.tag1 == null && log.tag2 == null && log.tag3 == null && log.tag4 == null && log.tag5 == null;
                       final matchesUntagged = filterUntagged && isUntagged;
                       final matchesNamedTag = (log.tag1 != null &&
                               tagFilterSet.contains(log.tag1)) ||
                           (log.tag2 != null && tagFilterSet.contains(log.tag2)) ||
-                          (log.tag3 != null && tagFilterSet.contains(log.tag3));
+                          (log.tag3 != null && tagFilterSet.contains(log.tag3)) ||
+                          (log.tag4 != null && tagFilterSet.contains(log.tag4)) ||
+                          (log.tag5 != null && tagFilterSet.contains(log.tag5));
                       if (!matchesUntagged && !matchesNamedTag) {
                         return false;
                       }
@@ -286,6 +389,60 @@ class _LogsScreenState extends State<LogsScreen> {
                     return true;
                   }).toList();
 
+                  final hasOlderLogs = hasDateFilter &&
+                      logsState.logs.any((log) {
+                        if (widget.isSelectionMode) {
+                          if (widget.excludeLogId != null && log.id == widget.excludeLogId) return false;
+                          if (log.numeric6 != null && log.numeric6! > 0) return false;
+                        }
+                        if (hasCategoryFilter && !categoryFilterSet.contains(log.templateId)) return false;
+                        if (hasTagFilter) {
+                          final isUntagged = log.tag1 == null && log.tag2 == null && log.tag3 == null && log.tag4 == null && log.tag5 == null;
+                          final matchesUntagged = filterUntagged && isUntagged;
+                          final matchesNamedTag = (log.tag1 != null && tagFilterSet.contains(log.tag1)) ||
+                              (log.tag2 != null && tagFilterSet.contains(log.tag2)) ||
+                              (log.tag3 != null && tagFilterSet.contains(log.tag3)) ||
+                              (log.tag4 != null && tagFilterSet.contains(log.tag4)) ||
+                              (log.tag5 != null && tagFilterSet.contains(log.tag5));
+                          if (!matchesUntagged && !matchesNamedTag) return false;
+                        }
+                        if (hasSearch) {
+                          final hasName = log.name != null && log.name!.trim().isNotEmpty;
+                          final title = hasName ? log.name!.trim() : (templateMap[log.templateId]?.name ?? '');
+                          if (!title.toLowerCase().contains(query)) return false;
+                        }
+                        return log.logTime.isBefore(dateStart!);
+                      });
+
+                  // Precompute due repetitive logs for the Logs tab
+                  final dueSchedules = repState.dueRepetitiveLogs.where((rep) {
+                    if (hasCategoryFilter && !categoryFilterSet.contains(rep.templateId)) {
+                      return false;
+                    }
+                    if (hasSearch) {
+                      final title = rep.name ?? templateMap[rep.templateId]?.name ?? '';
+                      if (!title.toLowerCase().contains(query)) {
+                        return false;
+                      }
+                    }
+                    return true;
+                  }).toList();
+
+                  // Precompute upcoming repetitive logs for the Upcoming tab
+                  final upcomingSchedules = repState.activeRepetitiveLogs.where((rep) {
+                    if (hasCategoryFilter && !categoryFilterSet.contains(rep.templateId)) {
+                      return false;
+                    }
+                    if (hasSearch) {
+                      final title = rep.name ?? templateMap[rep.templateId]?.name ?? '';
+                      if (!title.toLowerCase().contains(query)) {
+                        return false;
+                      }
+                    }
+                    return true;
+                  }).toList()
+                    ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
+
                   // Group logs by day
                   final Map<String, List<Log>> groupedByDay = {};
                   for (final log in filteredLogs) {
@@ -293,9 +450,22 @@ class _LogsScreenState extends State<LogsScreen> {
                     (groupedByDay[header] ??= []).add(log);
                   }
 
+                  final feedItems = <_LogFeedItem>[
+                    if (dueSchedules.isNotEmpty) ...[
+                      _DueHeaderItem(dueSchedules.length),
+                      ...dueSchedules.map((rep) => _DueScheduleItem(rep)),
+                    ],
+                    for (final entry in groupedByDay.entries) ...[
+                      _DayHeaderItem(entry.key),
+                      ...entry.value.map((log) => _LogCardItem(log)),
+                    ],
+                    if (hasOlderLogs) const _ViewMoreItem(),
+                  ];
+
                   return RefreshIndicator(
                     onRefresh: () async {
                       context.read<LogsBloc>().add(const LoadLogsRequested());
+                      _findRepetitiveLogsBloc(context)?.add(const LoadRepetitiveLogsRequested());
                     },
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,8 +479,20 @@ class _LogsScreenState extends State<LogsScreen> {
                           templateMap: templateMap,
                           templates: templatesState.templates,
                           allTags: allTags,
-                          filteredCount: filteredLogs.length,
+                          filteredLogs: filteredLogs,
+                          allLogs: logsState.logs,
+                          displayedCount: _selectedTab == 1 ? upcomingSchedules.length : filteredLogs.length,
                         ),
+
+                        // Top Segmented Tabs: [ Logs ] and [ Upcoming (X) ]
+                        if (!widget.isSelectionMode && !_isMultiSelectMode)
+                          _buildTabs(
+                            context: context,
+                            theme: theme,
+                            colorScheme: colorScheme,
+                            styles: styles,
+                            upcomingCount: repState.activeRepetitiveLogs.length,
+                          ),
 
                         // Active Filter Chips Row (replaces old category pills)
                         _buildActiveFiltersRow(
@@ -325,55 +507,137 @@ class _LogsScreenState extends State<LogsScreen> {
 
                         // Main List View or Empty State
                         Expanded(
-                          child: filteredLogs.isEmpty
-                              ? _buildEmptyState(context)
-                              : ListView.builder(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: styles?.spacingMedium ?? 16.0,
-                                    vertical: styles?.spacingSmall ?? 8.0,
-                                  ),
-                                  itemCount: groupedByDay.length,
-                                  itemBuilder: (context, sectionIndex) {
-                                    final dayHeader =
-                                        groupedByDay.keys.elementAt(sectionIndex);
-                                    final logsForDay = groupedByDay[dayHeader]!;
+                          child: _selectedTab == 1
+                              ? (upcomingSchedules.isEmpty
+                                  ? _buildUpcomingEmptyState(context, isFiltered: hasCategoryFilter || hasSearch)
+                                  : _buildUpcomingList(
+                                      context: context,
+                                      theme: theme,
+                                      colorScheme: colorScheme,
+                                      styles: styles,
+                                      schedules: upcomingSchedules,
+                                      templateMap: templateMap,
+                                      allTags: allTags,
+                                    ))
+                              : (filteredLogs.isEmpty && dueSchedules.isEmpty
+                                  ? _buildEmptyState(context, hasOlderLogs: hasOlderLogs, colorScheme: colorScheme)
+                                  : ListView.builder(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: styles?.spacingMedium ?? 16.0,
+                                        vertical: styles?.spacingSmall ?? 8.0,
+                                      ),
+                                      itemCount: feedItems.length,
+                                      itemBuilder: (context, index) {
+                                        final item = feedItems[index];
+                                        return switch (item) {
+                                          _DueHeaderItem(:final count) => Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 4.0,
+                                                bottom: 8.0,
+                                                left: 4.0,
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Icon(
+                                                    Icons.replay_rounded,
+                                                    size: 16,
+                                                    color: colorScheme.primary,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    'Due Today',
+                                                    style: theme.textTheme.labelLarge?.copyWith(
+                                                      color: colorScheme.primary,
+                                                      fontWeight: FontWeight.bold,
+                                                      letterSpacing: 0.5,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 1,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: colorScheme.primaryContainer,
+                                                      borderRadius: BorderRadius.circular(10),
+                                                    ),
+                                                    child: Text(
+                                                      '$count',
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.bold,
+                                                        color: colorScheme.onPrimaryContainer,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          _DueScheduleItem(:final schedule) => Builder(
+                                              builder: (context) {
+                                                final template = templateMap[schedule.templateId];
+                                                final tempLog = _repetitiveLogToTempLog(schedule);
+                                                final now = DateTime.now();
+                                                final today = DateTime(now.year, now.month, now.day);
+                                                final target = DateTime(
+                                                  schedule.nextDueDate.year,
+                                                  schedule.nextDueDate.month,
+                                                  schedule.nextDueDate.day,
+                                                );
+                                                final isOverdue = target.isBefore(today);
+                                                final timeLabel = isOverdue ? 'Overdue' : 'Due Today';
+                                                final accent = template?.colorSeed != null
+                                                    ? Color(template!.colorSeed!)
+                                                    : colorScheme.primary;
 
-                                    return Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        // Day Section Header
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 14.0,
-                                            bottom: 8.0,
-                                            left: 4.0,
-                                          ),
-                                          child: Text(
-                                            dayHeader,
-                                            style: theme.textTheme.labelLarge?.copyWith(
-                                              color: colorScheme.primary,
-                                              fontWeight: FontWeight.bold,
-                                              letterSpacing: 0.5,
+                                                return Padding(
+                                                  padding: const EdgeInsets.only(bottom: 8.0),
+                                                  child: LogCard.fromLog(
+                                                    log: tempLog,
+                                                    template: template,
+                                                    allTags: allTags,
+                                                    formattedTime: timeLabel,
+                                                    leading: _buildReloadButton(
+                                                      key: Key('reload_button_${schedule.id}'),
+                                                      context: context,
+                                                      accentColor: accent,
+                                                      onPressed: () => _logRepetitiveInstallment(context, schedule),
+                                                      tooltip: 'Log installment #${schedule.completedCount + 1}',
+                                                    ),
+                                                    onTap: () => _showRepetitiveDetailSheet(context, schedule, template),
+                                                  ),
+                                                );
+                                              },
                                             ),
-                                          ),
-                                        ),
-                                        // Cards for this Day
-                                        ...logsForDay.map((log) {
-                                          final template = templateMap[log.templateId];
-                                          return Padding(
-                                            padding: const EdgeInsets.only(bottom: 8.0),
-                                            child: _buildLogCard(
-                                              context,
-                                              log,
-                                              template,
-                                              allTags,
+                                          _DayHeaderItem(:final dayHeader) => Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 14.0,
+                                                bottom: 8.0,
+                                                left: 4.0,
+                                              ),
+                                              child: Text(
+                                                dayHeader,
+                                                style: theme.textTheme.labelLarge?.copyWith(
+                                                  color: colorScheme.primary,
+                                                  fontWeight: FontWeight.bold,
+                                                  letterSpacing: 0.5,
+                                                ),
+                                              ),
                                             ),
-                                          );
-                                        }),
-                                      ],
-                                    );
-                                  },
-                                ),
+                                          _LogCardItem(:final log) => Padding(
+                                              padding: const EdgeInsets.only(bottom: 8.0),
+                                              child: _buildLogCard(
+                                                context,
+                                                log,
+                                                templateMap[log.templateId],
+                                                allTags,
+                                              ),
+                                            ),
+                                          _ViewMoreItem() => _buildViewMoreButton(colorScheme),
+                                        };
+                                      },
+                                    )),
                         ),
                       ],
                     ),
@@ -382,19 +646,31 @@ class _LogsScreenState extends State<LogsScreen> {
               );
             }
 
+            Widget buildLogsWithRep(List<Tag> allTags) {
+              final repBloc = _findRepetitiveLogsBloc(context);
+              if (repBloc != null) {
+                return BlocBuilder<RepetitiveLogsBloc, RepetitiveLogsState>(
+                  bloc: repBloc,
+                  builder: (context, repState) => buildLogsContent(allTags, repState),
+                );
+              }
+              return buildLogsContent(allTags, const RepetitiveLogsState());
+            }
+
             if (tagsBloc == null) {
-              return buildLogsContent(const []);
+              return buildLogsWithRep(const []);
             }
 
             return BlocBuilder<TagsBloc, TagsState>(
               bloc: tagsBloc,
-              builder: (context, tagsState) => buildLogsContent(tagsState.tags),
+              builder: (context, tagsState) => buildLogsWithRep(tagsState.tags),
             );
           },
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildHeader({
     required BuildContext context,
@@ -404,7 +680,9 @@ class _LogsScreenState extends State<LogsScreen> {
     required Map<String, Template> templateMap,
     required List<Template> templates,
     required List<Tag> allTags,
-    required int filteredCount,
+    required List<Log> filteredLogs,
+    required List<Log> allLogs,
+    int? displayedCount,
   }) {
     return Padding(
       padding: EdgeInsets.symmetric(
@@ -413,17 +691,318 @@ class _LogsScreenState extends State<LogsScreen> {
       ),
       child: widget.isSelectionMode
           ? _buildSelectionHeader(context, theme, colorScheme, styles, templates, allTags)
-          : _buildStandardHeader(
-              context,
-              theme,
-              colorScheme,
-              styles,
-              templateMap,
-              templates,
-              allTags,
-              filteredCount,
-            ),
+          : _isMultiSelectMode
+              ? _buildMultiSelectHeader(
+                  context: context,
+                  theme: theme,
+                  colorScheme: colorScheme,
+                  styles: styles,
+                  filteredLogs: filteredLogs,
+                  allLogs: allLogs,
+                  templateMap: templateMap,
+                  templates: templates,
+                  allTags: allTags,
+                )
+              : _buildStandardHeader(
+                  context,
+                  theme,
+                  colorScheme,
+                  styles,
+                  templateMap,
+                  templates,
+                  allTags,
+                  displayedCount ?? filteredLogs.length,
+                ),
     );
+  }
+
+  Widget _buildMultiSelectHeader({
+    required BuildContext context,
+    required ThemeData theme,
+    required ColorScheme colorScheme,
+    required AppStyles? styles,
+    required List<Log> filteredLogs,
+    required List<Log> allLogs,
+    required Map<String, Template> templateMap,
+    required List<Template> templates,
+    required List<Tag> allTags,
+  }) {
+    if (_isSearchOpen) {
+      return Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'Search filtered logs...',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {});
+                        },
+                      )
+                    : null,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+                  borderSide: BorderSide(color: colorScheme.outlineVariant),
+                ),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: 'Close search',
+            onPressed: () {
+              setState(() {
+                _isSearchOpen = false;
+                _searchController.clear();
+              });
+            },
+          ),
+          IconButton(
+            icon: Badge(
+              isLabelVisible: _filterCriteria.isActive,
+              label: Text('${_filterCriteria.activeCount}'),
+              child: const Icon(Icons.tune_rounded),
+            ),
+            tooltip: 'Filter logs',
+            onPressed: () => _openFilterSheet(templates, allTags),
+          ),
+        ],
+      );
+    }
+
+    final allFilteredSelected = filteredLogs.isNotEmpty &&
+        filteredLogs.every((log) => _selectedLogIds.contains(log.id));
+
+    return Row(
+      children: [
+        IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: 'Exit selection',
+          onPressed: () {
+            setState(() {
+              _isMultiSelectMode = false;
+              _selectedLogIds.clear();
+            });
+          },
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            '${_selectedLogIds.length} selected',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurface,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        TextButton.icon(
+          icon: Icon(
+            allFilteredSelected ? Icons.deselect_outlined : Icons.select_all_outlined,
+            size: 18,
+          ),
+          label: Text(
+            allFilteredSelected ? 'Deselect All' : 'Select All',
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          ),
+          onPressed: filteredLogs.isEmpty
+              ? null
+              : () {
+                  setState(() {
+                    if (allFilteredSelected) {
+                      for (final log in filteredLogs) {
+                        _selectedLogIds.remove(log.id);
+                      }
+                    } else {
+                      for (final log in filteredLogs) {
+                        _selectedLogIds.add(log.id);
+                      }
+                    }
+                  });
+                },
+        ),
+        IconButton(
+          icon: const Icon(Icons.search),
+          tooltip: 'Search logs',
+          onPressed: () => setState(() => _isSearchOpen = true),
+        ),
+        IconButton(
+          icon: Badge(
+            isLabelVisible: _filterCriteria.isActive,
+            label: Text('${_filterCriteria.activeCount}'),
+            child: const Icon(Icons.tune_rounded),
+          ),
+          tooltip: 'Filter logs',
+          onPressed: () => _openFilterSheet(templates, allTags),
+        ),
+        IconButton(
+          icon: Icon(
+            Icons.delete_outline,
+            color: _selectedLogIds.isNotEmpty ? colorScheme.error : colorScheme.outline,
+          ),
+          tooltip: 'Delete selected',
+          onPressed: _selectedLogIds.isEmpty
+              ? null
+              : () => _confirmDeleteSelected(context, allLogs, templateMap),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmDeleteSelected(
+    BuildContext context,
+    List<Log> allLogs,
+    Map<String, Template> templateMap,
+  ) async {
+    final selectedLogs = allLogs.where((l) => _selectedLogIds.contains(l.id)).toList();
+    if (selectedLogs.isEmpty) return;
+
+    // Group count per category
+    final Map<String, int> countPerCategory = {};
+    for (final log in selectedLogs) {
+      countPerCategory[log.templateId] = (countPerCategory[log.templateId] ?? 0) + 1;
+    }
+
+    final totalCount = selectedLogs.length;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final logsBloc = context.read<LogsBloc>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.delete_outline, color: colorScheme.error),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Delete $totalCount ${totalCount == 1 ? 'Log' : 'Logs'}?',
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Are you sure you want to permanently delete $totalCount ${totalCount == 1 ? 'log' : 'logs'}?',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Breakdown by category:',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  children: countPerCategory.entries.map((entry) {
+                    final tpl = templateMap[entry.key];
+                    final catName = tpl?.name ?? 'Category';
+                    final catIcon = tpl?.icon ?? '📁';
+                    final count = entry.value;
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                      child: Row(
+                        children: [
+                          Text(catIcon, style: const TextStyle(fontSize: 16)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              catName,
+                              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: colorScheme.errorContainer.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '$count ${count == 1 ? 'log' : 'logs'}',
+                              style: TextStyle(
+                                color: colorScheme.error,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'This action cannot be undone.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colorScheme.error,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final idsToDelete = List<String>.from(_selectedLogIds);
+      logsBloc.add(BatchDeleteLogsRequested(logIds: idsToDelete));
+
+      setState(() {
+        _selectedLogIds.clear();
+        _isMultiSelectMode = false;
+      });
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Successfully deleted $totalCount ${totalCount == 1 ? 'log' : 'logs'}'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   Widget _buildSelectionHeader(
@@ -619,13 +1198,21 @@ class _LogsScreenState extends State<LogsScreen> {
             borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
           ),
           child: Text(
-            '$filteredCount ${filteredCount == 1 ? 'entry' : 'entries'}',
+            _selectedTab == 1
+                ? '$filteredCount ${filteredCount == 1 ? 'schedule' : 'schedules'}'
+                : '$filteredCount ${filteredCount == 1 ? 'entry' : 'entries'}',
             style: theme.textTheme.labelMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
             ),
           ),
         ),
+        if (_selectedTab == 0)
+          IconButton(
+            icon: const Icon(Icons.checklist_rtl),
+            tooltip: 'Select multiple logs',
+            onPressed: () => setState(() => _isMultiSelectMode = true),
+          ),
         IconButton(
           icon: const Icon(Icons.search),
           tooltip: 'Search logs',
@@ -681,7 +1268,7 @@ class _LogsScreenState extends State<LogsScreen> {
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     avatar: Icon(Icons.calendar_month, size: 14, color: colorScheme.primary),
-                    label: Text(LogFilterBottomSheet.formatDateRange(_filterCriteria.dateRange!)),
+                    label: Text(_getDateRangeChipLabel(_filterCriteria.dateRange!)),
                     labelStyle: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -904,7 +1491,7 @@ class _LogsScreenState extends State<LogsScreen> {
     Template? template,
     List<Tag> allTags,
   ) {
-    if (widget.isSelectionMode) {
+    if (widget.isSelectionMode || _isMultiSelectMode) {
       final isSelected = _selectedLogIds.contains(log.id);
       return InkWell(
         borderRadius: BorderRadius.circular(14.0),
@@ -935,11 +1522,13 @@ class _LogsScreenState extends State<LogsScreen> {
                 },
               ),
               Expanded(
-                child: LogCard.fromLog(
-                  log: log,
-                  template: template,
-                  allTags: allTags,
-                  formattedTime: _formatTime(log.logTime),
+                child: IgnorePointer(
+                  child: LogCard.fromLog(
+                    log: log,
+                    template: template,
+                    allTags: allTags,
+                    formattedTime: _formatTime(log.logTime),
+                  ),
                 ),
               ),
             ],
@@ -948,18 +1537,30 @@ class _LogsScreenState extends State<LogsScreen> {
       );
     }
 
-    return LogCard.fromLog(
-      log: log,
-      template: template,
-      allTags: allTags,
-      formattedTime: _formatTime(log.logTime),
-      onTap: () => EditLogBottomSheet.show(context, log: log, template: template),
+    return GestureDetector(
+      onLongPress: () {
+        setState(() {
+          _isMultiSelectMode = true;
+          _selectedLogIds.add(log.id);
+        });
+      },
+      child: LogCard.fromLog(
+        log: log,
+        template: template,
+        allTags: allTags,
+        formattedTime: _formatTime(log.logTime),
+        onTap: () => EditLogBottomSheet.show(context, log: log, template: template),
+      ),
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
+  Widget _buildEmptyState(
+    BuildContext context, {
+    bool hasOlderLogs = false,
+    ColorScheme? colorScheme,
+  }) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colors = colorScheme ?? theme.colorScheme;
     final isFiltered =
         _filterCriteria.isActive || _searchController.text.trim().isNotEmpty;
 
@@ -973,13 +1574,13 @@ class _LogsScreenState extends State<LogsScreen> {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
+                color: colors.surfaceContainerHighest,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 isFiltered ? Icons.search_off_rounded : Icons.receipt_long_outlined,
                 size: 40,
-                color: colorScheme.onSurfaceVariant,
+                color: colors.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 20),
@@ -990,15 +1591,21 @@ class _LogsScreenState extends State<LogsScreen> {
             const SizedBox(height: 8),
             Text(
               isFiltered
-                  ? 'Try clearing or adjusting your search and filters to see more results.'
+                  ? (hasOlderLogs
+                      ? 'No logs recorded in this period. Tap below to expand your view.'
+                      : 'Try clearing or adjusting your search and filters to see more results.')
                   : 'Your ledger is empty. Go to the Categories tab and tap the + button to log an entry.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+                color: colors.onSurfaceVariant,
               ),
             ),
-            if (isFiltered) ...[
+            if (hasOlderLogs) ...[
               const SizedBox(height: 16),
+              _buildViewMoreButton(colors),
+            ],
+            if (isFiltered) ...[
+              const SizedBox(height: 12),
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.clear_all, size: 18),
                 label: const Text('Reset Search & Filters'),
@@ -1015,4 +1622,632 @@ class _LogsScreenState extends State<LogsScreen> {
       ),
     );
   }
+
+  Widget _buildViewMoreButton(ColorScheme colorScheme) {
+    final nextLabel = _getNextStageLabel();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16.0, bottom: 24.0),
+      child: Center(
+        child: OutlinedButton.icon(
+          key: const Key('logs_view_more_button'),
+          icon: Icon(Icons.history, size: 16, color: colorScheme.primary),
+          label: Text(
+            'View More ($nextLabel)',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              color: colorScheme.primary,
+            ),
+          ),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.5)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+          ),
+          onPressed: _expandTimeWindow,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTabs({
+    required BuildContext context,
+    required ThemeData theme,
+    required ColorScheme colorScheme,
+    required AppStyles? styles,
+    required int upcomingCount,
+  }) {
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: styles?.spacingMedium ?? 16.0,
+        vertical: 4.0,
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<int>(
+          segments: [
+            const ButtonSegment<int>(
+              value: 0,
+              label: Text('Logs', style: TextStyle(fontWeight: FontWeight.w600)),
+              icon: Icon(Icons.receipt_long_outlined, size: 16),
+            ),
+            ButtonSegment<int>(
+              value: 1,
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Upcoming', style: TextStyle(fontWeight: FontWeight.w600)),
+                  if (upcomingCount > 0) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: _selectedTab == 1
+                            ? colorScheme.primary
+                            : colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$upcomingCount',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: _selectedTab == 1
+                              ? colorScheme.onPrimary
+                              : colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              icon: const Icon(Icons.event_repeat_rounded, size: 16),
+            ),
+          ],
+          selected: {_selectedTab},
+          onSelectionChanged: (newSelection) {
+            setState(() {
+              _selectedTab = newSelection.first;
+            });
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUpcomingList({
+    required BuildContext context,
+    required ThemeData theme,
+    required ColorScheme colorScheme,
+    required AppStyles? styles,
+    required List<RepetitiveLog> schedules,
+    required Map<String, Template> templateMap,
+    required List<Tag> allTags,
+  }) {
+    return ListView.builder(
+      padding: EdgeInsets.symmetric(
+        horizontal: styles?.spacingMedium ?? 16.0,
+        vertical: styles?.spacingSmall ?? 8.0,
+      ),
+      itemCount: schedules.length,
+      itemBuilder: (context, index) {
+        final rep = schedules[index];
+        final template = templateMap[rep.templateId];
+        final tempLog = _repetitiveLogToTempLog(rep);
+        final dueDesc = _formatUpcomingDueDate(rep.nextDueDate);
+        final timeText =
+            '${rep.frequency[0].toUpperCase()}${rep.frequency.substring(1)} • $dueDesc';
+        final accent = template?.colorSeed != null
+            ? Color(template!.colorSeed!)
+            : colorScheme.primary;
+
+        final progressBadge = rep.totalCount != null
+            ? Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '#${rep.completedCount + 1}/${rep.totalCount}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            : Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '#${rep.completedCount + 1}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              );
+
+        final trailingWidget = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            progressBadge,
+            const SizedBox(width: 2),
+            IconButton(
+              key: Key('edit_upcoming_button_${rep.id}'),
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              tooltip: 'Edit Schedule',
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: () => _editRepetitiveSchedule(context, rep, template),
+            ),
+          ],
+        );
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8.0),
+          child: LogCard.fromLog(
+            log: tempLog,
+            template: template,
+            allTags: allTags,
+            formattedTime: timeText,
+            trailing: trailingWidget,
+            leading: _buildReloadButton(
+              key: Key('upcoming_reload_button_${rep.id}'),
+              context: context,
+              accentColor: accent,
+              onPressed: () => _logRepetitiveInstallment(context, rep),
+              tooltip: 'Log installment #${rep.completedCount + 1} now',
+            ),
+            onTap: () => _showRepetitiveDetailSheet(context, rep, template),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildUpcomingEmptyState(BuildContext context, {required bool isFiltered}) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isFiltered ? Icons.search_off_rounded : Icons.event_repeat_rounded,
+                size: 40,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              isFiltered ? 'No matching upcoming logs' : 'No upcoming repetitive logs',
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isFiltered
+                  ? 'Try clearing or adjusting your search and filters to see more upcoming logs.'
+                  : 'Turn on "Repetitive Log" when logging an entry to automatically schedule upcoming repetitions.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReloadButton({
+    required BuildContext context,
+    required Color accentColor,
+    required VoidCallback onPressed,
+    String tooltip = 'Log repetition now',
+    Key? key,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        key: key,
+        color: colorScheme.surfaceContainerHighest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10.0),
+          side: BorderSide(
+            color: colorScheme.primary.withValues(alpha: 0.6),
+            width: 1.2,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10.0),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Center(
+              child: Icon(
+                Icons.replay_rounded,
+                size: 20,
+                color: colorScheme.primary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Log _repetitiveLogToTempLog(RepetitiveLog rep) {
+    final otherTags = [rep.tag1, rep.tag2, rep.tag3, rep.tag4, rep.tag5]
+        .where((t) => t != null && t.trim().isNotEmpty && t.trim().toLowerCase() != 'repetitive')
+        .cast<String>()
+        .toList();
+    final tagList = ['Repetitive', ...otherTags.take(4)];
+
+    return Log(
+      id: rep.id,
+      templateId: rep.templateId,
+      name: rep.name,
+      logTime: rep.nextDueDate,
+      numeric1: rep.numeric1,
+      numeric2: rep.numeric2,
+      numeric3: rep.numeric3,
+      numeric4: rep.numeric4,
+      numeric5: rep.numeric5,
+      numeric6: rep.numeric6,
+      string1: rep.string1,
+      tag1: tagList.isNotEmpty ? tagList[0] : 'Repetitive',
+      tag2: tagList.length > 1 ? tagList[1] : null,
+      tag3: tagList.length > 2 ? tagList[2] : null,
+      tag4: tagList.length > 3 ? tagList[3] : null,
+      tag5: tagList.length > 4 ? tagList[4] : null,
+      createdAt: rep.createdAt,
+      updatedAt: rep.updatedAt,
+    );
+  }
+
+  String _formatUpcomingDueDate(DateTime dt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(dt.year, dt.month, dt.day);
+    final diffDays = target.difference(today).inDays;
+
+    if (diffDays < 0) {
+      return 'Overdue';
+    } else if (diffDays == 0) {
+      return 'Due Today';
+    } else if (diffDays == 1) {
+      return 'Tomorrow';
+    } else if (diffDays < 7) {
+      return 'In $diffDays days';
+    } else {
+      const months = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      ];
+      return '${months[dt.month - 1]} ${dt.day}';
+    }
+  }
+
+  Future<void> _logRepetitiveInstallment(BuildContext context, RepetitiveLog rep) async {
+    final repBloc = _findRepetitiveLogsBloc(context);
+    final logsBloc = context.read<LogsBloc>();
+    final messenger = ScaffoldMessenger.of(context);
+    if (repBloc == null) return;
+
+    repBloc.add(LogInstallmentRequested(
+      repetitiveLogId: rep.id,
+      logTime: DateTime.now(),
+    ));
+    await Future.delayed(const Duration(milliseconds: 60));
+    if (mounted) {
+      logsBloc.add(const LoadLogsRequested());
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Logged installment #${rep.completedCount + 1} for ${rep.name ?? 'Repetitive Log'}',
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _cancelRepetitiveLog(BuildContext context, RepetitiveLog rep) async {
+    final repBloc = _findRepetitiveLogsBloc(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Cancel Repetitive Schedule?'),
+        content: Text(
+          'Are you sure you want to stop repeating "${rep.name ?? 'this log'}"? Past logs will remain in your history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Keep Active'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Cancel Repetition'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      repBloc?.add(CancelRepetitiveLogRequested(repetitiveLogId: rep.id));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Repetitive schedule for "${rep.name ?? 'log'}" cancelled'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _showRepetitiveDetailSheet(
+    BuildContext context,
+    RepetitiveLog rep,
+    Template? template,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final accent = template?.colorSeed != null ? Color(template!.colorSeed!) : colorScheme.primary;
+    final icon = template?.icon ?? '📁';
+    final freq = RepetitionFrequency.fromString(rep.frequency);
+    final freqDesc = RepetitionCalculator.formatScheduleDescription(
+      frequency: freq,
+      dayOfWeek: rep.dayOfWeek,
+      dayOfMonth: rep.dayOfMonth,
+      monthOfYear: rep.monthOfYear,
+      scheduledTimeStr: rep.scheduledTime,
+    );
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Center(child: Text(icon, style: const TextStyle(fontSize: 22))),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          rep.name ?? template?.name ?? 'Repetitive Log',
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          template?.name ?? 'Category',
+                          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.repeat_rounded, size: 14, color: colorScheme.onPrimaryContainer),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Repetitive',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(14.0),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  children: [
+                    _buildDetailRow('Schedule', freqDesc),
+                    const Divider(height: 16),
+                    _buildDetailRow('Next Due Date', _getDayHeader(rep.nextDueDate)),
+                    const Divider(height: 16),
+                    _buildDetailRow(
+                      'Progress',
+                      rep.totalCount != null
+                          ? '${rep.completedCount} of ${rep.totalCount} completed'
+                          : '${rep.completedCount} completed',
+                    ),
+                    if (rep.endDate != null) ...[
+                      const Divider(height: 16),
+                      _buildDetailRow('Ends on', _getDayHeader(rep.endDate!)),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  IconButton.outlined(
+                    tooltip: 'Edit Schedule',
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      _editRepetitiveSchedule(context, rep, template);
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colorScheme.error,
+                        side: BorderSide(color: colorScheme.error.withValues(alpha: 0.5)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      icon: const Icon(Icons.cancel_outlined, size: 18),
+                      label: const Text('Cancel Schedule'),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        _cancelRepetitiveLog(context, rep);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      icon: const Icon(Icons.replay_rounded, size: 18),
+                      label: const Text('Log Now'),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        _logRepetitiveInstallment(context, rep);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _editRepetitiveSchedule(
+    BuildContext context,
+    RepetitiveLog rep,
+    Template? template,
+  ) {
+    Template? targetTemplate = template;
+    if (targetTemplate == null) {
+      try {
+        final templatesBloc = context.read<TemplatesBloc>();
+        final matches = templatesBloc.state.templates.where((t) => t.id == rep.templateId);
+        if (matches.isNotEmpty) {
+          targetTemplate = matches.first;
+        }
+      } catch (_) {}
+    }
+
+    targetTemplate ??= Template(
+      id: rep.templateId,
+      name: rep.name ?? 'Repetitive Log',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      isPinnedToDashboard: false,
+    );
+
+    QuickLogBottomSheet.show(
+      context,
+      template: targetTemplate,
+      existingRepetitiveLog: rep,
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+      ],
+    );
+  }
+}
+
+/// Strongly typed items for lazy virtualized rendering in [ListView.builder].
+sealed class _LogFeedItem {
+  const _LogFeedItem();
+}
+
+class _DueHeaderItem extends _LogFeedItem {
+  final int count;
+  const _DueHeaderItem(this.count);
+}
+
+class _DueScheduleItem extends _LogFeedItem {
+  final RepetitiveLog schedule;
+  const _DueScheduleItem(this.schedule);
+}
+
+class _DayHeaderItem extends _LogFeedItem {
+  final String dayHeader;
+  const _DayHeaderItem(this.dayHeader);
+}
+
+class _LogCardItem extends _LogFeedItem {
+  final Log log;
+  const _LogCardItem(this.log);
+}
+
+class _ViewMoreItem extends _LogFeedItem {
+  const _ViewMoreItem();
 }

@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:universal_ledger/utils/repetition_calculator.dart';
+
+void main() {
+  group('RepetitionCalculator Date Math Tests', () {
+    test('Daily advances by 1 day', () {
+      final start = DateTime(2026, 11, 14, 10, 0);
+      final next = RepetitionCalculator.calculateNextDueDate(
+        currentDate: start,
+        frequency: RepetitionFrequency.daily,
+      );
+      expect(next, DateTime(2026, 11, 15, 10, 0));
+    });
+
+    test('Weekly advances to the specified day of week', () {
+      // 2026-11-14 is a Saturday (weekday 6)
+      final start = DateTime(2026, 11, 14, 9, 30);
+      // Next Monday (weekday 1)
+      final nextMon = RepetitionCalculator.calculateNextDueDate(
+        currentDate: start,
+        frequency: RepetitionFrequency.weekly,
+        dayOfWeek: DateTime.monday,
+      );
+      expect(nextMon.weekday, DateTime.monday);
+      expect(nextMon, DateTime(2026, 11, 16, 9, 30));
+
+      // Next Saturday
+      final nextSat = RepetitionCalculator.calculateNextDueDate(
+        currentDate: start,
+        frequency: RepetitionFrequency.weekly,
+        dayOfWeek: DateTime.saturday,
+      );
+      expect(nextSat, DateTime(2026, 11, 21, 9, 30));
+    });
+
+    test('Monthly advances by 1 month and clamps month-end days', () {
+      // Jan 31 -> Feb 28 (in non-leap year 2027)
+      final jan31 = DateTime(2027, 1, 31, 12, 0);
+      final feb = RepetitionCalculator.calculateNextDueDate(
+        currentDate: jan31,
+        frequency: RepetitionFrequency.monthly,
+        dayOfMonth: 31,
+      );
+      expect(feb.year, 2027);
+      expect(feb.month, 2);
+      expect(feb.day, 28); // clamped
+
+      // Leap year: Jan 31, 2028 -> Feb 29, 2028
+      final jan31Leap = DateTime(2028, 1, 31, 12, 0);
+      final febLeap = RepetitionCalculator.calculateNextDueDate(
+        currentDate: jan31Leap,
+        frequency: RepetitionFrequency.monthly,
+        dayOfMonth: 31,
+      );
+      expect(febLeap.year, 2028);
+      expect(febLeap.month, 2);
+      expect(febLeap.day, 29); // clamped to 29 in leap year
+    });
+
+    test('Yearly advances by 1 year', () {
+      final start = DateTime(2026, 11, 14, 15, 0);
+      final next = RepetitionCalculator.calculateNextDueDate(
+        currentDate: start,
+        frequency: RepetitionFrequency.yearly,
+      );
+      expect(next, DateTime(2027, 11, 14, 15, 0));
+    });
+
+    test('calculateEndDate matches count repetitions', () {
+      final start = DateTime(2026, 11, 14);
+
+      // Monthly for 12 installments: 1st is Nov 14 2026, 12th is Oct 14 2027
+      final end12 = RepetitionCalculator.calculateEndDate(
+        startDate: start,
+        frequency: RepetitionFrequency.monthly,
+        count: 12,
+      );
+      expect(end12, DateTime(2027, 10, 14));
+
+      // Daily for 5 days: Nov 14, 15, 16, 17, 18
+      final endDaily = RepetitionCalculator.calculateEndDate(
+        startDate: start,
+        frequency: RepetitionFrequency.daily,
+        count: 5,
+      );
+      expect(endDaily, DateTime(2026, 11, 18));
+    });
+
+    test('Bidirectional calculateCount matches calculateEndDate', () {
+      final start = DateTime(2026, 11, 14);
+
+      for (final freq in RepetitionFrequency.values) {
+        for (final count in [1, 3, 6, 12]) {
+          final endDate = RepetitionCalculator.calculateEndDate(
+            startDate: start,
+            frequency: freq,
+            count: count,
+          );
+
+          final calculatedCount = RepetitionCalculator.calculateCount(
+            startDate: start,
+            frequency: freq,
+            endDate: endDate,
+          );
+
+          expect(calculatedCount, equals(count),
+              reason: 'Failed bidirectional calculation for $freq with count $count');
+        }
+      }
+    });
+
+    test('isDue correctly detects due vs future dates', () {
+      final now = DateTime(2026, 11, 14, 12, 0);
+
+      // Due today
+      expect(RepetitionCalculator.isDue(DateTime(2026, 11, 14, 9, 0), now), isTrue);
+      expect(RepetitionCalculator.isDue(DateTime(2026, 11, 14, 23, 0), now), isTrue);
+
+      // Overdue (yesterday)
+      expect(RepetitionCalculator.isDue(DateTime(2026, 11, 13), now), isTrue);
+
+      // Tomorrow (not due yet)
+      expect(RepetitionCalculator.isDue(DateTime(2026, 11, 15, 0, 0), now), isFalse);
+    });
+
+    test('formatScheduleDescription produces clear readable summaries', () {
+      expect(
+        RepetitionCalculator.formatScheduleDescription(
+          frequency: RepetitionFrequency.monthly,
+          dayOfMonth: 1,
+        ),
+        'Monthly on the 1st',
+      );
+      expect(
+        RepetitionCalculator.formatScheduleDescription(
+          frequency: RepetitionFrequency.monthly,
+          dayOfMonth: 15,
+        ),
+        'Monthly on the 15th',
+      );
+      expect(
+        RepetitionCalculator.formatScheduleDescription(
+          frequency: RepetitionFrequency.weekly,
+          dayOfWeek: DateTime.friday,
+        ),
+        'Weekly on Friday',
+      );
+      expect(
+        RepetitionCalculator.formatScheduleDescription(
+          frequency: RepetitionFrequency.daily,
+          time: const TimeOfDay(hour: 9, minute: 30),
+        ),
+        'Daily at 9:30 AM',
+      );
+    });
+  });
+}
+

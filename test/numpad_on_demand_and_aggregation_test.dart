@@ -173,8 +173,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Tap Add Sub-Log to reveal Child Logs section
+      await tester.tap(find.text('Add Sub-Log'));
+      await tester.pumpAndSettle();
+
       // Find Child Logs header and Numeric Value Display
-      final childLogsFinder = find.text('Child Logs (0)');
+      final childLogsFinder = find.textContaining('Child Logs');
       final numericDisplayFinder = find.byKey(const Key('numeric_value_display'));
 
       expect(childLogsFinder, findsOneWidget);

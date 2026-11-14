@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/tags/tags_bloc.dart';
+import '../../blocs/logs/logs_bloc.dart';
+import '../../blocs/logs/logs_event.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/edit_tag_modal.dart';
@@ -109,6 +113,7 @@ class TagManagerModal extends StatefulWidget {
 class _TagManagerModalState extends State<TagManagerModal> {
   final TextEditingController _nameController = TextEditingController();
   String _selectedEmoji = '🏷️';
+  bool _canPopNow = false;
 
   @override
   void initState() {
@@ -122,6 +127,43 @@ class _TagManagerModalState extends State<TagManagerModal> {
   void dispose() {
     _nameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleBackPress() async {
+    if (_nameController.text.trim().isEmpty) {
+      if (mounted) {
+        setState(() => _canPopNow = true);
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Discard input?'),
+        content: const Text('You have un-added tag text. Discard?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Keep Editing'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogCtx).colorScheme.error,
+              foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+
+    if (discard == true && mounted) {
+      setState(() => _canPopNow = true);
+      Navigator.of(context).pop();
+    }
   }
 
   void _createTag(String name, String icon) {
@@ -229,8 +271,14 @@ class _TagManagerModalState extends State<TagManagerModal> {
                 )
             : null;
 
-        return Container(
-          padding: EdgeInsets.only(
+        return PopScope(
+          canPop: _canPopNow,
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) return;
+            _handleBackPress();
+          },
+          child: Container(
+            padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).viewInsets.bottom + 16.0,
             left: 16.0,
             right: 16.0,
@@ -286,7 +334,7 @@ class _TagManagerModalState extends State<TagManagerModal> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: _handleBackPress,
                     ),
                   ],
                 ),
@@ -606,11 +654,14 @@ class _TagManagerModalState extends State<TagManagerModal> {
                     spacing: 6,
                     runSpacing: 6,
                     children: existingDbTags.map((tag) {
+                      final isImported = tag.name.toLowerCase() == 'imported' || tag.icon == 'file_download_outlined' || tag.icon == '⤓';
                       return InputChip(
-                        avatar: Text(
-                          tag.icon ?? '🏷️',
-                          style: const TextStyle(fontSize: 13),
-                        ),
+                        avatar: isImported
+                            ? const Icon(Icons.file_download_outlined, size: 14)
+                            : Text(
+                                tag.icon ?? '🏷️',
+                                style: const TextStyle(fontSize: 13),
+                              ),
                         label: Text(tag.name),
                         deleteIcon: const Icon(Icons.close, size: 13),
                         onDeleted: () {
@@ -620,6 +671,12 @@ class _TagManagerModalState extends State<TagManagerModal> {
                               templateId: widget.templateId,
                             ),
                           );
+                          try {
+                            context.read<LogsBloc>().add(const LoadLogsRequested());
+                          } catch (_) {}
+                          try {
+                            context.read<RepetitiveLogsBloc>().add(const LoadRepetitiveLogsRequested());
+                          } catch (_) {}
                         },
                         onPressed: () {
                           EditTagModal.show(
@@ -641,8 +698,9 @@ class _TagManagerModalState extends State<TagManagerModal> {
               ],
             ),
           ),
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+  );
+}
 }

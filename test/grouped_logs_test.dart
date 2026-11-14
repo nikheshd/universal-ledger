@@ -580,11 +580,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Child Logs section must be displayed
+      // Side-by-side row shows "Add Sub-Log"
+      expect(find.text('Add Sub-Log'), findsOneWidget);
+
+      // Tap "Add Sub-Log" in side-by-side row to reveal child logs section
+      await tester.tap(find.text('Add Sub-Log'));
+      await tester.pumpAndSettle();
+
+      // Child Logs section must now be displayed
       expect(find.textContaining('Child Logs'), findsOneWidget);
       expect(find.text('Add Sub-Log'), findsOneWidget);
 
-      // Tap "Add Sub-Log" to verify options
+      // Tap "Add Sub-Log" inside section to verify options
       await tester.tap(find.text('Add Sub-Log'));
       await tester.pumpAndSettle();
 

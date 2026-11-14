@@ -1,0 +1,335 @@
+import 'dart:convert';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:universal_ledger/blocs/logs/logs_bloc.dart';
+import 'package:universal_ledger/blocs/logs/logs_event.dart';
+import 'package:universal_ledger/blocs/tags/tags_bloc.dart';
+import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
+import 'package:universal_ledger/blocs/templates/templates_event.dart';
+import 'package:universal_ledger/database/database.dart';
+import 'package:universal_ledger/screens/logs/log_card.dart';
+import 'package:universal_ledger/screens/templates/import_logs_modal.dart';
+import 'package:universal_ledger/screens/templates/import_preview_screen.dart';
+import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
+import 'package:universal_ledger/services/import/log_import_models.dart';
+import 'package:universal_ledger/services/import/log_import_validator.dart';
+import 'package:universal_ledger/theme/app_theme.dart';
+
+void main() {
+  late AppDatabase db;
+  late LogsBloc logsBloc;
+  late TagsBloc tagsBloc;
+  late TemplatesBloc templatesBloc;
+
+  final testTemplate = Template(
+    id: 't-food',
+    name: 'Food & Dining',
+    description: 'Track daily meals and calories',
+    templateType: 'standard',
+    allowsSelfGrouping: false,
+    icon: '🍽️',
+    colorSeed: 0xFFFF9800,
+    numeric1Label: 'Cost',
+    unit1Label: '\$',
+    numeric2Label: 'Calories',
+    unit2Label: 'kcal',
+    displayFormat: '[Cost] [\$] • [Calories] [kcal]',
+    isPinnedToDashboard: false,
+  );
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    logsBloc = LogsBloc(database: db);
+    tagsBloc = TagsBloc(database: db);
+    templatesBloc = TemplatesBloc(database: db);
+
+    // Seed test template into DB
+    await db.into(db.templates).insert(
+      TemplatesCompanion.insert(
+        id: Value(testTemplate.id),
+        name: testTemplate.name,
+        icon: Value(testTemplate.icon),
+        colorSeed: Value(testTemplate.colorSeed),
+        numeric1Label: Value(testTemplate.numeric1Label),
+        unit1Label: Value(testTemplate.unit1Label),
+        numeric2Label: Value(testTemplate.numeric2Label),
+        unit2Label: Value(testTemplate.unit2Label),
+        displayFormat: Value(testTemplate.displayFormat),
+      ),
+    );
+
+    // Seed existing category tag
+    await db.into(db.tags).insert(
+      TagsCompanion.insert(
+        templateId: testTemplate.id,
+        name: 'Lunch',
+        icon: const Value('🥪'),
+      ),
+    );
+
+    templatesBloc.add(LoadTemplatesRequested());
+    tagsBloc.add(const LoadTagsRequested());
+    logsBloc.add(const LoadLogsRequested());
+  });
+
+  tearDown(() async {
+    await logsBloc.close();
+    await tagsBloc.close();
+    await templatesBloc.close();
+    await db.close();
+  });
+
+  Widget buildTestApp(Widget child) {
+    return MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: MultiBlocProvider(
+        providers: [
+          BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+          BlocProvider<LogsBloc>.value(value: logsBloc),
+          BlocProvider<TagsBloc>.value(value: tagsBloc),
+        ],
+        child: child,
+      ),
+    );
+  }
+
+  group('Import UI & Integration Tests', () {
+    testWidgets('TemplateDetailScreen provides Import button in hero and overflow menu', (tester) async {
+      await tester.pumpWidget(buildTestApp(TemplateDetailScreen(template: testTemplate)));
+      await tester.pumpAndSettle();
+
+      // Hero banner has "Import" button
+      expect(find.widgetWithText(OutlinedButton, 'Import'), findsOneWidget);
+
+      // Overflow menu has "Import Logs"
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Import Logs'), findsOneWidget);
+    });
+
+    testWidgets('Tapping Import button opens ImportLogsModal with unified Paste Data tab including AI Prompt', (tester) async {
+      await tester.pumpWidget(buildTestApp(TemplateDetailScreen(template: testTemplate)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Import'));
+      await tester.pumpAndSettle();
+
+      // Modal is visible
+      expect(find.text('Import Logs'), findsAtLeastNWidgets(1));
+      expect(find.widgetWithText(Tab, 'Paste Data'), findsOneWidget);
+      expect(find.text('Copy AI Prompt'), findsOneWidget);
+      expect(find.text('Validate & Preview'), findsOneWidget);
+    });
+
+    testWidgets('Validating invalid JSON displays error messages in ImportLogsModal', (tester) async {
+      await tester.pumpWidget(buildTestApp(ImportLogsModal(template: testTemplate)));
+      await tester.pumpAndSettle();
+
+      // Switch to Paste Data tab
+      await tester.tap(find.widgetWithText(Tab, 'Paste Data'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      // Tap Validate without entering text
+      await tester.tap(find.text('Validate & Preview'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('• Please paste your JSON data first.'), findsOneWidget);
+
+      // Enter malformed JSON
+      await tester.enterText(find.byType(TextField), '{ malformed: 123 ');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Validate & Preview'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Validation Errors'), findsOneWidget);
+    });
+
+    testWidgets('ImportPreviewScreen renders staged candidates with LogCard, grouped by day', (tester) async {
+      final now = DateTime.now();
+      final validJson = jsonEncode({
+        'version': 1,
+        'categoryName': 'Food & Dining',
+        'newTags': [
+          {'name': 'Dinner', 'icon': '🍝'},
+          {'name': 'Dessert', 'icon': '🍰'},
+        ],
+        'logs': [
+          {
+            'name': 'Pasta Dinner',
+            'logTime': now.toIso8601String(),
+            'numeric1': 24.50,
+            'numeric2': 750.0,
+            'tags': ['Dinner'],
+            'notes': 'Homemade pasta',
+          },
+          {
+            'name': 'Ice Cream',
+            'logTime': now.subtract(const Duration(days: 1)).toIso8601String(),
+            'numeric1': 6.0,
+            'numeric2': 320.0,
+            'tags': ['Dessert'],
+          },
+        ],
+      });
+
+      final validationResult = LogImportValidator.validate(
+        rawJson: validJson,
+        template: testTemplate,
+        categoryTags: [Tag(id: 't-1', templateId: testTemplate.id, name: 'Lunch', icon: '🥪')],
+      );
+
+      await tester.pumpWidget(
+        buildTestApp(
+          ImportPreviewScreen(
+            template: testTemplate,
+            validationResult: validationResult,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Header summary
+      expect(find.text('2 entries ready'), findsOneWidget);
+      // New tags include Dinner, Dessert, and automatically injected Imported
+      expect(find.text('3 new tags to create'), findsOneWidget);
+
+      // Tag chips & card tags
+      expect(find.text('🍝 Dinner'), findsNWidgets(2));
+      expect(find.text('🍰 Dessert'), findsNWidgets(2));
+      expect(find.text('Imported'), findsOneWidget);
+      expect(find.byIcon(Icons.file_download_outlined), findsNWidgets(3));
+
+      // Day headers
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Yesterday'), findsOneWidget);
+
+      // LogCards
+      expect(find.byType(LogCard), findsNWidgets(2));
+      expect(find.text('Pasta Dinner'), findsOneWidget);
+      expect(find.text('Ice Cream'), findsOneWidget);
+
+      // Sticky confirmation button
+      expect(find.text('Confirm Import (2 Logs)'), findsOneWidget);
+    });
+
+    testWidgets('Swiping candidate removes it from import preview and updates count', (tester) async {
+      final now = DateTime.now();
+      final validJson = jsonEncode({
+        'version': 1,
+        'categoryName': 'Food & Dining',
+        'logs': [
+          {
+            'name': 'Log To Remove',
+            'logTime': now.toIso8601String(),
+            'numeric1': 10.0,
+          },
+          {
+            'name': 'Log To Keep',
+            'logTime': now.toIso8601String(),
+            'numeric1': 20.0,
+          },
+        ],
+      });
+
+      final validationResult = LogImportValidator.validate(
+        rawJson: validJson,
+        template: testTemplate,
+      );
+
+      await tester.pumpWidget(
+        buildTestApp(
+          ImportPreviewScreen(
+            template: testTemplate,
+            validationResult: validationResult,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('2 entries ready'), findsOneWidget);
+
+      // Swipe out 'Log To Remove'
+      await tester.drag(find.text('Log To Remove'), const Offset(-500.0, 0.0));
+      await tester.pumpAndSettle();
+
+      // Count is updated
+      expect(find.text('Log To Remove'), findsNothing);
+      expect(find.text('Log To Keep'), findsOneWidget);
+      expect(find.text('1 entry ready'), findsOneWidget);
+      expect(find.text('Confirm Import (1 Log)'), findsOneWidget);
+    });
+
+    test('Confirming import persists logs and new tags to database with Imported tag', () async {
+      final now = DateTime.now();
+      final candidate1 = LogImportCandidate(
+        name: 'Avocado Toast',
+        logTime: now,
+        numeric1: 14.50,
+        numeric2: 450.0,
+        notes: 'Delicious breakfast',
+        tags: ['Breakfast', 'Imported'],
+      );
+      final candidate2 = LogImportCandidate(
+        name: 'Coffee',
+        logTime: now,
+        numeric1: 4.0,
+        numeric2: 50.0,
+        tags: ['Imported'],
+      );
+
+      final newTags = [
+        const LogImportTag(name: 'Breakfast', icon: '🥑'),
+        const LogImportTag(name: 'Imported', icon: '⤓'),
+      ];
+
+      // Dispatch BatchImportLogsRequested
+      logsBloc.add(
+        BatchImportLogsRequested(
+          templateId: testTemplate.id,
+          candidates: [candidate1, candidate2],
+          newTags: newTags,
+        ),
+      );
+
+      // Allow BLoC and DB transaction to complete
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      // Verify logs in database
+      final logsInDb = await (db.select(db.logs)
+            ..where((l) => l.templateId.equals(testTemplate.id)))
+          .get();
+
+      expect(logsInDb.length, 2);
+      final logNames = logsInDb.map((l) => l.name).toList();
+      expect(logNames, contains('Avocado Toast'));
+      expect(logNames, contains('Coffee'));
+
+      // Verify that every imported log has the 'Imported' tag
+      for (final l in logsInDb) {
+        final tags = [l.tag1, l.tag2, l.tag3];
+        expect(tags, contains('Imported'));
+      }
+
+      // Verify new tags created in database
+      final tagsInDb = await (db.select(db.tags)
+            ..where((t) => t.templateId.equals(testTemplate.id)))
+          .get();
+
+      final dbTagNames = tagsInDb.map((t) => t.name).toList();
+      expect(dbTagNames, contains('Breakfast'));
+      expect(dbTagNames, contains('Imported'));
+      expect(dbTagNames, contains('Lunch')); // Pre-existing
+
+      final breakfastTag = tagsInDb.firstWhere((t) => t.name == 'Breakfast');
+      expect(breakfastTag.icon, '🥑');
+
+      final importedTag = tagsInDb.firstWhere((t) => t.name == 'Imported');
+      expect(importedTag.icon, '⤓');
+    });
+  });
+}

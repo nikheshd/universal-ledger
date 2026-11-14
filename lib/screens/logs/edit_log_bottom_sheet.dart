@@ -28,6 +28,8 @@ class EditLogBottomSheet extends StatelessWidget {
     BuildContext context, {
     required Log log,
     Template? template,
+    ValueChanged<Log>? onSaveCustom,
+    ValueChanged<Log>? onDeleteCustom,
   }) {
     Template? resolvedTemplate = template;
     if (resolvedTemplate == null) {
@@ -52,6 +54,8 @@ class EditLogBottomSheet extends StatelessWidget {
       context,
       template: resolvedTemplate,
       existingLog: log,
+      onSaveCustom: onSaveCustom,
+      onDeleteCustom: onDeleteCustom,
     );
   }
 

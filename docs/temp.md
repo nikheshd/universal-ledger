@@ -1,6 +1,7 @@
-the child logs view is not looking good and looking clumsy with datetime overflowing to second half midway
-Also, they are not following their accent colours
+Close phase 3 import plan
+Update C:\Users\user\Desktop\ledger\universal_ledger\docs\ledger-final-design-doc.md with updated phases, dont keep confusing 1,2,3,2.5....
+Keep them simple phase 1, 2,3,4,5,6,...
+Keep dashboards, home, settings in single phase
+Put BYOK before widgets
 
-We can make log history chips consistent, right now distinction is only based on tags right, so keep [no tag] as a default tag for all logs without tags
-
-Log edit if has multiple nummerics, clicking on numeric namme is showing the numpad, but it should only be shown when we edit numerics, when we are editing numerics and clicked on another numeric, numpad can remain there
+Commit and push

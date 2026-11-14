@@ -57,9 +57,9 @@ void main() {
     numeric1: 80.0,
     numeric2: 10.0,
     string1: 'Felt strong',
-    logTime: DateTime(2026, 10, 15, 18, 30),
-    createdAt: DateTime(2026, 10, 15, 18, 30),
-    updatedAt: DateTime(2026, 10, 15, 18, 30),
+    logTime: DateTime.now().subtract(const Duration(days: 1)),
+    createdAt: DateTime.now().subtract(const Duration(days: 1)),
+    updatedAt: DateTime.now().subtract(const Duration(days: 1)),
   );
 
   setUp(() {

@@ -12,7 +12,7 @@
   3. The user's complete library of global tags across all categories (to encourage cross-category tag reuse and prevent duplicate creation).
   4. The strict target JSON specification.
 - **Workflow:** The user copies this prompt and pastes it alongside their raw data into any external AI in their browser or mobile device (ChatGPT, Claude, Gemini, local LLM). The AI outputs a standardized JSON payload, which the user pastes back into Universal Ledger.
-- **Safety & Verification:** Before anything is written to SQLite, candidate logs are validated and staged in an interactive preview screen with **100% visual and functional parity** to the main `LogsScreen` (using the same `LogCard` widget grouped chronologically by day). Users can inspect, edit, or delete candidates before confirming. Every imported log automatically receives an **`Imported`** tag (`📥 Imported`).
+- **Safety & Verification:** Before anything is written to SQLite, candidate logs are validated and staged in an interactive preview screen with **100% visual and functional parity** to the main `LogsScreen` (using the same `LogCard` widget grouped chronologically by day). Users can inspect, edit, or delete candidates before confirming. Every imported log automatically receives an **`Imported`** tag (`⤓ Imported`).
 
 ---
 
@@ -79,7 +79,7 @@ sequenceDiagram
 6. **Data Cleanliness & Global Tag Uniqueness:**
    - Tag names are enforced as globally unique across all categories (matching Phase 2 rules).
    - If a tag in the import payload matches an existing tag name, the existing tag is reused automatically.
-   - Every imported log is tagged with `'Imported'` (`📥 Imported`), provisioning the tag if it does not already exist.
+   - Every imported log is tagged with `'Imported'` (`⤓ Imported`), provisioning the tag if it does not already exist.
 
 ---
 
@@ -221,9 +221,10 @@ Before displaying candidate entries in the staging preview, the payload undergoe
      - If the tag name already exists in this category or in any other category globally, the existing tag is marked for reuse and not duplicated.
      - New tags are validated for non-empty names and clean emoji icons.
 3. **Mandatory `Imported` Tag Auto-Assignment:**
-   - The engine automatically adds `'Imported'` (`📥 Imported`) to every candidate log.
+   - The engine automatically adds `'Imported'` (`⤓ Imported`) to every candidate log.
    - If the log already has 3 tags, the least critical tag is replaced to maintain the database 3-tag limit.
    - Automatically flags the `'Imported'` tag for creation in SQLite if not yet present in the database.
+   - On the `LogCard`, the `Imported` tag displays as the minimalist download arrow `⤓`.
 4. **Log Entries Normalization:**
    - **Timestamp Normalization:** Flexible date-time parser handling:
      - ISO-8601 (`2026-10-22T08:30:00Z`)
@@ -244,7 +245,7 @@ The user must NEVER be subjected to a blind batch import. The candidate logs are
 1. **100% Visual Parity with `LogsScreen`:**
    - Uses the shared `LogCard` widget.
    - Grouped chronologically by day headers (*"Today"*, *"Yesterday"*, *"Wed, Oct 21"*).
-   - Displays category icon, primary numeric display format, log name, timestamp, and tag chips (including the `📥 Imported` chip).
+   - Displays category icon, primary numeric display format, log name, timestamp, and tag chips (including the `⤓` icon badge).
 2. **Interactive In-Place Edits:**
    - Tapping any candidate card opens an in-memory editor sheet (`EditLogBottomSheet` pre-populated with the candidate data).
    - Changes made by the user immediately update the staged candidate list in real-time.

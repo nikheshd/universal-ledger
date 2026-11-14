@@ -306,7 +306,7 @@ void main() {
     expect(find.text('🏋️ Gym'), findsOneWidget);
   });
 
-  testWidgets('When tags are empty, LogCard renders default no tag chip in row 2 ensuring uniform 2-row layout', (tester) async {
+  testWidgets('When tags are empty, LogCard does not render any tag chip while preserving uniform 2-row layout and right-aligned time', (tester) async {
     final template = Template(
       id: 't1',
       name: 'Fitness',
@@ -346,34 +346,136 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Verify Title, Value, No Tag, and Time all exist on the card
+    // Verify Title, Value, and Time exist, but NO tag chip is rendered
     expect(find.text('Bench Press'), findsOneWidget);
     expect(find.text('85 kg'), findsOneWidget);
-    expect(find.text('No Tag'), findsOneWidget);
+    expect(find.text('No Tag'), findsNothing);
     expect(find.text('09:15 AM'), findsOneWidget);
 
     // Verify Row 1: Title and Value are horizontally aligned
     final titleBox = tester.renderObject(find.text('Bench Press')) as RenderBox;
     final valueBox = tester.renderObject(find.text('85 kg')) as RenderBox;
-    final noTagBox = tester.renderObject(find.text('No Tag')) as RenderBox;
     final timeBox = tester.renderObject(find.text('09:15 AM')) as RenderBox;
 
     final titlePos = titleBox.localToGlobal(Offset.zero);
     final valuePos = valueBox.localToGlobal(Offset.zero);
-    final noTagPos = noTagBox.localToGlobal(Offset.zero);
     final timePos = timeBox.localToGlobal(Offset.zero);
 
     // Vertical centers for row 1 should be aligned
     expect((titlePos.dy - valuePos.dy).abs(), lessThan(5.0));
-    // Vertical centers for row 2 should be aligned
-    expect((noTagPos.dy - timePos.dy).abs(), lessThan(5.0));
 
     // Row 2 is below Row 1
-    expect(noTagPos.dy, greaterThan(titlePos.dy));
     expect(timePos.dy, greaterThan(valuePos.dy));
 
-    // Time is aligned to the right of no tag
-    expect(timePos.dx, greaterThan(noTagPos.dx + noTagBox.size.width));
+    // Time is aligned near the right edge of the 400px screen
+    final timeRightEdge = timePos.dx + timeBox.size.width;
+    expect(timeRightEdge > 340.0, isTrue);
+  });
+
+  testWidgets('Imported tag renders as minimalist download arrow (Icons.file_download_outlined) without trailing text on card', (tester) async {
+    final template = Template(
+      id: 't1',
+      name: 'Fitness',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      numeric1Label: 'Weight',
+      unit1Label: 'kg',
+      displayFormat: '[Weight] [kg]',
+      colorSeed: 0xFF2196F3,
+      isPinnedToDashboard: false,
+    );
+
+    final log = Log(
+      id: 'l1',
+      templateId: 't1',
+      logTime: DateTime.now(),
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      numeric1: 85.0,
+      name: 'Bench Press',
+      tag1: 'Imported',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            child: LogCard.fromLog(
+              log: log,
+              template: template,
+              allTags: [Tag(id: 't1', templateId: 't1', name: 'Imported', icon: 'file_download_outlined')],
+              formattedTime: '09:15 AM',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.file_download_outlined), findsOneWidget);
+    expect(find.text('Imported'), findsNothing);
+    expect(find.text('⤓'), findsNothing);
+  });
+
+  testWidgets('Special tags (Imported, Repetitive) always render before any other tags', (tester) async {
+    final template = Template(
+      id: 't1',
+      name: 'Fitness',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      numeric1Label: 'Weight',
+      unit1Label: 'kg',
+      displayFormat: '[Weight] [kg]',
+      colorSeed: 0xFF2196F3,
+      isPinnedToDashboard: false,
+    );
+
+    // Provide 'Morning' in tag1 and 'Imported' in tag2
+    final logWithImported = Log(
+      id: 'l1',
+      templateId: 't1',
+      logTime: DateTime.now(),
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      numeric1: 85.0,
+      name: 'Bench Press',
+      tag1: 'Morning',
+      tag2: 'Imported',
+    );
+
+    final card = LogCard.fromLog(
+      log: logWithImported,
+      template: template,
+      formattedTime: '09:15 AM',
+    );
+
+    // Card's tags property should place 'file_download_outlined' before 'Morning'
+    expect(card.tags.first, equals('file_download_outlined'));
+    expect(card.tags.last, equals('Morning'));
+
+    // Provide 'Evening' in tag1 and 'Repetitive' in tag2
+    final logWithRepetitive = Log(
+      id: 'l2',
+      templateId: 't1',
+      logTime: DateTime.now(),
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      numeric1: 50.0,
+      name: 'Cardio Run',
+      tag1: 'Evening',
+      tag2: 'Repetitive',
+    );
+
+    final repCard = LogCard.fromLog(
+      log: logWithRepetitive,
+      template: template,
+      formattedTime: '06:00 PM',
+    );
+
+    expect(repCard.tags.first, equals('repeat_rounded'));
+    expect(repCard.tags.last, equals('Evening'));
   });
 
   testWidgets('When tags are present, LogCard dynamically renders in two rows', (tester) async {

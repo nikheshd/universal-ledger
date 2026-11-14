@@ -13,10 +13,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 1; // Default to Templates tab in Phase 2
 
   final List<Widget> _pages = [
-    const Center(child: Text('Home (Dashboards) - Phase 3')),
+    const Center(child: Text('Home (Dashboards) - WIP')),
     const TemplatesScreen(),
     const LogsScreen(),
-    const Center(child: Text('Settings - WIP')),
+    const Center(child: Text('Settings (Profile, Backup, etc) - WIP')),
   ];
 
   @override

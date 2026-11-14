@@ -226,7 +226,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Find icon container with 44x44 dimensions
-      final iconFinder = find.text('🏋️');
+      final iconFinder = find.byWidgetPredicate(
+        (widget) => widget is Text && widget.data == '🏋️' && widget.style?.fontSize == 22.0,
+      );
       expect(iconFinder, findsOneWidget);
       final renderBox = tester.renderObject(iconFinder) as RenderBox;
       expect(renderBox.size.height, lessThanOrEqualTo(44.0));
@@ -599,6 +601,166 @@ void main() {
       expect(log2.tag2, equals('Upper Chest'));
 
       await tagsBloc.close();
+      await database.close();
+    });
+
+    test('DeleteTagRequested removes tag from category and cascades deletion to all logs for that template with compaction', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      final tagsBloc = TagsBloc(database: database);
+
+      // 1. Create template
+      await database.into(database.templates).insert(
+        TemplatesCompanion.insert(
+          id: const Value('tpl-cat'),
+          name: 'Habits',
+          templateType: const Value('standard'),
+          allowsSelfGrouping: const Value(false),
+          isPinnedToDashboard: const Value(false),
+        ),
+      );
+
+      // 2. Create tags: Morning, Focus, Evening
+      await database.into(database.tags).insert(
+        TagsCompanion.insert(
+          id: const Value('tag-m'),
+          templateId: 'tpl-cat',
+          name: 'Morning',
+        ),
+      );
+      await database.into(database.tags).insert(
+        TagsCompanion.insert(
+          id: const Value('tag-f'),
+          templateId: 'tpl-cat',
+          name: 'Focus',
+        ),
+      );
+      await database.into(database.tags).insert(
+        TagsCompanion.insert(
+          id: const Value('tag-e'),
+          templateId: 'tpl-cat',
+          name: 'Evening',
+        ),
+      );
+
+      // 3. Create log referencing Morning (tag1), Focus (tag2), Evening (tag3)
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('log-habits-1'),
+          templateId: 'tpl-cat',
+          logTime: DateTime.now(),
+          tag1: const Value('Morning'),
+          tag2: const Value('Focus'),
+          tag3: const Value('Evening'),
+        ),
+      );
+
+      // 4. Delete 'Focus' tag
+      tagsBloc.add(
+        const DeleteTagRequested(
+          tagId: 'tag-f',
+          templateId: 'tpl-cat',
+        ),
+      );
+
+      // Wait for BLoC processing
+      await expectLater(
+        tagsBloc.stream,
+        emitsThrough(predicate<TagsState>((state) {
+          return !state.tags.any((t) => t.id == 'tag-f');
+        })),
+      );
+
+      // 5. Verify database.tags
+      final tagF = await (database.select(database.tags)..where((t) => t.id.equals('tag-f'))).getSingleOrNull();
+      expect(tagF, isNull);
+
+      // 6. Verify database.logs: Focus was removed, remaining Morning and Evening compacted to tag1 and tag2
+      final log = await (database.select(database.logs)..where((l) => l.id.equals('log-habits-1'))).getSingle();
+      expect(log.tag1, equals('Morning'));
+      expect(log.tag2, equals('Evening'));
+      expect(log.tag3, isNull);
+      expect(log.tag4, isNull);
+      expect(log.tag5, isNull);
+
+      await tagsBloc.close();
+      await database.close();
+    });
+
+    testWidgets('QuickLogBottomSheet allows selecting up to 5 tags and warns on 6th', (tester) async {
+      tester.view.physicalSize = const Size(1400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final database = AppDatabase(NativeDatabase.memory());
+      final logsBloc = LogsBloc(database: database);
+
+      final tpl = Template(
+        id: 't-multi',
+        name: 'MultiTag Category',
+        numeric1Label: 'Value',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        isPinnedToDashboard: false,
+      );
+
+      final testTags = [
+        Tag(id: 't1', templateId: 't-multi', name: 'Alpha'),
+        Tag(id: 't2', templateId: 't-multi', name: 'Beta'),
+        Tag(id: 't3', templateId: 't-multi', name: 'Gamma'),
+        Tag(id: 't4', templateId: 't-multi', name: 'Delta'),
+        Tag(id: 't5', templateId: 't-multi', name: 'Epsilon'),
+        Tag(id: 't6', templateId: 't-multi', name: 'Zeta'),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: MultiBlocProvider(
+              providers: [
+                BlocProvider<LogsBloc>.value(value: logsBloc),
+                BlocProvider<TagsBloc>.value(value: FakeTagsBloc(TagsState(tags: testTags))),
+              ],
+              child: Builder(
+                builder: (context) {
+                  return ElevatedButton(
+                    onPressed: () {
+                      QuickLogBottomSheet.show(context, template: tpl);
+                    },
+                    child: const Text('Open'),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      // Tap first 5 tags
+      for (final name in ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']) {
+        final chipFinder = find.widgetWithText(FilterChip, name);
+        await tester.ensureVisible(chipFinder);
+        await tester.pumpAndSettle();
+        expect(chipFinder, findsOneWidget);
+        await tester.tap(chipFinder);
+        await tester.pumpAndSettle();
+      }
+
+      // Tap 6th tag 'Zeta'
+      final zetaFinder = find.widgetWithText(FilterChip, 'Zeta');
+      await tester.ensureVisible(zetaFinder);
+      await tester.pumpAndSettle();
+      expect(zetaFinder, findsOneWidget);
+      await tester.tap(zetaFinder);
+      await tester.pumpAndSettle();
+
+      // Should show maximum 5 tags warning
+      expect(find.text('Maximum 5 tags per log entry.'), findsOneWidget);
+
       await database.close();
     });
   });

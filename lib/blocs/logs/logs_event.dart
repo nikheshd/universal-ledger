@@ -42,6 +42,8 @@ class SaveLogRequested extends LogsEvent {
   final String? tag1;
   final String? tag2;
   final String? tag3;
+  final String? tag4;
+  final String? tag5;
 
   final String? metadataJson;
 
@@ -65,6 +67,8 @@ class SaveLogRequested extends LogsEvent {
     this.tag1,
     this.tag2,
     this.tag3,
+    this.tag4,
+    this.tag5,
     this.metadataJson,
     this.initialChildLogIds,
   });
@@ -87,6 +91,8 @@ class SaveLogRequested extends LogsEvent {
         tag1,
         tag2,
         tag3,
+        tag4,
+        tag5,
         metadataJson,
         initialChildLogIds,
       ];
@@ -126,6 +132,8 @@ class UpdateLogRequested extends LogsEvent {
   final String? tag1;
   final String? tag2;
   final String? tag3;
+  final String? tag4;
+  final String? tag5;
 
   /// Optional JSON metadata for future extensibility.
   final String? metadataJson;
@@ -149,6 +157,8 @@ class UpdateLogRequested extends LogsEvent {
     this.tag1,
     this.tag2,
     this.tag3,
+    this.tag4,
+    this.tag5,
     this.metadataJson,
   });
 
@@ -171,6 +181,8 @@ class UpdateLogRequested extends LogsEvent {
         tag1,
         tag2,
         tag3,
+        tag4,
+        tag5,
         metadataJson,
       ];
 }
@@ -229,4 +241,35 @@ class DeleteLogRequested extends LogsEvent {
 
   @override
   List<Object?> get props => [logId];
+}
+
+/// Dispatched to atomically delete multiple logs by their IDs.
+class BatchDeleteLogsRequested extends LogsEvent {
+  final List<String> logIds;
+
+  const BatchDeleteLogsRequested({required this.logIds});
+
+  @override
+  List<Object?> get props => [logIds];
+}
+
+/// Dispatched to atomically insert imported candidate logs and any associated new tags.
+class BatchImportLogsRequested extends LogsEvent {
+  /// The parent template identifier for the imported logs.
+  final String templateId;
+
+  /// Candidate logs staged and confirmed by the user.
+  final List<dynamic> candidates;
+
+  /// New tags identified from the import to be created in the database.
+  final List<dynamic> newTags;
+
+  const BatchImportLogsRequested({
+    required this.templateId,
+    required this.candidates,
+    required this.newTags,
+  });
+
+  @override
+  List<Object?> get props => [templateId, candidates, newTags];
 }

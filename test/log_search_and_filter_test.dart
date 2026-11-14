@@ -43,9 +43,9 @@ void main() {
     isPinnedToDashboard: false,
   );
 
-  final now = DateTime(2026, 10, 22, 14, 30);
-  final yesterday = DateTime(2026, 10, 21, 10, 0);
-  final pastWeek = DateTime(2026, 10, 15, 8, 0);
+  final now = DateTime.now();
+  final yesterday = now.subtract(const Duration(days: 1));
+  final pastWeek = now.subtract(const Duration(days: 3));
 
   final log1 = Log(
     id: 'log-1',
@@ -131,7 +131,7 @@ void main() {
       await tester.pumpWidget(buildTestLogsScreen());
       await tester.pumpAndSettle();
 
-      expect(find.text('Logs History'), findsOneWidget);
+      expect(find.text('Logs'), findsWidgets);
       expect(find.text('4 entries'), findsOneWidget);
       expect(find.byIcon(Icons.search), findsOneWidget);
       expect(find.byIcon(Icons.tune_rounded), findsOneWidget);

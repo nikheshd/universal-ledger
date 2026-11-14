@@ -67,15 +67,14 @@ Formulas are evaluated in Dart on-read — never stored back — so historical d
 
 ## Phase Plan (v1 track)
 
-| Phase | Scope | Notes |
-|---|---|---|
-| **1. Core Engine** | Wide Table schema, all three template types, basic CRUD, dogfood Weight logging. | Schema must be settled before moving on. |
-| **2. Cool & Usable UI** ⭐ | Category Library, Create Category, Create Log (numpad), Logs History screens. Home and Settings are inactive placeholders. | Current active phase. |
-| **1.5 Data Import** | Import events from other sources via a simple universal file format. | Lets you seed the app with real historical data. |
-| **2.5 Home Page & Settings** | Home screen (summary + quick-add + recent entries), user settings. | **Milestone: this is where the app stops feeling like a prototype** |
-| **3. Dashboards** | `fl_chart`: category pie, mileage trend, habit heatmap, reactive via `drift.watch()`. | Generic `numeric` columns guarantee high-speed charting without JSON parsing overhead. |
-| **4. Android Widgets** | `home_widget` + Glance widget for live balance/streak, deep-link quick-actions. | Widget lifecycle/background refresh is fiddly — budget extra time. |
-| **5. BYOK AI Insights** | Key manager, context-locked prompt cards, streaming response sheet. | Introduce `flutter_secure_storage` here. |
+| Phase | Scope | Status | Notes |
+|---|---|---|---|
+| **Phase 1: Core Engine & Data Architecture** | Wide Table schema, all template types, Drift SQLite migrations, basic CRUD, formulas AST & aggregations. | **COMPLETED** | Solid schema and database foundation with comprehensive test coverage. |
+| **Phase 2: Cool & Usable UI** | Category Library, Create/Edit Category, Create/Edit Log (on-demand numpad), Logs History & Detail screens, Parent-Child grouped logs, Subscriptions & Repetitive schedules, Progressive date paging & virtualized lists. | **COMPLETED** | Complete logging workflow with dynamic mutual exclusivity and smooth 60–120fps virtualized lists. |
+| **Phase 3: Data Import Engine** | AI-assisted category prompt generator, single-tab paste & AI prompt workflow, Cashew SQLite DB direct import, staged editable preview with `LogCard` parity, batch atomic Drift transactions, automatic `Imported` tag (`Icons.file_download_outlined`). | **COMPLETED** | Full historical data seeding from external AI or direct Cashew backups. |
+| **Phase 4: Home, Dashboards & Settings** ⭐ | Home screen (summary + quick-add + pinned categories), reactive dashboards (`fl_chart` category pie, trends, habit heatmaps via `drift.watch()`), and user settings / app preferences. | **UPCOMING (Next)** | **Milestone: transforms the ledger from a logging tool into an all-in-one Financial OS.** |
+| **Phase 5: BYOK AI Insights** | Key manager (`flutter_secure_storage`), direct client calls to OpenAI / Anthropic / Gemini / Ollama, context-locked prompt cards, streaming response sheet. | **UPCOMING** | Private, client-side AI analysis over personal ledger data. |
+| **Phase 6: Android Widgets** | `home_widget` + Glance widget for live balance/streak, deep-link quick-actions. | **UPCOMING** | Widget lifecycle and background refresh for Android. |
 
 ### Later Bucket
 - **Google Drive sync** — decide snapshot-only vs. real CRDT merge *before* building.

@@ -10,6 +10,8 @@ import 'blocs/logs/logs_bloc.dart';
 import 'blocs/templates/templates_event.dart';
 import 'blocs/logs/logs_event.dart';
 import 'blocs/tags/tags_bloc.dart';
+import 'blocs/repetitive_logs/repetitive_logs_bloc.dart';
+import 'blocs/repetitive_logs/repetitive_logs_event.dart';
 import 'screens/main_navigation_screen.dart';
 import 'screens/templates/create_template_screen.dart';
 import 'screens/templates/template_detail_screen.dart';
@@ -105,8 +107,15 @@ class MyApp extends StatelessWidget {
           BlocProvider<LogsBloc>(
             create: (context) => LogsBloc(database: database)..add(const LoadLogsRequested()),
           ),
+          BlocProvider<RepetitiveLogsBloc>(
+            create: (context) => RepetitiveLogsBloc(database: database)..add(const LoadRepetitiveLogsRequested()),
+          ),
           BlocProvider<TagsBloc>(
-            create: (context) => TagsBloc(database: database)..add(const LoadTagsRequested()),
+            create: (context) => TagsBloc(
+              database: database,
+              logsBloc: context.read<LogsBloc>(),
+              repetitiveLogsBloc: context.read<RepetitiveLogsBloc>(),
+            )..add(const LoadTagsRequested()),
           ),
         ],
         child: MaterialApp.router(

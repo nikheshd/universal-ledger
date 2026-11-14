@@ -98,6 +98,8 @@ class Logs extends Table {
   TextColumn get tag1 => text().nullable()();
   TextColumn get tag2 => text().nullable()();
   TextColumn get tag3 => text().nullable()();
+  TextColumn get tag4 => text().nullable()();
+  TextColumn get tag5 => text().nullable()();
   
   /// Provides an optional specific note or title for the individual log.
   TextColumn get name => text().nullable()();
@@ -154,6 +156,47 @@ class LogRelations extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Defines repetitive rules and installment schedules for logs.
+@TableIndex(name: 'idx_repetitive_logs_template', columns: {#templateId})
+@TableIndex(name: 'idx_repetitive_logs_due', columns: {#nextDueDate})
+class RepetitiveLogs extends Table {
+  TextColumn get id => text().clientDefault(() => uuid.v4())();
+  TextColumn get templateId => text().references(Templates, #id)();
+  TextColumn get name => text().nullable()();
+  TextColumn get frequency => text()(); // 'daily', 'weekly', 'monthly', 'yearly'
+  IntColumn get dayOfWeek => integer().nullable()(); // 1-7
+  IntColumn get dayOfMonth => integer().nullable()(); // 1-31
+  IntColumn get monthOfYear => integer().nullable()(); // 1-12
+  TextColumn get scheduledTime => text().nullable()(); // 'HH:mm'
+  DateTimeColumn get startDate => dateTime()();
+  DateTimeColumn get endDate => dateTime().nullable()();
+  IntColumn get totalCount => integer().nullable()();
+  IntColumn get completedCount => integer().withDefault(const Constant(1))();
+  DateTimeColumn get nextDueDate => dateTime()();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+
+  RealColumn get numeric1 => real().nullable()();
+  RealColumn get numeric2 => real().nullable()();
+  RealColumn get numeric3 => real().nullable()();
+  RealColumn get numeric4 => real().nullable()();
+  RealColumn get numeric5 => real().nullable()();
+  RealColumn get numeric6 => real().nullable()();
+  TextColumn get string1 => text().nullable()();
+  TextColumn get string2 => text().nullable()();
+  TextColumn get string3 => text().nullable()();
+  TextColumn get tag1 => text().nullable()();
+  TextColumn get tag2 => text().nullable()();
+  TextColumn get tag3 => text().nullable()();
+  TextColumn get tag4 => text().nullable()();
+  TextColumn get tag5 => text().nullable()();
+
+  DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get updatedAt => dateTime().clientDefault(() => DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dbFolder = await getApplicationDocumentsDirectory();
@@ -181,12 +224,12 @@ LazyDatabase _openConnection() {
   });
 }
 
-@DriftDatabase(tables: [Templates, Logs, Tags, LogRelations])
+@DriftDatabase(tables: [Templates, Logs, Tags, LogRelations, RepetitiveLogs])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 6;
 
   /// Executes only when the app is installed for the very first time.
   @override
@@ -197,18 +240,18 @@ class AppDatabase extends _$AppDatabase {
         await _seedInitialData();
       },
       onUpgrade: (Migrator m, int from, int to) async {
+        Future<void> addColumnSafely(TableInfo<Table, dynamic> table, GeneratedColumn column) async {
+          try {
+            await m.addColumn(table, column);
+          } catch (_) {}
+        }
+
         if (from < 2) {
           try {
             await m.createTable(tags);
           } catch (_) {}
         }
         if (from < 3) {
-          Future<void> addColumnSafely(TableInfo<Table, dynamic> table, GeneratedColumn column) async {
-            try {
-              await m.addColumn(table, column);
-            } catch (_) {}
-          }
-
           await addColumnSafely(templates, templates.numeric5Label);
           await addColumnSafely(templates, templates.numeric6Label);
           await addColumnSafely(templates, templates.unit5Label);
@@ -223,8 +266,115 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(logRelations);
           } catch (_) {}
         }
+        if (from < 4) {
+          try {
+            await m.createTable(repetitiveLogs);
+          } catch (_) {}
+        }
+        if (from < 5) {
+          try {
+            await addColumnSafely(repetitiveLogs, repetitiveLogs.monthOfYear);
+          } catch (_) {}
+        }
+        if (from < 6) {
+          await addColumnSafely(logs, logs.tag4);
+          await addColumnSafely(logs, logs.tag5);
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.tag4);
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.tag5);
+        }
+      },
+      beforeOpen: (details) async {
+        // Automatically normalize imported and repetitive tags across historical records
+        try {
+          await customStatement("UPDATE tags SET icon = 'file_download_outlined' WHERE LOWER(name) = 'imported' AND (icon IS NULL OR icon = '⤓' OR icon = '📥');");
+          await customStatement("UPDATE tags SET icon = 'repeat_rounded' WHERE LOWER(name) = 'repetitive' AND (icon IS NULL OR icon = '🔁');");
+          for (int i = 1; i <= 5; i++) {
+            await customStatement("UPDATE logs SET tag$i = 'Imported' WHERE tag$i = '⤓';");
+            await customStatement("UPDATE logs SET tag$i = 'Repetitive' WHERE tag$i = '🔁';");
+            await customStatement("UPDATE repetitive_logs SET tag$i = 'Repetitive' WHERE tag$i = '🔁';");
+          }
+        } catch (_) {}
       },
     );
+  }
+
+  /// Cascades deleting a tag from [tags] to all [Logs] and [RepetitiveLogs]
+  /// belonging to category [templateId].
+  ///
+  /// Removes the tag name from any of the tag1..tag5 slots and compacts
+  /// the remaining tags to the left so no null gaps exist.
+  Future<void> removeTagFromCategory({
+    required String tagId,
+    String? templateId,
+  }) async {
+    await transaction(() async {
+      // 1. Get tag name and templateId
+      final tag = await (select(tags)..where((t) => t.id.equals(tagId))).getSingleOrNull();
+      final targetTagName = tag?.name;
+      final targetTemplateId = (templateId != null && templateId.isNotEmpty) ? templateId : tag?.templateId;
+
+      // 2. Delete from tags table
+      await (delete(tags)..where((t) => t.id.equals(tagId))).go();
+
+      if (targetTagName == null || targetTagName.trim().isEmpty || targetTemplateId == null) return;
+      final targetLower = targetTagName.trim().toLowerCase();
+
+      // 3. Update all logs belonging to this template that contain the tag
+      final matchingLogs = await (select(logs)
+            ..where((l) => l.templateId.equals(targetTemplateId)))
+          .get();
+
+      for (final log in matchingLogs) {
+        final currentTags = [log.tag1, log.tag2, log.tag3, log.tag4, log.tag5]
+            .where((t) => t != null && t.trim().isNotEmpty)
+            .cast<String>()
+            .toList();
+
+        final hasTag = currentTags.any((t) => t.trim().toLowerCase() == targetLower);
+        if (!hasTag) continue;
+
+        final newTags = currentTags.where((t) => t.trim().toLowerCase() != targetLower).toList();
+
+        await (update(logs)..where((l) => l.id.equals(log.id))).write(
+          LogsCompanion(
+            tag1: Value(newTags.isNotEmpty ? newTags[0] : null),
+            tag2: Value(newTags.length > 1 ? newTags[1] : null),
+            tag3: Value(newTags.length > 2 ? newTags[2] : null),
+            tag4: Value(newTags.length > 3 ? newTags[3] : null),
+            tag5: Value(newTags.length > 4 ? newTags[4] : null),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+      }
+
+      // 4. Update all repetitive log schedules belonging to this template that contain the tag
+      final matchingRepLogs = await (select(repetitiveLogs)
+            ..where((r) => r.templateId.equals(targetTemplateId)))
+          .get();
+
+      for (final rep in matchingRepLogs) {
+        final currentTags = [rep.tag1, rep.tag2, rep.tag3, rep.tag4, rep.tag5]
+            .where((t) => t != null && t.trim().isNotEmpty)
+            .cast<String>()
+            .toList();
+
+        final hasTag = currentTags.any((t) => t.trim().toLowerCase() == targetLower);
+        if (!hasTag) continue;
+
+        final newTags = currentTags.where((t) => t.trim().toLowerCase() != targetLower).toList();
+
+        await (update(repetitiveLogs)..where((r) => r.id.equals(rep.id))).write(
+          RepetitiveLogsCompanion(
+            tag1: Value(newTags.isNotEmpty ? newTags[0] : null),
+            tag2: Value(newTags.length > 1 ? newTags[1] : null),
+            tag3: Value(newTags.length > 2 ? newTags[2] : null),
+            tag4: Value(newTags.length > 3 ? newTags[3] : null),
+            tag5: Value(newTags.length > 4 ? newTags[4] : null),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+      }
+    });
   }
 
   Future<void> _seedInitialData() async {

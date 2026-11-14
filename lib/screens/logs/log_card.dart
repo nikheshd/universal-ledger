@@ -228,6 +228,9 @@ class LogCard extends StatelessWidget {
   /// Optional trailing widget displayed on the far right (e.g. a menu button).
   final Widget? trailing;
 
+  /// Optional leading action widget displayed on the far left before the category icon (e.g. reload button).
+  final Widget? leading;
+
   /// Creates a [LogCard] with the given display parameters.
   const LogCard({
     super.key,
@@ -236,10 +239,11 @@ class LogCard extends StatelessWidget {
     required this.formattedValue,
     required this.timeText,
     required this.accentColor,
-    this.tags = const ['No Tag'],
+    this.tags = const [],
     this.onTap,
     this.childCount = 0,
     this.trailing,
+    this.leading,
   });
 
   /// Creates a [LogCard] populated from a [Log] database entity and optional [Template].
@@ -251,6 +255,7 @@ class LogCard extends StatelessWidget {
     String? formattedTime,
     VoidCallback? onTap,
     Widget? trailing,
+    Widget? leading,
   }) {
     final hasLogName = log.name != null && log.name!.trim().isNotEmpty;
     final displayName = hasLogName ? log.name!.trim() : (template?.name ?? 'Category');
@@ -261,23 +266,61 @@ class LogCard extends StatelessWidget {
     final childCount = log.numeric6?.toInt() ?? 0;
 
     // Extract tags from log
-    final rawTags = [log.tag1, log.tag2, log.tag3]
+    final rawTags = [log.tag1, log.tag2, log.tag3, log.tag4, log.tag5]
         .where((t) => t != null && t.trim().isNotEmpty)
         .cast<String>()
         .toList();
 
+    bool isSpecial(String t) {
+      final l = t.trim().toLowerCase();
+      return l == 'repetitive' ||
+          l == 'imported' ||
+          l == '🔁' ||
+          l == '⤓' ||
+          l == 'file_download_outlined' ||
+          l == 'repeat_rounded' ||
+          l == 'repeat' ||
+          l.contains('imported') ||
+          l.contains('repetitive') ||
+          l.startsWith('🔁') ||
+          l.startsWith('⤓');
+    }
+
+    rawTags.sort((a, b) {
+      final aSp = isSpecial(a);
+      final bSp = isSpecial(b);
+      if (aSp && !bSp) return -1;
+      if (!aSp && bSp) return 1;
+      return 0;
+    });
+
     final List<String> formattedTags;
     if (rawTags.isEmpty) {
-      formattedTags = const ['No Tag'];
+      formattedTags = const [];
     } else {
       formattedTags = rawTags.map((name) {
+        final lName = name.trim().toLowerCase();
+        if (lName == 'imported' || lName == '⤓' || lName == 'file_download_outlined') {
+          return 'file_download_outlined';
+        }
+        if (lName == 'repetitive' || lName == '🔁' || lName == 'repeat_rounded' || lName == 'repeat') {
+          return 'repeat_rounded';
+        }
         if (allTags != null) {
           final match = allTags.firstWhere(
             (t) => t.name.toLowerCase() == name.toLowerCase(),
             orElse: () => Tag(id: '', templateId: '', name: name),
           );
           if (match.icon != null && match.icon!.isNotEmpty) {
-            return '${match.icon} ${match.name}';
+            final trimmedName = match.name.trim();
+            final lTrim = trimmedName.toLowerCase();
+            if (lTrim == 'imported' || match.icon == 'file_download_outlined' || match.icon == '⤓') {
+              return 'file_download_outlined';
+            }
+            if (lTrim == 'repetitive' || match.icon == 'repeat_rounded' || match.icon == '🔁') {
+              return 'repeat_rounded';
+            }
+            return '${match.icon} $trimmedName';
           }
         }
         return name;
@@ -295,6 +338,7 @@ class LogCard extends StatelessWidget {
       onTap: onTap,
       childCount: childCount,
       trailing: trailing,
+      leading: leading,
     );
   }
 
@@ -322,7 +366,28 @@ class LogCard extends StatelessWidget {
       color: accentColor,
     );
 
-    final effectiveTags = tags.isEmpty ? const ['No Tag'] : tags;
+    final effectiveTags = List<String>.from(tags);
+    bool isSpecialTag(String t) {
+      final l = t.trim().toLowerCase();
+      return l == 'repetitive' ||
+          l == 'imported' ||
+          l == '🔁' ||
+          l == '⤓' ||
+          l == 'file_download_outlined' ||
+          l == 'repeat_rounded' ||
+          l == 'repeat' ||
+          l.contains('imported') ||
+          l.contains('repetitive') ||
+          l.startsWith('🔁') ||
+          l.startsWith('⤓');
+    }
+    effectiveTags.sort((a, b) {
+      final aSp = isSpecialTag(a);
+      final bSp = isSpecialTag(b);
+      if (aSp && !bSp) return -1;
+      if (!aSp && bSp) return 1;
+      return 0;
+    });
     const verticalPadding = 7.0;
 
     Widget buildGroupBadge() {
@@ -362,6 +427,11 @@ class LogCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (leading != null) ...[
+            leading!,
+            const SizedBox(width: 8),
+          ],
+
           // Left: Boxed Category Icon
           Container(
             width: 38,
@@ -443,44 +513,93 @@ class LogCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Expanded(
-                          child: ScrollConfiguration(
-                            behavior: ScrollConfiguration.of(context).copyWith(
-                              dragDevices: {
-                                PointerDeviceKind.touch,
-                                PointerDeviceKind.mouse,
-                                PointerDeviceKind.trackpad,
-                                PointerDeviceKind.stylus,
-                              },
-                            ),
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
-                              child: Row(
-                                children: effectiveTags.map((t) {
-                                  return Container(
-                                    margin: const EdgeInsets.only(right: 4.0),
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                    constraints: const BoxConstraints(maxWidth: 120),
-                                    decoration: BoxDecoration(
-                                      color: accentColor.withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: CrawlerText(
-                                      text: t,
-                                      style: theme.textTheme.labelSmall?.copyWith(
-                                        fontSize: 10,
-                                        color: accentColor,
-                                        fontWeight: FontWeight.w600,
+                        if (effectiveTags.isNotEmpty)
+                          Expanded(
+                            child: ScrollConfiguration(
+                              behavior: ScrollConfiguration.of(context).copyWith(
+                                dragDevices: {
+                                  PointerDeviceKind.touch,
+                                  PointerDeviceKind.mouse,
+                                  PointerDeviceKind.trackpad,
+                                  PointerDeviceKind.stylus,
+                                },
+                              ),
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                physics: const BouncingScrollPhysics(),
+                                child: Row(
+                                  children: effectiveTags.map((t) {
+                                    final lTag = t.trim().toLowerCase();
+                                    final isImportedTag = lTag == '⤓' ||
+                                        lTag == 'imported' ||
+                                        lTag == 'file_download_outlined' ||
+                                        lTag.contains('imported') ||
+                                        lTag.contains('⤓');
+
+                                    final isRepetitiveTag = lTag == '🔁' ||
+                                        lTag == 'repetitive' ||
+                                        lTag == 'repeat_rounded' ||
+                                        lTag == 'repeat' ||
+                                        lTag.contains('repetitive') ||
+                                        lTag.contains('🔁');
+
+                                    if (isImportedTag) {
+                                      return Container(
+                                        margin: const EdgeInsets.only(right: 4.0),
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                                        decoration: BoxDecoration(
+                                          color: accentColor.withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Icon(
+                                          Icons.file_download_outlined,
+                                          size: 11,
+                                          color: accentColor,
+                                        ),
+                                      );
+                                    }
+
+                                    if (isRepetitiveTag) {
+                                      return Container(
+                                        margin: const EdgeInsets.only(right: 4.0),
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                                        decoration: BoxDecoration(
+                                          color: accentColor.withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Icon(
+                                          Icons.repeat_rounded,
+                                          size: 11,
+                                          color: accentColor,
+                                        ),
+                                      );
+                                    }
+
+                                    return Container(
+                                      margin: const EdgeInsets.only(right: 4.0),
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                      constraints: const BoxConstraints(maxWidth: 120),
+                                      decoration: BoxDecoration(
+                                        color: accentColor.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(6),
                                       ),
-                                      autoCrawl: false,
-                                    ),
-                                  );
-                                }).toList(),
+                                      child: CrawlerText(
+                                        text: t,
+                                        style: theme.textTheme.labelSmall?.copyWith(
+                                          fontSize: 10,
+                                          color: accentColor,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        autoCrawl: false,
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                          )
+                        else
+                          const Spacer(),
                         const SizedBox(width: 8),
                         Text(
                           timeText,
