@@ -125,7 +125,7 @@ class MyApp extends StatelessWidget {
           ),
         ],
         child: MaterialApp.router(
-          title: 'Vidhā',
+          title: 'Vidha',
           theme: AppTheme.darkTheme,
           routerConfig: _router,
         ),

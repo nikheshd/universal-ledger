@@ -1,4 +1,4 @@
-package com.example.universal_ledger
+package com.example.vidha
 
 import io.flutter.embedding.android.FlutterActivity
 
