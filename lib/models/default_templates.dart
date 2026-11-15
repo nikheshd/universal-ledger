@@ -1,3 +1,6 @@
+import '../database/database.dart';
+import '../utils/formula_evaluator.dart';
+
 /// Model representing a default preset category that users can select to get started.
 class DefaultTagPreset {
   final String name;
@@ -48,6 +51,36 @@ class DefaultTemplatePreset {
     required this.displayFormat,
     this.defaultTags = const [],
   });
+
+  /// Converts this preset into a Drift [Template] data entity for previewing or viewing.
+  Template toTemplate({String? id}) {
+    final fieldsConfigJson = formulas != null && formulas!.isNotEmpty
+        ? FormulaEvaluator.encodeFormulasToConfig(formulas: formulas!)
+        : null;
+
+    return Template(
+      id: id ?? this.id,
+      name: name,
+      description: description,
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      icon: icon,
+      colorSeed: colorSeed,
+      isPinnedToDashboard: false,
+      numeric1Label: numeric1Label,
+      unit1Label: unit1Label,
+      numeric2Label: numeric2Label,
+      unit2Label: unit2Label,
+      numeric3Label: numeric3Label,
+      unit3Label: unit3Label,
+      numeric4Label: numeric4Label,
+      unit4Label: unit4Label,
+      numeric5Label: numeric5Label,
+      unit5Label: unit5Label,
+      fieldsConfigJson: fieldsConfigJson,
+      displayFormat: displayFormat,
+    );
+  }
 
   /// The official default starter categories available in Universal Ledger.
   static const List<DefaultTemplatePreset> presets = [

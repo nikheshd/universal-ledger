@@ -22,6 +22,20 @@ import '../../widgets/edit_tag_modal.dart';
 import 'create_template_screen.dart';
 import 'export_logs_modal.dart';
 import 'import_logs_modal.dart';
+import '../../models/default_templates.dart';
+
+/// Arguments passed when navigating to [TemplateDetailScreen].
+class TemplateDetailArgs {
+  final Template template;
+  final bool isPreview;
+  final List<DefaultTagPreset>? previewTags;
+
+  const TemplateDetailArgs({
+    required this.template,
+    this.isPreview = false,
+    this.previewTags,
+  });
+}
 
 /// A dedicated view page for a Category / Template.
 ///
@@ -32,8 +46,19 @@ class TemplateDetailScreen extends StatelessWidget {
   /// The initial template entity to display.
   final Template template;
 
+  /// Whether this screen is opened in read-only preview mode (e.g. from starter setup page).
+  final bool isPreview;
+
+  /// Optional preview tags to display when [isPreview] is true and category has not been saved yet.
+  final List<DefaultTagPreset>? previewTags;
+
   /// Creates a [TemplateDetailScreen] for [template].
-  const TemplateDetailScreen({super.key, required this.template});
+  const TemplateDetailScreen({
+    super.key,
+    required this.template,
+    this.isPreview = false,
+    this.previewTags,
+  });
 
   /// Formats [dt] into human-readable 12-hour time (e.g. `'2:30 PM'`).
   String _formatTime(DateTime dt) {
@@ -139,7 +164,8 @@ class TemplateDetailScreen extends StatelessWidget {
 
     return BlocListener<TemplatesBloc, TemplatesState>(
       listener: (context, state) {
-        if (state.status == TemplatesStatus.success &&
+        if (!isPreview &&
+            state.status == TemplatesStatus.success &&
             !state.templates.any((t) => t.id == template.id)) {
           if (Navigator.of(context).canPop()) {
             Navigator.of(context).pop();
@@ -159,69 +185,72 @@ class TemplateDetailScreen extends StatelessWidget {
 
           return Scaffold(
             appBar: AppBar(
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  tooltip: 'Edit Category',
-                  onPressed: () => _editCategory(context, currentTemplate),
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert),
-                  onSelected: (val) {
-                    if (val == 'delete') {
-                      _confirmDeleteCategory(context, currentTemplate);
-                    } else if (val == 'logs') {
-                      _viewAllLogs(context, currentTemplate);
-                    } else if (val == 'import') {
-                      ImportLogsModal.show(context, template: currentTemplate);
-                    } else if (val == 'export') {
-                      ExportLogsModal.show(context, template: currentTemplate);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'logs',
-                      child: Row(
-                        children: [
-                          Icon(Icons.list_alt, size: 20),
-                          SizedBox(width: 8),
-                          Text('View All Logs'),
+              title: isPreview ? Text(currentTemplate.name) : null,
+              actions: isPreview
+                  ? const []
+                  : [
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined),
+                        tooltip: 'Edit Category',
+                        onPressed: () => _editCategory(context, currentTemplate),
+                      ),
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert),
+                        onSelected: (val) {
+                          if (val == 'delete') {
+                            _confirmDeleteCategory(context, currentTemplate);
+                          } else if (val == 'logs') {
+                            _viewAllLogs(context, currentTemplate);
+                          } else if (val == 'import') {
+                            ImportLogsModal.show(context, template: currentTemplate);
+                          } else if (val == 'export') {
+                            ExportLogsModal.show(context, template: currentTemplate);
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: 'logs',
+                            child: Row(
+                              children: [
+                                Icon(Icons.list_alt, size: 20),
+                                SizedBox(width: 8),
+                                Text('View All Logs'),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'import',
+                            child: Row(
+                              children: [
+                                Icon(Icons.file_download_outlined, size: 20),
+                                SizedBox(width: 8),
+                                Text('Import Logs'),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'export',
+                            child: Row(
+                              children: [
+                                Icon(Icons.file_upload_outlined, size: 20),
+                                SizedBox(width: 8),
+                                Text('Export Logs'),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(Icons.delete_outline, size: 20, color: colorScheme.error),
+                                const SizedBox(width: 8),
+                                Text('Delete Category', style: TextStyle(color: colorScheme.error)),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'import',
-                      child: Row(
-                        children: [
-                          Icon(Icons.file_download_outlined, size: 20),
-                          SizedBox(width: 8),
-                          Text('Import Logs'),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'export',
-                      child: Row(
-                        children: [
-                          Icon(Icons.file_upload_outlined, size: 20),
-                          SizedBox(width: 8),
-                          Text('Export Logs'),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline, size: 20, color: colorScheme.error),
-                          const SizedBox(width: 8),
-                          Text('Delete Category', style: TextStyle(color: colorScheme.error)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
             ),
             body: SafeArea(
               child: ListView(
@@ -234,9 +263,11 @@ class TemplateDetailScreen extends StatelessWidget {
                   _buildHeroBanner(context, currentTemplate, accentColor),
                   const SizedBox(height: 14),
 
-                  // 2. Import & Export Cards
-                  _buildImportExportSection(context, currentTemplate, accentColor),
-                  const SizedBox(height: 16),
+                  if (!isPreview) ...[
+                    // 2. Import & Export Cards
+                    _buildImportExportSection(context, currentTemplate, accentColor),
+                    const SizedBox(height: 16),
+                  ],
 
                   // 3. Category Tags
                   _buildTagsSection(context, currentTemplate, accentColor),
@@ -246,9 +277,11 @@ class TemplateDetailScreen extends StatelessWidget {
                   _buildSchemaSection(context, currentTemplate, accentColor),
                   const SizedBox(height: 16),
 
-                  // 5. Recent Activity / Logs
-                  _buildRecentLogsSection(context, currentTemplate),
-                  const SizedBox(height: 24),
+                  if (!isPreview) ...[
+                    // 5. Recent Activity / Logs
+                    _buildRecentLogsSection(context, currentTemplate),
+                    const SizedBox(height: 24),
+                  ],
                 ],
               ),
             ),
@@ -359,28 +392,30 @@ class TemplateDetailScreen extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: 12),
+          if (!isPreview) ...[
+            const SizedBox(height: 12),
 
-          // Primary Quick Action: + Log Entry
-          SizedBox(
-            width: double.infinity,
-            height: 38,
-            child: FilledButton.icon(
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              style: FilledButton.styleFrom(
-                backgroundColor: accentColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+            // Primary Quick Action: + Log Entry
+            SizedBox(
+              width: double.infinity,
+              height: 38,
+              child: FilledButton.icon(
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: accentColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+                  ),
                 ),
+                onPressed: () {
+                  QuickLogBottomSheet.show(context, template: currentTemplate);
+                },
               ),
-              onPressed: () {
-                QuickLogBottomSheet.show(context, template: currentTemplate);
-              },
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -488,8 +523,66 @@ class TemplateDetailScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final styles = theme.extension<AppStyles>();
-    final tagsBloc = _findTagsBloc(context);
 
+    if (isPreview) {
+      if (previewTags == null || previewTags!.isEmpty) {
+        return const SizedBox.shrink();
+      }
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.label_outline_rounded, size: 18, color: accentColor),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Category Tags',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: previewTags!.map((tag) {
+                  return Chip(
+                    avatar: Text(
+                      tag.icon,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    label: Text(
+                      tag.name,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    labelPadding: const EdgeInsets.only(left: 2, right: 2),
+                    backgroundColor: accentColor.withValues(alpha: 0.1),
+                    side: BorderSide(color: accentColor.withValues(alpha: 0.3)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 8.0),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final tagsBloc = _findTagsBloc(context);
     if (tagsBloc == null) return const SizedBox.shrink();
 
     return BlocBuilder<TagsBloc, TagsState>(

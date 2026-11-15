@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import 'package:universal_ledger/database/database.dart';
+import 'package:universal_ledger/utils/formula_evaluator.dart';
 
 import 'templates_event.dart';
 import 'templates_state.dart';
@@ -10,12 +11,14 @@ import 'templates_state.dart';
 class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
   final AppDatabase _database;
 
-  TemplatesBloc({required this._database})
-      : super(const TemplatesState()) {
+  TemplatesBloc({required AppDatabase database})
+      : _database = database,
+        super(const TemplatesState()) {
     on<LoadTemplatesRequested>(_onLoadTemplatesRequested);
     on<SaveTemplateRequested>(_onSaveTemplateRequested);
     on<UpdateTemplateRequested>(_onUpdateTemplateRequested);
     on<DeleteTemplateRequested>(_onDeleteTemplateRequested);
+    on<SaveDefaultPresetsRequested>(_onSaveDefaultPresetsRequested);
   }
 
   /// Handles querying all templates from the database, ordered alphabetically by name.
@@ -183,6 +186,74 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
               ..where((t) => t.id.equals(event.id)))
             .go();
       });
+
+      final templates = await (_database.select(_database.templates)
+            ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
+          .get();
+
+      emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
+    } catch (e) {
+      emit(state.copyWith(status: TemplatesStatus.failure, error: e.toString()));
+    }
+  }
+
+  /// Handles batch inserting one or more default template presets alongside their starter tags.
+  Future<void> _onSaveDefaultPresetsRequested(
+    SaveDefaultPresetsRequested event,
+    Emitter<TemplatesState> emit,
+  ) async {
+    if (event.presets.isEmpty) return;
+
+    emit(state.copyWith(status: TemplatesStatus.loading));
+    try {
+      final existingTemplates = await _database.select(_database.templates).get();
+      final existingNames = existingTemplates.map((t) => t.name.trim().toLowerCase()).toSet();
+
+      for (final preset in event.presets) {
+        if (existingNames.contains(preset.name.trim().toLowerCase())) {
+          continue;
+        }
+
+        final templateId = const Uuid().v4();
+        final fieldsConfigJson = preset.formulas != null && preset.formulas!.isNotEmpty
+            ? FormulaEvaluator.encodeFormulasToConfig(formulas: preset.formulas!)
+            : null;
+
+        await _database.into(_database.templates).insert(
+          TemplatesCompanion.insert(
+            id: Value(templateId),
+            name: preset.name,
+            description: Value(preset.description),
+            templateType: const Value('standard'),
+            allowsSelfGrouping: const Value(false),
+            icon: Value(preset.icon),
+            colorSeed: Value(preset.colorSeed),
+            numeric1Label: Value(preset.numeric1Label),
+            unit1Label: Value(preset.unit1Label),
+            numeric2Label: Value(preset.numeric2Label),
+            unit2Label: Value(preset.unit2Label),
+            numeric3Label: Value(preset.numeric3Label),
+            unit3Label: Value(preset.unit3Label),
+            numeric4Label: Value(preset.numeric4Label),
+            unit4Label: Value(preset.unit4Label),
+            numeric5Label: Value(preset.numeric5Label),
+            unit5Label: Value(preset.unit5Label),
+            fieldsConfigJson: Value(fieldsConfigJson),
+            displayFormat: Value(preset.displayFormat),
+            isPinnedToDashboard: const Value(false),
+          ),
+        );
+
+        for (final tag in preset.defaultTags) {
+          await _database.into(_database.tags).insert(
+            TagsCompanion.insert(
+              templateId: templateId,
+              name: tag.name,
+              icon: Value(tag.icon),
+            ),
+          );
+        }
+      }
 
       final templates = await (_database.select(_database.templates)
             ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))

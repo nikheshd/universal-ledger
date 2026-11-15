@@ -15,6 +15,7 @@ import 'package:universal_ledger/services/category_order_service.dart';
 import 'package:universal_ledger/screens/templates/create_template_screen.dart';
 import 'package:universal_ledger/screens/templates/import_logs_modal.dart';
 import 'package:universal_ledger/screens/templates/templates_screen.dart';
+import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 import 'package:universal_ledger/utils/display_format_helper.dart';
 import 'package:universal_ledger/utils/formula_evaluator.dart';
@@ -22,11 +23,14 @@ import 'package:universal_ledger/utils/formula_evaluator.dart';
 class FakeTemplatesBloc extends Fake implements TemplatesBloc {
   @override
   final TemplatesState state;
+  final List<TemplatesEvent> events = [];
   FakeTemplatesBloc(this.state);
   @override
   Stream<TemplatesState> get stream => const Stream.empty();
   @override
-  void add(TemplatesEvent event) {}
+  void add(TemplatesEvent event) {
+    events.add(event);
+  }
   @override
   Future<void> close() async {}
 }
@@ -65,6 +69,36 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       final templates = await db.select(db.templates).get();
       expect(templates, isEmpty);
+      await db.close();
+    });
+
+    test('TemplatesBloc handles SaveDefaultPresetsRequested by persisting multiple templates and their starter tags', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final bloc = TemplatesBloc(database: db);
+
+      final financePreset = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Finance');
+      final weightPreset = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Weight');
+
+      bloc.add(SaveDefaultPresetsRequested([financePreset, weightPreset]));
+
+      await expectLater(
+        bloc.stream,
+        emitsInOrder([
+          isA<TemplatesState>().having((s) => s.status, 'status', TemplatesStatus.loading),
+          isA<TemplatesState>()
+              .having((s) => s.status, 'status', TemplatesStatus.success)
+              .having((s) => s.templates.length, 'templates.length', 2),
+        ]),
+      );
+
+      final savedTemplates = await db.select(db.templates).get();
+      expect(savedTemplates.map((t) => t.name), containsAll(['Finance', 'Weight']));
+
+      final savedTags = await db.select(db.tags).get();
+      expect(savedTags.any((t) => t.name == 'Food'), isTrue);
+      expect(savedTags.any((t) => t.name == 'Morning'), isTrue);
+
+      await bloc.close();
       await db.close();
     });
 
@@ -244,7 +278,7 @@ void main() {
       expect(find.byKey(const Key('create_custom_category_button')), findsOneWidget);
     });
 
-    testWidgets('Tapping Add on Finance starter card opens CreateTemplateScreen prefilled with Finance preset', (tester) async {
+    testWidgets('Tapping Add on starter categories multiple selects, updates button to Added with checkmark, and shows bottom Add button', (tester) async {
       final templatesBloc = FakeTemplatesBloc(const TemplatesState(status: TemplatesStatus.success, templates: []));
       final logsBloc = FakeLogsBloc(const LogsState());
       final tagsBloc = FakeTagsBloc(const TagsState());
@@ -264,22 +298,114 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Initially no bottom add button is shown
+      expect(find.byKey(const Key('add_selected_categories_button')), findsNothing);
+
       // Tap Add button on Finance card
       await tester.tap(find.byKey(const Key('add_preset_button_finance')));
       await tester.pumpAndSettle();
 
-      // CreateTemplateScreen is shown
-      expect(find.byType(CreateTemplateScreen), findsOneWidget);
+      // Finance button now says "Added" and has check icon
+      expect(find.text('Added'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
 
-      // Prefilled fields
-      final nameField = tester.widget<TextField>(
-        find.widgetWithText(TextField, 'Category Name (e.g. Weight)'),
+      // Bottom button appears with "Add Category"
+      expect(find.byKey(const Key('add_selected_categories_button')), findsOneWidget);
+      expect(find.text('Add Category'), findsOneWidget);
+
+      // Tap Add button on Weight card to multiple select
+      await tester.tap(find.byKey(const Key('add_preset_button_weight')));
+      await tester.pumpAndSettle();
+
+      // Both Finance and Weight are selected ("Added")
+      expect(find.text('Added'), findsNWidgets(2));
+      expect(find.text('Add Categories (2)'), findsOneWidget);
+
+      // Tap bottom Add button to actually add them
+      await tester.tap(find.byKey(const Key('add_selected_categories_button')));
+      await tester.pumpAndSettle();
+
+      // Verify SaveDefaultPresetsRequested was dispatched with both presets
+      expect(templatesBloc.events, isNotEmpty);
+      final saveEvent = templatesBloc.events.whereType<SaveDefaultPresetsRequested>().first;
+      expect(saveEvent.presets.map((p) => p.name).toList(), containsAll(['Finance', 'Weight']));
+    });
+
+    testWidgets('Tapping card body opens TemplateDetailScreen in read-only preview mode without edit or log entry buttons', (tester) async {
+      final templatesBloc = FakeTemplatesBloc(const TemplatesState(status: TemplatesStatus.success, templates: []));
+      final logsBloc = FakeLogsBloc(const LogsState());
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: const TemplatesScreen(),
+          ),
+        ),
       );
-      expect(nameField.controller?.text, 'Finance');
+      await tester.pumpAndSettle();
 
-      // Pre-filled tags
+      // Tap the Finance starter category card itself (outside the Add button)
+      await tester.tap(find.byKey(const Key('starter_category_card_finance')));
+      await tester.pumpAndSettle();
+
+      // TemplateDetailScreen is opened for preview
+      expect(find.byType(TemplateDetailScreen), findsOneWidget);
+      expect(find.text('Finance'), findsWidgets);
+      expect(find.text('Amount'), findsWidgets);
+      expect(find.text('₹'), findsWidgets);
+
+      // Default tags are displayed in preview
       expect(find.text('Food'), findsOneWidget);
       expect(find.text('Groceries'), findsOneWidget);
+
+      // Edit Category icon in AppBar is NOT present (user cannot edit default categories)
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+
+      // Log Entry button is NOT present in preview mode
+      expect(find.text('Log Entry'), findsNothing);
+
+      // Add Tag button is NOT present in preview mode
+      expect(find.text('Add Tag'), findsNothing);
+    });
+
+    testWidgets('Tapping Added button on a card toggles it off and unselects it', (tester) async {
+      final templatesBloc = FakeTemplatesBloc(const TemplatesState(status: TemplatesStatus.success, templates: []));
+      final logsBloc = FakeLogsBloc(const LogsState());
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: const TemplatesScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap Add on Finance
+      await tester.tap(find.byKey(const Key('add_preset_button_finance')));
+      await tester.pumpAndSettle();
+      expect(find.text('Added'), findsOneWidget);
+      expect(find.byKey(const Key('add_selected_categories_button')), findsOneWidget);
+
+      // Tap Added on Finance to toggle off
+      await tester.tap(find.byKey(const Key('add_preset_button_finance')));
+      await tester.pumpAndSettle();
+      expect(find.text('Added'), findsNothing);
+      expect(find.byKey(const Key('add_selected_categories_button')), findsNothing);
     });
 
     testWidgets('CreateTemplateScreen allows tapping starter preset chips to switch schema anytime', (tester) async {

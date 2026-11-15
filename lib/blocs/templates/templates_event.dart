@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import '../../database/database.dart';
+import '../../models/default_templates.dart';
 
 abstract class TemplatesEvent extends Equatable {
   const TemplatesEvent();
@@ -229,4 +230,16 @@ class DeleteTemplateRequested extends TemplatesEvent {
 
   @override
   List<Object?> get props => [id];
+}
+
+/// Dispatched to batch-save one or more starter category presets.
+class SaveDefaultPresetsRequested extends TemplatesEvent {
+  /// The list of presets to persist into the database.
+  final List<DefaultTemplatePreset> presets;
+
+  /// Creates a [SaveDefaultPresetsRequested] event.
+  const SaveDefaultPresetsRequested(this.presets);
+
+  @override
+  List<Object?> get props => [presets];
 }

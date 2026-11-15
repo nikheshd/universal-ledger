@@ -72,8 +72,17 @@ class MyApp extends StatelessWidget {
       GoRoute(
         path: '/template-detail',
         builder: (context, state) {
-          final template = state.extra as Template;
-          return TemplateDetailScreen(template: template);
+          if (state.extra is TemplateDetailArgs) {
+            final args = state.extra as TemplateDetailArgs;
+            return TemplateDetailScreen(
+              template: args.template,
+              isPreview: args.isPreview,
+              previewTags: args.previewTags,
+            );
+          } else if (state.extra is Template) {
+            return TemplateDetailScreen(template: state.extra as Template);
+          }
+          throw ArgumentError('Invalid extra for /template-detail: ${state.extra}');
         },
       ),
       GoRoute(

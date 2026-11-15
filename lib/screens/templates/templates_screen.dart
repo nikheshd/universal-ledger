@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../blocs/templates/templates_bloc.dart';
+import '../../blocs/templates/templates_event.dart';
 import '../../blocs/templates/templates_state.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/tags/tags_bloc.dart';
@@ -9,6 +10,7 @@ import '../../database/database.dart';
 import '../../models/default_templates.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_notification.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import 'create_template_screen.dart';
 import 'template_detail_screen.dart';
@@ -27,6 +29,7 @@ class TemplatesScreen extends StatefulWidget {
 class _TemplatesScreenState extends State<TemplatesScreen> {
   bool _isReorderMode = false;
   List<String>? _customOrder;
+  final Set<String> _selectedPresetIds = {};
 
   @override
   void initState() {
@@ -117,6 +120,106 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  void _togglePresetSelection(String id) {
+    setState(() {
+      if (_selectedPresetIds.contains(id)) {
+        _selectedPresetIds.remove(id);
+      } else {
+        _selectedPresetIds.add(id);
+      }
+    });
+  }
+
+  void _openPresetDetail(BuildContext context, DefaultTemplatePreset preset) {
+    final template = preset.toTemplate();
+    if (GoRouter.maybeOf(context) != null) {
+      context.push(
+        '/template-detail',
+        extra: TemplateDetailArgs(
+          template: template,
+          isPreview: true,
+          previewTags: preset.defaultTags,
+        ),
+      );
+    } else {
+      final templatesBloc = context.read<TemplatesBloc>();
+      final logsBloc = context.read<LogsBloc>();
+      TagsBloc? tagsBloc;
+      try {
+        tagsBloc = context.read<TagsBloc>();
+      } catch (_) {}
+
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              if (tagsBloc != null) BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: TemplateDetailScreen(
+              template: template,
+              isPreview: true,
+              previewTags: preset.defaultTags,
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _addSelectedCategories(BuildContext context) {
+    final selectedPresets = DefaultTemplatePreset.presets
+        .where((p) => _selectedPresetIds.contains(p.id))
+        .toList();
+    if (selectedPresets.isEmpty) return;
+
+    context.read<TemplatesBloc>().add(SaveDefaultPresetsRequested(selectedPresets));
+    try {
+      context.read<TagsBloc>().add(const LoadTagsRequested());
+    } catch (_) {}
+
+    final count = selectedPresets.length;
+    setState(() {
+      _selectedPresetIds.clear();
+    });
+
+    AppNotification.show(
+      context,
+      count == 1
+          ? 'Added ${selectedPresets.first.name} category'
+          : 'Added $count categories',
+    );
+  }
+
+  Widget _buildStarterBottomBar(BuildContext context, AppStyles? styles) {
+    final count = _selectedPresetIds.length;
+    final label = count == 1 ? 'Add Category' : 'Add Categories ($count)';
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          styles?.spacingMedium ?? 16.0,
+          8.0,
+          styles?.spacingMedium ?? 16.0,
+          12.0,
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: FilledButton(
+            key: const Key('add_selected_categories_button'),
+            onPressed: () => _addSelectedCategories(context),
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -331,19 +434,27 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
           const SizedBox(height: 10),
           ...DefaultTemplatePreset.presets.map((preset) {
             final accentColor = Color(preset.colorSeed);
+            final isSelected = _selectedPresetIds.contains(preset.id);
             return Padding(
               padding: const EdgeInsets.only(bottom: 10.0),
               child: Card(
                 key: Key('starter_category_card_${preset.id}'),
                 elevation: 0,
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                color: isSelected
+                    ? accentColor.withValues(alpha: 0.12)
+                    : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
-                  side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+                  side: BorderSide(
+                    color: isSelected
+                        ? accentColor
+                        : colorScheme.outlineVariant.withValues(alpha: 0.3),
+                    width: isSelected ? 1.5 : 1.0,
+                  ),
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
-                  onTap: () => _openPresetInCreate(context, preset),
+                  onTap: () => _openPresetDetail(context, preset),
                   child: Padding(
                     padding: const EdgeInsets.all(14.0),
                     child: Row(
@@ -385,17 +496,30 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        FilledButton.tonal(
-                          key: Key('add_preset_button_${preset.id}'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: accentColor.withValues(alpha: 0.15),
-                            foregroundColor: accentColor,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          onPressed: () => _openPresetInCreate(context, preset),
-                          child: const Text('Add', style: TextStyle(fontWeight: FontWeight.bold)),
-                        ),
+                        isSelected
+                            ? FilledButton.icon(
+                                key: Key('add_preset_button_${preset.id}'),
+                                icon: const Icon(Icons.check, size: 16),
+                                label: const Text('Added', style: TextStyle(fontWeight: FontWeight.bold)),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: accentColor,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: () => _togglePresetSelection(preset.id),
+                              )
+                            : FilledButton.tonal(
+                                key: Key('add_preset_button_${preset.id}'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: accentColor.withValues(alpha: 0.15),
+                                  foregroundColor: accentColor,
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: () => _togglePresetSelection(preset.id),
+                                child: const Text('Add', style: TextStyle(fontWeight: FontWeight.bold)),
+                              ),
                       ],
                     ),
                   ),
@@ -438,65 +562,73 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
           });
         }
       },
-      child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(context),
-              Expanded(
-                child: BlocBuilder<TemplatesBloc, TemplatesState>(
-                  builder: (context, state) {
-                    if (state.status == TemplatesStatus.loading && state.templates.isEmpty) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
+      child: BlocBuilder<TemplatesBloc, TemplatesState>(
+        builder: (context, state) {
+          final allTemplates = state.templates;
+          final isStarterEmpty = allTemplates.isEmpty;
 
-                    if (state.status == TemplatesStatus.failure) {
-                      return Center(child: Text('Error: ${state.error}'));
-                    }
+          return Scaffold(
+            bottomNavigationBar: (isStarterEmpty && _selectedPresetIds.isNotEmpty)
+                ? _buildStarterBottomBar(context, styles)
+                : null,
+            body: SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(context),
+                  Expanded(
+                    child: Builder(
+                      builder: (context) {
+                        if (state.status == TemplatesStatus.loading && isStarterEmpty) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
 
-                    final allTemplates = state.templates;
+                        if (state.status == TemplatesStatus.failure) {
+                          return Center(child: Text('Error: ${state.error}'));
+                        }
 
-                    if (allTemplates.isEmpty) {
-                      return _buildEmptyStateWithDefaultCategories(context, styles);
-                    }
+                        if (isStarterEmpty) {
+                          return _buildEmptyStateWithDefaultCategories(context, styles);
+                        }
 
-                    final orderedTemplates = CategoryOrderService.sortTemplates(
-                      templates: allTemplates,
-                      getId: (t) => t.id,
-                      order: _customOrder,
-                    );
+                        final orderedTemplates = CategoryOrderService.sortTemplates(
+                          templates: allTemplates,
+                          getId: (t) => t.id,
+                          order: _customOrder,
+                        );
 
-                    return ReorderableListView.builder(
-                      buildDefaultDragHandles: false,
-                      padding: EdgeInsets.fromLTRB(
-                        styles?.spacingMedium ?? 16.0,
-                        styles?.spacingSmall ?? 8.0,
-                        styles?.spacingMedium ?? 16.0,
-                        24.0,
-                      ),
-                      itemCount: orderedTemplates.length,
-                      onReorderItem: (oldIndex, newIndex) =>
-                          _onReorder(oldIndex, newIndex, orderedTemplates),
-                      itemBuilder: (context, index) {
-                        final template = orderedTemplates[index];
-                        return Padding(
-                          key: ValueKey(template.id),
-                          padding: const EdgeInsets.only(bottom: 12.0),
-                          child: _TemplateCard(
-                            template: template,
-                            isReorderMode: _isReorderMode,
-                            reorderIndex: index,
+                        return ReorderableListView.builder(
+                          buildDefaultDragHandles: false,
+                          padding: EdgeInsets.fromLTRB(
+                            styles?.spacingMedium ?? 16.0,
+                            styles?.spacingSmall ?? 8.0,
+                            styles?.spacingMedium ?? 16.0,
+                            24.0,
                           ),
+                          itemCount: orderedTemplates.length,
+                          onReorderItem: (oldIndex, newIndex) =>
+                              _onReorder(oldIndex, newIndex, orderedTemplates),
+                          itemBuilder: (context, index) {
+                            final template = orderedTemplates[index];
+                            return Padding(
+                              key: ValueKey(template.id),
+                              padding: const EdgeInsets.only(bottom: 12.0),
+                              child: _TemplateCard(
+                                template: template,
+                                isReorderMode: _isReorderMode,
+                                reorderIndex: index,
+                              ),
+                            );
+                          },
                         );
                       },
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
