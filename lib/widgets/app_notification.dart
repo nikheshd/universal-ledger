@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 
 /// Clean, generic Pixel Android-style floating toast.
 class AppNotification {
+  /// Default bottom margin ensuring the toast floats safely above sticky bottom buttons (e.g. Confirm, Save).
+  static const double defaultBottomMargin = 96.0;
+
   /// Displays a generic Pixel Android-style toast pill.
   static void show(
     BuildContext context,
     String message, {
     ScaffoldMessengerState? messenger,
     Duration duration = const Duration(seconds: 2),
+    double bottomMargin = defaultBottomMargin,
   }) {
     final effectiveMessenger = messenger ?? ScaffoldMessenger.maybeOf(context);
     if (effectiveMessenger == null) return;
@@ -29,7 +33,7 @@ class AppNotification {
         shape: const StadiumBorder(),
         backgroundColor: const Color(0xFF322F35),
         elevation: 3,
-        margin: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 18.0),
+        margin: EdgeInsets.only(left: 32.0, right: 32.0, bottom: bottomMargin),
         padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
       ),
     );
@@ -45,8 +49,9 @@ class AppNotification {
     IconData? icon,
     Color? accentColor,
     Duration duration = const Duration(seconds: 2),
+    double bottomMargin = defaultBottomMargin,
   }) {
-    show(context, message, messenger: messenger, duration: duration);
+    show(context, message, messenger: messenger, duration: duration, bottomMargin: bottomMargin);
   }
 
   /// Alias for error confirmations matching generic Pixel toast.
@@ -56,8 +61,9 @@ class AppNotification {
     ScaffoldMessengerState? messenger,
     String? subtitle,
     Duration duration = const Duration(seconds: 3),
+    double bottomMargin = defaultBottomMargin,
   }) {
-    show(context, message, messenger: messenger, duration: duration);
+    show(context, message, messenger: messenger, duration: duration, bottomMargin: bottomMargin);
   }
 
   /// Alias for info confirmations matching generic Pixel toast.
@@ -70,7 +76,8 @@ class AppNotification {
     IconData? icon,
     Color? accentColor,
     Duration duration = const Duration(seconds: 2),
+    double bottomMargin = defaultBottomMargin,
   }) {
-    show(context, message, messenger: messenger, duration: duration);
+    show(context, message, messenger: messenger, duration: duration, bottomMargin: bottomMargin);
   }
 }

@@ -77,7 +77,7 @@ class LogImportCandidate {
   /// Tertiary string field.
   final String? string3;
 
-  /// List of tag names assigned to this entry (max 3 in SQLite).
+  /// List of tag names assigned to this entry (max 5 in SQLite).
   final List<String> tags;
 
   LogImportCandidate({
@@ -117,12 +117,14 @@ class LogImportCandidate {
       tag1: tags.isNotEmpty ? tags[0] : null,
       tag2: tags.length > 1 ? tags[1] : null,
       tag3: tags.length > 2 ? tags[2] : null,
+      tag4: tags.length > 3 ? tags[3] : null,
+      tag5: tags.length > 4 ? tags[4] : null,
     );
   }
 
   /// Creates a [LogImportCandidate] from an existing [Log] entity.
   factory LogImportCandidate.fromLog(Log log) {
-    final t = [log.tag1, log.tag2, log.tag3]
+    final t = [log.tag1, log.tag2, log.tag3, log.tag4, log.tag5]
         .where((tag) => tag != null && tag.trim().isNotEmpty)
         .cast<String>()
         .toList();

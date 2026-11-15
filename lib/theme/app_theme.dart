@@ -146,7 +146,7 @@ class AppTheme {
         ),
         shape: StadiumBorder(),
         elevation: 3,
-        insetPadding: EdgeInsets.symmetric(horizontal: 32, vertical: 18),
+        insetPadding: EdgeInsets.only(left: 32, right: 32, bottom: 96),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colorScheme.surfaceContainerHigh,

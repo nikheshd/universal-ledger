@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/services/import/category_import_prompt_helper.dart';
 import 'package:universal_ledger/services/import/compact_import_export_service.dart';
+import 'package:universal_ledger/services/import/log_import_models.dart';
 
 void main() {
   final testTemplate = Template(
@@ -206,6 +207,38 @@ void main() {
       expect(result.stagedLogs[0].tags, equals(['Imported', 'Completed', 'Favourite', 'Adventure', 'Shooter']));
       // No duplicate new tags should be created!
       expect(result.newTagsToCreate, isEmpty);
+
+      // Verify toLog preserves all 5 tags into tag1..tag5
+      final log = result.stagedLogs[0].toLog('t-finance');
+      expect(log.tag1, equals('Imported'));
+      expect(log.tag2, equals('Completed'));
+      expect(log.tag3, equals('Favourite'));
+      expect(log.tag4, equals('Adventure'));
+      expect(log.tag5, equals('Shooter'));
+
+      // Verify fromLog reconstructs all 5 tags
+      final reconstructed = LogImportCandidate.fromLog(log);
+      expect(reconstructed.tags, equals(['Imported', 'Completed', 'Favourite', 'Adventure', 'Shooter']));
+    });
+
+    test('parseCompressedFormat caps at 5 tags total with Imported first and preserves up to 4 custom tags', () {
+      const rawInput = '''
+2026-08-09|007 First Light|15|Completed,Favourite,Adventure,Shooter,Action
+''';
+
+      final result = CompactImportExportService.parseCompressedFormat(
+        rawText: rawInput,
+        template: testTemplate,
+      );
+
+      expect(result.isValid, isTrue);
+      expect(result.stagedLogs[0].tags, equals(['Imported', 'Completed', 'Favourite', 'Adventure', 'Shooter']));
+      final log = result.stagedLogs[0].toLog('t-finance');
+      expect(log.tag1, equals('Imported'));
+      expect(log.tag2, equals('Completed'));
+      expect(log.tag3, equals('Favourite'));
+      expect(log.tag4, equals('Adventure'));
+      expect(log.tag5, equals('Shooter'));
     });
 
     test('parseCompressedFormat creates new clean tag and extracts icon when an unknown tag has a leading emoji', () {

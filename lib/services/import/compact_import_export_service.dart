@@ -356,9 +356,13 @@ class CompactImportExportService {
         }
       }
 
-      // Always include 'Imported' system tag
-      if (!entryTags.contains('Imported')) {
-        entryTags.insert(0, 'Imported');
+      // Ensure 'Imported' system tag is present and placed first (max 5 tags per schema)
+      final otherTags = entryTags.where((t) => t.toLowerCase() != 'imported').toList();
+      final List<String> finalTags;
+      if (otherTags.length > 4) {
+        finalTags = ['Imported', ...otherTags.take(4)];
+      } else {
+        finalTags = ['Imported', ...otherTags];
       }
 
       // Evaluate intra-numeric formulas
@@ -386,7 +390,7 @@ class CompactImportExportService {
         numeric5: numericValues[5],
         numeric6: numericValues[6],
         notes: notes,
-        tags: entryTags,
+        tags: finalTags,
       );
 
       stagedLogs.add(candidate);

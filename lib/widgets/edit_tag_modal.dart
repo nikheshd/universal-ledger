@@ -6,6 +6,7 @@ import '../blocs/logs/logs_event.dart';
 import '../blocs/tags/tags_bloc.dart';
 import '../database/database.dart';
 import '../theme/app_theme.dart';
+import 'app_notification.dart';
 import 'icon_picker_modal.dart';
 
 /// Modal bottom sheet allowing users to edit an existing tag's name and icon.
@@ -163,12 +164,7 @@ class _EditTagModalState extends State<EditTagModal> {
     _canPopNow = true;
     Navigator.of(context).pop();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Tag updated'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    AppNotification.show(context, 'Tag updated');
   }
 
   @override

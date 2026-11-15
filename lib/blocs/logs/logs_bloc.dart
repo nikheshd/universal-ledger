@@ -382,19 +382,26 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
             rawTagsList = const [];
           }
 
-          // Prioritize special tags ('Repetitive', 'Imported') to come before any other tags
-          bool isSpecial(String t) {
+          // Prioritize special tags ('Repetitive', 'Imported') without pushing out user tags
+          final nonSpecialTags = rawTagsList.where((t) {
+            final l = t.trim().toLowerCase();
+            return l != 'repetitive' && l != 'imported';
+          }).toList();
+          final specialTags = rawTagsList.where((t) {
             final l = t.trim().toLowerCase();
             return l == 'repetitive' || l == 'imported';
+          }).toList();
+
+          final List<String> sortedTags;
+          if (specialTags.isEmpty) {
+            sortedTags = nonSpecialTags.take(5).toList();
+          } else if (nonSpecialTags.length >= 5) {
+            // User provided 5 full tags; preserve all 5 user tags
+            sortedTags = nonSpecialTags.take(5).toList();
+          } else {
+            // Room for special tag(s) + user tags
+            sortedTags = [...specialTags, ...nonSpecialTags].take(5).toList();
           }
-          final sortedTags = List<String>.from(rawTagsList);
-          sortedTags.sort((a, b) {
-            final aSp = isSpecial(a);
-            final bSp = isSpecial(b);
-            if (aSp && !bSp) return -1;
-            if (!aSp && bSp) return 1;
-            return 0;
-          });
 
           final t1 = sortedTags.isNotEmpty ? sortedTags[0] : null;
           final t2 = sortedTags.length > 1 ? sortedTags[1] : null;

@@ -14,6 +14,7 @@ import 'package:universal_ledger/screens/logs/log_card.dart';
 import 'package:universal_ledger/screens/templates/import_logs_modal.dart';
 import 'package:universal_ledger/screens/templates/import_preview_screen.dart';
 import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
+import 'package:universal_ledger/services/import/compact_import_export_service.dart';
 import 'package:universal_ledger/services/import/log_import_models.dart';
 import 'package:universal_ledger/services/import/log_import_validator.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
@@ -230,6 +231,34 @@ void main() {
 
       // Sticky confirmation button
       expect(find.text('Confirm Import (2 Logs)'), findsOneWidget);
+    });
+
+    testWidgets('ImportPreviewScreen renders all tags on candidate LogCard without truncation', (tester) async {
+      const rawText = '''
+2026-08-09|007 First Light|15|Completed,Favourite,Adventure,Shooter
+''';
+
+      final validationResult = CompactImportExportService.parseCompressedFormat(
+        rawText: rawText,
+        template: testTemplate,
+      );
+
+      await tester.pumpWidget(
+        buildTestApp(
+          ImportPreviewScreen(
+            template: testTemplate,
+            validationResult: validationResult,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // All 4 custom tags + Imported icon must be rendered on the LogCard in ImportPreviewScreen
+      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('Favourite'), findsOneWidget);
+      expect(find.text('Adventure'), findsOneWidget);
+      expect(find.text('Shooter'), findsOneWidget);
+      expect(find.byIcon(Icons.file_download_outlined), findsAtLeastNWidgets(1));
     });
 
     testWidgets('Swiping candidate removes it from import preview and updates count', (tester) async {
