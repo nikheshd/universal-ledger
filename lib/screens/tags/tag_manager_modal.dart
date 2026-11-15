@@ -228,6 +228,8 @@ class _TagManagerModalState extends State<TagManagerModal> {
     final nameLower = tag.name.trim().toLowerCase();
     return nameLower == 'imported' ||
         nameLower == 'repetitive' ||
+        nameLower == 'no tag' ||
+        nameLower == 'notag' ||
         tag.icon == 'file_download_outlined' ||
         tag.icon == 'repeat_rounded' ||
         tag.icon == '⤓' ||

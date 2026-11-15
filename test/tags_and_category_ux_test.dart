@@ -9,6 +9,8 @@ import 'package:universal_ledger/blocs/tags/tags_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_state.dart';
 import 'package:universal_ledger/database/database.dart';
+import 'package:universal_ledger/screens/logs/log_card.dart';
+import 'package:universal_ledger/screens/logs/log_filter_bottom_sheet.dart';
 import 'package:universal_ledger/screens/logs/quick_log_bottom_sheet.dart';
 import 'package:universal_ledger/screens/tags/tag_manager_modal.dart';
 import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
@@ -987,6 +989,124 @@ void main() {
       );
       final decoration = searchButtonContainer.decoration as BoxDecoration;
       expect(decoration.borderRadius, BorderRadius.circular(8));
+    });
+
+    testWidgets('"No Tag" is removed from category tag list, log create/edit, and log cards, but preserved in filter', (tester) async {
+      final tpl = Template(
+        id: 't-notag-test',
+        name: 'Untagged Category',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        icon: '📁',
+        colorSeed: 0xFF4CAF50,
+        isPinnedToDashboard: false,
+      );
+
+      final systemTags = [
+        Tag(id: 't1', templateId: 't-notag-test', name: 'No Tag', icon: '🏷️'),
+        Tag(id: 't2', templateId: 't-notag-test', name: 'Work', icon: '💼'),
+      ];
+
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [tpl]));
+      final logsBloc = FakeLogsBloc(const LogsState());
+      final tagsBloc = FakeTagsBloc(TagsState(tags: systemTags));
+
+      // 1. Verify QuickLogBottomSheet does not display "No Tag" chip when no tags are selected
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: MultiBlocProvider(
+              providers: [
+                BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+                BlocProvider<LogsBloc>.value(value: logsBloc),
+                BlocProvider<TagsBloc>.value(value: tagsBloc),
+              ],
+              child: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => QuickLogBottomSheet.show(context, template: tpl),
+                  child: const Text('New Log'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New Log'));
+      await tester.pumpAndSettle();
+
+      // "No Tag" chip must NOT exist in the sheet
+      expect(find.widgetWithText(FilterChip, 'No Tag'), findsNothing);
+      expect(find.text('Work'), findsOneWidget);
+
+      // Close bottom sheet
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      // 2. Verify TemplateDetailScreen does not show "No Tag" in category tags
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: TemplateDetailScreen(template: tpl),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(InputChip, 'No Tag'), findsNothing);
+      expect(find.text('Work'), findsOneWidget);
+
+      // 3. Verify LogCard does not show "No Tag" badge for untagged log or log with 'No Tag'
+      final logWithNoTagString = Log(
+        id: 'l-untagged',
+        templateId: 't-notag-test',
+        name: 'Untagged Card',
+        tag1: 'No Tag',
+        numeric1: 10.0,
+        logTime: DateTime.now(),
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: LogCard.fromLog(
+              log: logWithNoTagString,
+              template: tpl,
+              allTags: systemTags,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('No Tag'), findsNothing);
+
+      // 4. Verify LogFilterBottomSheet DOES preserve "No Tag" chip for filtering
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: LogFilterBottomSheet(
+              templates: [tpl],
+              allTags: systemTags,
+              initialCriteria: const LogFilterCriteria(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(FilterChip, 'No Tag'), findsOneWidget);
     });
   });
 }

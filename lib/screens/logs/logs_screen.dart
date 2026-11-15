@@ -451,15 +451,29 @@ class _LogsScreenState extends State<LogsScreen> {
 
                     // 4. Multi-tag filter (O(1) Set lookup)
                     if (hasTagFilter) {
-                      final isUntagged =
-                          log.tag1 == null && log.tag2 == null && log.tag3 == null && log.tag4 == null && log.tag5 == null;
+                      bool isTagEmpty(String? t) =>
+                          t == null || t.trim().isEmpty || t.trim().toLowerCase() == 'no tag';
+                      final isUntagged = isTagEmpty(log.tag1) &&
+                          isTagEmpty(log.tag2) &&
+                          isTagEmpty(log.tag3) &&
+                          isTagEmpty(log.tag4) &&
+                          isTagEmpty(log.tag5);
                       final matchesUntagged = filterUntagged && isUntagged;
                       final matchesNamedTag = (log.tag1 != null &&
+                              !isTagEmpty(log.tag1) &&
                               tagFilterSet.contains(log.tag1)) ||
-                          (log.tag2 != null && tagFilterSet.contains(log.tag2)) ||
-                          (log.tag3 != null && tagFilterSet.contains(log.tag3)) ||
-                          (log.tag4 != null && tagFilterSet.contains(log.tag4)) ||
-                          (log.tag5 != null && tagFilterSet.contains(log.tag5));
+                          (log.tag2 != null &&
+                              !isTagEmpty(log.tag2) &&
+                              tagFilterSet.contains(log.tag2)) ||
+                          (log.tag3 != null &&
+                              !isTagEmpty(log.tag3) &&
+                              tagFilterSet.contains(log.tag3)) ||
+                          (log.tag4 != null &&
+                              !isTagEmpty(log.tag4) &&
+                              tagFilterSet.contains(log.tag4)) ||
+                          (log.tag5 != null &&
+                              !isTagEmpty(log.tag5) &&
+                              tagFilterSet.contains(log.tag5));
                       if (!matchesUntagged && !matchesNamedTag) {
                         return false;
                       }

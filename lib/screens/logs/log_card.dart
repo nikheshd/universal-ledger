@@ -265,9 +265,14 @@ class LogCard extends StatelessWidget {
     final timeStr = formattedTime ?? _defaultFormatTime(log.logTime);
     final childCount = log.numeric6?.toInt() ?? 0;
 
+    bool isNoTag(String t) {
+      final l = t.trim().toLowerCase();
+      return l == 'no tag' || l == 'notag';
+    }
+
     // Extract tags from log
     final rawTags = [log.tag1, log.tag2, log.tag3, log.tag4, log.tag5]
-        .where((t) => t != null && t.trim().isNotEmpty)
+        .where((t) => t != null && t.trim().isNotEmpty && !isNoTag(t))
         .cast<String>()
         .toList();
 
@@ -366,7 +371,11 @@ class LogCard extends StatelessWidget {
       color: accentColor,
     );
 
-    final effectiveTags = List<String>.from(tags);
+    final effectiveTags = List<String>.from(tags)
+      ..removeWhere((t) {
+        final l = t.trim().toLowerCase();
+        return l == 'no tag' || l == 'notag';
+      });
     bool isSpecialTag(String t) {
       final l = t.trim().toLowerCase();
       return l == 'repetitive' ||

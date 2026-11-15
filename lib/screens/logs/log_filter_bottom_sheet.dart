@@ -250,6 +250,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
     final Map<String, Tag> uniqueTagsByName = {};
     for (final tag in relevantTags) {
       final key = tag.name.trim().toLowerCase();
+      if (key == 'no tag' || key == 'notag') continue;
       if (!uniqueTagsByName.containsKey(key)) {
         uniqueTagsByName[key] = tag;
       }

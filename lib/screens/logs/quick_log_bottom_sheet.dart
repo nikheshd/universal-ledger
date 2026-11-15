@@ -140,6 +140,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final nameLower = tag.name.trim().toLowerCase();
     return nameLower == 'imported' ||
         nameLower == 'repetitive' ||
+        nameLower == 'no tag' ||
+        nameLower == 'notag' ||
         tag.icon == 'file_download_outlined' ||
         tag.icon == 'repeat_rounded' ||
         tag.icon == '⤓' ||
@@ -148,7 +150,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   bool _isSystemTagName(String name) {
     final n = name.trim().toLowerCase();
-    return n == 'imported' || n == 'repetitive';
+    return n == 'imported' || n == 'repetitive' || n == 'no tag' || n == 'notag';
   }
 
   /// Selected tag names for this log entry (up to 5).
@@ -2879,26 +2881,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              if (_selectedTags.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6.0),
-                  child: FilterChip(
-                    showCheckmark: false,
-                    selected: true,
-                    avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
-                    label: const Text('No Tag'),
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: accentColor,
-                    ),
-                    selectedColor: accentColor.withValues(alpha: 0.22),
-                    side: BorderSide(color: accentColor),
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    onSelected: (_) {},
-                  ),
-                ),
               ..._selectedTags.map((tagName) {
                 return Padding(
                   padding: const EdgeInsets.only(right: 6.0),
@@ -3027,28 +3009,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       },
                     ),
                     const SizedBox(width: 6),
-                    if (_selectedTags.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6.0),
-                        child: FilterChip(
-                          showCheckmark: false,
-                          selected: true,
-                          avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
-                          label: const Text('No Tag'),
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: accentColor,
-                          ),
-                          selectedColor: accentColor.withValues(alpha: 0.22),
-                          side: BorderSide(color: accentColor),
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          onSelected: (_) {
-                            // Already in no-tag state
-                          },
-                        ),
-                      ),
                     // Selected category tags appear at the start of the list
                     ...selectedCategoryTags.map((tag) {
                       return Padding(
