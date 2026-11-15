@@ -1568,6 +1568,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       final fxTag = isAuto ? ' [fx]' : (hasFormula ? ' [fx*]' : '');
 
                       return ChoiceChip(
+                        showCheckmark: false,
                         label: Text('${field.label}$fxTag$valText'),
                         selected: isSelected,
                         selectedColor: accentColor.withValues(alpha: 0.25),
@@ -2511,6 +2512,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                               Padding(
                                 padding: const EdgeInsets.only(right: 6.0),
                                 child: ChoiceChip(
+                                  showCheckmark: false,
                                   label: Text(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i - 1]),
                                   selected: (_dayOfWeek ?? _selectedTime.weekday) == i,
                                   onSelected: (_) {
@@ -2881,6 +2883,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 Padding(
                   padding: const EdgeInsets.only(right: 6.0),
                   child: FilterChip(
+                    showCheckmark: false,
                     selected: true,
                     avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
                     label: const Text('No Tag'),
@@ -2890,7 +2893,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       color: accentColor,
                     ),
                     selectedColor: accentColor.withValues(alpha: 0.22),
-                    checkmarkColor: accentColor,
                     side: BorderSide(color: accentColor),
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -2901,11 +2903,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 6.0),
                   child: FilterChip(
+                    showCheckmark: false,
                     selected: true,
                     avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
                     label: Text(tagName),
                     selectedColor: accentColor.withValues(alpha: 0.22),
-                    checkmarkColor: accentColor,
                     side: BorderSide(color: accentColor),
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -2932,6 +2934,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             .where((name) => !categoryTagNames.contains(name.trim().toLowerCase()) && !_isSystemTagName(name))
             .toList();
 
+        // Selected tags appear at the start of the list
+        final selectedCategoryTags = categoryTags
+            .where((t) => _selectedTags.any((st) => st.trim().toLowerCase() == t.name.trim().toLowerCase()))
+            .toList();
+        final unselectedCategoryTags = categoryTags
+            .where((t) => !_selectedTags.any((st) => st.trim().toLowerCase() == t.name.trim().toLowerCase()))
+            .toList();
+
         return Container(
           margin: const EdgeInsets.symmetric(vertical: 4),
           width: double.infinity,
@@ -2943,14 +2953,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    // Compact search icon left of "+ Tag"
+                    // Search toggle button (rounded box matching other cards/chips on this row)
                     Material(
                       color: Colors.transparent,
                       child: Tooltip(
                         message: _isTagSearchOpen ? 'Close tag search' : 'Search tags',
                         child: InkWell(
                           key: const Key('tag_search_toggle_button'),
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(8),
                           onTap: () {
                             setState(() {
                               _isTagSearchOpen = !_isTagSearchOpen;
@@ -2960,12 +2970,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                             });
                           },
                           child: Container(
-                            padding: const EdgeInsets.all(5),
+                            height: 32,
+                            width: 34,
+                            alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: _isTagSearchOpen
                                   ? accentColor.withValues(alpha: 0.2)
                                   : colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                              shape: BoxShape.circle,
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: _isTagSearchOpen
                                     ? accentColor
@@ -2974,7 +2986,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                             ),
                             child: Icon(
                               _isTagSearchOpen ? Icons.close : Icons.search,
-                              size: 15,
+                              size: 18,
                               color: _isTagSearchOpen ? accentColor : colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -3019,6 +3031,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       Padding(
                         padding: const EdgeInsets.only(right: 6.0),
                         child: FilterChip(
+                          showCheckmark: false,
                           selected: true,
                           avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
                           label: const Text('No Tag'),
@@ -3028,7 +3041,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                             color: accentColor,
                           ),
                           selectedColor: accentColor.withValues(alpha: 0.22),
-                          checkmarkColor: accentColor,
                           side: BorderSide(color: accentColor),
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -3037,12 +3049,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                           },
                         ),
                       ),
-                    ...categoryTags.map((tag) {
-                      final isSelected = _selectedTags.any((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
+                    // Selected category tags appear at the start of the list
+                    ...selectedCategoryTags.map((tag) {
                       return Padding(
                         padding: const EdgeInsets.only(right: 6.0),
                         child: FilterChip(
-                          selected: isSelected,
+                          showCheckmark: false,
+                          selected: true,
                           avatar: Text(
                             tag.icon ?? '🏷️',
                             style: const TextStyle(fontSize: 13),
@@ -3050,15 +3063,66 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                           label: Text(tag.name),
                           labelStyle: TextStyle(
                             fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.bold,
+                            color: accentColor,
                           ),
                           selectedColor: accentColor.withValues(alpha: 0.22),
-                          checkmarkColor: accentColor,
+                          side: BorderSide(color: accentColor),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          onSelected: (_) {
+                            setState(() {
+                              _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
+                            });
+                          },
+                        ),
+                      );
+                    }),
+                    // Extra selected tags (also selected, so placed at the start)
+                    ...extraSelected.map((tagName) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6.0),
+                        child: FilterChip(
+                          showCheckmark: false,
+                          selected: true,
+                          avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
+                          label: Text(tagName),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: accentColor,
+                          ),
+                          selectedColor: accentColor.withValues(alpha: 0.22),
+                          side: BorderSide(color: accentColor),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          onSelected: (_) {
+                            setState(() {
+                              _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tagName.trim().toLowerCase());
+                            });
+                          },
+                        ),
+                      );
+                    }),
+                    // Unselected category tags follow afterwards
+                    ...unselectedCategoryTags.map((tag) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6.0),
+                        child: FilterChip(
+                          showCheckmark: false,
+                          selected: false,
+                          avatar: Text(
+                            tag.icon ?? '🏷️',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                          label: Text(tag.name),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.normal,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                           side: BorderSide(
-                            color: isSelected
-                                ? accentColor
-                                : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
                           ),
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -3075,34 +3139,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                                     ),
                                   );
                                 }
-                              } else {
-                                _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
                               }
-                            });
-                          },
-                        ),
-                      );
-                    }),
-                    ...extraSelected.map((tagName) {
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6.0),
-                        child: FilterChip(
-                          selected: true,
-                          avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
-                          label: Text(tagName),
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: accentColor,
-                          ),
-                          selectedColor: accentColor.withValues(alpha: 0.22),
-                          checkmarkColor: accentColor,
-                          side: BorderSide(color: accentColor),
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tagName.trim().toLowerCase());
                             });
                           },
                         ),
@@ -3159,7 +3196,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   final query = _tagSearchController.text.trim().toLowerCase();
                   final matching = categoryTags
                       .where((t) => query.isEmpty || t.name.toLowerCase().contains(query))
-                      .toList();
+                      .toList()
+                    ..sort((a, b) {
+                      final aSel = _selectedTags.any((st) => st.trim().toLowerCase() == a.name.trim().toLowerCase());
+                      final bSel = _selectedTags.any((st) => st.trim().toLowerCase() == b.name.trim().toLowerCase());
+                      if (aSel && !bSel) return -1;
+                      if (!aSel && bSel) return 1;
+                      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+                    });
 
                   if (matching.isEmpty) {
                     return Padding(
@@ -3183,6 +3227,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       final isSelected = _selectedTags.any(
                           (st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
                       return FilterChip(
+                        showCheckmark: false,
                         selected: isSelected,
                         avatar: Text(tag.icon ?? '🏷️', style: const TextStyle(fontSize: 13)),
                         label: Text(tag.name),
@@ -3192,7 +3237,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                           color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
                         ),
                         selectedColor: accentColor.withValues(alpha: 0.22),
-                        checkmarkColor: accentColor,
                         side: BorderSide(
                           color: isSelected
                               ? accentColor

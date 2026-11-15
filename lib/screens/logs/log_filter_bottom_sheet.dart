@@ -366,6 +366,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                       runSpacing: 6,
                       children: [
                         FilterChip(
+                          showCheckmark: false,
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           label: const Text('Today', style: TextStyle(fontSize: 11)),
@@ -373,6 +374,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                           onSelected: (_) => _setDatePreset('today'),
                         ),
                         FilterChip(
+                          showCheckmark: false,
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           label: const Text('Last 7 Days', style: TextStyle(fontSize: 11)),
@@ -380,6 +382,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                           onSelected: (_) => _setDatePreset('7days'),
                         ),
                         FilterChip(
+                          showCheckmark: false,
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           label: const Text('Last 30 Days', style: TextStyle(fontSize: 11)),
@@ -387,6 +390,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                           onSelected: (_) => _setDatePreset('30days'),
                         ),
                         FilterChip(
+                          showCheckmark: false,
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           label: const Text('This Month', style: TextStyle(fontSize: 11)),
@@ -484,13 +488,13 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                             : colorScheme.primary;
 
                         return FilterChip(
+                          showCheckmark: false,
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           avatar: Text(tpl.icon ?? '📁', style: const TextStyle(fontSize: 13)),
                           label: Text(tpl.name),
                           selected: isSelected,
                           selectedColor: accentColor.withValues(alpha: 0.22),
-                          checkmarkColor: accentColor,
                           side: BorderSide(
                             color: isSelected
                                 ? accentColor
@@ -567,13 +571,13 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                       children: [
                         // "No Tag" chip option for filtering untagged entries
                         FilterChip(
+                          showCheckmark: false,
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           avatar: const Text('🏷️', style: TextStyle(fontSize: 12)),
                           label: const Text('No Tag'),
                           selected: _selectedTags.contains('No Tag'),
                           selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-                          checkmarkColor: colorScheme.primary,
                           labelStyle: TextStyle(
                             fontSize: 11,
                             fontWeight: _selectedTags.contains('No Tag')
@@ -603,6 +607,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                           final isImported = tag.name.toLowerCase() == 'imported' || tag.icon == 'file_download_outlined';
                           final isRepetitive = tag.name.toLowerCase() == 'repetitive' || tag.icon == 'repeat_rounded';
                           return FilterChip(
+                            showCheckmark: false,
                             visualDensity: VisualDensity.compact,
                             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             avatar: isImported
@@ -613,7 +618,6 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                             label: Text(tag.name),
                             selected: isSelected,
                             selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-                            checkmarkColor: colorScheme.primary,
                             labelStyle: TextStyle(
                               fontSize: 11,
                               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,

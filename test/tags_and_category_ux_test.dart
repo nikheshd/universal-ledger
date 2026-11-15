@@ -906,5 +906,87 @@ void main() {
       expect(find.text('Search tags...'), findsNothing);
       expect(find.text('Coffee'), findsOneWidget);
     });
+
+    testWidgets('Selected tags appear at the start of the list in log view/edit and chips have showCheckmark: false', (tester) async {
+      final tpl = Template(
+        id: 't-order-test',
+        name: 'Daily Food',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        icon: '🍔',
+        colorSeed: 0xFFFF9800,
+        isPinnedToDashboard: false,
+      );
+
+      final tags = [
+        Tag(id: 'tag-1', templateId: 't-order-test', name: 'Breakfast', icon: '🍳'),
+        Tag(id: 'tag-2', templateId: 't-order-test', name: 'Lunch', icon: '🥪'),
+        Tag(id: 'tag-3', templateId: 't-order-test', name: 'Dinner', icon: '🍲'),
+      ];
+
+      final existingLog = Log(
+        id: 'log-existing',
+        templateId: 't-order-test',
+        name: 'Late Dinner',
+        tag1: 'Dinner', // 3rd tag in list is selected
+        numeric1: 30.0,
+        logTime: DateTime.now(),
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [tpl]));
+      final logsBloc = FakeLogsBloc(const LogsState());
+      final tagsBloc = FakeTagsBloc(TagsState(tags: tags));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: MultiBlocProvider(
+              providers: [
+                BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+                BlocProvider<LogsBloc>.value(value: logsBloc),
+                BlocProvider<TagsBloc>.value(value: tagsBloc),
+              ],
+              child: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => QuickLogBottomSheet.show(context, template: tpl, existingLog: existingLog),
+                  child: const Text('Edit Log'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit Log'));
+      await tester.pumpAndSettle();
+
+      // Find FilterChips in the horizontal row
+      final chips = tester.widgetList<FilterChip>(find.byType(FilterChip)).toList();
+      expect(chips.isNotEmpty, isTrue);
+
+      // Verify showCheckmark is false for all tag FilterChips
+      for (final chip in chips) {
+        expect(chip.showCheckmark, isFalse);
+      }
+
+      // Verify the first tag FilterChip in the list is the selected tag ("Dinner")
+      final firstTagChip = chips.first;
+      final labelWidget = firstTagChip.label as Text;
+      expect(labelWidget.data, 'Dinner');
+      expect(firstTagChip.selected, isTrue);
+
+      // Verify tag search button is a rounded box with borderRadius 8
+      final searchButtonContainer = tester.widget<Container>(
+        find.descendant(
+          of: find.byKey(const Key('tag_search_toggle_button')),
+          matching: find.byType(Container),
+        ),
+      );
+      final decoration = searchButtonContainer.decoration as BoxDecoration;
+      expect(decoration.borderRadius, BorderRadius.circular(8));
+    });
   });
 }

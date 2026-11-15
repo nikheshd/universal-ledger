@@ -128,12 +128,15 @@ void main() {
   }
 
   group('LogsScreen Search & Filter Tests', () {
-    testWidgets('Header displays title, entry count, search icon, and filter badge', (tester) async {
+    testWidgets('Header displays title, search icon, filter badge, and tab displays count', (tester) async {
       await tester.pumpWidget(buildTestLogsScreen());
       await tester.pumpAndSettle();
 
       expect(find.text('Logs'), findsWidgets);
-      expect(find.text('4 entries'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(SegmentedButton<int>), matching: find.text('4')),
+        findsOneWidget,
+      );
       expect(find.byIcon(Icons.search), findsOneWidget);
       expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
 
@@ -214,7 +217,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Modal closed, active filter chip shown at top
-      expect(find.text('3 entries'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(SegmentedButton<int>), matching: find.text('3')),
+        findsOneWidget,
+      );
       expect(find.text('Food & Dining Logs'), findsOneWidget);
       expect(find.text('Bench Press'), findsNothing);
       expect(find.text('Burger Joint'), findsOneWidget);
@@ -225,7 +231,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Reverts to all entries
-      expect(find.text('4 entries'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(SegmentedButton<int>), matching: find.text('4')),
+        findsOneWidget,
+      );
       expect(find.text('Bench Press'), findsOneWidget);
     });
 
@@ -244,7 +253,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Only log3 is untagged
-      expect(find.text('1 entry'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(SegmentedButton<int>), matching: find.text('1')),
+        findsOneWidget,
+      );
       expect(find.text('Burger Joint'), findsNothing);
       expect(find.text('Pizza Dinner'), findsNothing);
       expect(find.text('Bench Press'), findsNothing);
@@ -266,7 +278,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // log1 (Burger Joint) and log4 (Bench Press) are today; log2 (yesterday) & log3 (past week) are filtered out
-      expect(find.text('2 entries'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(SegmentedButton<int>), matching: find.text('2')),
+        findsOneWidget,
+      );
       expect(find.text('Burger Joint'), findsOneWidget);
       expect(find.text('Bench Press'), findsOneWidget);
       expect(find.text('Pizza Dinner'), findsNothing);
@@ -284,7 +299,10 @@ void main() {
       await tester.tap(find.text('Apply Filters'));
       await tester.pumpAndSettle();
 
-      expect(find.text('3 entries'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(SegmentedButton<int>), matching: find.text('3')),
+        findsOneWidget,
+      );
 
       // Now search for "Burger"
       await tester.tap(find.byIcon(Icons.search));

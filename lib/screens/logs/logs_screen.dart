@@ -571,17 +571,17 @@ class _LogsScreenState extends State<LogsScreen> {
                           allTags: allTags,
                           filteredLogs: filteredLogs,
                           allLogs: logsState.logs,
-                          displayedCount: _selectedTab == 1 ? upcomingSchedules.length : filteredLogs.length,
                         ),
 
-                        // Top Segmented Tabs: [ Logs ] and [ Upcoming (X) ]
+                        // Top Segmented Tabs: [ Logs (X) ] and [ Upcoming (Y) ]
                         if (!widget.isSelectionMode && !_isMultiSelectMode)
                           _buildTabs(
                             context: context,
                             theme: theme,
                             colorScheme: colorScheme,
                             styles: styles,
-                            upcomingCount: repState.activeRepetitiveLogs.length,
+                            logsCount: filteredLogs.length,
+                            upcomingCount: upcomingSchedules.length,
                           ),
 
                         // Active Filter Chips Row (replaces old category pills)
@@ -772,7 +772,6 @@ class _LogsScreenState extends State<LogsScreen> {
     required List<Tag> allTags,
     required List<Log> filteredLogs,
     required List<Log> allLogs,
-    int? displayedCount,
   }) {
     return Padding(
       padding: EdgeInsets.symmetric(
@@ -801,7 +800,6 @@ class _LogsScreenState extends State<LogsScreen> {
                   templateMap,
                   templates,
                   allTags,
-                  displayedCount ?? filteredLogs.length,
                 ),
     );
   }
@@ -1333,7 +1331,6 @@ class _LogsScreenState extends State<LogsScreen> {
     Map<String, Template> templateMap,
     List<Template> templates,
     List<Tag> allTags,
-    int filteredCount,
   ) {
     if (_isSearchOpen) {
       return Row(
@@ -1405,23 +1402,6 @@ class _LogsScreenState extends State<LogsScreen> {
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
-          ),
-          child: Text(
-            _selectedTab == 1
-                ? '$filteredCount ${filteredCount == 1 ? 'schedule' : 'schedules'}'
-                : '$filteredCount ${filteredCount == 1 ? 'entry' : 'entries'}',
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
           ),
         ),
         if (_selectedTab == 0)
@@ -1881,6 +1861,7 @@ class _LogsScreenState extends State<LogsScreen> {
     required ThemeData theme,
     required ColorScheme colorScheme,
     required AppStyles? styles,
+    required int logsCount,
     required int upcomingCount,
   }) {
     return Padding(
@@ -1891,11 +1872,39 @@ class _LogsScreenState extends State<LogsScreen> {
       child: SizedBox(
         width: double.infinity,
         child: SegmentedButton<int>(
+          showSelectedIcon: false,
           segments: [
-            const ButtonSegment<int>(
+            ButtonSegment<int>(
               value: 0,
-              label: Text('Logs', style: TextStyle(fontWeight: FontWeight.w600)),
-              icon: Icon(Icons.receipt_long_outlined, size: 16),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Logs', style: TextStyle(fontWeight: FontWeight.w600)),
+                  if (logsCount > 0) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: _selectedTab == 0
+                            ? colorScheme.primary
+                            : colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$logsCount',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: _selectedTab == 0
+                              ? colorScheme.onPrimary
+                              : colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              icon: const Icon(Icons.receipt_long_outlined, size: 16),
             ),
             ButtonSegment<int>(
               value: 1,

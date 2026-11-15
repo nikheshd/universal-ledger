@@ -173,8 +173,11 @@ void main() {
       await tester.tap(find.text('Apply Filters'));
       await tester.pumpAndSettle();
 
-      // Should show 2 entries (Burger King & Pizza Dinner), Gym is filtered out
-      expect(find.text('2 entries'), findsOneWidget);
+      // Should show 2 logs on the Logs tab (Burger King & Pizza Dinner), Gym is filtered out
+      expect(
+        find.descendant(of: find.byType(SegmentedButton<int>), matching: find.text('2')),
+        findsOneWidget,
+      );
 
       // Enter multi-select mode
       await tester.tap(find.byTooltip('Select multiple logs'));
