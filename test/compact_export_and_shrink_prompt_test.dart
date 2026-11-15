@@ -224,5 +224,24 @@ void main() {
       expect(result.newTagsToCreate[0].name, equals('Hardcore'));
       expect(result.newTagsToCreate[0].icon, equals('🔥'));
     });
+
+    test('parseCompressedFormat creates new clean tag and extracts icon when an unknown tag has a trailing emoji', () {
+      const rawInput = '''
+2026-08-09|007 First Light|15|Multiplayer 👥, Campaign 🎯
+''';
+
+      final result = CompactImportExportService.parseCompressedFormat(
+        rawText: rawInput,
+        template: testTemplate,
+      );
+
+      expect(result.isValid, isTrue);
+      expect(result.stagedLogs[0].tags, equals(['Imported', 'Multiplayer', 'Campaign']));
+      expect(result.newTagsToCreate.length, equals(2));
+      expect(result.newTagsToCreate[0].name, equals('Multiplayer'));
+      expect(result.newTagsToCreate[0].icon, equals('👥'));
+      expect(result.newTagsToCreate[1].name, equals('Campaign'));
+      expect(result.newTagsToCreate[1].icon, equals('🎯'));
+    });
   });
 }
