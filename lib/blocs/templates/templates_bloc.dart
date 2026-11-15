@@ -11,9 +11,8 @@ import 'templates_state.dart';
 class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
   final AppDatabase _database;
 
-  TemplatesBloc({required AppDatabase database})
-      : _database = database,
-        super(const TemplatesState()) {
+  TemplatesBloc({required this._database})
+      : super(const TemplatesState()) {
     on<LoadTemplatesRequested>(_onLoadTemplatesRequested);
     on<SaveTemplateRequested>(_onSaveTemplateRequested);
     on<UpdateTemplateRequested>(_onUpdateTemplateRequested);
