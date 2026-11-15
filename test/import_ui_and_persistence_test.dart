@@ -11,7 +11,6 @@ import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_event.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/screens/logs/log_card.dart';
-import 'package:universal_ledger/screens/templates/export_logs_modal.dart';
 import 'package:universal_ledger/screens/templates/import_logs_modal.dart';
 import 'package:universal_ledger/screens/templates/import_preview_screen.dart';
 import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
