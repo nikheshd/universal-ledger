@@ -278,10 +278,134 @@ void main() {
       await tester.tap(find.text('Upcoming'));
       await tester.pumpAndSettle();
 
-      // In Upcoming tab: upcoming future log appears with Scheduled badge
+      // In Upcoming tab: upcoming future log appears without edit icon and without Scheduled chip
       expect(find.text('Internet Bill Upcoming'), findsOneWidget);
-      expect(find.text('Scheduled'), findsOneWidget);
+      expect(find.text('Scheduled'), findsNothing);
+      expect(find.byKey(const Key('edit_upcoming_log_button_plan-upcoming-1')), findsNothing);
       expect(find.byKey(const Key('confirm_upcoming_log_plan-upcoming-1')), findsOneWidget);
+
+      // Active date filter chip shows Next 7 Days
+      expect(find.text('Next 7 Days'), findsOneWidget);
+
+      // Tapping on upcoming log opens edit view
+      await tester.tap(find.text('Internet Bill Upcoming'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save Changes'), findsOneWidget);
+    });
+
+    testWidgets('Upcoming repetitive log has no edit icon and opens schedule editor on tap', (tester) async {
+      final repLog = RepetitiveLog(
+        id: 'rep-gym-1',
+        templateId: 'tpl-bills',
+        name: 'Gym Membership',
+        frequency: 'monthly',
+        startDate: now.subtract(const Duration(days: 30)),
+        completedCount: 1,
+        totalCount: 12,
+        nextDueDate: now.add(const Duration(days: 2)),
+        numeric1: 50.0,
+        tag1: 'Repetitive',
+        isActive: true,
+        createdAt: now.subtract(const Duration(days: 30)),
+        updatedAt: now.subtract(const Duration(days: 30)),
+      );
+
+      fakeLogsBloc = FakeLogsBloc(
+        state: const LogsState(
+          status: LogsStatus.success,
+          logs: [],
+        ),
+      );
+      fakeRepetitiveLogsBloc = FakeRepetitiveLogsBloc(
+        state: RepetitiveLogsState(
+          status: RepetitiveLogsStatus.success,
+          repetitiveLogs: [repLog],
+        ),
+      );
+
+      await tester.pumpWidget(buildApp(const LogsScreen()));
+      await tester.pumpAndSettle();
+
+      // Switch to Upcoming tab
+      await tester.tap(find.text('Upcoming'));
+      await tester.pumpAndSettle();
+
+      // Repetitive log is present, without separate edit icon button
+      expect(find.text('Gym Membership'), findsOneWidget);
+      expect(find.byKey(const Key('edit_upcoming_rep-gym-1')), findsNothing);
+
+      // Tapping on repetitive log opens schedule editor bottom sheet
+      await tester.tap(find.text('Gym Membership'));
+      await tester.pumpAndSettle();
+      expect(find.text('Update Schedule'), findsOneWidget);
+    });
+
+    testWidgets('Upcoming tab filters to Next 7 Days and expands with View More button', (tester) async {
+      final nearRepLog = RepetitiveLog(
+        id: 'rep-near-1',
+        templateId: 'tpl-bills',
+        name: 'Near Bill Schedule',
+        frequency: 'monthly',
+        startDate: now.subtract(const Duration(days: 30)),
+        completedCount: 1,
+        totalCount: 12,
+        nextDueDate: now.add(const Duration(days: 2)),
+        numeric1: 20.0,
+        tag1: 'Repetitive',
+        isActive: true,
+        createdAt: now.subtract(const Duration(days: 30)),
+        updatedAt: now.subtract(const Duration(days: 30)),
+      );
+
+      final farRepLog = RepetitiveLog(
+        id: 'rep-far-1',
+        templateId: 'tpl-bills',
+        name: 'Far Bill Schedule',
+        frequency: 'monthly',
+        startDate: now.subtract(const Duration(days: 30)),
+        completedCount: 1,
+        totalCount: 12,
+        nextDueDate: now.add(const Duration(days: 15)),
+        numeric1: 80.0,
+        tag1: 'Repetitive',
+        isActive: true,
+        createdAt: now.subtract(const Duration(days: 30)),
+        updatedAt: now.subtract(const Duration(days: 30)),
+      );
+
+      fakeLogsBloc = FakeLogsBloc(
+        state: const LogsState(
+          status: LogsStatus.success,
+          logs: [],
+        ),
+      );
+      fakeRepetitiveLogsBloc = FakeRepetitiveLogsBloc(
+        state: RepetitiveLogsState(
+          status: RepetitiveLogsStatus.success,
+          repetitiveLogs: [nearRepLog, farRepLog],
+        ),
+      );
+
+      await tester.pumpWidget(buildApp(const LogsScreen()));
+      await tester.pumpAndSettle();
+
+      // Switch to Upcoming tab
+      await tester.tap(find.text('Upcoming'));
+      await tester.pumpAndSettle();
+
+      // Near log is in Next 7 Days window, far log is not
+      expect(find.text('Near Bill Schedule'), findsOneWidget);
+      expect(find.text('Far Bill Schedule'), findsNothing);
+
+      // View More button is visible
+      expect(find.byKey(const Key('upcoming_view_more_button')), findsOneWidget);
+
+      // Tap View More to expand window
+      await tester.tap(find.byKey(const Key('upcoming_view_more_button')));
+      await tester.pumpAndSettle();
+
+      // Far log is now visible
+      expect(find.text('Far Bill Schedule'), findsOneWidget);
     });
 
     testWidgets('Due planned log stacks under Due Today with confirm and discard buttons', (tester) async {
@@ -360,7 +484,7 @@ void main() {
       );
     }
 
-    testWidgets('Clicking numeric opens numpad, clicking OK closes numpad', (tester) async {
+    testWidgets('Clicking numeric opens numpad, clicking tick closes numpad', (tester) async {
       await tester.pumpWidget(buildBottomSheetApp());
       await tester.tap(find.text('Open Sheet'));
       await tester.pumpAndSettle();
@@ -372,11 +496,17 @@ void main() {
       await tester.tap(find.byKey(const Key('numeric_value_display')));
       await tester.pumpAndSettle();
 
-      // Numpad is now visible with 'OK' button
+      // Numpad is now visible with tick mark button (Icons.check)
       expect(find.byKey(const Key('numpad_tick_button')), findsOneWidget);
-      expect(find.text('OK'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('numpad_tick_button')),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsOneWidget,
+      );
 
-      // Tapping 'OK' dismisses the numpad
+      // Tapping tick mark dismisses the numpad
       await tester.tap(find.byKey(const Key('numpad_tick_button')));
       await tester.pumpAndSettle();
 

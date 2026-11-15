@@ -91,7 +91,7 @@ void main() {
     startDate: pastDate,
     completedCount: 1,
     totalCount: 12,
-    nextDueDate: now.add(const Duration(days: 15)),
+    nextDueDate: now.add(const Duration(days: 4)),
     numeric1: 15.99,
     tag1: 'Repetitive',
     isActive: true,
@@ -100,6 +100,7 @@ void main() {
   );
 
   setUp(() {
+    LogsScreen.resetSessionFilters();
     mockLogsBloc = MockLogsBloc();
     mockTemplatesBloc = MockTemplatesBloc();
     fakeRepetitiveLogsBloc = FakeRepetitiveLogsBloc(

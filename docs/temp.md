@@ -1,4 +1,9 @@
-Logs created for a future date should be appearing in upcomming list, and doesn't need to be repetitive
-But on the log day, the log should stack like repetitives with an option to log it or not on logs tab
+Import and export can be optimized a lot better, I mean app specific
+We dont' need a JSON, we can build our own very compressed format that our app easily understands
+Make the import prompt also to reflect the same, do not show steps here, just mention a prompt box and keep the prompt in there
+Each category view should now have both import and export cards
 
-log create numpad is clumsy, when user clicks on numeric, numpad opens. When he clicks on ok or cllicks outside of the numeric block... numpad should go away
+Add few default categories - Finance, Weight, Nutrition, Mileage, Runs...
+For new user, dont auto add weight, show a text to select default categories for them
+User can anytime add any of the default categories using + and can modify them as per their use but if the same name category exists, we throw that validation error we had
+Cashew import only works for default Finance category

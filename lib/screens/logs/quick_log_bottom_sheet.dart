@@ -2839,7 +2839,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       ['7', '8', '9', '×'],
       ['4', '5', '6', '−'],
       ['1', '2', '3', '+'],
-      ['.', '0', 'C', 'OK'],
+      ['.', '0', 'C', '✓'],
     ];
 
     return Column(
@@ -2900,14 +2900,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                           child: key == '⌫'
                               ? Icon(Icons.backspace_outlined, size: 20, color: textColor)
                               : isTick
-                                  ? Text(
-                                      'OK',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: textColor,
-                                      ),
-                                    )
+                                  ? Icon(Icons.check, size: 24, color: textColor)
                                   : Text(
                                       key,
                                       style: TextStyle(
