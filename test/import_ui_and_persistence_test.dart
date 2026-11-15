@@ -11,6 +11,7 @@ import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_event.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/screens/logs/log_card.dart';
+import 'package:universal_ledger/screens/templates/export_logs_modal.dart';
 import 'package:universal_ledger/screens/templates/import_logs_modal.dart';
 import 'package:universal_ledger/screens/templates/import_preview_screen.dart';
 import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
@@ -97,35 +98,50 @@ void main() {
   }
 
   group('Import UI & Integration Tests', () {
-    testWidgets('TemplateDetailScreen provides Import button in hero and overflow menu', (tester) async {
+    testWidgets('TemplateDetailScreen provides Import and Export cards and overflow menu', (tester) async {
       await tester.pumpWidget(buildTestApp(TemplateDetailScreen(template: testTemplate)));
       await tester.pumpAndSettle();
 
-      // Hero banner has "Import" button
-      expect(find.widgetWithText(OutlinedButton, 'Import'), findsOneWidget);
+      // Category cards has Import and Export cards
+      expect(find.byKey(const Key('category_import_card')), findsOneWidget);
+      expect(find.byKey(const Key('category_export_card')), findsOneWidget);
 
-      // Overflow menu has "Import Logs"
+      // Overflow menu has "Import Logs" and "Export Logs"
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pumpAndSettle();
 
       expect(find.text('Import Logs'), findsOneWidget);
+      expect(find.text('Export Logs'), findsOneWidget);
     });
 
-    testWidgets('Tapping Import button opens ImportLogsModal with unified Paste Data tab including AI Prompt', (tester) async {
+    testWidgets('Tapping Import card opens ImportLogsModal with prompt box and paste data', (tester) async {
       await tester.pumpWidget(buildTestApp(TemplateDetailScreen(template: testTemplate)));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Import'));
+      await tester.tap(find.byKey(const Key('category_import_card')));
       await tester.pumpAndSettle();
 
       // Modal is visible
       expect(find.text('Import Logs'), findsAtLeastNWidgets(1));
       expect(find.widgetWithText(Tab, 'Paste Data'), findsOneWidget);
-      expect(find.text('Copy AI Prompt'), findsOneWidget);
+      expect(find.text('Prompt Box'), findsOneWidget);
+      expect(find.text('Copy Prompt'), findsOneWidget);
       expect(find.text('Validate & Preview'), findsOneWidget);
     });
 
-    testWidgets('Validating invalid JSON displays error messages in ImportLogsModal', (tester) async {
+    testWidgets('Tapping Export card opens ExportLogsModal with compressed preview and copy action', (tester) async {
+      await tester.pumpWidget(buildTestApp(TemplateDetailScreen(template: testTemplate)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('category_export_card')));
+      await tester.pumpAndSettle();
+
+      // Export modal is visible
+      expect(find.text('Export Logs'), findsAtLeastNWidgets(1));
+      expect(find.byKey(const Key('copy_export_button')), findsOneWidget);
+    });
+
+    testWidgets('Validating invalid data displays error messages in ImportLogsModal', (tester) async {
       await tester.pumpWidget(buildTestApp(ImportLogsModal(template: testTemplate)));
       await tester.pumpAndSettle();
 
@@ -137,7 +153,7 @@ void main() {
       await tester.tap(find.text('Validate & Preview'));
       await tester.pumpAndSettle();
 
-      expect(find.text('• Please paste your JSON data first.'), findsOneWidget);
+      expect(find.text('• Please paste your logs data first.'), findsOneWidget);
 
       // Enter malformed JSON
       await tester.enterText(find.byType(TextField), '{ malformed: 123 ');

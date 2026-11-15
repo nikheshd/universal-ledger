@@ -106,42 +106,51 @@ class CategoryImportPromptHelper {
     }
     buffer.writeln();
 
-    // 5. Target JSON Schema
-    buffer.writeln('## Required JSON Schema Specification');
-    buffer.writeln('Return ONLY a valid JSON object formatted as follows:');
-    buffer.writeln('```json');
-    buffer.writeln('{');
-    buffer.writeln('  "version": 1,');
-    buffer.writeln('  "categoryName": "${template.name}",');
-    buffer.writeln('  "newTags": [');
-    buffer.writeln('    { "name": "TagName", "icon": "🏷️" }');
-    buffer.writeln('  ],');
-    buffer.writeln('  "logs": [');
-    buffer.writeln('    {');
-    buffer.writeln('      "name": "Entry or Activity Title (optional)",');
-    buffer.writeln('      "logTime": "YYYY-MM-DDTHH:MM:SS",');
-    for (final entry in exampleFields.entries) {
-      buffer.writeln('      "${entry.key}": ${entry.value},');
+    // 5. Target Schema & Format
+    final activeNumLabels = <String>[];
+    final activeNumExamples = <String>[];
+    final labels = [
+      template.numeric1Label,
+      template.numeric2Label,
+      template.numeric3Label,
+      template.numeric4Label,
+      template.numeric5Label,
+      template.numeric6Label,
+    ];
+    for (int i = 0; i < labels.length; i++) {
+      final l = labels[i];
+      if (l != null && l.trim().isNotEmpty) {
+        activeNumLabels.add(l.trim());
+        activeNumExamples.add(i == 0 ? '45.5' : (i == 1 ? '10' : '5'));
+      }
     }
-    buffer.writeln('      "tags": ["Tag1", "Tag2"],');
-    buffer.writeln('      "notes": "Any additional descriptive details or null"');
-    buffer.writeln('    }');
-    buffer.writeln('  ]');
-    buffer.writeln('}');
-    buffer.writeln('```');
+    if (activeNumLabels.isEmpty) {
+      activeNumLabels.add('Amount');
+      activeNumExamples.add('45.5');
+    }
+    final numColumnsExample = activeNumLabels.join(' | ');
+    final numValuesExample = activeNumExamples.join(' | ');
+
+    buffer.writeln('## Compressed Format Specification');
+    buffer.writeln('Do NOT return JSON. Do NOT use braces { }, quotes " \', or = signs.');
+    buffer.writeln('Output each log entry on a single line separated by pipes `|`:');
+    buffer.writeln('`Date [HH:MM] | Title | $numColumnsExample | Tags | Notes`');
+    buffer.writeln();
+    buffer.writeln('### Example Output:');
+    buffer.writeln('# Universal Ledger: ${template.name}');
+    buffer.writeln('@tag: SampleTag 🏷️');
+    buffer.writeln('---');
+    buffer.writeln('2026-11-15 13:30 | Sample Entry | $numValuesExample | Tag1, Tag2 | Optional notes');
+    buffer.writeln('2026-11-15 | Another Log | $numValuesExample | Tag1 |');
     buffer.writeln();
 
     // 6. Strict Rules & Guidance
-    buffer.writeln('## Conversion Rules & Constraints');
-    buffer.writeln('1. **Date & Time**: Parse dates into ISO-8601 (`YYYY-MM-DDTHH:MM:SS` or `YYYY-MM-DD`). If specific time is not known, default to 12:00:00.');
-    buffer.writeln('2. **Numeric Fields**: Strip currency symbols, units, commas, or text (e.g. convert "\$45.50" -> `45.50`, "80 kg" -> `80.0`). Set null for unrecorded fields.');
-    buffer.writeln('3. **Tagging (Max 4 tags per entry)**:');
-    buffer.writeln('   - Prefer using Existing Category Tags or Other Tags from above whenever appropriate.');
-    buffer.writeln('   - If new tags are needed to categorize the user\'s entries, define them in the `newTags` array with a clear single emoji `icon`.');
-    buffer.writeln('   - Assign up to 4 tags per log in the `tags` array (use exact names without emojis in the `tags` array).');
-    buffer.writeln('   - Do not include "Imported" in tags; the application automatically attaches the `Imported` tag (⤓) to all imported entries.');
-    buffer.writeln('4. **Notes**: Map qualitative remarks, comments, locations, or descriptions into the `notes` field.');
-    buffer.writeln('5. **Output**: Return ONLY the JSON response inside a markdown ````json ... ```` code block. Do NOT include conversational greetings or explanations.');
+    buffer.writeln('## Rules & Instructions:');
+    buffer.writeln('1. **Date & Time**: Format as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`. If specific time is not known, just provide `YYYY-MM-DD`.');
+    buffer.writeln('2. **Numerics**: Plain numbers only (e.g. 45.5, not \$45.50 or 45.5kg). Leave empty if not recorded.');
+    buffer.writeln('3. **Tags**: Comma-separated. Prefer existing category tags or other tags listed above. If creating a new tag, declare it at the top using `@tag: TagName Emoji`. Do not include "Imported" tag; the app automatically tags imported logs.');
+    buffer.writeln('4. **Notes**: Any extra context, comments, or remarks.');
+    buffer.writeln('5. **Clean Output**: Output ONLY the raw formatted lines. Do NOT include JSON, code fences, greetings, or conversational remarks.');
 
     return buffer.toString();
   }

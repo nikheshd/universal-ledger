@@ -80,7 +80,6 @@ class _ImportLogsModalState extends State<ImportLogsModal> with SingleTickerProv
   late TabController _tabController;
   final TextEditingController _jsonController = TextEditingController();
   String? _selectedFilePath;
-  bool _showPromptPreview = false;
   List<String> _validationErrors = [];
   bool _isValidating = false;
 
@@ -272,7 +271,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with SingleTickerProv
     final rawText = _jsonController.text.trim();
     if (rawText.isEmpty) {
       setState(() {
-        _validationErrors = ['Please paste your JSON data first.'];
+        _validationErrors = ['Please paste your logs data first.'];
       });
       return;
     }
@@ -311,7 +310,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with SingleTickerProv
         builder: (dialogCtx) => AlertDialog(
           title: const Text('Category Mismatch'),
           content: Text(
-            'The JSON data indicates category "${result.payloadCategoryName}", but you are importing into "${widget.template.name}".\n\nDo you want to proceed anyway?',
+            'The data indicates category "${result.payloadCategoryName}", but you are importing into "${widget.template.name}".\n\nDo you want to proceed anyway?',
           ),
           actions: [
             TextButton(
@@ -798,7 +797,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with SingleTickerProv
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Step 1: AI Prompt Helper Card
+                // Prompt Box Card
                 Container(
                   padding: const EdgeInsets.all(14.0),
                   decoration: BoxDecoration(
@@ -815,18 +814,18 @@ class _ImportLogsModalState extends State<ImportLogsModal> with SingleTickerProv
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Step 1: Get AI Prompt',
+                              'Prompt Box',
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: accentColor,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
                           FilledButton.icon(
+                            key: const Key('copy_prompt_button'),
                             onPressed: () => _copyPrompt(promptText),
                             icon: const Icon(Icons.copy_rounded, size: 16),
-                            label: const Text('Copy AI Prompt'),
+                            label: const Text('Copy Prompt'),
                             style: FilledButton.styleFrom(
                               backgroundColor: accentColor,
                               foregroundColor: Colors.white,
@@ -836,76 +835,39 @@ class _ImportLogsModalState extends State<ImportLogsModal> with SingleTickerProv
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '1. Copy the tailored prompt above and paste it with your bank statements, spreadsheets, or notes into ChatGPT, Claude, or Gemini.\n2. Copy the AI\'s JSON response and paste it into the box below.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          height: 1.4,
+                      const SizedBox(height: 10),
+                      Container(
+                        constraints: const BoxConstraints(maxHeight: 180),
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10.0),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      InkWell(
-                        onTap: () {
-                          setState(() {
-                            _showPromptPreview = !_showPromptPreview;
-                          });
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4.0),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _showPromptPreview ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                                size: 18,
-                                color: accentColor,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _showPromptPreview ? 'Hide prompt text' : 'View full prompt text',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: accentColor,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (_showPromptPreview) ...[
-                        const SizedBox(height: 8),
-                        Container(
-                          constraints: const BoxConstraints(maxHeight: 180),
-                          padding: const EdgeInsets.all(10.0),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
-                          ),
-                          child: SingleChildScrollView(
-                            child: SelectableText(
-                              promptText,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontFamily: 'monospace',
-                                fontSize: 11,
-                              ),
+                        child: SingleChildScrollView(
+                          child: SelectableText(
+                            promptText,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              color: colorScheme.onSurface,
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 16),
 
-                // Step 2: Paste Data Header & Action
+                // Paste Data Header & Action
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: Text(
-                        'Step 2: Paste Data (JSON)',
+                        'Paste Data',
                         style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -931,7 +893,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with SingleTickerProv
                 ),
                 const SizedBox(height: 8),
 
-                // Text Field for JSON
+                // Text Field for Compressed/Pasted Data
                 Container(
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
@@ -952,7 +914,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with SingleTickerProv
                       fontSize: 12,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Paste the JSON response from your AI here...\n\n{\n  "version": 1,\n  "categoryName": "${widget.template.name}",\n  "logs": [ ... ]\n}',
+                      hintText: 'Paste logs data here...\n\n# Universal Ledger: ${widget.template.name}\n2026-11-15 | Title | 45.5 | Tag1 | Notes',
                       hintStyle: TextStyle(
                         color: colorScheme.outline.withValues(alpha: 0.5),
                         fontFamily: 'monospace',

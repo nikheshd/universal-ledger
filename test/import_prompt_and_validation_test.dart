@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/services/import/category_import_prompt_helper.dart';
+import 'package:universal_ledger/services/import/compact_import_export_service.dart';
 import 'package:universal_ledger/services/import/log_import_validator.dart';
 
 void main() {
@@ -53,12 +54,12 @@ void main() {
       expect(prompt, contains('**Existing Category Tags**: 🥪 Lunch, 🍝 Dinner'));
       expect(prompt, contains('**Other Tags in User Ledger**: 🍕 Cheat Meal, ⏱️ Quick'));
 
-      // JSON schema and rules
-      expect(prompt, contains('"version": 1'));
-      expect(prompt, contains('"categoryName": "Food & Dining"'));
-      expect(prompt, contains('"newTags"'));
-      expect(prompt, contains('"logs"'));
-      expect(prompt, contains('Max 4 tags per entry'));
+      // Compressed schema and rules
+      expect(prompt, contains('Compressed Format Specification'));
+      expect(prompt, contains('# Universal Ledger: Food & Dining'));
+      expect(prompt, contains('Do NOT return JSON'));
+      expect(prompt, contains('@tag: SampleTag 🏷️'));
+      expect(prompt, contains('Cost | Calories | Tip'));
     });
   });
 
@@ -284,6 +285,106 @@ Hope this helps! Let me know if you need more.
       );
       expect(emptyLogs.isValid, isFalse);
       expect(emptyLogs.fatalErrors.first, contains('empty'));
+    });
+  });
+
+  group('CompactImportExportService Tests', () {
+    test('Exports logs to compressed string without JSON overhead', () {
+      final logs = [
+        Log(
+          id: 'log-1',
+          templateId: sampleTemplate.id,
+          name: 'Healthy Lunch',
+          logTime: DateTime(2026, 11, 15, 12, 30),
+          createdAt: DateTime(2026, 11, 15, 12, 30),
+          updatedAt: DateTime(2026, 11, 15, 12, 30),
+          numeric1: 25.5,
+          numeric2: 650.0,
+          numeric3: 3.82,
+          string1: 'Salad and green tea',
+          tag1: 'Lunch',
+        ),
+      ];
+
+      final exported = CompactImportExportService.exportLogsToCompressedString(
+        template: sampleTemplate,
+        logs: logs,
+        categoryTags: [catTag1],
+      );
+
+      expect(exported, contains('# Universal Ledger: Food & Dining'));
+      expect(exported, contains('@tag: Lunch 🥪'));
+      expect(exported, contains('---'));
+      expect(exported, contains('2026-11-15 12:30 | Healthy Lunch | 25.5 | 650 | 3.82 | Lunch | Salad and green tea'));
+      expect(exported, isNot(contains('{')));
+      expect(exported, isNot(contains('}')));
+      expect(exported, isNot(contains('"')));
+    });
+
+    test('Parses compressed string and auto-attaches Imported tag and evaluates formulas', () {
+      const rawText = '''
+# Universal Ledger: Food & Dining
+@tag: Brunch 🥐
+---
+2026-11-15 11:00 | Sunday Brunch | 40.0 | 800 | | Brunch | Great ambiance
+''';
+
+      final result = LogImportValidator.validate(
+        rawJson: rawText,
+        template: sampleTemplate,
+      );
+
+      expect(result.isValid, isTrue);
+      expect(result.stagedLogs.length, 1);
+      final entry = result.stagedLogs.first;
+      expect(entry.name, 'Sunday Brunch');
+      expect(entry.numeric1, 40.0);
+      expect(entry.numeric2, 800.0);
+      // Evaluated numeric3 via formula: numeric1 * 0.15 = 40.0 * 0.15 = 6.0
+      expect(entry.numeric3, 6.0);
+      expect(entry.tags, contains('Imported'));
+      expect(entry.tags, contains('Brunch'));
+      expect(entry.notes, 'Great ambiance');
+      expect(result.newTagsToCreate.any((t) => t.name == 'Brunch' && t.icon == '🥐'), isTrue);
+    });
+
+    test('Symmetrical export and import produces identical logs data', () {
+      final originalLogs = [
+        Log(
+          id: 'log-s1',
+          templateId: sampleTemplate.id,
+          name: 'Pasta Dinner',
+          logTime: DateTime(2026, 11, 14, 19, 0),
+          createdAt: DateTime(2026, 11, 14, 19, 0),
+          updatedAt: DateTime(2026, 11, 14, 19, 0),
+          numeric1: 32.0,
+          numeric2: 950.0,
+          numeric3: 4.8,
+          string1: 'Homemade tomato sauce',
+          tag1: 'Dinner',
+        ),
+      ];
+
+      final exported = CompactImportExportService.exportLogsToCompressedString(
+        template: sampleTemplate,
+        logs: originalLogs,
+        categoryTags: [catTag2],
+      );
+
+      final result = LogImportValidator.validate(
+        rawJson: exported,
+        template: sampleTemplate,
+      );
+
+      expect(result.isValid, isTrue);
+      expect(result.stagedLogs.length, 1);
+      final staged = result.stagedLogs.first;
+      expect(staged.name, 'Pasta Dinner');
+      expect(staged.numeric1, 32.0);
+      expect(staged.numeric2, 950.0);
+      expect(staged.tags, contains('Imported'));
+      expect(staged.tags, contains('Dinner'));
+      expect(staged.notes, 'Homemade tomato sauce');
     });
   });
 }

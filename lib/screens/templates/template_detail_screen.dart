@@ -20,6 +20,7 @@ import '../logs/quick_log_bottom_sheet.dart';
 import '../tags/tag_manager_modal.dart';
 import '../../widgets/edit_tag_modal.dart';
 import 'create_template_screen.dart';
+import 'export_logs_modal.dart';
 import 'import_logs_modal.dart';
 
 /// A dedicated view page for a Category / Template.
@@ -173,6 +174,8 @@ class TemplateDetailScreen extends StatelessWidget {
                       _viewAllLogs(context, currentTemplate);
                     } else if (val == 'import') {
                       ImportLogsModal.show(context, template: currentTemplate);
+                    } else if (val == 'export') {
+                      ExportLogsModal.show(context, template: currentTemplate);
                     }
                   },
                   itemBuilder: (context) => [
@@ -193,6 +196,16 @@ class TemplateDetailScreen extends StatelessWidget {
                           Icon(Icons.file_download_outlined, size: 20),
                           SizedBox(width: 8),
                           Text('Import Logs'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'export',
+                      child: Row(
+                        children: [
+                          Icon(Icons.file_upload_outlined, size: 20),
+                          SizedBox(width: 8),
+                          Text('Export Logs'),
                         ],
                       ),
                     ),
@@ -219,17 +232,21 @@ class TemplateDetailScreen extends StatelessWidget {
                 children: [
                   // 1. Hero Category Banner
                   _buildHeroBanner(context, currentTemplate, accentColor),
+                  const SizedBox(height: 14),
+
+                  // 2. Import & Export Cards
+                  _buildImportExportSection(context, currentTemplate, accentColor),
                   const SizedBox(height: 16),
 
-                  // 2. Category Tags
+                  // 3. Category Tags
                   _buildTagsSection(context, currentTemplate, accentColor),
                   const SizedBox(height: 16),
 
-                  // 3. Configured Fields & Schema
+                  // 4. Configured Fields & Schema
                   _buildSchemaSection(context, currentTemplate, accentColor),
                   const SizedBox(height: 16),
 
-                  // 4. Recent Activity / Logs
+                  // 5. Recent Activity / Logs
                   _buildRecentLogsSection(context, currentTemplate),
                   const SizedBox(height: 24),
                 ],
@@ -344,56 +361,149 @@ class TemplateDetailScreen extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          // Primary Quick Actions: + Log Entry & Import Logs
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: SizedBox(
-                  height: 38,
-                  child: FilledButton.icon(
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: accentColor,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
-                      ),
-                    ),
-                    onPressed: () {
-                      QuickLogBottomSheet.show(context, template: currentTemplate);
-                    },
-                  ),
+          // Primary Quick Action: + Log Entry
+          SizedBox(
+            width: double.infinity,
+            height: 38,
+            child: FilledButton.icon(
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              style: FilledButton.styleFrom(
+                backgroundColor: accentColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: SizedBox(
-                  height: 38,
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.file_download_outlined, size: 18),
-                    label: const Text('Import', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: accentColor,
-                      side: BorderSide(color: accentColor.withValues(alpha: 0.4)),
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
-                      ),
-                    ),
-                    onPressed: () {
-                      ImportLogsModal.show(context, template: currentTemplate);
-                    },
-                  ),
-                ),
-              ),
-            ],
+              onPressed: () {
+                QuickLogBottomSheet.show(context, template: currentTemplate);
+              },
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  /// Builds the dedicated Import and Export cards section for the category.
+  Widget _buildImportExportSection(BuildContext context, Template currentTemplate, Color accentColor) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final styles = theme.extension<AppStyles>();
+
+    return Row(
+      children: [
+        // Import Card
+        Expanded(
+          child: Card(
+            key: const Key('category_import_card'),
+            elevation: 0,
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+              side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+              onTap: () => ImportLogsModal.show(context, template: currentTemplate),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.file_download_outlined, color: accentColor, size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Import',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          Text(
+                            'From file or AI',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        // Export Card
+        Expanded(
+          child: Card(
+            key: const Key('category_export_card'),
+            elevation: 0,
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+              side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+              onTap: () => ExportLogsModal.show(context, template: currentTemplate),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.file_upload_outlined, color: accentColor, size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Export',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          Text(
+                            'Compact format',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

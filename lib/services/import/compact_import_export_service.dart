@@ -1,0 +1,390 @@
+import '../../database/database.dart';
+import '../../utils/formula_evaluator.dart';
+import 'log_import_models.dart';
+
+/// Service responsible for exporting category logs into an ultra-compact,
+/// human- and AI-friendly delimited ledger format without JSON boilerplate ({ } " ' =),
+/// and parsing/validating compressed format strings back into staging candidates.
+class CompactImportExportService {
+  /// Formats all [logs] belonging to [template] into a clean, human-readable,
+  /// token-efficient compressed ledger format.
+  static String exportLogsToCompressedString({
+    required Template template,
+    required List<Log> logs,
+    List<Tag> categoryTags = const [],
+  }) {
+    final buffer = StringBuffer();
+
+    // 1. Header with category metadata
+    buffer.writeln('# Universal Ledger: ${template.name}');
+    final now = DateTime.now();
+    final dateStr = '${now.year}-${_twoDigits(now.month)}-${_twoDigits(now.day)} ${_twoDigits(now.hour)}:${_twoDigits(now.minute)}';
+    buffer.writeln('# Exported: $dateStr');
+    buffer.writeln('# Total: ${logs.length} entries');
+
+    // 2. Category tags declarations
+    final exportedTags = categoryTags.where((t) {
+      final l = t.name.trim().toLowerCase();
+      return l != 'imported' && l != 'repetitive';
+    }).toList();
+
+    if (exportedTags.isNotEmpty) {
+      for (final tag in exportedTags) {
+        final iconStr = (tag.icon != null && tag.icon!.trim().isNotEmpty) ? ' ${tag.icon!.trim()}' : '';
+        buffer.writeln('@tag: ${tag.name.trim()}$iconStr');
+      }
+    }
+
+    buffer.writeln('---');
+
+    // 3. Entries (sorted chronologically)
+    final sortedLogs = List<Log>.from(logs)..sort((a, b) => a.logTime.compareTo(b.logTime));
+
+    for (final log in sortedLogs) {
+      final line = formatSingleLogLine(log: log, template: template);
+      buffer.writeln(line);
+    }
+
+    return buffer.toString();
+  }
+
+  /// Formats a single [log] into a pipe-delimited line.
+  static String formatSingleLogLine({
+    required Log log,
+    required Template template,
+  }) {
+    final t = log.logTime;
+    final timeStr = (t.hour == 0 && t.minute == 0 && t.second == 0)
+        ? '${t.year}-${_twoDigits(t.month)}-${_twoDigits(t.day)}'
+        : '${t.year}-${_twoDigits(t.month)}-${_twoDigits(t.day)} ${_twoDigits(t.hour)}:${_twoDigits(t.minute)}';
+
+    final nameStr = log.name?.trim() ?? '';
+
+    // Active numeric columns based on template configuration
+    final numCols = <String>[];
+    numCols.add(log.numeric1 != null ? _formatNumber(log.numeric1!) : '');
+    if (_hasField(template.numeric2Label)) numCols.add(log.numeric2 != null ? _formatNumber(log.numeric2!) : '');
+    if (_hasField(template.numeric3Label)) numCols.add(log.numeric3 != null ? _formatNumber(log.numeric3!) : '');
+    if (_hasField(template.numeric4Label)) numCols.add(log.numeric4 != null ? _formatNumber(log.numeric4!) : '');
+    if (_hasField(template.numeric5Label)) numCols.add(log.numeric5 != null ? _formatNumber(log.numeric5!) : '');
+    if (_hasField(template.numeric6Label)) numCols.add(log.numeric6 != null ? _formatNumber(log.numeric6!) : '');
+
+    // Tags (excluding system tags)
+    final tags = [log.tag1, log.tag2, log.tag3, log.tag4, log.tag5]
+        .where((t) => t != null && t.trim().isNotEmpty)
+        .map((t) => t!.trim())
+        .where((t) {
+          final lt = t.toLowerCase();
+          return lt != 'imported' && lt != 'repetitive' && lt != '🔁' && lt != '⤓';
+        })
+        .join(', ');
+
+    // Notes
+    final notes = log.string1?.trim() ?? '';
+
+    final parts = [
+      timeStr,
+      nameStr,
+      ...numCols,
+      tags,
+      notes,
+    ];
+
+    // Trim trailing empty pipes for clean output
+    while (parts.length > 3 && parts.last.isEmpty) {
+      parts.removeLast();
+    }
+
+    return parts.join(' | ');
+  }
+
+  /// Parses compressed ledger text into a [LogImportValidationResult].
+  static LogImportValidationResult parseCompressedFormat({
+    required String rawText,
+    required Template template,
+    List<Tag> categoryTags = const [],
+    List<Tag> globalTags = const [],
+  }) {
+    final fatalErrors = <String>[];
+    final warnings = <String>[];
+    final stagedLogs = <LogImportCandidate>[];
+    final newTagsToCreate = <LogImportTag>[];
+
+    final lines = rawText.split('\n');
+    if (lines.isEmpty || rawText.trim().isEmpty) {
+      return const LogImportValidationResult(
+        isValid: false,
+        fatalErrors: ['Input data is empty. Please paste your logs data.'],
+      );
+    }
+
+    String? payloadCategory;
+    bool categoryMismatch = false;
+
+    // Track known tag names (lowercase for O(1) comparison)
+    final existingTagNames = <String>{
+      ...categoryTags.map((t) => t.name.trim().toLowerCase()),
+      ...globalTags.map((t) => t.name.trim().toLowerCase()),
+    };
+    final stagedNewTagNames = <String>{};
+
+    // Number of configured numeric fields on template (minimum 1)
+    final activeNumericCount = [
+      template.numeric1Label,
+      template.numeric2Label,
+      template.numeric3Label,
+      template.numeric4Label,
+      template.numeric5Label,
+      template.numeric6Label,
+    ].where((l) => l != null && l.trim().isNotEmpty).length;
+    final expectedNumericCols = activeNumericCount > 0 ? activeNumericCount : 1;
+
+    final formulas = FormulaEvaluator.parseFormulasFromConfig(template.fieldsConfigJson);
+
+    int entryIndex = 0;
+
+    for (int i = 0; i < lines.length; i++) {
+      final line = lines[i].trim();
+      if (line.isEmpty) continue;
+
+      // Handle comments & header
+      if (line.startsWith('#')) {
+        final lower = line.toLowerCase();
+        if (lower.startsWith('# universal ledger:') || lower.startsWith('# category:') || lower.startsWith('# ledger:')) {
+          final colonIdx = line.indexOf(':');
+          if (colonIdx != -1) {
+            payloadCategory = line.substring(colonIdx + 1).trim();
+            if (payloadCategory.isNotEmpty &&
+                payloadCategory.toLowerCase() != template.name.trim().toLowerCase()) {
+              categoryMismatch = true;
+              warnings.add(
+                'Data specifies category "$payloadCategory", but importing into "${template.name}".',
+              );
+            }
+          }
+        }
+        continue;
+      }
+
+      // Handle divider lines
+      if (line == '---' || line == '===' || line == '___') {
+        continue;
+      }
+
+      // Handle tag declarations: @tag: Name Emoji
+      if (line.toLowerCase().startsWith('@tag:') || line.toLowerCase().startsWith('@tags:')) {
+        final colonIdx = line.indexOf(':');
+        final tagDefs = line.substring(colonIdx + 1).split(RegExp(r'[,|]'));
+        for (final tagDef in tagDefs) {
+          final trimmed = tagDef.trim();
+          if (trimmed.isEmpty) continue;
+          final parts = trimmed.split(RegExp(r'\s+'));
+          String tagName;
+          String? icon;
+          if (parts.length > 1 && _isEmoji(parts.last)) {
+            icon = parts.last;
+            tagName = parts.sublist(0, parts.length - 1).join(' ').trim();
+          } else {
+            tagName = trimmed;
+          }
+
+          if (tagName.isNotEmpty && !existingTagNames.contains(tagName.toLowerCase()) && !stagedNewTagNames.contains(tagName.toLowerCase())) {
+            stagedNewTagNames.add(tagName.toLowerCase());
+            newTagsToCreate.add(LogImportTag(name: tagName, icon: icon));
+          }
+        }
+        continue;
+      }
+
+      // Parse log entry line
+      entryIndex++;
+      final separator = line.contains('|') ? '|' : (line.contains('\t') ? '\t' : ',');
+      final rawTokens = line.split(separator).map((s) => s.trim()).toList();
+
+      if (rawTokens.isEmpty || (rawTokens.length == 1 && rawTokens.first.isEmpty)) {
+        continue;
+      }
+
+      // Token 0: Date
+      final rawDate = rawTokens[0];
+      final parsedDate = _parseDate(rawDate);
+      if (parsedDate == null) {
+        fatalErrors.add('Line ${i + 1} (Entry #$entryIndex): Invalid date format "$rawDate". Expected YYYY-MM-DD or YYYY-MM-DD HH:MM.');
+        continue;
+      }
+
+      // Tokens parsing
+      String? name;
+      final numericValues = <int, double>{};
+      String? tagsStr;
+      String? notes;
+
+      int tokenPtr = 1;
+
+      // Determine if tokenPtr is title or numeric
+      if (tokenPtr < rawTokens.length) {
+        final currentToken = rawTokens[tokenPtr];
+        final asNum = _tryParseNumber(currentToken);
+
+        // If token 1 is numeric and there are few tokens, it could be amount directly without title
+        if (asNum != null && (rawTokens.length - tokenPtr <= expectedNumericCols + 1)) {
+          numericValues[1] = asNum;
+          tokenPtr++;
+        } else {
+          // It's the title/name
+          name = currentToken.isNotEmpty ? currentToken : null;
+          tokenPtr++;
+        }
+      }
+
+      // Extract numeric values for configured numeric fields
+      for (int n = (numericValues.containsKey(1) ? 2 : 1); n <= expectedNumericCols; n++) {
+        if (tokenPtr < rawTokens.length) {
+          final numToken = rawTokens[tokenPtr];
+          final val = _tryParseNumber(numToken);
+          if (val != null) {
+            numericValues[n] = val;
+          }
+          tokenPtr++;
+        }
+      }
+
+      // Next token: Tags
+      if (tokenPtr < rawTokens.length) {
+        final candidateTags = rawTokens[tokenPtr];
+        // Ensure this token isn't purely notes (if notes is the only thing left)
+        if (tokenPtr == rawTokens.length - 1 && !candidateTags.contains(',') && candidateTags.length > 30) {
+          notes = candidateTags;
+        } else {
+          tagsStr = candidateTags.isNotEmpty ? candidateTags : null;
+          tokenPtr++;
+        }
+      }
+
+      // Remaining tokens: Notes
+      if (tokenPtr < rawTokens.length) {
+        final remainingNotes = rawTokens.sublist(tokenPtr).join(' | ').trim();
+        if (remainingNotes.isNotEmpty) {
+          notes = remainingNotes;
+        }
+      }
+
+      // Process tags
+      final entryTags = <String>[];
+      if (tagsStr != null && tagsStr.isNotEmpty) {
+        final splitTags = tagsStr.split(RegExp(r'[,;]')).map((t) => t.trim()).where((t) => t.isNotEmpty);
+        for (final t in splitTags) {
+          final lt = t.toLowerCase();
+          if (lt == 'imported' || lt == 'repetitive') continue;
+          if (entryTags.length < 5) {
+            entryTags.add(t);
+          }
+          if (!existingTagNames.contains(lt) && !stagedNewTagNames.contains(lt)) {
+            stagedNewTagNames.add(lt);
+            newTagsToCreate.add(LogImportTag(name: t));
+          }
+        }
+      }
+
+      // Always include 'Imported' system tag
+      if (!entryTags.contains('Imported')) {
+        entryTags.insert(0, 'Imported');
+      }
+
+      // Evaluate intra-numeric formulas
+      if (formulas.isNotEmpty) {
+        formulas.forEach((targetIndex, formula) {
+          if (!numericValues.containsKey(targetIndex)) {
+            final computed = FormulaEvaluator.evaluate(
+              formula: formula,
+              numericValues: numericValues,
+            );
+            if (computed != null) {
+              numericValues[targetIndex] = computed;
+            }
+          }
+        });
+      }
+
+      final candidate = LogImportCandidate(
+        name: name,
+        logTime: parsedDate,
+        numeric1: numericValues[1],
+        numeric2: numericValues[2],
+        numeric3: numericValues[3],
+        numeric4: numericValues[4],
+        numeric5: numericValues[5],
+        numeric6: numericValues[6],
+        notes: notes,
+        tags: entryTags,
+      );
+
+      stagedLogs.add(candidate);
+    }
+
+    if (stagedLogs.isEmpty && fatalErrors.isEmpty) {
+      fatalErrors.add('No valid log entries found in the input data.');
+    }
+
+    return LogImportValidationResult(
+      isValid: fatalErrors.isEmpty,
+      fatalErrors: fatalErrors,
+      warnings: warnings,
+      stagedLogs: stagedLogs,
+      newTagsToCreate: newTagsToCreate,
+      categoryNameMismatch: categoryMismatch,
+      payloadCategoryName: payloadCategory,
+    );
+  }
+
+  static bool _hasField(String? label) => label != null && label.trim().isNotEmpty;
+
+  static String _twoDigits(int n) => n >= 10 ? '$n' : '0$n';
+
+  static String _formatNumber(double val) {
+    if (val == val.roundToDouble()) {
+      return val.toInt().toString();
+    }
+    return val.toString();
+  }
+
+  static double? _tryParseNumber(String s) {
+    if (s.trim().isEmpty) return null;
+    final cleaned = s.replaceAll(RegExp(r'[\$,₹,€,£]'), '').trim();
+    return double.tryParse(cleaned);
+  }
+
+  static DateTime? _parseDate(String raw) {
+    final cleaned = raw.trim().replaceAll('/', '-');
+    if (cleaned.isEmpty) return null;
+
+    // Direct ISO attempt
+    final directIso = DateTime.tryParse(cleaned);
+    if (directIso != null) return directIso;
+
+    // Handle YYYY-MM-DD HH:MM
+    final spaceParts = cleaned.split(' ');
+    if (spaceParts.length == 2) {
+      final datePart = spaceParts[0];
+      final timePart = spaceParts[1];
+      final dt = DateTime.tryParse('${datePart}T$timePart:00');
+      if (dt != null) return dt;
+      final dtDirect = DateTime.tryParse('${datePart}T$timePart');
+      if (dtDirect != null) return dtDirect;
+    }
+
+    return null;
+  }
+
+  static bool _isEmoji(String s) {
+    if (s.isEmpty) return false;
+    // Check if character rune is in emoji ranges
+    final runes = s.runes.toList();
+    if (runes.isEmpty) return false;
+    final r = runes.first;
+    return (r >= 0x1F300 && r <= 0x1F9FF) ||
+        (r >= 0x2600 && r <= 0x27BF) ||
+        (r >= 0x1F600 && r <= 0x1F64F) ||
+        (r >= 0x1F680 && r <= 0x1F6FF);
+  }
+}

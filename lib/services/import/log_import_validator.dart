@@ -1,11 +1,13 @@
 import 'dart:convert';
 import '../../database/database.dart';
+import 'compact_import_export_service.dart';
 import 'log_import_models.dart';
 
-/// Engine that parses, validates, and normalizes AI-generated or external JSON data
-/// into staging candidate logs and new tags ready for persistence.
+/// Engine that parses, validates, and normalizes AI-generated or external JSON
+/// or compact compressed format data into staging candidate logs and new tags
+/// ready for persistence.
 class LogImportValidator {
-  /// Strips markdown code blocks (e.g. ```json ... ```) and extracts raw JSON.
+  /// Strips markdown code blocks (e.g. ```json ... ``` or ```text ... ```) and extracts raw payload.
   static String extractJsonString(String rawInput) {
     var text = rawInput.trim();
 
@@ -27,29 +29,40 @@ class LogImportValidator {
   }
 
   /// Parses and validates the [rawJson] against [template], existing [categoryTags],
-  /// and [globalTags].
+  /// and [globalTags]. Supports both the custom compact delimited format and legacy JSON.
   static LogImportValidationResult validate({
     required String rawJson,
     required Template template,
     List<Tag> categoryTags = const [],
     List<Tag> globalTags = const [],
   }) {
+    final cleaned = extractJsonString(rawJson);
+    if (cleaned.isEmpty) {
+      return const LogImportValidationResult(
+        isValid: false,
+        fatalErrors: ['Input data is empty. Please paste your logs data.'],
+      );
+    }
+
+    // Check if the payload is JSON or our compact pipe-delimited format
+    final isJson = (cleaned.startsWith('{') || cleaned.contains('"logs"') || cleaned.contains('"categoryName"'));
+    if (!isJson) {
+      return CompactImportExportService.parseCompressedFormat(
+        rawText: cleaned,
+        template: template,
+        categoryTags: categoryTags,
+        globalTags: globalTags,
+      );
+    }
+
     final fatalErrors = <String>[];
     final warnings = <String>[];
     final stagedLogs = <LogImportCandidate>[];
     final newTagsToCreate = <LogImportTag>[];
 
-    final cleanedJson = extractJsonString(rawJson);
-    if (cleanedJson.isEmpty) {
-      return const LogImportValidationResult(
-        isValid: false,
-        fatalErrors: ['Input data is empty. Please paste the JSON output from the AI.'],
-      );
-    }
-
     dynamic decoded;
     try {
-      decoded = jsonDecode(cleanedJson);
+      decoded = jsonDecode(cleaned);
     } catch (e) {
       return LogImportValidationResult(
         isValid: false,
