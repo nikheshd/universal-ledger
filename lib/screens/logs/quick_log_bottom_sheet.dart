@@ -10,6 +10,7 @@ import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formula_evaluator.dart';
+import '../../utils/planned_log_helper.dart';
 import '../../utils/repetition_calculator.dart';
 import '../tags/tag_manager_modal.dart';
 import 'logs_screen.dart';
@@ -382,6 +383,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   }
 
   Future<void> _handleBackPress() async {
+    if (_showNumpad) {
+      setState(() => _showNumpad = false);
+      return;
+    }
+
     if (!_hasUserModifiedInput()) {
       if (mounted) {
         setState(() => _canPopNow = true);
@@ -674,7 +680,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   void _onKeyPress(String key) {
     HapticFeedback.lightImpact();
 
-    if (key == '✓') {
+    if (key == '✓' || key == 'OK') {
       setState(() {
         final eval = _evaluate(_currentExpr);
         if (eval != null) {
@@ -838,8 +844,22 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     return '${months[dt.month - 1]} ${dt.day}, $timeStr';
   }
 
+  String _formatUpcomingDate(DateTime dt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(dt.year, dt.month, dt.day);
+    final diffDays = target.difference(today).inDays;
+    if (diffDays == 1) return 'Tomorrow';
+    if (diffDays > 1 && diffDays < 7) return 'in $diffDays days';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${months[dt.month - 1]} ${dt.day}';
+  }
+
   /// Displays date and time pickers to modify the log timestamp [_selectedTime].
   Future<void> _pickDateTime() async {
+    if (_showNumpad) {
+      setState(() => _showNumpad = false);
+    }
     final pickedDate = await showDatePicker(
       context: context,
       initialDate: _selectedTime,
@@ -1119,6 +1139,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         return;
       }
 
+      final now = DateTime.now();
+      final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
+      final isFutureDate = _selectedTime.isAfter(todayEnd);
+      final wasPlanned = widget.existingLog != null && PlannedLogHelper.isPlanned(widget.existingLog!);
+      final shouldBePlanned = isFutureDate || (wasPlanned && !widget.existingLog!.logTime.isBefore(_selectedTime));
+      final updatedMetadata = PlannedLogHelper.setPlanned(widget.existingLog?.metadataJson, shouldBePlanned);
+
       logsBloc.add(
         UpdateLogRequested(
           id: widget.existingLog!.id,
@@ -1140,7 +1167,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           tag3: tag3,
           tag4: tag4,
           tag5: tag5,
-          metadataJson: widget.existingLog!.metadataJson,
+          metadataJson: updatedMetadata,
         ),
       );
 
@@ -1222,6 +1249,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         }
       }
 
+      final now = DateTime.now();
+      final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
+      final isFutureDate = _selectedTime.isAfter(todayEnd);
+      final plannedMetadata = PlannedLogHelper.setPlanned(null, isFutureDate);
+
       logsBloc.add(
         SaveLogRequested(
           templateId: widget.template.id,
@@ -1240,6 +1272,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           tag3: tag3,
           tag4: tag4,
           tag5: tag5,
+          metadataJson: plannedMetadata,
           initialChildLogIds: _pendingChildLogIds.isNotEmpty ? _pendingChildLogIds.toList() : null,
         ),
       );
@@ -1250,12 +1283,21 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       final targetName = logName.isNotEmpty ? logName : widget.template.name;
       final activeVal = _evaluate(_currentExpr);
       final displayStr = activeVal != null ? '${_formatNumber(activeVal)} ${_activeField.unit}'.trim() : '';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Logged $displayStr for $targetName'.trim()),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      if (isFutureDate) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Scheduled for ${_formatUpcomingDate(_selectedTime)} for $targetName'.trim()),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Logged $displayStr for $targetName'.trim()),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
     }
   }
 
@@ -1293,7 +1335,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => FocusScope.of(context).unfocus(),
+        onTap: () {
+          FocusScope.of(context).unfocus();
+          if (_showNumpad) {
+            setState(() => _showNumpad = false);
+          }
+        },
         child: SafeArea(
           child: Padding(
           padding: EdgeInsets.only(
@@ -1323,9 +1370,20 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-
-                // Top Header: Category Icon + Name + Timestamp + Optional Delete + Close
-                Row(
+                      // Non-numeric top section (tapping here dismisses numpad)
+                      GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: () {
+                          if (_showNumpad) {
+                            setState(() => _showNumpad = false);
+                          }
+                        },
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Top Header: Category Icon + Name + Timestamp + Optional Delete + Close
+                            Row(
                   children: [
                     // Icon Box
                     Container(
@@ -1550,6 +1608,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               if (shouldShowRepetitive) ...[
                 _buildRepetitiveLogSection(context, accentColor, styles),
               ],
+            ],
+          ),
+        ),
 
               // If multi-field template, show field selector tabs
               if (_fields.length > 1) ...[
@@ -1733,7 +1794,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   ),
                   elevation: 0,
                 ),
-                onPressed: _onConfirm,
+                onPressed: () {
+                  if (_showNumpad) {
+                    setState(() => _showNumpad = false);
+                  }
+                  _onConfirm();
+                },
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -2773,7 +2839,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       ['7', '8', '9', '×'],
       ['4', '5', '6', '−'],
       ['1', '2', '3', '+'],
-      ['.', '0', 'C', '✓'],
+      ['.', '0', 'C', 'OK'],
     ];
 
     return Column(
@@ -2784,7 +2850,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             children: row.map((key) {
               final isOperator = key == '+' || key == '−' || key == '×' || key == '÷';
               final isAction = key == '⌫' || key == 'C';
-              final isTick = key == '✓';
+              final isTick = key == '✓' || key == 'OK';
               final isBracket = key == '(' || key == ')';
 
               Color btnColor;
@@ -2821,7 +2887,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       color: btnColor,
                       borderRadius: BorderRadius.circular(radius),
                       child: InkWell(
-                        key: key == '✓' ? const Key('numpad_tick_button') : null,
+                        key: isTick ? const Key('numpad_tick_button') : null,
                         borderRadius: BorderRadius.circular(radius),
                         onTap: () => _onKeyPress(key),
                         onLongPress: key == '⌫'
@@ -2833,8 +2899,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                         child: Center(
                           child: key == '⌫'
                               ? Icon(Icons.backspace_outlined, size: 20, color: textColor)
-                              : key == '✓'
-                                  ? Icon(Icons.check, size: 24, color: textColor)
+                              : isTick
+                                  ? Text(
+                                      'OK',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: textColor,
+                                      ),
+                                    )
                                   : Text(
                                       key,
                                       style: TextStyle(
