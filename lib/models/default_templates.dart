@@ -123,6 +123,7 @@ class DefaultTemplatePreset {
       unit2Label: 'L',
       numeric3Label: 'kmpl',
       unit3Label: 'kmpl',
+      formulas: {3: 'num1 / num2'},
       displayFormat: '[Distance] [km] • [Fuel] [L] • [kmpl] [kmpl]',
       defaultTags: [
         DefaultTagPreset('Commute', '🏢'),

@@ -113,6 +113,7 @@ void main() {
       expect(mileage.unit2Label, 'L');
       expect(mileage.numeric3Label, 'kmpl');
       expect(mileage.unit3Label, 'kmpl');
+      expect(mileage.formulas?[3], 'num1 / num2');
 
       final runs = presets.firstWhere((p) => p.name == 'Runs');
       expect(runs.icon, '🏃');
@@ -165,6 +166,19 @@ void main() {
         ],
       );
       expect(evaluated, '350 km • 20 L • 17.5 kmpl');
+    });
+
+    test('Mileage kmpl formula auto-calculates from distance and fuel', () {
+      final mileage = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Mileage');
+      final formula = mileage.formulas![3]!;
+      expect(formula, 'num1 / num2');
+
+      final kmpl = FormulaEvaluator.evaluate(
+        formula: formula,
+        numericValues: {1: 350.0, 2: 20.0},
+        fieldLabels: {1: 'Distance', 2: 'Fuel', 3: 'kmpl'},
+      );
+      expect(kmpl, 17.5);
     });
 
     test('Runs Pace formula auto-calculates from duration and distance', () {
