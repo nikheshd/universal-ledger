@@ -321,6 +321,26 @@ Hope this helps! Let me know if you need more.
       expect(exported, isNot(contains('"')));
     });
 
+    test('Parses user single-line or multi-line compressed data test', () {
+      const input = '# Universal Ledger: Test @tag: Testing 🧪 @tag: SampleData 📊 @tag: Random 🎲 @tag: Validation ✅ @tag: Demo 💻 --- 2026-11-15 09:00 | Morning Test | 25 | repeat_rounded, Testing | Random test entry 2026-11-15 09:01 | Sample Record Alpha | 42.5 | SampleData | Testing decimal values 2026-11-15 09:02 | Sample Record Beta | 100 | repeat_rounded, Random | 2026-11-15 09:03 | Random Entry 001 | 0 | Validation | Testing zero value 2026-11-15 09:04 | Random Entry 002 | 999.99 | Demo | Large decimal value 2026-11-15 09:05 | Evening Test | 15.75 | repeat_rounded, Testing | Another sample 2026-11-14 18:30 | Previous Day Entry | 67 | SampleData | Historical test data 2026-11-14 18:31 | Previous Day Entry 2 | 82.25 | repeat_rounded, Random | 2026-11-13 12:00 | Weekly Sample | 350 | Demo | Testing older dates 2026-11-12 | Date Only Entry | 50 | Validation | No specific time 2026-11-11 15:45 | Random Record Gamma | 12.5 | repeat_rounded, Testing | 2026-11-10 10:20 | Random Record Delta | 750 | SampleData | Testing larger numbers 2026-11-09 20:15 | Random Record Epsilon | 5.5 | Random | Small numeric value 2026-11-08 08:00 | Weekend Sample | 200 | repeat_rounded, Demo | 2026-11-07 19:00 | Final Test Entry | 123.45 | Validation | End of sample dataset';
+
+      final res = LogImportValidator.validate(
+        rawJson: input,
+        template: sampleTemplate,
+      );
+
+      expect(res.isValid, isTrue);
+      expect(res.stagedLogs.length, 15);
+      expect(res.newTagsToCreate.length, 5);
+      expect(res.stagedLogs.first.name, 'Morning Test');
+      expect(res.stagedLogs.first.numeric1, 25.0);
+      expect(res.stagedLogs.first.tags, contains('Testing'));
+      expect(res.stagedLogs.first.notes, 'Random test entry');
+      expect(res.stagedLogs.last.name, 'Final Test Entry');
+      expect(res.stagedLogs.last.numeric1, 123.45);
+      expect(res.stagedLogs.last.notes, 'End of sample dataset');
+    });
+
     test('Parses compressed string and auto-attaches Imported tag and evaluates formulas', () {
       const rawText = '''
 # Universal Ledger: Food & Dining

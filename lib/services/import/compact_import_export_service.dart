@@ -75,7 +75,12 @@ class CompactImportExportService {
         .map((t) => t!.trim())
         .where((t) {
           final lt = t.toLowerCase();
-          return lt != 'imported' && lt != 'repetitive' && lt != '🔁' && lt != '⤓';
+          return lt != 'imported' &&
+              lt != 'repetitive' &&
+              lt != 'repeat_rounded' &&
+              lt != 'repeat' &&
+              lt != '🔁' &&
+              lt != '⤓';
         })
         .join(', ');
 
@@ -98,6 +103,39 @@ class CompactImportExportService {
     return parts.join(' | ');
   }
 
+  /// Splits raw input into individual logical lines, even if newlines were collapsed
+  /// into spaces or multiple entries were concatenated on single lines.
+  static List<String> normalizeAndSplitLines(String rawText) {
+    if (rawText.trim().isEmpty) return [];
+
+    var text = rawText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+
+    // 1. Ensure newlines before and after divider lines (---, ===, ___)
+    text = text.replaceAllMapped(
+      RegExp(r'\s*(---+|===+|___+)\s*'),
+      (m) => '\n${m[1]}\n',
+    );
+
+    // 2. Ensure newlines before @tag: or @tags: declarations
+    text = text.replaceAllMapped(
+      RegExp(r'\s+(@tags?:)', caseSensitive: false),
+      (m) => '\n${m[1]}',
+    );
+
+    // 3. Ensure newlines before log entries starting with YYYY-MM-DD or YYYY/MM/DD
+    // followed by optional time and a pipe delimiter
+    text = text.replaceAllMapped(
+      RegExp(r'\s+(\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:\s+\d{1,2}:\d{1,2}(?::\d{1,2})?)?\s*\|)'),
+      (m) => '\n${m[1]}',
+    );
+
+    return text
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+  }
+
   /// Parses compressed ledger text into a [LogImportValidationResult].
   static LogImportValidationResult parseCompressedFormat({
     required String rawText,
@@ -110,7 +148,7 @@ class CompactImportExportService {
     final stagedLogs = <LogImportCandidate>[];
     final newTagsToCreate = <LogImportTag>[];
 
-    final lines = rawText.split('\n');
+    final lines = normalizeAndSplitLines(rawText);
     if (lines.isEmpty || rawText.trim().isEmpty) {
       return const LogImportValidationResult(
         isValid: false,
@@ -241,11 +279,20 @@ class CompactImportExportService {
       for (int n = (numericValues.containsKey(1) ? 2 : 1); n <= expectedNumericCols; n++) {
         if (tokenPtr < rawTokens.length) {
           final numToken = rawTokens[tokenPtr];
-          final val = _tryParseNumber(numToken);
-          if (val != null) {
-            numericValues[n] = val;
+          if (numToken.isNotEmpty) {
+            final val = _tryParseNumber(numToken);
+            if (val != null) {
+              numericValues[n] = val;
+              tokenPtr++;
+            } else {
+              // Non-empty token that is NOT a number.
+              // Remaining tokens are tags / notes.
+              break;
+            }
+          } else {
+            // Explicitly empty pipe (e.g. | |)
+            tokenPtr++;
           }
-          tokenPtr++;
         }
       }
 
@@ -275,7 +322,14 @@ class CompactImportExportService {
         final splitTags = tagsStr.split(RegExp(r'[,;]')).map((t) => t.trim()).where((t) => t.isNotEmpty);
         for (final t in splitTags) {
           final lt = t.toLowerCase();
-          if (lt == 'imported' || lt == 'repetitive') continue;
+          if (lt == 'imported' ||
+              lt == 'repetitive' ||
+              lt == 'repeat_rounded' ||
+              lt == 'repeat' ||
+              lt == '🔁' ||
+              lt == '⤓') {
+            continue;
+          }
           if (entryTags.length < 5) {
             entryTags.add(t);
           }
@@ -382,7 +436,7 @@ class CompactImportExportService {
     final runes = s.runes.toList();
     if (runes.isEmpty) return false;
     final r = runes.first;
-    return (r >= 0x1F300 && r <= 0x1F9FF) ||
+    return (r >= 0x1F300 && r <= 0x1FAFF) ||
         (r >= 0x2600 && r <= 0x27BF) ||
         (r >= 0x1F600 && r <= 0x1F64F) ||
         (r >= 0x1F680 && r <= 0x1F6FF);
