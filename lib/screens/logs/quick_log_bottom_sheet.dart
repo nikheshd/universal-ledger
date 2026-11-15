@@ -208,6 +208,106 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   late final DateTime _initialSelectedTime;
   bool _canPopNow = false;
 
+  List<Log> _previousLogs = [];
+  String? _selectedSuggestionTitle;
+  bool _hideTitleSuggestions = false;
+
+  Future<void> _loadPreviousLogsForSuggestions() async {
+    if (isEditing || isEditingRepetitive) return;
+    try {
+      final logsBloc = context.read<LogsBloc>();
+      try {
+        final db = logsBloc.database;
+        final dbLogs = await (db.select(db.logs)
+              ..where((l) => l.templateId.equals(widget.template.id)))
+            .get();
+        if (mounted && dbLogs.isNotEmpty) {
+          dbLogs.sort((a, b) => b.logTime.compareTo(a.logTime));
+          setState(() {
+            _previousLogs = dbLogs;
+          });
+          return;
+        }
+      } catch (_) {}
+
+      final stateLogs = logsBloc.state.logs
+          .where((l) => l.templateId == widget.template.id)
+          .toList()
+        ..sort((a, b) => b.logTime.compareTo(a.logTime));
+      if (mounted && stateLogs.isNotEmpty) {
+        setState(() {
+          _previousLogs = stateLogs;
+        });
+      }
+    } catch (_) {}
+  }
+
+  void _applyTitleSuggestion(Log log) {
+    final name = log.name?.trim() ?? '';
+    final tags = [log.tag1, log.tag2, log.tag3, log.tag4, log.tag5]
+        .where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t))
+        .cast<String>()
+        .map((t) => t.trim())
+        .toSet()
+        .take(5)
+        .toList();
+
+    setState(() {
+      _logNameController.text = name;
+      _logNameController.selection = TextSelection.fromPosition(
+        TextPosition(offset: name.length),
+      );
+      _selectedTags = tags;
+      _selectedSuggestionTitle = name;
+      _hideTitleSuggestions = true;
+    });
+  }
+
+  List<Log> _getTitleSuggestions(List<Log> sourceLogs, String query) {
+    if (isEditing || isEditingRepetitive) return const [];
+    if (_hideTitleSuggestions || _showNumpad) return const [];
+    final cleanQuery = query.trim();
+    if (cleanQuery.isEmpty) return const [];
+    if (_selectedSuggestionTitle != null && cleanQuery == _selectedSuggestionTitle) {
+      return const [];
+    }
+
+    final q = cleanQuery.toLowerCase();
+
+    final sortedLogs = List<Log>.from(sourceLogs)
+      ..sort((a, b) => b.logTime.compareTo(a.logTime));
+
+    final startsWithLogs = <Log>[];
+    final containsLogs = <Log>[];
+
+    for (final log in sortedLogs) {
+      final name = log.name?.trim();
+      if (name == null || name.isEmpty) continue;
+      final lower = name.toLowerCase();
+      if (lower.startsWith(q)) {
+        startsWithLogs.add(log);
+      } else if (lower.contains(q)) {
+        containsLogs.add(log);
+      }
+    }
+
+    final orderedCandidates = [...startsWithLogs, ...containsLogs];
+
+    final Map<String, Log> uniqueTitleLogs = {};
+    for (final log in orderedCandidates) {
+      final cleanName = log.name!.trim();
+      final key = cleanName.toLowerCase();
+      if (!uniqueTitleLogs.containsKey(key)) {
+        uniqueTitleLogs[key] = log;
+        if (uniqueTitleLogs.length == 5) {
+          break;
+        }
+      }
+    }
+
+    return uniqueTitleLogs.values.toList();
+  }
+
   TemplatesBloc? _findTemplatesBloc(BuildContext context) {
     try {
       return context.read<TemplatesBloc>();
@@ -448,6 +548,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         _loadRelations();
         if (!isEditing && !isEditingRepetitive) {
           _logNameFocusNode.requestFocus();
+          _loadPreviousLogsForSuggestions();
         }
       }
     });
@@ -648,6 +749,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     FocusScope.of(context).unfocus();
     setState(() {
       _showNumpad = true;
+      _hideTitleSuggestions = true;
     });
     _scrollToBottom();
   }
@@ -1327,6 +1429,18 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         ? FormulaEvaluator.formatFormulaForDisplay(_formulas[_activeFieldIndex]!, fieldLabels)
         : '';
 
+    List<Log> sourceLogs = _previousLogs;
+    if (sourceLogs.isEmpty) {
+      try {
+        sourceLogs = context.watch<LogsBloc>().state.logs
+            .where((l) => l.templateId == widget.template.id)
+            .toList();
+      } catch (_) {
+        sourceLogs = const [];
+      }
+    }
+    final titleSuggestions = _getTitleSuggestions(sourceLogs, _logNameController.text);
+
     return PopScope(
       canPop: _canPopNow,
       onPopInvokedWithResult: (didPop, result) {
@@ -1339,6 +1453,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           FocusScope.of(context).unfocus();
           if (_showNumpad) {
             setState(() => _showNumpad = false);
+          }
+          if (!_hideTitleSuggestions) {
+            setState(() => _hideTitleSuggestions = true);
           }
         },
         child: SafeArea(
@@ -1376,6 +1493,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                         onTap: () {
                           if (_showNumpad) {
                             setState(() => _showNumpad = false);
+                          }
+                          if (!_hideTitleSuggestions) {
+                            setState(() => _hideTitleSuggestions = true);
                           }
                         },
                         child: Column(
@@ -1481,8 +1601,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     if (_showNumpad) {
                       setState(() => _showNumpad = false);
                     }
+                    if (_hideTitleSuggestions && _selectedSuggestionTitle != _logNameController.text.trim()) {
+                      setState(() => _hideTitleSuggestions = false);
+                    }
                   },
-                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                  onSubmitted: (_) {
+                    FocusScope.of(context).unfocus();
+                    setState(() => _hideTitleSuggestions = true);
+                  },
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w500,
                     color: colorScheme.onSurface,
@@ -1507,16 +1633,89 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                             onPressed: () {
                               setState(() {
                                 _logNameController.clear();
+                                _selectedSuggestionTitle = null;
+                                _hideTitleSuggestions = false;
                               });
                             },
                           )
                         : null,
                   ),
-                  onChanged: (_) {
+                  onChanged: (val) {
+                    if (_selectedSuggestionTitle != null && val.trim() != _selectedSuggestionTitle) {
+                      _selectedSuggestionTitle = null;
+                    }
+                    if (_hideTitleSuggestions) {
+                      _hideTitleSuggestions = false;
+                    }
                     setState(() {});
                   },
                 ),
               ),
+
+              if (titleSuggestions.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Container(
+                  key: const Key('title_suggestions_list'),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                      width: 1,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (int i = 0; i < titleSuggestions.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 1,
+                              thickness: 0.5,
+                              color: colorScheme.outlineVariant.withValues(alpha: 0.25),
+                              indent: 38,
+                            ),
+                          InkWell(
+                            key: Key('title_suggestion_${titleSuggestions[i].name!.trim()}'),
+                            onTap: () => _applyTitleSuggestion(titleSuggestions[i]),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.history,
+                                    size: 16,
+                                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      titleSuggestions[i].name!.trim(),
+                                      style: theme.textTheme.bodyMedium?.copyWith(
+                                        color: colorScheme.onSurface,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.north_west,
+                                    size: 14,
+                                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 6),
 
@@ -1535,7 +1734,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       ),
                     ),
                     onPressed: () {
-                      setState(() => _showNotes = true);
+                      setState(() {
+                        _showNotes = true;
+                        _hideTitleSuggestions = true;
+                      });
                     },
                   ),
                 )
@@ -1645,6 +1847,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                           setState(() {
                             _activeFieldIndex = field.index;
                             _showNumpad = true;
+                            _hideTitleSuggestions = true;
                           });
                           _scrollToBottom();
                         },
