@@ -137,6 +137,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   bool _isTagSearchOpen = false;
   final _tagSearchController = TextEditingController();
+  final _tagSearchFocusNode = FocusNode();
 
   bool _isSystemTag(Tag tag) {
     final nameLower = tag.name.trim().toLowerCase();
@@ -221,6 +222,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     _notesController.dispose();
     _countController.dispose();
     _tagSearchController.dispose();
+    _tagSearchFocusNode.dispose();
     _logNameFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -3010,10 +3012,18 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                           onTap: () {
                             setState(() {
                               _isTagSearchOpen = !_isTagSearchOpen;
-                              if (!_isTagSearchOpen) {
+                              if (_isTagSearchOpen) {
+                                _showNumpad = false;
+                              } else {
                                 _tagSearchController.clear();
+                                _tagSearchFocusNode.unfocus();
                               }
                             });
+                            if (_isTagSearchOpen) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                _tagSearchFocusNode.requestFocus();
+                              });
+                            }
                           },
                           child: Container(
                             height: 32,
@@ -3174,45 +3184,65 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               ),
               if (_isTagSearchOpen) ...[
                 const SizedBox(height: 8),
-                Container(
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: accentColor.withValues(alpha: 0.4)),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    children: [
-                      Icon(Icons.search, size: 16, color: accentColor),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: TextField(
-                          controller: _tagSearchController,
-                          autofocus: true,
-                          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurface),
-                          decoration: InputDecoration(
-                            hintText: 'Search tags...',
-                            hintStyle: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                            ),
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                          ),
-                          onChanged: (_) => setState(() {}),
+                SizedBox(
+                  height: 38,
+                  child: TextField(
+                    controller: _tagSearchController,
+                    focusNode: _tagSearchFocusNode,
+                    autofocus: true,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontSize: 13,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Search tags...',
+                      hintStyle: TextStyle(
+                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                        fontSize: 13,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      suffixIcon: _tagSearchController.text.isNotEmpty
+                          ? GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _tagSearchController.clear();
+                                });
+                              },
+                              child: Icon(
+                                Icons.clear,
+                                size: 16,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
                         ),
                       ),
-                      if (_tagSearchController.text.isNotEmpty)
-                        GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _tagSearchController.clear();
-                            });
-                          },
-                          child: Icon(Icons.clear, size: 16, color: colorScheme.onSurfaceVariant),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
                         ),
-                    ],
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                    onChanged: (_) => setState(() {}),
                   ),
                 ),
                 const SizedBox(height: 6),

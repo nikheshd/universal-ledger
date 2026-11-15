@@ -925,6 +925,66 @@ void main() {
       expect(find.text('Coffee'), findsOneWidget);
     });
 
+    testWidgets('Tapping tag search icon closes numpad and forces focus on tag search field as a single box', (tester) async {
+      final tpl = Template(
+        id: 't-search-focus',
+        name: 'Focus Test',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        icon: '🏷️',
+        colorSeed: 0xFF4CAF50,
+        isPinnedToDashboard: false,
+      );
+
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [tpl]));
+      final logsBloc = FakeLogsBloc(const LogsState());
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: MultiBlocProvider(
+              providers: [
+                BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+                BlocProvider<LogsBloc>.value(value: logsBloc),
+                BlocProvider<TagsBloc>.value(value: tagsBloc),
+              ],
+              child: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => QuickLogBottomSheet.show(context, template: tpl),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      // Open numpad first
+      await tester.tap(find.byKey(const Key('numeric_value_display')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('numpad_tick_button')), findsOneWidget);
+
+      // Tap tag search icon
+      await tester.tap(find.byKey(const Key('tag_search_toggle_button')));
+      await tester.pumpAndSettle();
+
+      // Numpad is dismissed to make room for soft keyboard
+      expect(find.byKey(const Key('numpad_tick_button')), findsNothing);
+
+      // Search text field is rendered and focused
+      final searchFieldFinder = find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.hintText == 'Search tags...',
+      );
+      expect(searchFieldFinder, findsOneWidget);
+      final searchField = tester.widget<TextField>(searchFieldFinder);
+      expect(searchField.focusNode?.hasFocus, isTrue);
+    });
+
     testWidgets('Selected tags appear at the start of the list in log view/edit and chips have showCheckmark: false', (tester) async {
       final tpl = Template(
         id: 't-order-test',
