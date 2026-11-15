@@ -16,6 +16,8 @@ import 'package:universal_ledger/screens/templates/create_template_screen.dart';
 import 'package:universal_ledger/screens/templates/import_logs_modal.dart';
 import 'package:universal_ledger/screens/templates/templates_screen.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
+import 'package:universal_ledger/utils/display_format_helper.dart';
+import 'package:universal_ledger/utils/formula_evaluator.dart';
 
 class FakeTemplatesBloc extends Fake implements TemplatesBloc {
   @override
@@ -82,23 +84,100 @@ void main() {
       expect(weight.icon, '⚖️');
       expect(weight.numeric1Label, 'Weight');
       expect(weight.unit1Label, 'kg');
-      expect(weight.numeric2Label, 'Body Fat');
-      expect(weight.unit2Label, '%');
+      expect(weight.numeric2Label, isNull);
+      expect(weight.unit2Label, isNull);
+      expect(weight.displayFormat, '[Weight] [kg]');
 
       final nutrition = presets.firstWhere((p) => p.name == 'Nutrition');
       expect(nutrition.icon, '🥗');
       expect(nutrition.numeric1Label, 'Calories');
+      expect(nutrition.unit1Label, 'kcal');
       expect(nutrition.numeric2Label, 'Protein');
+      expect(nutrition.unit2Label, 'g');
+      expect(nutrition.numeric3Label, 'Carbs');
+      expect(nutrition.unit3Label, 'g');
+      expect(nutrition.numeric4Label, 'Fats');
+      expect(nutrition.unit4Label, 'g');
+      expect(nutrition.numeric5Label, 'Fibre');
+      expect(nutrition.unit5Label, 'g');
+      expect(
+        nutrition.displayFormat,
+        '[Calories][kcal] . [Protein][g] Protein . [Carbs][g] Carbs . [Fats][g] Fats . [Fibre][g] Fibre',
+      );
 
       final mileage = presets.firstWhere((p) => p.name == 'Mileage');
       expect(mileage.icon, '🚗');
       expect(mileage.numeric1Label, 'Distance');
       expect(mileage.unit1Label, 'km');
+      expect(mileage.numeric2Label, 'Fuel');
+      expect(mileage.unit2Label, 'L');
+      expect(mileage.numeric3Label, 'kmpl');
+      expect(mileage.unit3Label, 'kmpl');
 
       final runs = presets.firstWhere((p) => p.name == 'Runs');
       expect(runs.icon, '🏃');
       expect(runs.numeric1Label, 'Distance');
+      expect(runs.unit1Label, 'km');
       expect(runs.numeric2Label, 'Duration');
+      expect(runs.unit2Label, 'min');
+      expect(runs.numeric3Label, 'Pace');
+      expect(runs.unit3Label, 'min/km');
+      expect(runs.formulas?[3], 'num2 / num1');
+    });
+
+    test('Nutrition display format evaluates correctly to xkcal . yg Protein . Zg Carbs ...', () {
+      final nutrition = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Nutrition');
+      final evaluated = DisplayFormatHelper.evaluateFormat(
+        format: nutrition.displayFormat,
+        numericValues: ['2100', '150', '200', '65', '30'],
+        numericLabels: [
+          nutrition.numeric1Label,
+          nutrition.numeric2Label,
+          nutrition.numeric3Label,
+          nutrition.numeric4Label,
+          nutrition.numeric5Label,
+        ],
+        unitLabels: [
+          nutrition.unit1Label,
+          nutrition.unit2Label,
+          nutrition.unit3Label,
+          nutrition.unit4Label,
+          nutrition.unit5Label,
+        ],
+      );
+      expect(evaluated, '2100kcal . 150g Protein . 200g Carbs . 65g Fats . 30g Fibre');
+    });
+
+    test('Mileage displays Distance, Fuel, and kmpl correctly', () {
+      final mileage = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Mileage');
+      final evaluated = DisplayFormatHelper.evaluateFormat(
+        format: mileage.displayFormat,
+        numericValues: ['350', '20', '17.5'],
+        numericLabels: [
+          mileage.numeric1Label,
+          mileage.numeric2Label,
+          mileage.numeric3Label,
+        ],
+        unitLabels: [
+          mileage.unit1Label,
+          mileage.unit2Label,
+          mileage.unit3Label,
+        ],
+      );
+      expect(evaluated, '350 km • 20 L • 17.5 kmpl');
+    });
+
+    test('Runs Pace formula auto-calculates from duration and distance', () {
+      final runs = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Runs');
+      final formula = runs.formulas![3]!;
+      expect(formula, 'num2 / num1');
+
+      final pace = FormulaEvaluator.evaluate(
+        formula: formula,
+        numericValues: {1: 10.0, 2: 50.0},
+        fieldLabels: {1: 'Distance', 2: 'Duration', 3: 'Pace'},
+      );
+      expect(pace, 5.0);
     });
 
     testWidgets('TemplatesScreen empty state displays onboarding text and starter category cards', (tester) async {
@@ -176,6 +255,11 @@ void main() {
     });
 
     testWidgets('CreateTemplateScreen allows tapping starter preset chips to switch schema anytime', (tester) async {
+      tester.view.physicalSize = const Size(800, 2500);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final templatesBloc = FakeTemplatesBloc(const TemplatesState(status: TemplatesStatus.success, templates: []));
       final tagsBloc = FakeTagsBloc(const TagsState());
 
@@ -217,6 +301,32 @@ void main() {
       );
       expect(nameFieldRuns.controller?.text, 'Runs');
       expect(find.text('Easy Run'), findsOneWidget);
+
+      // Tap Nutrition preset chip
+      await tester.tap(find.byKey(const Key('preset_chip_nutrition')));
+      await tester.pumpAndSettle();
+
+      final nameFieldNutrition = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Category Name (e.g. Weight)'),
+      );
+      expect(nameFieldNutrition.controller?.text, 'Nutrition');
+      expect(find.text('Calories'), findsOneWidget);
+      expect(find.text('Protein'), findsOneWidget);
+      expect(find.text('Carbs'), findsOneWidget);
+      expect(find.text('Fats'), findsOneWidget);
+      expect(find.text('Fibre'), findsOneWidget);
+
+      // Tap Mileage preset chip
+      await tester.tap(find.byKey(const Key('preset_chip_mileage')));
+      await tester.pumpAndSettle();
+
+      final nameFieldMileage = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Category Name (e.g. Weight)'),
+      );
+      expect(nameFieldMileage.controller?.text, 'Mileage');
+      expect(find.text('Distance'), findsOneWidget);
+      expect(find.text('Fuel'), findsOneWidget);
+      expect(find.text('kmpl'), findsWidgets);
     });
 
     testWidgets('Duplicate category name validation triggers when attempting to add an existing default category', (tester) async {

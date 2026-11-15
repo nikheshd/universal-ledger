@@ -22,6 +22,9 @@ class DefaultTemplatePreset {
   final String? unit3Label;
   final String? numeric4Label;
   final String? unit4Label;
+  final String? numeric5Label;
+  final String? unit5Label;
+  final Map<int, String>? formulas;
   final String displayFormat;
   final List<DefaultTagPreset> defaultTags;
 
@@ -39,6 +42,9 @@ class DefaultTemplatePreset {
     this.unit3Label,
     this.numeric4Label,
     this.unit4Label,
+    this.numeric5Label,
+    this.unit5Label,
+    this.formulas,
     required this.displayFormat,
     this.defaultTags = const [],
   });
@@ -69,12 +75,10 @@ class DefaultTemplatePreset {
       name: 'Weight',
       icon: '⚖️',
       colorSeed: 0xFF009688, // Teal
-      description: 'Track body weight, body fat %, and weigh-ins',
+      description: 'Track body weight and daily weigh-ins',
       numeric1Label: 'Weight',
       unit1Label: 'kg',
-      numeric2Label: 'Body Fat',
-      unit2Label: '%',
-      displayFormat: '[Weight] [kg] • [Body Fat] [%]',
+      displayFormat: '[Weight] [kg]',
       defaultTags: [
         DefaultTagPreset('Morning', '🌅'),
         DefaultTagPreset('Evening', '🌙'),
@@ -87,7 +91,7 @@ class DefaultTemplatePreset {
       name: 'Nutrition',
       icon: '🥗',
       colorSeed: 0xFFFF9800, // Orange
-      description: 'Track calories and macros (protein, carbs, fats)',
+      description: 'Track calories, macros (protein, carbs, fats), and fibre',
       numeric1Label: 'Calories',
       unit1Label: 'kcal',
       numeric2Label: 'Protein',
@@ -96,7 +100,9 @@ class DefaultTemplatePreset {
       unit3Label: 'g',
       numeric4Label: 'Fats',
       unit4Label: 'g',
-      displayFormat: '[Calories] [kcal] • [Protein] [g]',
+      numeric5Label: 'Fibre',
+      unit5Label: 'g',
+      displayFormat: '[Calories][kcal] . [Protein][g] Protein . [Carbs][g] Carbs . [Fats][g] Fats . [Fibre][g] Fibre',
       defaultTags: [
         DefaultTagPreset('Breakfast', '🍳'),
         DefaultTagPreset('Lunch', '🥪'),
@@ -110,14 +116,14 @@ class DefaultTemplatePreset {
       name: 'Mileage',
       icon: '🚗',
       colorSeed: 0xFF2196F3, // Blue
-      description: 'Track vehicle distance, fuel refuels, and costs',
+      description: 'Track vehicle distance, fuel refuels, and mileage',
       numeric1Label: 'Distance',
       unit1Label: 'km',
       numeric2Label: 'Fuel',
       unit2Label: 'L',
-      numeric3Label: 'Cost',
-      unit3Label: '₹',
-      displayFormat: '[Distance] [km] • [Fuel] [L] • [Cost] [₹]',
+      numeric3Label: 'kmpl',
+      unit3Label: 'kmpl',
+      displayFormat: '[Distance] [km] • [Fuel] [L] • [kmpl] [kmpl]',
       defaultTags: [
         DefaultTagPreset('Commute', '🏢'),
         DefaultTagPreset('City', '🏙️'),
@@ -136,7 +142,10 @@ class DefaultTemplatePreset {
       unit1Label: 'km',
       numeric2Label: 'Duration',
       unit2Label: 'min',
-      displayFormat: '[Distance] [km] • [Duration] [min]',
+      numeric3Label: 'Pace',
+      unit3Label: 'min/km',
+      formulas: {3: 'num2 / num1'},
+      displayFormat: '[Distance] [km] • [Duration] [min] • [Pace] [min/km]',
       defaultTags: [
         DefaultTagPreset('Easy Run', '👟'),
         DefaultTagPreset('Intervals', '⚡'),

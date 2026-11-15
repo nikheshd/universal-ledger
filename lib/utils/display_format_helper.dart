@@ -105,12 +105,19 @@ class DisplayFormatHelper {
       final unitLabel = (i < unitLabels.length && unitLabels[i] != null) ? unitLabels[i]!.trim() : '';
 
       if (numLabel.isNotEmpty) {
-        // If numeric label and unit label share the same text, use case-sensitive matching
+        // If numeric label and unit label share the same text, use replaceFirst
         final bool sameAsUnit = unitLabel.isNotEmpty && numLabel.toLowerCase() == unitLabel.toLowerCase();
-        result = result.replaceAll(
-          RegExp('\\[${RegExp.escape(numLabel)}\\]', caseSensitive: sameAsUnit),
-          numStr,
-        );
+        if (sameAsUnit) {
+          result = result.replaceFirst(
+            RegExp('\\[${RegExp.escape(numLabel)}\\]', caseSensitive: true),
+            numStr,
+          );
+        } else {
+          result = result.replaceAll(
+            RegExp('\\[${RegExp.escape(numLabel)}\\]', caseSensitive: false),
+            numStr,
+          );
+        }
       }
 
       // Replace generic positional tokens: [Num 1], [num1], [num 1], [Numeric 1], etc.
@@ -126,10 +133,17 @@ class DisplayFormatHelper {
 
       if (unitLabel.isNotEmpty) {
         final bool sameAsNum = numLabel.isNotEmpty && numLabel.toLowerCase() == unitLabel.toLowerCase();
-        result = result.replaceAll(
-          RegExp('\\[${RegExp.escape(unitLabel)}\\]', caseSensitive: sameAsNum),
-          unitLabel,
-        );
+        if (sameAsNum) {
+          result = result.replaceFirst(
+            RegExp('\\[${RegExp.escape(unitLabel)}\\]', caseSensitive: true),
+            unitLabel,
+          );
+        } else {
+          result = result.replaceAll(
+            RegExp('\\[${RegExp.escape(unitLabel)}\\]', caseSensitive: false),
+            unitLabel,
+          );
+        }
       }
     }
 
@@ -259,6 +273,24 @@ class DisplayFormatHelper {
               break;
             }
           }
+        }
+      }
+
+      // If previous chip was numeric, prefer matching its unit if it matches inside
+      if (chips.isNotEmpty && chips.last.type == FormatChipType.numeric && chips.last.fieldIndex != null) {
+        final prevIdx = chips.last.fieldIndex!;
+        if (unitLabels != null && prevIdx < unitLabels.length) {
+          final u = unitLabels[prevIdx]?.trim();
+          if (u != null && u.isNotEmpty && (u == inside || u.toLowerCase() == inside.toLowerCase())) {
+            matchedUnit = prevIdx;
+          }
+        }
+      }
+
+      if (matchedNum != -1 && matchedUnit != -1) {
+        final alreadyHasNum = chips.any((c) => c.type == FormatChipType.numeric && c.fieldIndex == matchedNum);
+        if (alreadyHasNum) {
+          matchedNum = -1;
         }
       }
 

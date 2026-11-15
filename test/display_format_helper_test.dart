@@ -100,5 +100,27 @@ void main() {
       final result = DisplayFormatHelper.formatLogValue(log: log, template: template);
       expect(result, '85 kg • 10 reps');
     });
+
+    test('evaluateFormat supports Nutrition macro display pattern with dots', () {
+      const format = '[Calories][kcal] . [Protein][g] Protein . [Carbs][g] Carbs . [Fats][g] Fats . [Fibre][g] Fibre';
+      final evaluated = DisplayFormatHelper.evaluateFormat(
+        format: format,
+        numericValues: ['1800', '120', '180', '50', '25'],
+        numericLabels: ['Calories', 'Protein', 'Carbs', 'Fats', 'Fibre'],
+        unitLabels: ['kcal', 'g', 'g', 'g', 'g'],
+      );
+      expect(evaluated, '1800kcal . 120g Protein . 180g Carbs . 50g Fats . 25g Fibre');
+    });
+
+    test('evaluateFormat handles identical numeric and unit labels like kmpl kmpl correctly', () {
+      const format = '[Distance] [km] • [Fuel] [L] • [kmpl] [kmpl]';
+      final evaluated = DisplayFormatHelper.evaluateFormat(
+        format: format,
+        numericValues: ['200', '10', '20'],
+        numericLabels: ['Distance', 'Fuel', 'kmpl'],
+        unitLabels: ['km', 'L', 'kmpl'],
+      );
+      expect(evaluated, '200 km • 10 L • 20 kmpl');
+    });
   });
 }

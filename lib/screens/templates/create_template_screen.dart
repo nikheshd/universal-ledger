@@ -250,14 +250,32 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       _numLabelControllers[3].text = preset.numeric4Label!;
       _unitLabelControllers[3].text = preset.unit4Label ?? '';
     }
+    if (preset.numeric5Label != null && preset.numeric5Label!.isNotEmpty) {
+      active = 5;
+      _numLabelControllers[4].text = preset.numeric5Label!;
+      _unitLabelControllers[4].text = preset.unit5Label ?? '';
+    }
     _activeNumerics = active;
+
+    // Apply formulas from preset if any
+    _numFormulas = preset.formulas != null ? Map<int, String>.from(preset.formulas!) : {};
 
     _categoryTags = preset.defaultTags
         .map((t) => PresetTag(t.name, t.icon))
         .toList();
 
-    _isAuto = true;
-    _syncAutoPattern();
+    final autoFormat = DisplayFormatHelper.generateDefaultFormat(
+      numericLabels: _numLabelControllers.map((c) => c.text.trim()).toList(),
+      unitLabels: _unitLabelControllers.map((c) => c.text.trim()).toList(),
+      activeCount: _activeNumerics,
+    );
+    if (preset.displayFormat.trim() == autoFormat.trim()) {
+      _isAuto = true;
+      _syncAutoPattern();
+    } else {
+      _isAuto = false;
+      _parseFormatToTokens(preset.displayFormat);
+    }
 
     if (mounted) setState(() {});
   }
@@ -1888,15 +1906,37 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       }
 
       int matchedUnitIndex = -1;
-      for (int i = 0; i < 5; i++) {
-        final unit = i < _unitLabelControllers.length ? _unitLabelControllers[i].text.trim() : '';
-        if (unit.isNotEmpty && unit.toLowerCase() == insideToken.toLowerCase()) {
-          matchedUnitIndex = i;
-          break;
+      // If preceding token was numeric, prefer matching its unit if compatible
+      if (_patternTokens.isNotEmpty && _patternTokens.last.type == FormatTokenType.numeric) {
+        final prevIdx = _patternTokens.last.fieldIndex;
+        if (prevIdx < _unitLabelControllers.length) {
+          final u = _unitLabelControllers[prevIdx].text.trim();
+          if (u.isNotEmpty && u.toLowerCase() == insideToken.toLowerCase()) {
+            matchedUnitIndex = prevIdx;
+          }
         }
-        if (insideToken.toLowerCase() == 'unit ${i + 1}') {
-          matchedUnitIndex = i;
-          break;
+      }
+      if (matchedUnitIndex == -1) {
+        for (int i = 0; i < 5; i++) {
+          final unit = i < _unitLabelControllers.length ? _unitLabelControllers[i].text.trim() : '';
+          if (unit.isNotEmpty && unit.toLowerCase() == insideToken.toLowerCase()) {
+            matchedUnitIndex = i;
+            break;
+          }
+          if (insideToken.toLowerCase() == 'unit ${i + 1}') {
+            matchedUnitIndex = i;
+            break;
+          }
+        }
+      }
+
+      // If both numeric and unit matched (e.g. kmpl), check if a numeric token for this index already exists
+      if (matchedNumIndex != -1 && matchedUnitIndex != -1) {
+        final alreadyHasNum = _patternTokens.any(
+          (t) => t.type == FormatTokenType.numeric && t.fieldIndex == matchedNumIndex,
+        );
+        if (alreadyHasNum) {
+          matchedNumIndex = -1;
         }
       }
 
