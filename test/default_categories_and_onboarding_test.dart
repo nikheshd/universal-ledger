@@ -78,6 +78,7 @@ void main() {
       expect(finance.icon, '💰');
       expect(finance.numeric1Label, 'Amount');
       expect(finance.unit1Label, '₹');
+      expect(finance.displayFormat, '[₹] [Amount]');
       expect(finance.defaultTags.map((t) => t.name), contains('Food'));
 
       final weight = presets.firstWhere((p) => p.name == 'Weight');
@@ -124,6 +125,19 @@ void main() {
       expect(runs.numeric3Label, 'Pace');
       expect(runs.unit3Label, 'min/km');
       expect(runs.formulas?[3], 'num2 / num1');
+    });
+
+    test('Finance display format evaluates to rupee symbol [space] numeric', () {
+      final finance = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Finance');
+      expect(finance.displayFormat, '[₹] [Amount]');
+
+      final evaluated = DisplayFormatHelper.evaluateFormat(
+        format: finance.displayFormat,
+        numericValues: ['250'],
+        numericLabels: [finance.numeric1Label],
+        unitLabels: [finance.unit1Label],
+      );
+      expect(evaluated, '₹ 250');
     });
 
     test('Nutrition display format evaluates correctly to xkcal . yg Protein . Zg Carbs ...', () {
@@ -375,7 +389,7 @@ void main() {
                 description: 'Expenses',
                 numeric1Label: 'Amount',
                 unit1Label: '₹',
-                displayFormat: '[Amount] [₹]',
+                displayFormat: '[₹] [Amount]',
               ),
             ),
           ),

@@ -1882,7 +1882,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     for (final match in tokenRegex.allMatches(format)) {
       if (match.start > lastEnd) {
         final sepText = format.substring(lastEnd, match.start);
-        if (sepText.trim().isNotEmpty) {
+        if (sepText.isNotEmpty) {
           _patternTokens.add(FormatToken(
             id: 'sep_${_patternTokens.length}_${DateTime.now().microsecondsSinceEpoch}',
             type: FormatTokenType.separator,

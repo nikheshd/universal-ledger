@@ -59,7 +59,7 @@ class DefaultTemplatePreset {
       description: 'Track daily expenses, bills, income, and cashflow',
       numeric1Label: 'Amount',
       unit1Label: '₹',
-      displayFormat: '[Amount] [₹]',
+      displayFormat: '[₹] [Amount]',
       defaultTags: [
         DefaultTagPreset('Food', '🍔'),
         DefaultTagPreset('Groceries', '🛒'),
