@@ -126,7 +126,7 @@ void main() {
       expect(find.text('Settings'), findsNothing);
     });
 
-    testWidgets('3. TemplatesScreen FAB has icon only (+), no text label', (tester) async {
+    testWidgets('3. TemplatesScreen header has Categories title, rearrange button, + button in title row, and no FAB', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.darkTheme,
@@ -138,11 +138,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Check FAB
-      final fabFinder = find.byType(FloatingActionButton);
-      expect(fabFinder, findsOneWidget);
-      expect(find.widgetWithIcon(FloatingActionButton, Icons.add), findsOneWidget);
-      expect(find.text('Template'), findsNothing);
+      // Check title header row
+      expect(find.text('Categories'), findsOneWidget);
+      expect(find.byKey(const Key('add_category_button')), findsOneWidget);
+      expect(find.byKey(const Key('reorder_categories_button')), findsOneWidget);
+
+      // Verify FAB is removed
+      expect(find.byType(FloatingActionButton), findsNothing);
     });
 
     testWidgets('4. Edit Template top right shows 3-dot overflow menu with Logs, Clone, Delete', (tester) async {

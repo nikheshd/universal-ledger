@@ -246,11 +246,11 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
         ? widget.allTags.where((t) => _selectedCategoryIds.contains(t.templateId)).toList()
         : widget.allTags;
 
-    // Deduplicate tag names
+    // Deduplicate tag names (excluding system tags which are anchored at the top)
     final Map<String, Tag> uniqueTagsByName = {};
     for (final tag in relevantTags) {
       final key = tag.name.trim().toLowerCase();
-      if (key == 'no tag' || key == 'notag') continue;
+      if (key == 'no tag' || key == 'notag' || key == 'imported' || key == 'repetitive') continue;
       if (!uniqueTagsByName.containsKey(key)) {
         uniqueTagsByName[key] = tag;
       }
@@ -570,6 +570,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
+                        // --- 1. System tags at the top ---
                         // "No Tag" chip option for filtering untagged entries
                         FilterChip(
                           showCheckmark: false,
@@ -603,19 +604,81 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                             });
                           },
                         ),
+                        // "Imported" system tag chip
+                        FilterChip(
+                          showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          avatar: const Icon(Icons.file_download_outlined, size: 13),
+                          label: const Text('Imported'),
+                          selected: _selectedTags.contains('Imported'),
+                          selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+                          labelStyle: TextStyle(
+                            fontSize: 11,
+                            fontWeight: _selectedTags.contains('Imported')
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: _selectedTags.contains('Imported')
+                                ? colorScheme.primary
+                                : colorScheme.onSurfaceVariant,
+                          ),
+                          side: BorderSide(
+                            color: _selectedTags.contains('Imported')
+                                ? colorScheme.primary
+                                : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                          onSelected: (selected) {
+                            setState(() {
+                              if (selected) {
+                                _selectedTags.add('Imported');
+                              } else {
+                                _selectedTags.remove('Imported');
+                              }
+                            });
+                          },
+                        ),
+                        // "Repetitive" system tag chip
+                        FilterChip(
+                          showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          avatar: const Icon(Icons.repeat_rounded, size: 13),
+                          label: const Text('Repetitive'),
+                          selected: _selectedTags.contains('Repetitive'),
+                          selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+                          labelStyle: TextStyle(
+                            fontSize: 11,
+                            fontWeight: _selectedTags.contains('Repetitive')
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: _selectedTags.contains('Repetitive')
+                                ? colorScheme.primary
+                                : colorScheme.onSurfaceVariant,
+                          ),
+                          side: BorderSide(
+                            color: _selectedTags.contains('Repetitive')
+                                ? colorScheme.primary
+                                : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                          onSelected: (selected) {
+                            setState(() {
+                              if (selected) {
+                                _selectedTags.add('Repetitive');
+                              } else {
+                                _selectedTags.remove('Repetitive');
+                              }
+                            });
+                          },
+                        ),
+
+                        // --- 2. Category tags follow afterwards ---
                         ...uniqueTagsByName.values.map((tag) {
                           final isSelected = _selectedTags.contains(tag.name);
-                          final isImported = tag.name.toLowerCase() == 'imported' || tag.icon == 'file_download_outlined';
-                          final isRepetitive = tag.name.toLowerCase() == 'repetitive' || tag.icon == 'repeat_rounded';
                           return FilterChip(
                             showCheckmark: false,
                             visualDensity: VisualDensity.compact,
                             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            avatar: isImported
-                                ? const Icon(Icons.file_download_outlined, size: 13)
-                                : (isRepetitive
-                                    ? const Icon(Icons.repeat_rounded, size: 13)
-                                    : Text(tag.icon ?? '🏷️', style: const TextStyle(fontSize: 12))),
+                            avatar: Text(tag.icon ?? '🏷️', style: const TextStyle(fontSize: 12)),
                             label: Text(tag.name),
                             selected: isSelected,
                             selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),

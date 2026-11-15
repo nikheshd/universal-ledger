@@ -17,6 +17,7 @@ import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
 import 'package:universal_ledger/screens/templates/templates_screen.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 import 'package:universal_ledger/utils/display_format_helper.dart';
+import 'package:universal_ledger/services/category_order_service.dart';
 import 'package:universal_ledger/widgets/edit_tag_modal.dart';
 import 'package:universal_ledger/widgets/icon_picker_modal.dart';
 
@@ -348,7 +349,7 @@ void main() {
   });
 
   group('TemplatesScreen UX Tests', () {
-    testWidgets('TemplatesScreen does not mention standard or grouped and has bottom scroll clearance for FAB', (tester) async {
+    testWidgets('TemplatesScreen displays Categories title, allows reorder mode, and has no FAB', (tester) async {
       final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [sampleTemplate]));
       final logsBloc = FakeLogsBloc(const LogsState());
 
@@ -370,11 +371,26 @@ void main() {
       expect(find.text('Standard'), findsNothing);
       expect(find.text('Grouped'), findsNothing);
 
-      // Check ListView has bottom padding >= 80 to prevent FAB obscuring the last entry's + button
-      final listViewFinder = find.byType(ListView);
-      final ListView listView = tester.widget(listViewFinder);
-      final padding = listView.padding as EdgeInsets;
-      expect(padding.bottom, greaterThanOrEqualTo(80.0));
+      // Verify title row elements
+      expect(find.text('Categories'), findsOneWidget);
+      expect(find.byKey(const Key('add_category_button')), findsOneWidget);
+      expect(find.byKey(const Key('reorder_categories_button')), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+
+      // Tap reorder button to enter reorder mode
+      await tester.tap(find.byKey(const Key('reorder_categories_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rearrange Categories'), findsOneWidget);
+      expect(find.byKey(const Key('category_reorder_done_button')), findsOneWidget);
+      expect(find.byIcon(Icons.drag_handle), findsOneWidget);
+
+      // Tap done button to exit reorder mode
+      await tester.tap(find.byKey(const Key('category_reorder_done_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Categories'), findsOneWidget);
+      expect(find.byKey(const Key('reorder_categories_button')), findsOneWidget);
     });
   });
 
@@ -1107,6 +1123,105 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(FilterChip, 'No Tag'), findsOneWidget);
+    });
+
+    testWidgets('System tags in LogFilterBottomSheet are positioned at the very top of tags list', (tester) async {
+      final tpl = Template(
+        id: 't-system-top',
+        name: 'System Top Category',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        isPinnedToDashboard: false,
+      );
+
+      final tags = [
+        Tag(id: 'tag-zebra', templateId: 't-system-top', name: 'Zebra'),
+        Tag(id: 'tag-apple', templateId: 't-system-top', name: 'Apple'),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: LogFilterBottomSheet(
+              templates: [tpl],
+              allTags: tags,
+              initialCriteria: const LogFilterCriteria(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Find all FilterChips in the tags section
+      final filterChips = tester.widgetList<FilterChip>(find.byType(FilterChip)).toList();
+      final chipLabels = filterChips.map((c) => (c.label as Text).data).toList();
+
+      // System tags: No Tag, Imported, Repetitive must be the first tag chips
+      final noTagIdx = chipLabels.indexOf('No Tag');
+      final importedIdx = chipLabels.indexOf('Imported');
+      final repetitiveIdx = chipLabels.indexOf('Repetitive');
+      final appleIdx = chipLabels.indexOf('Apple');
+      final zebraIdx = chipLabels.indexOf('Zebra');
+
+      expect(noTagIdx, isNonNegative);
+      expect(importedIdx, isNonNegative);
+      expect(repetitiveIdx, isNonNegative);
+      expect(appleIdx, isNonNegative);
+      expect(zebraIdx, isNonNegative);
+
+      // System tags must appear before custom tags
+      expect(noTagIdx, lessThan(appleIdx));
+      expect(importedIdx, lessThan(appleIdx));
+      expect(repetitiveIdx, lessThan(appleIdx));
+      expect(noTagIdx, lessThan(zebraIdx));
+      expect(importedIdx, lessThan(zebraIdx));
+      expect(repetitiveIdx, lessThan(zebraIdx));
+    });
+
+    testWidgets('CategoryOrderService sorts templates and TemplatesScreen reflects custom category order', (tester) async {
+      final tpl1 = Template(id: 'id-alpha', name: 'Alpha', templateType: 'standard', allowsSelfGrouping: false, isPinnedToDashboard: false);
+      final tpl2 = Template(id: 'id-beta', name: 'Beta', templateType: 'standard', allowsSelfGrouping: false, isPinnedToDashboard: false);
+      final tpl3 = Template(id: 'id-gamma', name: 'Gamma', templateType: 'standard', allowsSelfGrouping: false, isPinnedToDashboard: false);
+
+      // 1. Initial sort with no order maintains original list
+      CategoryOrderService.setCacheForTesting(null);
+      final initial = CategoryOrderService.sortTemplates(templates: [tpl1, tpl2, tpl3], getId: (t) => t.id);
+      expect(initial.map((t) => t.name).toList(), ['Alpha', 'Beta', 'Gamma']);
+
+      // 2. Set reverse order in CategoryOrderService
+      CategoryOrderService.setCacheForTesting(['id-gamma', 'id-beta', 'id-alpha']);
+      final sorted = CategoryOrderService.sortTemplates(templates: [tpl1, tpl2, tpl3], getId: (t) => t.id);
+      expect(sorted.map((t) => t.name).toList(), ['Gamma', 'Beta', 'Alpha']);
+
+      // 3. Render TemplatesScreen with custom cached order
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [tpl1, tpl2, tpl3]));
+      final logsBloc = FakeLogsBloc(const LogsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+            ],
+            child: const TemplatesScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Find all category card names in order
+      final texts = tester.widgetList<Text>(find.byType(Text))
+          .map((t) => t.data)
+          .where((data) => data == 'Alpha' || data == 'Beta' || data == 'Gamma')
+          .toList();
+
+      expect(texts, ['Gamma', 'Beta', 'Alpha']);
+
+      // Clean up cache
+      CategoryOrderService.setCacheForTesting(null);
     });
   });
 }
