@@ -30,7 +30,7 @@ void main() {
 
     // 3. Verify they are accessible
     final templatesBefore = await database.select(database.templates).get();
-    expect(templatesBefore.length, equals(2)); // initial seeded Weight + Mileage Tracker
+    expect(templatesBefore.length, equals(1)); // Mileage Tracker
 
     final logsBefore = await database.select(database.logs).get();
     expect(logsBefore.length, equals(1));
@@ -43,7 +43,7 @@ void main() {
 
     // Verify existing data is STILL intact
     final templatesAfter = await database.select(database.templates).get();
-    expect(templatesAfter.length, equals(2));
+    expect(templatesAfter.length, equals(1));
 
     final logsAfter = await database.select(database.logs).get();
     expect(logsAfter.length, equals(1));

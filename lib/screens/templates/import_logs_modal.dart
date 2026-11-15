@@ -76,7 +76,7 @@ class ImportLogsModal extends StatefulWidget {
   State<ImportLogsModal> createState() => _ImportLogsModalState();
 }
 
-class _ImportLogsModalState extends State<ImportLogsModal> with SingleTickerProviderStateMixin {
+class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _jsonController = TextEditingController();
   String? _selectedFilePath;
@@ -92,6 +92,16 @@ class _ImportLogsModalState extends State<ImportLogsModal> with SingleTickerProv
     super.initState();
     _tabController = TabController(length: _isFinance ? 2 : 1, vsync: this);
     _selectedFilePath = widget.initialFilePath;
+  }
+
+  @override
+  void didUpdateWidget(ImportLogsModal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldIsFinance = oldWidget.template.name.trim().toLowerCase() == 'finance';
+    if (oldIsFinance != _isFinance) {
+      _tabController.dispose();
+      _tabController = TabController(length: _isFinance ? 2 : 1, vsync: this);
+    }
   }
 
   @override

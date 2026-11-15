@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'database/database.dart';
+import 'models/default_templates.dart';
 import 'blocs/templates/templates_bloc.dart';
 import 'blocs/logs/logs_bloc.dart';
 import 'blocs/templates/templates_event.dart';
@@ -59,8 +60,13 @@ class MyApp extends StatelessWidget {
       GoRoute(
         path: '/create-template',
         builder: (context, state) {
-          final template = state.extra as Template?;
-          return CreateTemplateScreen(existingTemplate: template);
+          final extra = state.extra;
+          if (extra is Template) {
+            return CreateTemplateScreen(existingTemplate: extra);
+          } else if (extra is DefaultTemplatePreset) {
+            return CreateTemplateScreen(initialPreset: extra);
+          }
+          return const CreateTemplateScreen();
         },
       ),
       GoRoute(

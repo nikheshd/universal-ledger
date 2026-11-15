@@ -378,16 +378,8 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> _seedInitialData() async {
-    await into(templates).insert(
-      TemplatesCompanion.insert(
-        name: 'Weight',
-        icon: const Value('⚖️'),
-        colorSeed: const Value(0xFF4CAF50),
-        numeric1Label: const Value('Weight'),
-        unit1Label: const Value('kg'),
-        isPinnedToDashboard: const Value(true),
-      ),
-    );
+    // For new users, do not auto-seed any categories.
+    // The user will be shown default starter categories to select from.
   }
 
   /// Fetches all child logs attached to a given [parentLogId], ordered chronologically.

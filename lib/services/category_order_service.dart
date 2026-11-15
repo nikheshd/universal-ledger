@@ -31,6 +31,11 @@ class CategoryOrderService {
   static List<String> get cachedOrder =>
       _cachedOrder != null ? List<String>.from(_cachedOrder!) : [];
 
+  /// Sets cached order in memory for tests without requiring filesystem access.
+  static void setOrderForTest(List<String>? order) {
+    _cachedOrder = order != null ? List<String>.from(order) : null;
+  }
+
   /// Persists the custom category order to disk and updates in-memory cache.
   static Future<void> saveOrder(List<String> order) async {
     _cachedOrder = List<String>.from(order);

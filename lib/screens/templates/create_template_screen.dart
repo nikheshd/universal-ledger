@@ -12,6 +12,7 @@ import '../../blocs/logs/logs_event.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
 import '../../database/database.dart';
+import '../../models/default_templates.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
@@ -147,8 +148,13 @@ class FormulaTokenDragPayload {
 
 class CreateTemplateScreen extends StatefulWidget {
   final Template? existingTemplate;
+  final DefaultTemplatePreset? initialPreset;
 
-  const CreateTemplateScreen({super.key, this.existingTemplate});
+  const CreateTemplateScreen({
+    super.key,
+    this.existingTemplate,
+    this.initialPreset,
+  });
 
   @override
   State<CreateTemplateScreen> createState() => _CreateTemplateScreenState();
@@ -210,6 +216,52 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     if (mounted) setState(() {});
   }
 
+  void _applyPreset(DefaultTemplatePreset preset) {
+    _nameController.text = preset.name;
+    _descController.text = preset.description;
+    _icon = preset.icon;
+    _colorSeed = preset.colorSeed;
+
+    for (var c in _numLabelControllers) {
+      c.text = '';
+    }
+    for (var c in _unitLabelControllers) {
+      c.text = '';
+    }
+
+    int active = 0;
+    if (preset.numeric1Label != null && preset.numeric1Label!.isNotEmpty) {
+      active = 1;
+      _numLabelControllers[0].text = preset.numeric1Label!;
+      _unitLabelControllers[0].text = preset.unit1Label ?? '';
+    }
+    if (preset.numeric2Label != null && preset.numeric2Label!.isNotEmpty) {
+      active = 2;
+      _numLabelControllers[1].text = preset.numeric2Label!;
+      _unitLabelControllers[1].text = preset.unit2Label ?? '';
+    }
+    if (preset.numeric3Label != null && preset.numeric3Label!.isNotEmpty) {
+      active = 3;
+      _numLabelControllers[2].text = preset.numeric3Label!;
+      _unitLabelControllers[2].text = preset.unit3Label ?? '';
+    }
+    if (preset.numeric4Label != null && preset.numeric4Label!.isNotEmpty) {
+      active = 4;
+      _numLabelControllers[3].text = preset.numeric4Label!;
+      _unitLabelControllers[3].text = preset.unit4Label ?? '';
+    }
+    _activeNumerics = active;
+
+    _categoryTags = preset.defaultTags
+        .map((t) => PresetTag(t.name, t.icon))
+        .toList();
+
+    _isAuto = true;
+    _syncAutoPattern();
+
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -257,6 +309,8 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         _isAuto = true;
         _syncAutoPattern();
       }
+    } else if (widget.initialPreset != null) {
+      _applyPreset(widget.initialPreset!);
     } else {
       _colorSeed = kTemplateColorPalette[Random().nextInt(kTemplateColorPalette.length)];
       _isAuto = true;
@@ -640,6 +694,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
+    final styles = theme.extension<AppStyles>();
     final isEditing = widget.existingTemplate != null;
     final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
@@ -731,6 +786,10 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 children: [
+                  if (widget.existingTemplate == null) ...[
+                    _buildStarterPresetsSection(context, styles),
+                    const SizedBox(height: 16),
+                  ],
                   // Line 1: Icon, Name, Color
                   Row(
                     children: [
@@ -741,7 +800,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                           context,
                           'Category Name (e.g. Weight)',
                           controller: _nameController,
-                          autofocus: widget.existingTemplate == null,
+                          autofocus: widget.existingTemplate == null && widget.initialPreset == null,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -2851,6 +2910,83 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       onSubmitted: (_) => FocusScope.of(context).unfocus(),
       decoration: InputDecoration(
         hintText: hint,
+      ),
+    );
+  }
+
+  Widget _buildStarterPresetsSection(BuildContext context, AppStyles? styles) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      key: const Key('starter_presets_section'),
+      padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.category_outlined, size: 16, color: colorScheme.primary),
+              const SizedBox(width: 6),
+              Text(
+                'Default Categories',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'Tap to pre-fill',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: DefaultTemplatePreset.presets.map((preset) {
+                final isSelected = _nameController.text.trim().toLowerCase() == preset.name.toLowerCase();
+                final accentColor = Color(preset.colorSeed);
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8.0),
+                  child: ChoiceChip(
+                    key: Key('preset_chip_${preset.id}'),
+                    avatar: Text(preset.icon, style: const TextStyle(fontSize: 14)),
+                    label: Text(preset.name),
+                    selected: isSelected,
+                    selectedColor: accentColor.withValues(alpha: 0.18),
+                    backgroundColor: colorScheme.surface,
+                    showCheckmark: false,
+                    side: BorderSide(
+                      color: isSelected
+                          ? accentColor
+                          : colorScheme.outlineVariant.withValues(alpha: 0.5),
+                      width: isSelected ? 1.5 : 1.0,
+                    ),
+                    labelStyle: TextStyle(
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: isSelected ? accentColor : colorScheme.onSurface,
+                      fontSize: 12.5,
+                    ),
+                    onSelected: (selected) {
+                      _applyPreset(preset);
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
       ),
     );
   }
