@@ -80,8 +80,10 @@ class CategoryImportPromptHelper {
     buffer.writeln('## Available Tags');
 
     final categoryTagList = categoryTags.map((t) {
-      final icon = t.icon != null && t.icon!.trim().isNotEmpty ? '${t.icon} ' : '';
-      return '$icon${t.name}';
+      if (t.icon != null && t.icon!.trim().isNotEmpty) {
+        return '${t.name} (${t.icon})';
+      }
+      return t.name;
     }).toList();
 
     if (categoryTagList.isNotEmpty) {
@@ -95,8 +97,10 @@ class CategoryImportPromptHelper {
     final otherGlobalTags = globalTags
         .where((t) => !categoryTagNames.contains(t.name.trim().toLowerCase()))
         .map((t) {
-          final icon = t.icon != null && t.icon!.trim().isNotEmpty ? '${t.icon} ' : '';
-          return '$icon${t.name}';
+          if (t.icon != null && t.icon!.trim().isNotEmpty) {
+            return '${t.name} (${t.icon})';
+          }
+          return t.name;
         })
         .toSet()
         .toList();
@@ -156,7 +160,7 @@ class CategoryImportPromptHelper {
     buffer.writeln('1. **Shrink & Compress**: Use plain pipes `|` without extra spaces around them. Do not add unnecessary whitespace or blank lines. Omit trailing empty pipes if notes or tags are empty.');
     buffer.writeln('2. **Date & Time**: Format as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`. If specific time is not known, just provide `YYYY-MM-DD`.');
     buffer.writeln('3. **Numerics**: Plain numbers only (e.g. 45.5, not \$45.50 or 45.5kg). Leave empty if not recorded.');
-    buffer.writeln('4. **Tags**: Comma-separated without spaces around commas (e.g. `Tag1,Tag2`). Prefer existing category tags or other tags listed above. If creating new tags, declare them compactly on one line at the top using `@tags: TagName Emoji, AnotherTag Emoji`. Do not include "Imported" tag; the app automatically tags imported logs.');
+    buffer.writeln('4. **Tags**: Comma-separated PLAIN tag names without spaces around commas (e.g. `Tag1,Tag2`). Prefer existing category tags or other tags listed above. IMPORTANT: Use plain tag names in the entries (do NOT include emojis or icons in data lines, e.g. use `Completed`, NEVER `✅ Completed`). If creating new tags, declare them compactly on one line at the top using `@tags: TagName Emoji, AnotherTag Emoji`. Do not include "Imported" tag; the app automatically tags imported logs.');
     buffer.writeln('5. **Notes**: Any extra context, comments, or remarks. Omit trailing pipe if notes are empty.');
     buffer.writeln('6. **Single Code Block**: Output must be exclusively within a single ```text code block for easy one-click copying.');
 

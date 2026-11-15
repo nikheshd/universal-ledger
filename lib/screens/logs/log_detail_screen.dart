@@ -334,12 +334,13 @@ class LogDetailScreen extends StatelessWidget {
           // Optional Log Name
           if (currentLog.name != null && currentLog.name!.trim().isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(
-              currentLog.name!,
+            CrawlerText(
+              text: currentLog.name!,
               style: theme.textTheme.titleMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
               ),
+              autoCrawl: true,
             ),
           ],
 

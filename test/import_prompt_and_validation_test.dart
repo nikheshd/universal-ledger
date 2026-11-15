@@ -51,8 +51,8 @@ void main() {
       expect(prompt, contains('`numeric3` is calculated by formula: `numeric1 * 0.15`'));
 
       // Tags
-      expect(prompt, contains('**Existing Category Tags**: 🥪 Lunch, 🍝 Dinner'));
-      expect(prompt, contains('**Other Tags in User Ledger**: 🍕 Cheat Meal, ⏱️ Quick'));
+      expect(prompt, contains('**Existing Category Tags**: Lunch (🥪), Dinner (🍝)'));
+      expect(prompt, contains('**Other Tags in User Ledger**: Cheat Meal (🍕), Quick (⏱️)'));
 
       // Compressed schema and rules
       expect(prompt, contains('Compressed Format Specification'));

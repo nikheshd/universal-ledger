@@ -181,5 +181,48 @@ void main() {
       expect(result.stagedLogs[1].numeric1, equals(12.5));
       expect(result.stagedLogs[1].tags, equals(['Imported', 'Snacks']));
     });
+
+    test('parseCompressedFormat extracts leading emojis from tag tokens and matches existing tags without creating duplicates', () {
+      final existingTags = [
+        Tag(id: 't-comp', templateId: 't-finance', name: 'Completed', icon: '✅'),
+        Tag(id: 't-fav', templateId: 't-finance', name: 'Favourite', icon: '⭐'),
+        Tag(id: 't-adv', templateId: 't-finance', name: 'Adventure'),
+        Tag(id: 't-sht', templateId: 't-finance', name: 'Shooter'),
+      ];
+
+      const rawInput = '''
+2026-08-09|007 First Light|15|✅ Completed,⭐ Favourite,Adventure,Shooter
+''';
+
+      final result = CompactImportExportService.parseCompressedFormat(
+        rawText: rawInput,
+        template: testTemplate,
+        categoryTags: existingTags,
+      );
+
+      expect(result.isValid, isTrue);
+      expect(result.stagedLogs.length, equals(1));
+      // Tags should be mapped to the clean existing tag names, never creating "✅ Completed" or "⭐ Favourite" duplicates
+      expect(result.stagedLogs[0].tags, equals(['Imported', 'Completed', 'Favourite', 'Adventure', 'Shooter']));
+      // No duplicate new tags should be created!
+      expect(result.newTagsToCreate, isEmpty);
+    });
+
+    test('parseCompressedFormat creates new clean tag and extracts icon when an unknown tag has a leading emoji', () {
+      const rawInput = '''
+2026-08-09|007 First Light|15|🔥 Hardcore
+''';
+
+      final result = CompactImportExportService.parseCompressedFormat(
+        rawText: rawInput,
+        template: testTemplate,
+      );
+
+      expect(result.isValid, isTrue);
+      expect(result.stagedLogs[0].tags, equals(['Imported', 'Hardcore']));
+      expect(result.newTagsToCreate.length, equals(1));
+      expect(result.newTagsToCreate[0].name, equals('Hardcore'));
+      expect(result.newTagsToCreate[0].icon, equals('🔥'));
+    });
   });
 }

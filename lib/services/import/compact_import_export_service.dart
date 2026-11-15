@@ -160,11 +160,15 @@ class CompactImportExportService {
     String? payloadCategory;
     bool categoryMismatch = false;
 
-    // Track known tag names (lowercase for O(1) comparison)
-    final existingTagNames = <String>{
-      ...categoryTags.map((t) => t.name.trim().toLowerCase()),
-      ...globalTags.map((t) => t.name.trim().toLowerCase()),
-    };
+    // Track known tag names (lowercase for O(1) comparison) and map to existing Tag objects
+    final existingTagsMap = <String, Tag>{};
+    for (final t in [...globalTags, ...categoryTags]) {
+      final clean = _extractTagEmojiAndName(t.name).cleanName.toLowerCase();
+      if (clean.isNotEmpty) {
+        existingTagsMap[clean] = t;
+      }
+      existingTagsMap[t.name.trim().toLowerCase()] = t;
+    }
     final stagedNewTagNames = <String>{};
 
     // Number of configured numeric fields on template (minimum 1)
@@ -217,19 +221,15 @@ class CompactImportExportService {
         for (final tagDef in tagDefs) {
           final trimmed = tagDef.trim();
           if (trimmed.isEmpty) continue;
-          final parts = trimmed.split(RegExp(r'\s+'));
-          String tagName;
-          String? icon;
-          if (parts.length > 1 && _isEmoji(parts.last)) {
-            icon = parts.last;
-            tagName = parts.sublist(0, parts.length - 1).join(' ').trim();
-          } else {
-            tagName = trimmed;
-          }
+          final extracted = _extractTagEmojiAndName(trimmed);
+          final tagName = extracted.cleanName;
+          final icon = extracted.emoji;
+          final lt = tagName.toLowerCase();
 
-          if (tagName.isNotEmpty && !existingTagNames.contains(tagName.toLowerCase()) && !stagedNewTagNames.contains(tagName.toLowerCase())) {
-            stagedNewTagNames.add(tagName.toLowerCase());
+          if (tagName.isNotEmpty && !existingTagsMap.containsKey(lt) && !stagedNewTagNames.contains(lt)) {
+            stagedNewTagNames.add(lt);
             newTagsToCreate.add(LogImportTag(name: tagName, icon: icon));
+            existingTagsMap[lt] = Tag(id: '', templateId: template.id, name: tagName, icon: icon);
           }
         }
         continue;
@@ -322,7 +322,10 @@ class CompactImportExportService {
       if (tagsStr != null && tagsStr.isNotEmpty) {
         final splitTags = tagsStr.split(RegExp(r'[,;]')).map((t) => t.trim()).where((t) => t.isNotEmpty);
         for (final t in splitTags) {
-          final lt = t.toLowerCase();
+          final extracted = _extractTagEmojiAndName(t);
+          final cleanTagName = extracted.cleanName;
+          final lt = cleanTagName.toLowerCase();
+
           if (lt == 'imported' ||
               lt == 'repetitive' ||
               lt == 'repeat_rounded' ||
@@ -331,12 +334,24 @@ class CompactImportExportService {
               lt == '⤓') {
             continue;
           }
-          if (entryTags.length < 5) {
-            entryTags.add(t);
-          }
-          if (!existingTagNames.contains(lt) && !stagedNewTagNames.contains(lt)) {
+
+          if (existingTagsMap.containsKey(lt)) {
+            final matched = existingTagsMap[lt]!;
+            final targetName = _extractTagEmojiAndName(matched.name).cleanName;
+            if (entryTags.length < 5 && !entryTags.contains(targetName)) {
+              entryTags.add(targetName);
+            }
+          } else if (stagedNewTagNames.contains(lt)) {
+            if (entryTags.length < 5 && !entryTags.contains(cleanTagName)) {
+              entryTags.add(cleanTagName);
+            }
+          } else {
             stagedNewTagNames.add(lt);
-            newTagsToCreate.add(LogImportTag(name: t));
+            newTagsToCreate.add(LogImportTag(name: cleanTagName, icon: extracted.emoji));
+            existingTagsMap[lt] = Tag(id: '', templateId: template.id, name: cleanTagName, icon: extracted.emoji);
+            if (entryTags.length < 5 && !entryTags.contains(cleanTagName)) {
+              entryTags.add(cleanTagName);
+            }
           }
         }
       }
@@ -431,15 +446,71 @@ class CompactImportExportService {
     return null;
   }
 
-  static bool _isEmoji(String s) {
-    if (s.isEmpty) return false;
-    // Check if character rune is in emoji ranges
-    final runes = s.runes.toList();
-    if (runes.isEmpty) return false;
-    final r = runes.first;
+  static bool _isEmojiRune(int r) {
     return (r >= 0x1F300 && r <= 0x1FAFF) ||
-        (r >= 0x2600 && r <= 0x27BF) ||
         (r >= 0x1F600 && r <= 0x1F64F) ||
-        (r >= 0x1F680 && r <= 0x1F6FF);
+        (r >= 0x1F680 && r <= 0x1F6FF) ||
+        (r >= 0x2600 && r <= 0x27BF) ||
+        (r >= 0x2B00 && r <= 0x2BFF) ||
+        (r >= 0x2300 && r <= 0x23FF) ||
+        (r >= 0x2190 && r <= 0x21FF) ||
+        (r >= 0x2900 && r <= 0x297F) ||
+        (r >= 0x3200 && r <= 0x32FF);
+  }
+
+  /// Extracts leading or trailing emoji icon and clean tag name from [raw].
+  ///
+  /// Examples:
+  /// - `"✅ Completed"` -> `cleanName: "Completed", emoji: "✅"`
+  /// - `"⭐ Favourite"` -> `cleanName: "Favourite", emoji: "⭐"`
+  /// - `"Completed ✅"` -> `cleanName: "Completed", emoji: "✅"`
+  /// - `"Adventure"` -> `cleanName: "Adventure", emoji: null`
+  static ({String cleanName, String? emoji}) _extractTagEmojiAndName(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return (cleanName: '', emoji: null);
+
+    final runes = trimmed.runes.toList();
+
+    // Check for leading emoji
+    int leadingEmojiEnd = 0;
+    while (leadingEmojiEnd < runes.length) {
+      final r = runes[leadingEmojiEnd];
+      if (_isEmojiRune(r) || r == 0xFE0F || r == 0xFE0E || r == 0x200D) {
+        leadingEmojiEnd++;
+      } else {
+        break;
+      }
+    }
+
+    if (leadingEmojiEnd > 0) {
+      final emoji = String.fromCharCodes(runes.sublist(0, leadingEmojiEnd)).trim();
+      final rest = String.fromCharCodes(runes.sublist(leadingEmojiEnd)).trim();
+      if (rest.isNotEmpty) {
+        return (cleanName: rest, emoji: emoji);
+      } else {
+        return (cleanName: emoji, emoji: emoji);
+      }
+    }
+
+    // Check for trailing emoji
+    int trailingEmojiStart = runes.length;
+    while (trailingEmojiStart > 0) {
+      final r = runes[trailingEmojiStart - 1];
+      if (_isEmojiRune(r) || r == 0xFE0F || r == 0xFE0E || r == 0x200D) {
+        trailingEmojiStart--;
+      } else {
+        break;
+      }
+    }
+
+    if (trailingEmojiStart < runes.length) {
+      final emoji = String.fromCharCodes(runes.sublist(trailingEmojiStart)).trim();
+      final rest = String.fromCharCodes(runes.sublist(0, trailingEmojiStart)).trim();
+      if (rest.isNotEmpty) {
+        return (cleanName: rest, emoji: emoji);
+      }
+    }
+
+    return (cleanName: trimmed, emoji: null);
   }
 }

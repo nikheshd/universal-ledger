@@ -590,7 +590,7 @@ void main() {
     // Verify Title and Value are present
     expect(find.text('Run'), findsOneWidget);
     final valueFinder = find.byWidgetPredicate(
-      (w) => w is CrawlerText && w.autoCrawl == true,
+      (w) => w is CrawlerText && w.text.contains('10.5'),
     );
     expect(valueFinder, findsOneWidget);
 

@@ -489,7 +489,7 @@ class LogCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // First Row: Dynamic Title (manual slider) + Display Log (auto-crawler, >50% if title short)
+                    // First Row: Dynamic Title (auto-crawler) + Display Log (auto-crawler, >50% if title short)
                     Row(
                       children: [
                         SizedBox(
@@ -497,7 +497,7 @@ class LogCard extends StatelessWidget {
                           child: CrawlerText(
                             text: title,
                             style: titleStyle,
-                            autoCrawl: false,
+                            autoCrawl: true,
                           ),
                         ),
                         if (childCount > 0) buildGroupBadge(),

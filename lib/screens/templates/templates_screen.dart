@@ -11,6 +11,7 @@ import '../../models/default_templates.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_notification.dart';
+import '../logs/log_card.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import 'create_template_screen.dart';
 import 'template_detail_screen.dart';
@@ -719,14 +720,13 @@ class _TemplateCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      template.name,
+                    CrawlerText(
+                      text: template.name,
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: theme.colorScheme.onSurface,
                         fontWeight: FontWeight.w600,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      autoCrawl: true,
                     ),
                   ],
                 ),

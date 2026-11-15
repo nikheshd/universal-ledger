@@ -337,12 +337,13 @@ class TemplateDetailScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
-                          child: Text(
-                            currentTemplate.name,
+                          child: CrawlerText(
+                            text: currentTemplate.name,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: colorScheme.onSurface,
                             ),
+                            autoCrawl: true,
                           ),
                         ),
                         if (currentTemplate.isPinnedToDashboard) ...[
