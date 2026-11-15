@@ -345,12 +345,7 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
                                   setState(() {
                                     _stagedLogs.removeWhere((c) => c.id == candidate.id);
                                   });
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Entry removed'),
-                                      duration: Duration(seconds: 1),
-                                    ),
-                                  );
+                                  AppNotification.show(context, 'Entry removed');
                                 },
                                 child: LogCard.fromLog(
                                   log: log,
@@ -358,11 +353,6 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
                                   allTags: combinedTags,
                                   formattedTime: _formatTime(candidate.logTime),
                                   onTap: () => _editCandidate(originalIndex),
-                                  trailing: IconButton(
-                                    icon: const Icon(Icons.edit_outlined, size: 18),
-                                    tooltip: 'Edit entry',
-                                    onPressed: () => _editCandidate(originalIndex),
-                                  ),
                                 ),
                               ),
                             );
