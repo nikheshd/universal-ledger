@@ -97,6 +97,7 @@ void main() {
   );
 
   setUp(() {
+    LogsScreen.resetSessionFilters();
     fakeTemplatesBloc = FakeTemplatesBloc(
       TemplatesState(templates: [foodTemplate, gymTemplate]),
     );
@@ -135,7 +136,7 @@ void main() {
 
       // Multi-select mode is now active
       expect(find.text('0 selected'), findsOneWidget);
-      expect(find.text('Select All'), findsOneWidget);
+      expect(find.byTooltip('Delete all logs'), findsOneWidget);
       expect(find.byType(Checkbox), findsNWidgets(3));
 
       // Close button exits multi-select mode
@@ -158,7 +159,7 @@ void main() {
       expect(find.byType(Checkbox), findsNWidgets(3));
     });
 
-    testWidgets('"Select All" selects only currently filtered logs', (tester) async {
+    testWidgets('"Delete all logs" button shows confirmation and deletes all currently filtered logs', (tester) async {
       await tester.pumpWidget(buildTestLogsScreen());
       await tester.pumpAndSettle();
 
@@ -180,22 +181,39 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('0 selected'), findsOneWidget);
-      expect(find.text('Select All'), findsOneWidget);
+      expect(find.byTooltip('Delete all logs'), findsOneWidget);
 
-      // Tap Select All
-      await tester.tap(find.text('Select All'));
+      // Tap Delete all logs button
+      await tester.tap(find.byTooltip('Delete all logs'));
       await tester.pumpAndSettle();
 
-      // Only the 2 filtered logs are selected!
-      expect(find.text('2 selected'), findsOneWidget);
-      expect(find.text('Deselect All'), findsOneWidget);
+      // Dialog is open confirming deletion of all 2 filtered logs
+      expect(find.text('Delete All 2 Logs?'), findsOneWidget);
+      expect(find.text('Breakdown by category:'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(AlertDialog), matching: find.text('Food & Dining')),
+        findsOneWidget,
+      );
+      expect(find.text('2 logs'), findsOneWidget);
 
-      // Tap Deselect All
-      await tester.tap(find.text('Deselect All'));
+      // Tap Cancel: verify dialog dismisses
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      expect(find.text('0 selected'), findsOneWidget);
-      expect(find.text('Select All'), findsOneWidget);
+      expect(find.text('Delete All 2 Logs?'), findsNothing);
+
+      // Tap Delete all logs again and confirm
+      await tester.tap(find.byTooltip('Delete all logs'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete All'));
+      await tester.pumpAndSettle();
+
+      // Event is dispatched to BLoC with the 2 filtered log IDs
+      expect(fakeLogsBloc.lastAddedEvent, isA<BatchDeleteLogsRequested>());
+      final event = fakeLogsBloc.lastAddedEvent as BatchDeleteLogsRequested;
+      expect(event.logIds, containsAll(['log-f1', 'log-f2']));
+      expect(event.logIds, isNot(contains('log-g1')));
     });
 
     testWidgets('Batch delete confirmation shows category breakdown and dispatches event', (tester) async {
@@ -206,9 +224,12 @@ void main() {
       await tester.tap(find.byTooltip('Select multiple logs'));
       await tester.pumpAndSettle();
 
-      // Select all 3 logs (2 Food & 1 Gym)
-      await tester.tap(find.text('Select All'));
-      await tester.pumpAndSettle();
+      // Select all 3 logs by tapping each checkbox
+      final checkboxes = find.byType(Checkbox);
+      for (int i = 0; i < 3; i++) {
+        await tester.tap(checkboxes.at(i));
+        await tester.pumpAndSettle();
+      }
 
       expect(find.text('3 selected'), findsOneWidget);
 

@@ -224,6 +224,16 @@ class _TagManagerModalState extends State<TagManagerModal> {
     }
   }
 
+  bool _isSystemTag(Tag tag) {
+    final nameLower = tag.name.trim().toLowerCase();
+    return nameLower == 'imported' ||
+        nameLower == 'repetitive' ||
+        tag.icon == 'file_download_outlined' ||
+        tag.icon == 'repeat_rounded' ||
+        tag.icon == '⤓' ||
+        tag.icon == '🔁';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -232,14 +242,18 @@ class _TagManagerModalState extends State<TagManagerModal> {
 
     return BlocBuilder<TagsBloc, TagsState>(
       builder: (context, tagsState) {
-        // Collect existing tags for this template
-        final existingDbTags = tagsState.tagsForTemplate(widget.templateId);
+        // Collect existing tags for this template (excluding system tags)
+        final existingDbTags = tagsState
+            .tagsForTemplate(widget.templateId)
+            .where((t) => !_isSystemTag(t))
+            .toList();
         final existingNames = widget.inMemoryTagNames ??
             existingDbTags.map((t) => t.name.toLowerCase()).toList();
 
-        // Unique user-created tags across all categories in the database
+        // Unique user-created tags across all categories in the database (excluding system tags)
         final Map<String, Tag> allUserTagsByName = {};
         for (final tag in tagsState.tags) {
+          if (_isSystemTag(tag)) continue;
           final key = tag.name.trim().toLowerCase();
           if (!allUserTagsByName.containsKey(key)) {
             allUserTagsByName[key] = tag;

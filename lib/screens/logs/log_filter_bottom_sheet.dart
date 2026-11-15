@@ -600,10 +600,16 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                         ),
                         ...uniqueTagsByName.values.map((tag) {
                           final isSelected = _selectedTags.contains(tag.name);
+                          final isImported = tag.name.toLowerCase() == 'imported' || tag.icon == 'file_download_outlined';
+                          final isRepetitive = tag.name.toLowerCase() == 'repetitive' || tag.icon == 'repeat_rounded';
                           return FilterChip(
                             visualDensity: VisualDensity.compact,
                             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            avatar: Text(tag.icon ?? '🏷️', style: const TextStyle(fontSize: 12)),
+                            avatar: isImported
+                                ? const Icon(Icons.file_download_outlined, size: 13)
+                                : (isRepetitive
+                                    ? const Icon(Icons.repeat_rounded, size: 13)
+                                    : Text(tag.icon ?? '🏷️', style: const TextStyle(fontSize: 12))),
                             label: Text(tag.name),
                             selected: isSelected,
                             selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),

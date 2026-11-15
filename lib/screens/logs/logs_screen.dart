@@ -82,6 +82,10 @@ class LogsScreen extends StatefulWidget {
     );
   }
 
+  /// Resets session filters (used for unit testing clean slates).
+  @visibleForTesting
+  static void resetSessionFilters() => _LogsScreenState.resetSessionFilters();
+
   @override
   State<LogsScreen> createState() => _LogsScreenState();
 }
@@ -94,6 +98,30 @@ class _LogsScreenState extends State<LogsScreen> {
   final TextEditingController _searchController = TextEditingController();
   int _selectedTab = 0; // 0 = Logs, 1 = Upcoming
   int _timeExpansionStage = 0; // 0 = Last 7 days, 1 = This Month, 2 = Last 2 Months, 3 = Last 3 Months...
+
+  /// Session-level persistent filter state for the main logs screen until app relaunch.
+  static LogFilterCriteria? _sessionFilterCriteria;
+  static int _sessionTimeExpansionStage = 0;
+  static String _sessionSearchQuery = '';
+  static int _sessionSelectedTab = 0;
+
+  /// Resets session filters (used for unit testing clean slates).
+  @visibleForTesting
+  static void resetSessionFilters() {
+    _sessionFilterCriteria = null;
+    _sessionTimeExpansionStage = 0;
+    _sessionSearchQuery = '';
+    _sessionSelectedTab = 0;
+  }
+
+  void _syncSessionFilters() {
+    if (widget.initialTemplateId == null && !widget.isSelectionMode) {
+      _sessionFilterCriteria = _filterCriteria;
+      _sessionTimeExpansionStage = _timeExpansionStage;
+      _sessionSearchQuery = _searchController.text;
+      _sessionSelectedTab = _selectedTab;
+    }
+  }
 
   static DateTimeRange _getDateRangeForStage(int stage, DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
@@ -135,6 +163,7 @@ class _LogsScreenState extends State<LogsScreen> {
       final newRange = _getDateRangeForStage(_timeExpansionStage, now);
       _filterCriteria = _filterCriteria.copyWith(dateRange: () => newRange);
     });
+    _syncSessionFilters();
   }
 
   static String _getDateRangeChipLabel(DateTimeRange range) {
@@ -173,11 +202,38 @@ class _LogsScreenState extends State<LogsScreen> {
         ? _getDateRangeForStage(0, now)
         : null;
 
-    _filterCriteria = LogFilterCriteria(
-      selectedCategoryIds:
-          widget.initialTemplateId != null ? {widget.initialTemplateId!} : const {},
-      dateRange: defaultDateRange,
-    );
+    if (widget.initialTemplateId != null) {
+      // Coming from category view: filter by that category specifically
+      _filterCriteria = LogFilterCriteria(
+        selectedCategoryIds: {widget.initialTemplateId!},
+        dateRange: defaultDateRange,
+      );
+      _timeExpansionStage = 0;
+      _selectedTab = 0;
+    } else if (widget.isSelectionMode) {
+      _filterCriteria = const LogFilterCriteria();
+      _timeExpansionStage = 0;
+      _selectedTab = 0;
+    } else {
+      // Main logs screen: restore session-persisted filters if available
+      if (_sessionFilterCriteria != null) {
+        _filterCriteria = _sessionFilterCriteria!;
+        _timeExpansionStage = _sessionTimeExpansionStage;
+        _selectedTab = _sessionSelectedTab;
+        if (_sessionSearchQuery.isNotEmpty) {
+          _searchController.text = _sessionSearchQuery;
+          _isSearchOpen = true;
+        }
+      } else {
+        _filterCriteria = LogFilterCriteria(
+          dateRange: defaultDateRange,
+        );
+        _timeExpansionStage = 0;
+        _selectedTab = 0;
+        _sessionFilterCriteria = _filterCriteria;
+        _sessionTimeExpansionStage = _timeExpansionStage;
+      }
+    }
     _selectedLogIds = Set<String>.from(widget.initialSelectedLogIds ?? {});
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -185,6 +241,39 @@ class _LogsScreenState extends State<LogsScreen> {
         _findRepetitiveLogsBloc(context)?.add(const LoadRepetitiveLogsRequested());
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(LogsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTemplateId != oldWidget.initialTemplateId) {
+      if (widget.initialTemplateId != null) {
+        final now = DateTime.now();
+        final defaultDateRange = !widget.isSelectionMode
+            ? _getDateRangeForStage(0, now)
+            : null;
+        setState(() {
+          _filterCriteria = LogFilterCriteria(
+            selectedCategoryIds: {widget.initialTemplateId!},
+            dateRange: defaultDateRange,
+          );
+          _timeExpansionStage = 0;
+          _selectedTab = 0;
+        });
+      } else {
+        setState(() {
+          if (_sessionFilterCriteria != null) {
+            _filterCriteria = _sessionFilterCriteria!;
+            _timeExpansionStage = _sessionTimeExpansionStage;
+            _selectedTab = _sessionSelectedTab;
+            if (_sessionSearchQuery.isNotEmpty) {
+              _searchController.text = _sessionSearchQuery;
+              _isSearchOpen = true;
+            }
+          }
+        });
+      }
+    }
   }
 
   @override
@@ -248,6 +337,7 @@ class _LogsScreenState extends State<LogsScreen> {
       setState(() {
         _filterCriteria = result;
       });
+      _syncSessionFilters();
     }
   }
 
@@ -779,9 +869,6 @@ class _LogsScreenState extends State<LogsScreen> {
       );
     }
 
-    final allFilteredSelected = filteredLogs.isNotEmpty &&
-        filteredLogs.every((log) => _selectedLogIds.contains(log.id));
-
     return Row(
       children: [
         IconButton(
@@ -806,31 +893,6 @@ class _LogsScreenState extends State<LogsScreen> {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        TextButton.icon(
-          icon: Icon(
-            allFilteredSelected ? Icons.deselect_outlined : Icons.select_all_outlined,
-            size: 18,
-          ),
-          label: Text(
-            allFilteredSelected ? 'Deselect All' : 'Select All',
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-          ),
-          onPressed: filteredLogs.isEmpty
-              ? null
-              : () {
-                  setState(() {
-                    if (allFilteredSelected) {
-                      for (final log in filteredLogs) {
-                        _selectedLogIds.remove(log.id);
-                      }
-                    } else {
-                      for (final log in filteredLogs) {
-                        _selectedLogIds.add(log.id);
-                      }
-                    }
-                  });
-                },
-        ),
         IconButton(
           icon: const Icon(Icons.search),
           tooltip: 'Search logs',
@@ -854,6 +916,16 @@ class _LogsScreenState extends State<LogsScreen> {
           onPressed: _selectedLogIds.isEmpty
               ? null
               : () => _confirmDeleteSelected(context, allLogs, templateMap),
+        ),
+        IconButton(
+          icon: Icon(
+            Icons.delete_sweep_outlined,
+            color: filteredLogs.isNotEmpty ? colorScheme.error : colorScheme.outline,
+          ),
+          tooltip: 'Delete all logs',
+          onPressed: filteredLogs.isEmpty
+              ? null
+              : () => _confirmDeleteAll(context, filteredLogs, templateMap),
         ),
       ],
     );
@@ -990,6 +1062,151 @@ class _LogsScreenState extends State<LogsScreen> {
     if (confirmed == true && mounted) {
       final idsToDelete = List<String>.from(_selectedLogIds);
       logsBloc.add(BatchDeleteLogsRequested(logIds: idsToDelete));
+
+      setState(() {
+        _selectedLogIds.clear();
+        _isMultiSelectMode = false;
+      });
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Successfully deleted $totalCount ${totalCount == 1 ? 'log' : 'logs'}'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteAll(
+    BuildContext context,
+    List<Log> filteredLogs,
+    Map<String, Template> templateMap,
+  ) async {
+    if (filteredLogs.isEmpty) return;
+
+    // Group count per category
+    final Map<String, int> countPerCategory = {};
+    for (final log in filteredLogs) {
+      countPerCategory[log.templateId] = (countPerCategory[log.templateId] ?? 0) + 1;
+    }
+
+    final totalCount = filteredLogs.length;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final logsBloc = context.read<LogsBloc>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.delete_sweep_outlined, color: colorScheme.error),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Delete All $totalCount ${totalCount == 1 ? 'Log' : 'Logs'}?',
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Are you sure you want to permanently delete all $totalCount ${totalCount == 1 ? 'log' : 'logs'} matching the current view?',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Breakdown by category:',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  children: countPerCategory.entries.map((entry) {
+                    final tpl = templateMap[entry.key];
+                    final catName = tpl?.name ?? 'Category';
+                    final catIcon = tpl?.icon ?? '📁';
+                    final count = entry.value;
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                      child: Row(
+                        children: [
+                          Text(catIcon, style: const TextStyle(fontSize: 16)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              catName,
+                              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: colorScheme.errorContainer.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '$count ${count == 1 ? 'log' : 'logs'}',
+                              style: TextStyle(
+                                color: colorScheme.error,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'This action cannot be undone.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colorScheme.error,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Delete All'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final allIds = filteredLogs.map((l) => l.id).toList();
+      logsBloc.add(BatchDeleteLogsRequested(logIds: allIds));
 
       setState(() {
         _selectedLogIds.clear();
@@ -1281,6 +1498,7 @@ class _LogsScreenState extends State<LogsScreen> {
                       setState(() {
                         _filterCriteria = _filterCriteria.copyWith(dateRange: () => null);
                       });
+                      _syncSessionFilters();
                     },
                   ),
                   const SizedBox(width: 8),
@@ -1303,6 +1521,7 @@ class _LogsScreenState extends State<LogsScreen> {
                         setState(() {
                           _filterCriteria = const LogFilterCriteria();
                         });
+                        _syncSessionFilters();
                       },
                     ),
                   ),
@@ -1359,6 +1578,7 @@ class _LogsScreenState extends State<LogsScreen> {
                                 Set<String>.from(_filterCriteria.selectedCategoryIds)..remove(catId);
                             _filterCriteria = _filterCriteria.copyWith(selectedCategoryIds: updated);
                           });
+                          _syncSessionFilters();
                         },
                       ),
                     );
@@ -1386,6 +1606,7 @@ class _LogsScreenState extends State<LogsScreen> {
                             setState(() {
                               _filterCriteria = const LogFilterCriteria();
                             });
+                            _syncSessionFilters();
                           },
                         ),
                       ),
@@ -1438,6 +1659,7 @@ class _LogsScreenState extends State<LogsScreen> {
                                 Set<String>.from(_filterCriteria.selectedTags)..remove(tagName);
                             _filterCriteria = _filterCriteria.copyWith(selectedTags: updated);
                           });
+                          _syncSessionFilters();
                         },
                       ),
                     );
@@ -1465,6 +1687,7 @@ class _LogsScreenState extends State<LogsScreen> {
                             setState(() {
                               _filterCriteria = const LogFilterCriteria();
                             });
+                            _syncSessionFilters();
                           },
                         ),
                       ),
@@ -1565,9 +1788,10 @@ class _LogsScreenState extends State<LogsScreen> {
         _filterCriteria.isActive || _searchController.text.trim().isNotEmpty;
 
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32.0),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
@@ -1711,6 +1935,7 @@ class _LogsScreenState extends State<LogsScreen> {
             setState(() {
               _selectedTab = newSelection.first;
             });
+            _syncSessionFilters();
           },
         ),
       ),
@@ -1819,9 +2044,10 @@ class _LogsScreenState extends State<LogsScreen> {
     final colorScheme = theme.colorScheme;
 
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32.0),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(

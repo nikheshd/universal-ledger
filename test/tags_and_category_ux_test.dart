@@ -763,5 +763,148 @@ void main() {
 
       await database.close();
     });
+
+    testWidgets('TemplateDetailScreen and QuickLogBottomSheet hide Imported and Repetitive system tags from category tags', (tester) async {
+      final tpl = Template(
+        id: 't-sys',
+        name: 'System Tag Test',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        isPinnedToDashboard: false,
+      );
+
+      final systemAndUserTags = [
+        const Tag(id: 'tg-1', templateId: 't-sys', name: 'Work', icon: '💼'),
+        const Tag(id: 'tg-2', templateId: 't-sys', name: 'Imported', icon: 'file_download_outlined'),
+        const Tag(id: 'tg-3', templateId: 't-sys', name: 'Repetitive', icon: 'repeat_rounded'),
+      ];
+
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [tpl]));
+      final logsBloc = FakeLogsBloc(const LogsState());
+      final tagsBloc = FakeTagsBloc(TagsState(tags: systemAndUserTags));
+
+      // 1. In TemplateDetailScreen
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: TemplateDetailScreen(template: tpl),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // User tag 'Work' is shown, but system tags 'Imported' and 'Repetitive' are hidden
+      expect(find.text('Work'), findsOneWidget);
+      expect(find.text('Imported'), findsNothing);
+      expect(find.text('Repetitive'), findsNothing);
+
+      // 2. In QuickLogBottomSheet
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: MultiBlocProvider(
+              providers: [
+                BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+                BlocProvider<LogsBloc>.value(value: logsBloc),
+                BlocProvider<TagsBloc>.value(value: tagsBloc),
+              ],
+              child: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => QuickLogBottomSheet.show(context, template: tpl),
+                  child: const Text('Open Create'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Create'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Work'), findsOneWidget);
+      expect(find.text('Imported'), findsNothing);
+      expect(find.text('Repetitive'), findsNothing);
+    });
+
+    testWidgets('QuickLogBottomSheet compact search icon opens tag search and filters matching tags', (tester) async {
+      final tpl = Template(
+        id: 't-search-test',
+        name: 'Search Test',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        isPinnedToDashboard: false,
+      );
+
+      final searchTags = [
+        const Tag(id: 's-1', templateId: 't-search-test', name: 'Coffee', icon: '☕'),
+        const Tag(id: 's-2', templateId: 't-search-test', name: 'Cold Drink', icon: '🥤'),
+        const Tag(id: 's-3', templateId: 't-search-test', name: 'Dinner', icon: '🍽️'),
+      ];
+
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [tpl]));
+      final logsBloc = FakeLogsBloc(const LogsState());
+      final tagsBloc = FakeTagsBloc(TagsState(tags: searchTags));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: MultiBlocProvider(
+              providers: [
+                BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+                BlocProvider<LogsBloc>.value(value: logsBloc),
+                BlocProvider<TagsBloc>.value(value: tagsBloc),
+              ],
+              child: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => QuickLogBottomSheet.show(context, template: tpl),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      // Tap compact search icon (located to the left of '+ Tag')
+      final searchIconFinder = find.byIcon(Icons.search);
+      expect(searchIconFinder, findsOneWidget);
+      await tester.tap(searchIconFinder);
+      await tester.pumpAndSettle();
+
+      // Search input field is displayed
+      final searchFieldFinder = find.byType(TextField);
+      expect(find.text('Search tags...'), findsOneWidget);
+
+      // Type 'co' to match 'Coffee' and 'Cold Drink', excluding 'Dinner'
+      await tester.enterText(searchFieldFinder.first, 'co');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Coffee'), findsWidgets);
+      expect(find.text('Cold Drink'), findsWidgets);
+
+      // Tap 'Coffee' to select it
+      await tester.tap(find.widgetWithText(FilterChip, 'Coffee').first);
+      await tester.pumpAndSettle();
+
+      // Close search mode by tapping toggle icon again
+      await tester.tap(find.byKey(const Key('tag_search_toggle_button')));
+      await tester.pumpAndSettle();
+
+      // Search input is closed, Coffee remains selected in the horizontal row
+      expect(find.text('Search tags...'), findsNothing);
+      expect(find.text('Coffee'), findsOneWidget);
+    });
   });
 }

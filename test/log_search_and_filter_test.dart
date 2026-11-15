@@ -91,6 +91,7 @@ void main() {
   );
 
   setUp(() {
+    LogsScreen.resetSessionFilters();
     mockLogsBloc = MockLogsBloc();
     mockTemplatesBloc = MockTemplatesBloc();
 

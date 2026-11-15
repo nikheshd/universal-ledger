@@ -88,6 +88,7 @@ void main() {
   );
 
   setUp(() {
+    LogsScreen.resetSessionFilters();
     mockLogsBloc = MockLogsBloc();
     mockTemplatesBloc = MockTemplatesBloc();
     mockRepBloc = MockRepetitiveLogsBloc();
@@ -402,6 +403,85 @@ void main() {
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
       expect(wasPopped, isTrue);
+    });
+
+    testWidgets('LogsScreen session filters persist across screen rebuilds but change when coming from category view', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      LogsScreen.resetSessionFilters();
+
+      // 1. Open normal LogsScreen
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: mockTemplatesBloc),
+              BlocProvider<LogsBloc>.value(value: mockLogsBloc),
+              BlocProvider<RepetitiveLogsBloc>.value(value: mockRepBloc),
+              BlocProvider<TagsBloc>.value(value: mockTagsBloc),
+            ],
+            child: const Scaffold(body: LogsScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify defaults to Last 7 Days
+      expect(find.text('Last 7 Days'), findsOneWidget);
+
+      // Expand window by tapping 'View More (This Month)'
+      await tester.tap(find.text('View More (This Month)'));
+      await tester.pumpAndSettle();
+      expect(find.text('This Month'), findsOneWidget);
+
+      // 2. Simulate navigating away to another screen
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: Text('Templates Screen Placeholder')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Templates Screen Placeholder'), findsOneWidget);
+
+      // 3. Return to LogsScreen: session filter ('This Month') must be preserved
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: mockTemplatesBloc),
+              BlocProvider<LogsBloc>.value(value: mockLogsBloc),
+              BlocProvider<RepetitiveLogsBloc>.value(value: mockRepBloc),
+              BlocProvider<TagsBloc>.value(value: mockTagsBloc),
+            ],
+            child: const Scaffold(body: LogsScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('This Month'), findsOneWidget);
+
+      // 4. Open from category view: initialTemplateId overrides category filter
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: mockTemplatesBloc),
+              BlocProvider<LogsBloc>.value(value: mockLogsBloc),
+              BlocProvider<RepetitiveLogsBloc>.value(value: mockRepBloc),
+              BlocProvider<TagsBloc>.value(value: mockTagsBloc),
+            ],
+            child: const Scaffold(body: LogsScreen(initialTemplateId: 't-test')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('General Expenses Logs'), findsOneWidget);
     });
   });
 }

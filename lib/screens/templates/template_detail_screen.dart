@@ -409,7 +409,15 @@ class TemplateDetailScreen extends StatelessWidget {
     return BlocBuilder<TagsBloc, TagsState>(
       bloc: tagsBloc,
       builder: (context, tagsState) {
-        final categoryTags = tagsState.tagsForTemplate(currentTemplate.id);
+        final categoryTags = tagsState.tagsForTemplate(currentTemplate.id).where((tag) {
+          final nameLower = tag.name.trim().toLowerCase();
+          return nameLower != 'imported' &&
+              nameLower != 'repetitive' &&
+              tag.icon != 'file_download_outlined' &&
+              tag.icon != 'repeat_rounded' &&
+              tag.icon != '⤓' &&
+              tag.icon != '🔁';
+        }).toList();
 
         return Card(
           child: Padding(

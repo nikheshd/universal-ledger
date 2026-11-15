@@ -133,7 +133,25 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   bool _showNotes = false;
   bool _showNumpad = false;
 
-  /// Selected tag names for this log entry (up to 3).
+  bool _isTagSearchOpen = false;
+  final _tagSearchController = TextEditingController();
+
+  bool _isSystemTag(Tag tag) {
+    final nameLower = tag.name.trim().toLowerCase();
+    return nameLower == 'imported' ||
+        nameLower == 'repetitive' ||
+        tag.icon == 'file_download_outlined' ||
+        tag.icon == 'repeat_rounded' ||
+        tag.icon == '⤓' ||
+        tag.icon == '🔁';
+  }
+
+  bool _isSystemTagName(String name) {
+    final n = name.trim().toLowerCase();
+    return n == 'imported' || n == 'repetitive';
+  }
+
+  /// Selected tag names for this log entry (up to 5).
   List<String> _selectedTags = [];
 
   late DateTime _selectedTime;
@@ -198,6 +216,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     _logNameController.dispose();
     _notesController.dispose();
     _countController.dispose();
+    _tagSearchController.dispose();
     _logNameFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -433,7 +452,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         _notesController.text = existing.string1!.trim();
       }
       final rawTags = [existing.tag1, existing.tag2, existing.tag3, existing.tag4, existing.tag5]
-          .where((t) => t != null && t.trim().isNotEmpty)
+          .where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t))
           .cast<String>()
           .toList();
       _selectedTags = List.from(rawTags);
@@ -469,7 +488,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         _notesController.text = existingRep.string1!.trim();
       }
       final rawTags = [existingRep.tag1, existingRep.tag2, existingRep.tag3, existingRep.tag4, existingRep.tag5]
-          .where((t) => t != null && t.trim().isNotEmpty && t != 'Repetitive')
+          .where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t))
           .cast<String>()
           .toList();
       _selectedTags = List.from(rawTags);
@@ -954,8 +973,22 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
     final logsBloc = context.read<LogsBloc>();
 
+    // If the original log was imported, preserve 'Imported' as system tag
+    final wasImported = widget.existingLog != null &&
+        [
+          widget.existingLog!.tag1,
+          widget.existingLog!.tag2,
+          widget.existingLog!.tag3,
+          widget.existingLog!.tag4,
+          widget.existingLog!.tag5
+        ].any((t) => t != null && t.trim().toLowerCase() == 'imported');
+
     // Prioritize special tags ('Repetitive', 'Imported') to always come first before any other tags
     final sortedSelectedTags = List<String>.from(_selectedTags);
+    if (wasImported && !sortedSelectedTags.any((t) => t.trim().toLowerCase() == 'imported')) {
+      sortedSelectedTags.insert(0, 'Imported');
+    }
+
     bool isSpecialTag(String t) {
       final l = t.trim().toLowerCase();
       return l == 'repetitive' || l == 'imported';
@@ -2892,164 +2925,307 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       bloc: tagsBloc,
       builder: (context, tagsState) {
         final categoryTags = tagsState.tags
-            .where((t) => t.templateId.trim().toLowerCase() == targetTemplateId.toLowerCase())
+            .where((t) => t.templateId.trim().toLowerCase() == targetTemplateId.toLowerCase() && !_isSystemTag(t))
             .toList();
         final categoryTagNames = categoryTags.map((t) => t.name.trim().toLowerCase()).toSet();
         final extraSelected = _selectedTags
-            .where((name) => !categoryTagNames.contains(name.trim().toLowerCase()))
+            .where((name) => !categoryTagNames.contains(name.trim().toLowerCase()) && !_isSystemTagName(name))
             .toList();
 
         return Container(
           margin: const EdgeInsets.symmetric(vertical: 4),
           width: double.infinity,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                // "+ Tag" button to create or pick tags
-                ActionChip(
-                  avatar: Icon(Icons.add, size: 14, color: accentColor),
-                  label: Text(
-                    'Tag',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: accentColor,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    // Compact search icon left of "+ Tag"
+                    Material(
+                      color: Colors.transparent,
+                      child: Tooltip(
+                        message: _isTagSearchOpen ? 'Close tag search' : 'Search tags',
+                        child: InkWell(
+                          key: const Key('tag_search_toggle_button'),
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            setState(() {
+                              _isTagSearchOpen = !_isTagSearchOpen;
+                              if (!_isTagSearchOpen) {
+                                _tagSearchController.clear();
+                              }
+                            });
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: _isTagSearchOpen
+                                  ? accentColor.withValues(alpha: 0.2)
+                                  : colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: _isTagSearchOpen
+                                    ? accentColor
+                                    : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: Icon(
+                              _isTagSearchOpen ? Icons.close : Icons.search,
+                              size: 15,
+                              color: _isTagSearchOpen ? accentColor : colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  backgroundColor: accentColor.withValues(alpha: 0.1),
-                  side: BorderSide(color: accentColor.withValues(alpha: 0.35)),
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  onPressed: () {
-                    TagManagerModal.show(
-                      context,
-                      templateId: targetTemplateId,
-                      templateName: widget.template.name,
-                      onTagSelected: (newTag) {
-                        setState(() {
-                          if (!_selectedTags.any((st) => st.trim().toLowerCase() == newTag.name.trim().toLowerCase()) &&
-                              _selectedTags.length < 5) {
-                            _selectedTags.add(newTag.name);
-                          }
-                        });
+                    const SizedBox(width: 6),
+
+                    // "+ Tag" button to create or pick tags
+                    ActionChip(
+                      avatar: Icon(Icons.add, size: 14, color: accentColor),
+                      label: Text(
+                        'Tag',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: accentColor,
+                        ),
+                      ),
+                      backgroundColor: accentColor.withValues(alpha: 0.1),
+                      side: BorderSide(color: accentColor.withValues(alpha: 0.35)),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      onPressed: () {
+                        TagManagerModal.show(
+                          context,
+                          templateId: targetTemplateId,
+                          templateName: widget.template.name,
+                          onTagSelected: (newTag) {
+                            setState(() {
+                              if (!_selectedTags.any((st) => st.trim().toLowerCase() == newTag.name.trim().toLowerCase()) &&
+                                  _selectedTags.length < 5) {
+                                _selectedTags.add(newTag.name);
+                              }
+                            });
+                          },
+                        );
                       },
-                    );
-                  },
+                    ),
+                    const SizedBox(width: 6),
+                    if (_selectedTags.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6.0),
+                        child: FilterChip(
+                          selected: true,
+                          avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
+                          label: const Text('No Tag'),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: accentColor,
+                          ),
+                          selectedColor: accentColor.withValues(alpha: 0.22),
+                          checkmarkColor: accentColor,
+                          side: BorderSide(color: accentColor),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          onSelected: (_) {
+                            // Already in no-tag state
+                          },
+                        ),
+                      ),
+                    ...categoryTags.map((tag) {
+                      final isSelected = _selectedTags.any((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6.0),
+                        child: FilterChip(
+                          selected: isSelected,
+                          avatar: Text(
+                            tag.icon ?? '🏷️',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                          label: Text(tag.name),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
+                          ),
+                          selectedColor: accentColor.withValues(alpha: 0.22),
+                          checkmarkColor: accentColor,
+                          side: BorderSide(
+                            color: isSelected
+                                ? accentColor
+                                : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          onSelected: (selected) {
+                            setState(() {
+                              if (selected) {
+                                if (_selectedTags.length < 5) {
+                                  _selectedTags.add(tag.name);
+                                } else {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Maximum 5 tags per log entry.'),
+                                      duration: Duration(seconds: 1),
+                                    ),
+                                  );
+                                }
+                              } else {
+                                _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
+                              }
+                            });
+                          },
+                        ),
+                      );
+                    }),
+                    ...extraSelected.map((tagName) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6.0),
+                        child: FilterChip(
+                          selected: true,
+                          avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
+                          label: Text(tagName),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: accentColor,
+                          ),
+                          selectedColor: accentColor.withValues(alpha: 0.22),
+                          checkmarkColor: accentColor,
+                          side: BorderSide(color: accentColor),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          onSelected: (_) {
+                            setState(() {
+                              _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tagName.trim().toLowerCase());
+                            });
+                          },
+                        ),
+                      );
+                    }),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                if (_selectedTags.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6.0),
-                    child: FilterChip(
-                      selected: true,
-                      avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
-                      label: const Text('No Tag'),
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: accentColor,
-                      ),
-                      selectedColor: accentColor.withValues(alpha: 0.22),
-                      checkmarkColor: accentColor,
-                      side: BorderSide(color: accentColor),
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      onSelected: (_) {
-                        // Already in no-tag state
-                      },
-                    ),
+              ),
+              if (_isTagSearchOpen) ...[
+                const SizedBox(height: 8),
+                Container(
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: accentColor.withValues(alpha: 0.4)),
                   ),
-                ...categoryTags.map((tag) {
-                  final isSelected = _selectedTags.any((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
-                  final isImported = tag.name.toLowerCase() == 'imported' || tag.icon == 'file_download_outlined' || tag.icon == '⤓';
-                  final isRepetitive = tag.name.toLowerCase() == 'repetitive' || tag.icon == 'repeat_rounded' || tag.icon == '🔁';
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6.0),
-                    child: FilterChip(
-                      selected: isSelected,
-                      avatar: isImported
-                          ? Icon(
-                              Icons.file_download_outlined,
-                              size: 14,
-                              color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
-                            )
-                          : (isRepetitive
-                              ? Icon(
-                                  Icons.repeat_rounded,
-                                  size: 14,
-                                  color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
-                                )
-                              : Text(
-                                  tag.icon ?? '🏷️',
-                                  style: const TextStyle(fontSize: 13),
-                                )),
-                      label: Text(tag.name),
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search, size: 16, color: accentColor),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: TextField(
+                          controller: _tagSearchController,
+                          autofocus: true,
+                          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurface),
+                          decoration: InputDecoration(
+                            hintText: 'Search tags...',
+                            hintStyle: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                            ),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
                       ),
-                      selectedColor: accentColor.withValues(alpha: 0.22),
-                      checkmarkColor: accentColor,
-                      side: BorderSide(
-                        color: isSelected
-                            ? accentColor
-                            : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                      if (_tagSearchController.text.isNotEmpty)
+                        GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _tagSearchController.clear();
+                            });
+                          },
+                          child: Icon(Icons.clear, size: 16, color: colorScheme.onSurfaceVariant),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Builder(builder: (context) {
+                  final query = _tagSearchController.text.trim().toLowerCase();
+                  final matching = categoryTags
+                      .where((t) => query.isEmpty || t.name.toLowerCase().contains(query))
+                      .toList();
+
+                  if (matching.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 4.0),
+                      child: Text(
+                        query.isEmpty
+                            ? 'No tags created for this category yet.'
+                            : 'No tags matching "$query".',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontStyle: FontStyle.italic,
+                        ),
                       ),
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      onSelected: (selected) {
-                        setState(() {
-                          if (selected) {
-                            if (_selectedTags.length < 5) {
-                              _selectedTags.add(tag.name);
+                    );
+                  }
+
+                  return Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: matching.map((tag) {
+                      final isSelected = _selectedTags.any(
+                          (st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
+                      return FilterChip(
+                        selected: isSelected,
+                        avatar: Text(tag.icon ?? '🏷️', style: const TextStyle(fontSize: 13)),
+                        label: Text(tag.name),
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
+                        ),
+                        selectedColor: accentColor.withValues(alpha: 0.22),
+                        checkmarkColor: accentColor,
+                        side: BorderSide(
+                          color: isSelected
+                              ? accentColor
+                              : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        onSelected: (selected) {
+                          setState(() {
+                            if (selected) {
+                              if (_selectedTags.length < 5) {
+                                _selectedTags.add(tag.name);
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Maximum 5 tags per log entry.'),
+                                    duration: Duration(seconds: 1),
+                                  ),
+                                );
+                              }
                             } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Maximum 5 tags per log entry.'),
-                                  duration: Duration(seconds: 1),
-                                ),
-                              );
+                              _selectedTags.removeWhere((st) =>
+                                  st.trim().toLowerCase() == tag.name.trim().toLowerCase());
                             }
-                          } else {
-                            _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
-                          }
-                        });
-                      },
-                    ),
+                          });
+                        },
+                      );
+                    }).toList(),
                   );
                 }),
-                ...extraSelected.map((tagName) {
-                  final isImported = tagName.toLowerCase() == 'imported';
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6.0),
-                    child: FilterChip(
-                      selected: true,
-                      avatar: isImported
-                          ? Icon(Icons.file_download_outlined, size: 14, color: accentColor)
-                          : const Text('🏷️', style: TextStyle(fontSize: 13)),
-                      label: Text(tagName),
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: accentColor,
-                      ),
-                      selectedColor: accentColor.withValues(alpha: 0.22),
-                      checkmarkColor: accentColor,
-                      side: BorderSide(color: accentColor),
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      onSelected: (_) {
-                        setState(() {
-                          _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tagName.trim().toLowerCase());
-                        });
-                      },
-                    ),
-                  );
-                }),
+                const SizedBox(height: 4),
               ],
-            ),
+            ],
           ),
         );
       },
