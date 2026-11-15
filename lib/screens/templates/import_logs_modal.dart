@@ -262,28 +262,16 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
         _jsonController.text = data.text!;
         _validationErrors.clear();
       });
-      AppNotification.showSuccess(
-        context,
-        'Pasted from clipboard',
-        icon: Icons.paste_rounded,
-      );
+      AppNotification.show(context, 'Pasted from clipboard');
     } else {
-      AppNotification.showError(
-        context,
-        'Clipboard is empty or does not contain plain text.',
-      );
+      AppNotification.show(context, 'Clipboard is empty or does not contain plain text.');
     }
   }
 
   void _copyPrompt(String promptText) {
     Clipboard.setData(ClipboardData(text: promptText));
     HapticFeedback.lightImpact();
-    AppNotification.showSuccess(
-      context,
-      'AI prompt copied to clipboard!',
-      subtitle: 'Paste it with your data into any AI.',
-      icon: Icons.copy_rounded,
-    );
+    AppNotification.show(context, 'AI prompt copied to clipboard');
   }
 
   Future<void> _validateAndPreview() async {

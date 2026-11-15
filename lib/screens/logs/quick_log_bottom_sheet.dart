@@ -1234,15 +1234,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
           logsBloc.add(const LoadLogsRequested());
 
+          final messenger = ScaffoldMessenger.of(context);
           final targetName = logName.isNotEmpty ? logName : widget.template.name;
           _canPopNow = true;
           Navigator.of(context).pop();
 
-          AppNotification.showSuccess(
+          AppNotification.show(
             context,
-            'Repetitive log for $targetName created (1st installment logged)',
-            icon: Icons.repeat_rounded,
-            accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
+            'Repetitive log for $targetName created',
+            messenger: messenger,
           );
           return;
         }
@@ -1284,23 +1284,16 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       final activeVal = _evaluate(_currentExpr);
       final displayStr = activeVal != null ? '${_formatNumber(activeVal)} ${_activeField.unit}'.trim() : '';
       if (isFutureDate) {
-        AppNotification.showSuccess(
+        AppNotification.show(
           context,
           'Scheduled for ${_formatUpcomingDate(_selectedTime)} for $targetName'.trim(),
           messenger: messenger,
-          icon: Icons.calendar_month_rounded,
-          accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
         );
       } else {
-        AppNotification.showSuccess(
+        AppNotification.show(
           context,
           'Logged $displayStr for $targetName'.trim(),
           messenger: messenger,
-          iconWidget: widget.template.icon != null
-              ? Text(widget.template.icon!, style: const TextStyle(fontSize: 18))
-              : null,
-          icon: Icons.check_circle_rounded,
-          accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
         );
       }
     }

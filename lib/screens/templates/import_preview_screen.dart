@@ -117,13 +117,9 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
 
     Navigator.of(context).pop(true);
 
-    AppNotification.showSuccess(
+    AppNotification.show(
       context,
       'Successfully imported ${_stagedLogs.length} logs and created ${_newTagsToCreate.length} tags',
-      iconWidget: widget.template.icon != null
-          ? Text(widget.template.icon!, style: const TextStyle(fontSize: 18))
-          : null,
-      accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
       duration: const Duration(seconds: 3),
     );
   }

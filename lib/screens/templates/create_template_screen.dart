@@ -553,21 +553,9 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     Navigator.of(context).pop();
 
     if (isNew) {
-      AppNotification.showSuccess(
-        context,
-        'Category "$enteredName" created',
-        messenger: messenger,
-        iconWidget: Text(_icon, style: const TextStyle(fontSize: 18)),
-        accentColor: Color(_colorSeed),
-      );
+      AppNotification.show(context, 'Category "$enteredName" created', messenger: messenger);
     } else {
-      AppNotification.showSuccess(
-        context,
-        'Category "$enteredName" updated',
-        messenger: messenger,
-        iconWidget: Text(_icon, style: const TextStyle(fontSize: 18)),
-        accentColor: Color(_colorSeed),
-      );
+      AppNotification.show(context, 'Category "$enteredName" updated', messenger: messenger);
     }
   }
 
@@ -686,12 +674,10 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       _canPopNow = true;
       navigator.pop();
       if (!mounted) return;
-      AppNotification.showSuccess(
+      AppNotification.show(
         context,
-        'Category "$finalName" cloned successfully.',
+        'Category "$finalName" cloned',
         messenger: messenger,
-        iconWidget: Text(_icon, style: const TextStyle(fontSize: 18)),
-        accentColor: Color(_colorSeed),
       );
     }
   }

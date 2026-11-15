@@ -79,10 +79,10 @@ void main() {
   );
 
   group('Modern Confirmation Popups Tests', () {
-    test('AppTheme darkTheme configures floating rounded snackBarTheme and dialogTheme', () {
+    test('AppTheme darkTheme configures floating stadium-shaped snackBarTheme and dialogTheme', () {
       final theme = AppTheme.darkTheme;
       expect(theme.snackBarTheme.behavior, equals(SnackBarBehavior.floating));
-      expect(theme.snackBarTheme.shape, isA<RoundedRectangleBorder>());
+      expect(theme.snackBarTheme.shape, isA<StadiumBorder>());
       expect(theme.dialogTheme.shape, isA<RoundedRectangleBorder>());
     });
 

@@ -136,22 +136,17 @@ class AppTheme {
         titleLarge: TextStyle(fontWeight: FontWeight.bold),
         titleMedium: TextStyle(fontWeight: FontWeight.w600),
       ),
-      snackBarTheme: SnackBarThemeData(
+      snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: colorScheme.surfaceContainerHighest,
+        backgroundColor: Color(0xFF322F35),
         contentTextStyle: TextStyle(
-          color: colorScheme.onSurface,
-          fontWeight: FontWeight.w600,
+          color: Color(0xFFF5EFF7),
           fontSize: 14,
+          fontWeight: FontWeight.w400,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(styles.radiusSmall)),
-          side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-          ),
-        ),
-        elevation: 6,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: StadiumBorder(),
+        elevation: 3,
+        insetPadding: EdgeInsets.symmetric(horizontal: 32, vertical: 18),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colorScheme.surfaceContainerHigh,
