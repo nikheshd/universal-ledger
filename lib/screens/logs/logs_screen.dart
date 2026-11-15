@@ -99,58 +99,46 @@ class _LogsScreenState extends State<LogsScreen> {
   final TextEditingController _searchController = TextEditingController();
   int _selectedTab = 0; // 0 = Logs, 1 = Upcoming
   int _timeExpansionStage = 0; // 0 = Last 7 days, 1 = This Month, 2 = Last 2 Months, 3 = Last 3 Months...
-  int _upcomingTimeExpansionStage = 0; // 0 = Next 7 days, 1 = This Month / Next Month, 2 = Next 2 Months...
 
   DateTimeRange? _customDateRange;
   bool _logsDateFilterCleared = false;
-  bool _upcomingDateFilterCleared = false;
 
   /// Session-level persistent filter state for the main logs screen until app relaunch.
   static LogFilterCriteria? _sessionFilterCriteria;
   static int _sessionTimeExpansionStage = 0;
-  static int _sessionUpcomingTimeExpansionStage = 0;
   static String _sessionSearchQuery = '';
   static int _sessionSelectedTab = 0;
   static DateTimeRange? _sessionCustomDateRange;
   static bool _sessionLogsDateFilterCleared = false;
-  static bool _sessionUpcomingDateFilterCleared = false;
 
   /// Resets session filters (used for unit testing clean slates).
   @visibleForTesting
   static void resetSessionFilters() {
     _sessionFilterCriteria = null;
     _sessionTimeExpansionStage = 0;
-    _sessionUpcomingTimeExpansionStage = 0;
     _sessionSearchQuery = '';
     _sessionSelectedTab = 0;
     _sessionCustomDateRange = null;
     _sessionLogsDateFilterCleared = false;
-    _sessionUpcomingDateFilterCleared = false;
   }
 
   void _syncSessionFilters() {
     if (widget.initialTemplateId == null && !widget.isSelectionMode) {
       _sessionFilterCriteria = _filterCriteria;
       _sessionTimeExpansionStage = _timeExpansionStage;
-      _sessionUpcomingTimeExpansionStage = _upcomingTimeExpansionStage;
       _sessionSearchQuery = _searchController.text;
       _sessionSelectedTab = _selectedTab;
       _sessionCustomDateRange = _customDateRange;
       _sessionLogsDateFilterCleared = _logsDateFilterCleared;
-      _sessionUpcomingDateFilterCleared = _upcomingDateFilterCleared;
     }
   }
 
   DateTimeRange? _getActiveDateRange(DateTime now) {
     if (widget.isSelectionMode) return null;
+    if (_selectedTab == 1) return null; // Upcoming tab has no date filter
     if (_customDateRange != null) return _customDateRange;
-    if (_selectedTab == 0) {
-      if (_logsDateFilterCleared) return null;
-      return _getDateRangeForStage(_timeExpansionStage, now);
-    } else {
-      if (_upcomingDateFilterCleared) return null;
-      return _getUpcomingDateRangeForStage(_upcomingTimeExpansionStage, now);
-    }
+    if (_logsDateFilterCleared) return null;
+    return _getDateRangeForStage(_timeExpansionStage, now);
   }
 
   static DateTimeRange _getDateRangeForStage(int stage, DateTime now) {
@@ -174,29 +162,6 @@ class _LogsScreenState extends State<LogsScreen> {
     return DateTimeRange(start: start, end: end);
   }
 
-  static DateTimeRange _getUpcomingDateRangeForStage(int stage, DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    final start = today;
-    DateTime end;
-
-    if (stage == 0) {
-      end = today.add(const Duration(days: 7));
-    } else if (stage == 1) {
-      final endOfThisMonth = DateTime(today.year, today.month + 1, 0);
-      final daysRemaining = endOfThisMonth.difference(today).inDays;
-      if (daysRemaining > 7) {
-        end = endOfThisMonth;
-      } else {
-        end = DateTime(today.year, today.month + 2, 0);
-      }
-    } else {
-      final monthsAhead = stage;
-      end = DateTime(today.year, today.month + monthsAhead, 0);
-    }
-
-    return DateTimeRange(start: start, end: end);
-  }
-
   String _getNextStageLabel() {
     if (_timeExpansionStage == 0) {
       return 'This Month';
@@ -206,22 +171,6 @@ class _LogsScreenState extends State<LogsScreen> {
       return 'Last 3 Months';
     } else {
       return 'Last ${_timeExpansionStage + 1} Months';
-    }
-  }
-
-  String _getUpcomingNextStageLabel() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    if (_upcomingTimeExpansionStage == 0) {
-      final endOfThisMonth = DateTime(today.year, today.month + 1, 0);
-      final daysRemaining = endOfThisMonth.difference(today).inDays;
-      return daysRemaining > 7 ? 'This Month' : 'Next 2 Months';
-    } else if (_upcomingTimeExpansionStage == 1) {
-      return 'Next 2 Months';
-    } else if (_upcomingTimeExpansionStage == 2) {
-      return 'Next 3 Months';
-    } else {
-      return 'Next ${_upcomingTimeExpansionStage + 1} Months';
     }
   }
 
@@ -237,22 +186,9 @@ class _LogsScreenState extends State<LogsScreen> {
     _syncSessionFilters();
   }
 
-  void _expandUpcomingTimeWindow() {
-    setState(() {
-      _upcomingTimeExpansionStage++;
-      _upcomingDateFilterCleared = false;
-      _customDateRange = null;
-      final now = DateTime.now();
-      final newRange = _getUpcomingDateRangeForStage(_upcomingTimeExpansionStage, now);
-      _filterCriteria = _filterCriteria.copyWith(dateRange: () => newRange);
-    });
-    _syncSessionFilters();
-  }
-
   static String _getDateRangeChipLabel(DateTimeRange range) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final tomorrow = today.add(const Duration(days: 1));
 
     // Past / historical labels
     final expected7Days = today.subtract(const Duration(days: 6));
@@ -267,22 +203,6 @@ class _LogsScreenState extends State<LogsScreen> {
       final startOfM = DateTime(today.year, today.month - (m - 1), 1);
       if (range.start == startOfM && range.end == today) {
         return 'Last $m Months';
-      }
-    }
-
-    // Future / upcoming labels
-    if ((range.start == today || range.start == tomorrow) &&
-        (range.end == today.add(const Duration(days: 7)) || range.end == today.add(const Duration(days: 6)))) {
-      return 'Next 7 Days';
-    }
-    final endOfThisMonth = DateTime(today.year, today.month + 1, 0);
-    if ((range.start == today || range.start == tomorrow) && range.end == endOfThisMonth) {
-      return 'This Month';
-    }
-    for (int m = 2; m <= 36; m++) {
-      final endOfM = DateTime(today.year, today.month + m, 0);
-      if ((range.start == today || range.start == tomorrow) && range.end == endOfM) {
-        return 'Next $m Months';
       }
     }
 
@@ -312,23 +232,19 @@ class _LogsScreenState extends State<LogsScreen> {
         dateRange: defaultDateRange,
       );
       _timeExpansionStage = 0;
-      _upcomingTimeExpansionStage = 0;
       _selectedTab = 0;
     } else if (widget.isSelectionMode) {
       _filterCriteria = const LogFilterCriteria();
       _timeExpansionStage = 0;
-      _upcomingTimeExpansionStage = 0;
       _selectedTab = 0;
     } else {
       // Main logs screen: restore session-persisted filters if available
       if (_sessionFilterCriteria != null) {
         _filterCriteria = _sessionFilterCriteria!;
         _timeExpansionStage = _sessionTimeExpansionStage;
-        _upcomingTimeExpansionStage = _sessionUpcomingTimeExpansionStage;
         _selectedTab = _sessionSelectedTab;
         _customDateRange = _sessionCustomDateRange;
         _logsDateFilterCleared = _sessionLogsDateFilterCleared;
-        _upcomingDateFilterCleared = _sessionUpcomingDateFilterCleared;
         if (_sessionSearchQuery.isNotEmpty) {
           _searchController.text = _sessionSearchQuery;
           _isSearchOpen = true;
@@ -338,11 +254,9 @@ class _LogsScreenState extends State<LogsScreen> {
           dateRange: defaultDateRange,
         );
         _timeExpansionStage = 0;
-        _upcomingTimeExpansionStage = 0;
         _selectedTab = 0;
         _sessionFilterCriteria = _filterCriteria;
         _sessionTimeExpansionStage = _timeExpansionStage;
-        _sessionUpcomingTimeExpansionStage = _upcomingTimeExpansionStage;
       }
     }
     _selectedLogIds = Set<String>.from(widget.initialSelectedLogIds ?? {});
@@ -454,13 +368,10 @@ class _LogsScreenState extends State<LogsScreen> {
         if (result.dateRange != null) {
           _customDateRange = result.dateRange;
           _logsDateFilterCleared = false;
-          _upcomingDateFilterCleared = false;
         } else {
           _customDateRange = null;
           if (_selectedTab == 0) {
             _logsDateFilterCleared = true;
-          } else {
-            _upcomingDateFilterCleared = true;
           }
         }
       });
@@ -557,38 +468,6 @@ class _LogsScreenState extends State<LogsScreen> {
                         )
                       : null;
 
-                  final upcomingRange = widget.isSelectionMode
-                      ? null
-                      : (_customDateRange ??
-                          (_upcomingDateFilterCleared
-                              ? null
-                              : _getUpcomingDateRangeForStage(_upcomingTimeExpansionStage, now)));
-                  final hasUpcomingDateFilter = upcomingRange != null;
-                  final DateTime? upcomingDateStart = hasUpcomingDateFilter
-                      ? DateTime(
-                          upcomingRange.start.year,
-                          upcomingRange.start.month,
-                          upcomingRange.start.day,
-                          0,
-                          0,
-                          0,
-                          0,
-                        )
-                      : null;
-                  final DateTime? upcomingDateEnd = hasUpcomingDateFilter
-                      ? DateTime(
-                          upcomingRange.end.year,
-                          upcomingRange.end.month,
-                          upcomingRange.end.day,
-                          23,
-                          59,
-                          59,
-                          999,
-                        )
-                      : null;
-
-                  final activeRange = _selectedTab == 0 ? logsRange : upcomingRange;
-                  final hasDateFilter = activeRange != null;
                   final query = _searchController.text.trim().toLowerCase();
                   final hasSearch = query.isNotEmpty;
 
@@ -798,7 +677,7 @@ class _LogsScreenState extends State<LogsScreen> {
 
                   final totalDueCount = dueSchedules.length + duePlannedLogs.length;
 
-                  // Precompute upcoming repetitive logs for the Upcoming tab
+                  // Precompute upcoming repetitive logs for the Upcoming tab (all active schedules irrespective of date filter)
                   final upcomingSchedules = repState.activeRepetitiveLogs.where((rep) {
                     if (hasCategoryFilter && !categoryFilterSet.contains(rep.templateId)) {
                       return false;
@@ -809,15 +688,11 @@ class _LogsScreenState extends State<LogsScreen> {
                         return false;
                       }
                     }
-                    if (hasUpcomingDateFilter) {
-                      if (rep.nextDueDate.isBefore(upcomingDateStart!) || rep.nextDueDate.isAfter(upcomingDateEnd!)) {
-                        return false;
-                      }
-                    }
                     return true;
-                  }).toList();
+                  }).toList()
+                    ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
 
-                  // Precompute upcoming non-repetitive future logs for the Upcoming tab
+                  // Precompute upcoming non-repetitive future logs for the Upcoming tab (irrespective of date filter)
                   final upcomingFutureLogs = logsState.logs.where((log) {
                     if (!PlannedLogHelper.isUpcoming(log)) return false;
                     if (hasCategoryFilter && !categoryFilterSet.contains(log.templateId)) return false;
@@ -864,74 +739,11 @@ class _LogsScreenState extends State<LogsScreen> {
                       final title = hasName ? log.name!.trim() : (templateMap[log.templateId]?.name ?? '');
                       if (!title.toLowerCase().contains(query)) return false;
                     }
-                    if (hasUpcomingDateFilter) {
-                      if (log.logTime.isBefore(upcomingDateStart!) || log.logTime.isAfter(upcomingDateEnd!)) {
-                        return false;
-                      }
-                    }
                     return true;
-                  }).toList();
+                  }).toList()
+                    ..sort((a, b) => a.logTime.compareTo(b.logTime));
 
                   final totalUpcomingCount = upcomingSchedules.length + upcomingFutureLogs.length;
-
-                  final hasMoreUpcoming = hasUpcomingDateFilter && (
-                    repState.activeRepetitiveLogs.any((rep) {
-                      if (hasCategoryFilter && !categoryFilterSet.contains(rep.templateId)) return false;
-                      if (hasSearch) {
-                        final title = rep.name ?? templateMap[rep.templateId]?.name ?? '';
-                        if (!title.toLowerCase().contains(query)) return false;
-                      }
-                      return rep.nextDueDate.isAfter(upcomingDateEnd!);
-                    }) ||
-                    logsState.logs.any((log) {
-                      if (!PlannedLogHelper.isUpcoming(log)) return false;
-                      if (hasCategoryFilter && !categoryFilterSet.contains(log.templateId)) return false;
-                      if (hasTagFilter) {
-                        bool isTagEmpty(String? t) =>
-                            t == null || t.trim().isEmpty || t.trim().toLowerCase() == 'no tag';
-                        final isUntagged = isTagEmpty(log.tag1) &&
-                            isTagEmpty(log.tag2) &&
-                            isTagEmpty(log.tag3) &&
-                            isTagEmpty(log.tag4) &&
-                            isTagEmpty(log.tag5);
-                        final matchesUntagged = filterUntagged && isUntagged;
-                        bool tagMatches(String? t) {
-                          if (t == null || isTagEmpty(t)) return false;
-                          if (tagFilterSet.contains(t)) return true;
-                          final lt = t.trim().toLowerCase();
-                          for (final s in tagFilterSet) {
-                            final ls = s.trim().toLowerCase();
-                            if (ls == lt) return true;
-                            if (ls == 'imported' &&
-                                (lt == 'imported' || lt == '⤓' || lt == 'file_download_outlined')) {
-                              return true;
-                            }
-                            if (ls == 'repetitive' &&
-                                (lt == 'repetitive' ||
-                                    lt == '🔁' ||
-                                    lt == 'repeat_rounded' ||
-                                    lt == 'repeat')) {
-                              return true;
-                            }
-                          }
-                          return false;
-                        }
-
-                        final matchesNamedTag = tagMatches(log.tag1) ||
-                            tagMatches(log.tag2) ||
-                            tagMatches(log.tag3) ||
-                            tagMatches(log.tag4) ||
-                            tagMatches(log.tag5);
-                        if (!matchesUntagged && !matchesNamedTag) return false;
-                      }
-                      if (hasSearch) {
-                        final hasName = log.name != null && log.name!.trim().isNotEmpty;
-                        final title = hasName ? log.name!.trim() : (templateMap[log.templateId]?.name ?? '');
-                        if (!title.toLowerCase().contains(query)) return false;
-                      }
-                      return log.logTime.isAfter(upcomingDateEnd!);
-                    })
-                  );
 
                   // Group logs by day
                   final Map<String, List<Log>> groupedByDay = {};
@@ -1002,8 +814,7 @@ class _LogsScreenState extends State<LogsScreen> {
                               ? (totalUpcomingCount == 0
                                   ? _buildUpcomingEmptyState(
                                       context,
-                                      isFiltered: hasCategoryFilter || hasSearch || hasDateFilter,
-                                      hasMoreUpcoming: hasMoreUpcoming,
+                                      isFiltered: hasCategoryFilter || hasSearch,
                                     )
                                   : _buildUpcomingList(
                                       context: context,
@@ -1014,7 +825,6 @@ class _LogsScreenState extends State<LogsScreen> {
                                       futureLogs: upcomingFutureLogs,
                                       templateMap: templateMap,
                                       allTags: allTags,
-                                      hasMoreUpcoming: hasMoreUpcoming,
                                     ))
                               : (filteredLogs.isEmpty && totalDueCount == 0
                                   ? _buildEmptyState(context, hasOlderLogs: hasOlderLogs, colorScheme: colorScheme)
@@ -1927,11 +1737,7 @@ class _LogsScreenState extends State<LogsScreen> {
                     deleteIcon: Icon(Icons.close, size: 14, color: colorScheme.primary),
                     onDeleted: () {
                       setState(() {
-                        if (_selectedTab == 0) {
-                          _logsDateFilterCleared = true;
-                        } else {
-                          _upcomingDateFilterCleared = true;
-                        }
+                        _logsDateFilterCleared = true;
                         _customDateRange = null;
                         _filterCriteria = _filterCriteria.copyWith(dateRange: () => null);
                       });
@@ -1957,7 +1763,6 @@ class _LogsScreenState extends State<LogsScreen> {
                       onPressed: () {
                         setState(() {
                           _logsDateFilterCleared = true;
-                          _upcomingDateFilterCleared = true;
                           _customDateRange = null;
                           _filterCriteria = const LogFilterCriteria();
                         });
@@ -2045,7 +1850,6 @@ class _LogsScreenState extends State<LogsScreen> {
                           onPressed: () {
                             setState(() {
                               _logsDateFilterCleared = true;
-                              _upcomingDateFilterCleared = true;
                               _customDateRange = null;
                               _filterCriteria = const LogFilterCriteria();
                             });
@@ -2138,7 +1942,6 @@ class _LogsScreenState extends State<LogsScreen> {
                           onPressed: () {
                             setState(() {
                               _logsDateFilterCleared = true;
-                              _upcomingDateFilterCleared = true;
                               _customDateRange = null;
                               _filterCriteria = const LogFilterCriteria();
                             });
@@ -2438,25 +2241,19 @@ class _LogsScreenState extends State<LogsScreen> {
     required List<Log> futureLogs,
     required Map<String, Template> templateMap,
     required List<Tag> allTags,
-    bool hasMoreUpcoming = false,
   }) {
     final items = <_UpcomingFeedItem>[
       ...schedules.map((s) => _UpcomingRepItem(s)),
       ...futureLogs.map((l) => _UpcomingLogItem(l)),
     ]..sort((a, b) => a.date.compareTo(b.date));
 
-    final totalCount = items.length + (hasMoreUpcoming ? 1 : 0);
-
     return ListView.builder(
       padding: EdgeInsets.symmetric(
         horizontal: styles?.spacingMedium ?? 16.0,
         vertical: styles?.spacingSmall ?? 8.0,
       ),
-      itemCount: totalCount,
+      itemCount: items.length,
       itemBuilder: (context, index) {
-        if (index == items.length) {
-          return _buildUpcomingViewMoreButton(colorScheme);
-        }
         final item = items[index];
         return switch (item) {
           _UpcomingRepItem(:final schedule) => Builder(
@@ -2559,7 +2356,6 @@ class _LogsScreenState extends State<LogsScreen> {
   Widget _buildUpcomingEmptyState(
     BuildContext context, {
     required bool isFiltered,
-    bool hasMoreUpcoming = false,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -2592,51 +2388,14 @@ class _LogsScreenState extends State<LogsScreen> {
             const SizedBox(height: 8),
             Text(
               isFiltered
-                  ? (hasMoreUpcoming
-                      ? 'No upcoming logs in this period. Tap below to expand your view.'
-                      : 'Try clearing or adjusting your search and filters to see more upcoming logs.')
-                  : (hasMoreUpcoming
-                      ? 'No upcoming logs in this period. Tap below to view further upcoming entries.'
-                      : 'Logs scheduled for future dates or repeating schedules will appear here.'),
+                  ? 'Try clearing or adjusting your search and filters to see more upcoming logs.'
+                  : 'Logs scheduled for future dates or repeating schedules will appear here.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
-            if (hasMoreUpcoming) ...[
-              const SizedBox(height: 16),
-              _buildUpcomingViewMoreButton(colorScheme),
-            ],
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildUpcomingViewMoreButton(ColorScheme colorScheme) {
-    final nextLabel = _getUpcomingNextStageLabel();
-    return Padding(
-      padding: const EdgeInsets.only(top: 16.0, bottom: 24.0),
-      child: Center(
-        child: OutlinedButton.icon(
-          key: const Key('upcoming_view_more_button'),
-          icon: Icon(Icons.update_rounded, size: 16, color: colorScheme.primary),
-          label: Text(
-            'View More ($nextLabel)',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
-              color: colorScheme.primary,
-            ),
-          ),
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.5)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-          ),
-          onPressed: _expandUpcomingTimeWindow,
         ),
       ),
     );

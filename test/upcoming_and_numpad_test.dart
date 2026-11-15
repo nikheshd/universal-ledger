@@ -284,8 +284,9 @@ void main() {
       expect(find.byKey(const Key('edit_upcoming_log_button_plan-upcoming-1')), findsNothing);
       expect(find.byKey(const Key('confirm_upcoming_log_plan-upcoming-1')), findsOneWidget);
 
-      // Active date filter chip shows Next 7 Days
-      expect(find.text('Next 7 Days'), findsOneWidget);
+      // No date filter chip is shown in Upcoming tab
+      expect(find.text('Next 7 Days'), findsNothing);
+      expect(find.text('Last 7 Days'), findsNothing);
 
       // Tapping on upcoming log opens edit view
       await tester.tap(find.text('Internet Bill Upcoming'));
@@ -340,7 +341,7 @@ void main() {
       expect(find.text('Update Schedule'), findsOneWidget);
     });
 
-    testWidgets('Upcoming tab filters to Next 7 Days and expands with View More button', (tester) async {
+    testWidgets('Upcoming tab shows all upcoming schedules irrespective of date filter without date chip', (tester) async {
       final nearRepLog = RepetitiveLog(
         id: 'rep-near-1',
         templateId: 'tpl-bills',
@@ -365,7 +366,7 @@ void main() {
         startDate: now.subtract(const Duration(days: 30)),
         completedCount: 1,
         totalCount: 12,
-        nextDueDate: now.add(const Duration(days: 15)),
+        nextDueDate: now.add(const Duration(days: 45)),
         numeric1: 80.0,
         tag1: 'Repetitive',
         isActive: true,
@@ -393,19 +394,14 @@ void main() {
       await tester.tap(find.text('Upcoming'));
       await tester.pumpAndSettle();
 
-      // Near log is in Next 7 Days window, far log is not
+      // Both schedules are displayed immediately irrespective of date
       expect(find.text('Near Bill Schedule'), findsOneWidget);
-      expect(find.text('Far Bill Schedule'), findsNothing);
-
-      // View More button is visible
-      expect(find.byKey(const Key('upcoming_view_more_button')), findsOneWidget);
-
-      // Tap View More to expand window
-      await tester.tap(find.byKey(const Key('upcoming_view_more_button')));
-      await tester.pumpAndSettle();
-
-      // Far log is now visible
       expect(find.text('Far Bill Schedule'), findsOneWidget);
+
+      // No date filter chip and no view more button
+      expect(find.text('Next 7 Days'), findsNothing);
+      expect(find.text('Last 7 Days'), findsNothing);
+      expect(find.byKey(const Key('upcoming_view_more_button')), findsNothing);
     });
 
     testWidgets('Due planned log stacks under Due Today with confirm and discard buttons', (tester) async {
