@@ -7,6 +7,7 @@ import '../../blocs/tags/tags_bloc.dart';
 import '../../database/database.dart';
 import '../../services/import/log_import_models.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_notification.dart';
 import '../logs/edit_log_bottom_sheet.dart';
 import '../logs/log_card.dart';
 
@@ -116,14 +117,14 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
 
     Navigator.of(context).pop(true);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Successfully imported ${_stagedLogs.length} logs and created ${_newTagsToCreate.length} tags',
-        ),
-        duration: const Duration(seconds: 3),
-        behavior: SnackBarBehavior.floating,
-      ),
+    AppNotification.showSuccess(
+      context,
+      'Successfully imported ${_stagedLogs.length} logs and created ${_newTagsToCreate.length} tags',
+      iconWidget: widget.template.icon != null
+          ? Text(widget.template.icon!, style: const TextStyle(fontSize: 18))
+          : null,
+      accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
+      duration: const Duration(seconds: 3),
     );
   }
 

@@ -12,6 +12,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/planned_log_helper.dart';
 import '../../utils/repetition_calculator.dart';
+import '../../widgets/app_notification.dart';
 import '../tags/tag_manager_modal.dart';
 import 'logs_screen.dart';
 
@@ -1084,15 +1085,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         logsBloc.add(const LoadLogsRequested());
       } catch (_) {}
 
-      final messenger = ScaffoldMessenger.of(context);
       _canPopNow = true;
       Navigator.of(context).pop();
 
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Repetitive log schedule updated'),
-          duration: Duration(seconds: 2),
-        ),
+      AppNotification.showSuccess(
+        context,
+        'Repetitive log schedule updated',
+        icon: Icons.repeat_rounded,
+        accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
       );
       return;
     }
@@ -1130,11 +1130,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         widget.onSaveCustom!(updatedLog);
         _canPopNow = true;
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Log entry updated'),
-            duration: Duration(seconds: 2),
-          ),
+        AppNotification.showSuccess(
+          context,
+          'Log entry updated',
+          icon: Icons.check_circle_outline_rounded,
+          accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
         );
         return;
       }
@@ -1234,16 +1234,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
           logsBloc.add(const LoadLogsRequested());
 
-          final messenger = ScaffoldMessenger.of(context);
           final targetName = logName.isNotEmpty ? logName : widget.template.name;
           _canPopNow = true;
           Navigator.of(context).pop();
 
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text('Repetitive log for $targetName created (1st installment logged)'),
-              duration: const Duration(seconds: 2),
-            ),
+          AppNotification.showSuccess(
+            context,
+            'Repetitive log for $targetName created (1st installment logged)',
+            icon: Icons.repeat_rounded,
+            accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
           );
           return;
         }
@@ -1277,6 +1276,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         ),
       );
 
+      final messenger = ScaffoldMessenger.of(context);
       _canPopNow = true;
       Navigator.of(context).pop();
 
@@ -1284,18 +1284,23 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       final activeVal = _evaluate(_currentExpr);
       final displayStr = activeVal != null ? '${_formatNumber(activeVal)} ${_activeField.unit}'.trim() : '';
       if (isFutureDate) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Scheduled for ${_formatUpcomingDate(_selectedTime)} for $targetName'.trim()),
-            duration: const Duration(seconds: 2),
-          ),
+        AppNotification.showSuccess(
+          context,
+          'Scheduled for ${_formatUpcomingDate(_selectedTime)} for $targetName'.trim(),
+          messenger: messenger,
+          icon: Icons.calendar_month_rounded,
+          accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Logged $displayStr for $targetName'.trim()),
-            duration: const Duration(seconds: 2),
-          ),
+        AppNotification.showSuccess(
+          context,
+          'Logged $displayStr for $targetName'.trim(),
+          messenger: messenger,
+          iconWidget: widget.template.icon != null
+              ? Text(widget.template.icon!, style: const TextStyle(fontSize: 18))
+              : null,
+          icon: Icons.check_circle_rounded,
+          accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
         );
       }
     }

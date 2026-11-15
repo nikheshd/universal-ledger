@@ -13,6 +13,7 @@ import '../../services/import/cashew_import_service.dart';
 import '../../services/import/category_import_prompt_helper.dart';
 import '../../services/import/log_import_validator.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_notification.dart';
 import 'import_preview_screen.dart';
 
 /// Modal bottom sheet allowing users to copy category-specific AI conversion prompts
@@ -79,6 +80,8 @@ class ImportLogsModal extends StatefulWidget {
 class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _jsonController = TextEditingController();
+  final ScrollController _pasteScrollController = ScrollController();
+  final ScrollController _cashewScrollController = ScrollController();
   String? _selectedFilePath;
   List<String> _validationErrors = [];
   bool _isValidating = false;
@@ -108,6 +111,8 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
   void dispose() {
     _tabController.dispose();
     _jsonController.dispose();
+    _pasteScrollController.dispose();
+    _cashewScrollController.dispose();
     super.dispose();
   }
 
@@ -213,6 +218,14 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
       setState(() {
         _validationErrors = result.fatalErrors;
       });
+      HapticFeedback.mediumImpact();
+      if (_cashewScrollController.hasClients) {
+        _cashewScrollController.animateTo(
+          0.0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
       return;
     }
 
@@ -249,18 +262,15 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
         _jsonController.text = data.text!;
         _validationErrors.clear();
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pasted from clipboard'),
-          duration: Duration(seconds: 1),
-        ),
+      AppNotification.showSuccess(
+        context,
+        'Pasted from clipboard',
+        icon: Icons.paste_rounded,
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Clipboard is empty or does not contain plain text.'),
-          duration: Duration(seconds: 2),
-        ),
+      AppNotification.showError(
+        context,
+        'Clipboard is empty or does not contain plain text.',
       );
     }
   }
@@ -268,12 +278,11 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
   void _copyPrompt(String promptText) {
     Clipboard.setData(ClipboardData(text: promptText));
     HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('AI prompt copied to clipboard! Paste it with your data into any AI.'),
-        duration: Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
+    AppNotification.showSuccess(
+      context,
+      'AI prompt copied to clipboard!',
+      subtitle: 'Paste it with your data into any AI.',
+      icon: Icons.copy_rounded,
     );
   }
 
@@ -283,6 +292,14 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
       setState(() {
         _validationErrors = ['Please paste your logs data first.'];
       });
+      HapticFeedback.mediumImpact();
+      if (_pasteScrollController.hasClients) {
+        _pasteScrollController.animateTo(
+          0.0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
       return;
     }
 
@@ -310,6 +327,14 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
       setState(() {
         _validationErrors = result.fatalErrors;
       });
+      HapticFeedback.mediumImpact();
+      if (_pasteScrollController.hasClients) {
+        _pasteScrollController.animateTo(
+          0.0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
       return;
     }
 
@@ -460,6 +485,102 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
     return 'Ready to parse';
   }
 
+  Widget _buildValidationErrorsCard(BuildContext context, AppStyles? styles) {
+    if (_validationErrors.isEmpty) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      key: const Key('validation_errors_card'),
+      margin: const EdgeInsets.only(bottom: 16.0),
+      padding: const EdgeInsets.all(14.0),
+      decoration: BoxDecoration(
+        color: colorScheme.errorContainer.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
+        border: Border.all(color: colorScheme.error, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: colorScheme.error.withValues(alpha: 0.15),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: colorScheme.error.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.error_outline_rounded, color: colorScheme.error, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Validation Errors',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: colorScheme.error,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      '${_validationErrors.length} ${_validationErrors.length == 1 ? 'issue needs attention' : 'issues need attention'}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onErrorContainer.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: Icon(Icons.close_rounded, size: 18, color: colorScheme.onErrorContainer),
+                tooltip: 'Dismiss errors',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () {
+                  setState(() => _validationErrors.clear());
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 180),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: _validationErrors.map((err) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 4.0),
+                    child: Text(
+                      '• $err',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: colorScheme.onErrorContainer,
+                        height: 1.3,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCashewTab(
     BuildContext context,
     Color accentColor,
@@ -470,10 +591,12 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
     final hasFile = _selectedFilePath != null && _selectedFilePath!.isNotEmpty;
 
     return SingleChildScrollView(
+      controller: _cashewScrollController,
       padding: const EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _buildValidationErrorsCard(context, styles),
           Container(
             padding: const EdgeInsets.all(14.0),
             decoration: BoxDecoration(
@@ -720,47 +843,6 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
                 ],
               ),
             ),
-          if (_validationErrors.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12.0),
-              decoration: BoxDecoration(
-                color: colorScheme.errorContainer.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
-                border: Border.all(color: colorScheme.error),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.error_outline, color: colorScheme.error, size: 18),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Import Error',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: colorScheme.error,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ..._validationErrors.map(
-                    (err) => Padding(
-                      padding: const EdgeInsets.only(bottom: 2.0),
-                      child: Text(
-                        '• $err',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onErrorContainer,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 24),
           FilledButton.icon(
             key: const Key('load_cashew_button'),
@@ -803,10 +885,13 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
       children: [
         Expanded(
           child: SingleChildScrollView(
+            controller: _pasteScrollController,
             padding: const EdgeInsets.all(16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _buildValidationErrorsCard(context, styles),
+
                 // Prompt Box Card
                 Container(
                   padding: const EdgeInsets.all(14.0),
@@ -939,48 +1024,6 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
                     },
                   ),
                 ),
-
-                // Error Display inside scroll view
-                if (_validationErrors.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12.0),
-                    decoration: BoxDecoration(
-                      color: colorScheme.errorContainer.withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: colorScheme.error.withValues(alpha: 0.4)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.error_outline, size: 18, color: colorScheme.error),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Validation Errors',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.error,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        ..._validationErrors.map(
-                          (err) => Padding(
-                            padding: const EdgeInsets.only(bottom: 2.0),
-                            child: Text(
-                              '• $err',
-                              style: TextStyle(fontSize: 12, color: colorScheme.onErrorContainer),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

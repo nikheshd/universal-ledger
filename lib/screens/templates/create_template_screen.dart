@@ -18,6 +18,7 @@ import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
 import '../logs/log_card.dart';
 import '../tags/tag_manager_modal.dart';
+import '../../widgets/app_notification.dart';
 import '../../widgets/icon_picker_modal.dart';
 
 const List<int> kTemplateColorPalette = [
@@ -466,7 +467,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   void _save() {
     final enteredName = _nameController.text.trim();
     if (enteredName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Name is required.')));
+      AppNotification.showError(context, 'Name is required.');
       return;
     }
 
@@ -477,11 +478,9 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         t.id != widget.existingTemplate?.id);
 
     if (isDuplicate) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('A category named "$enteredName" already exists.'),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
+      AppNotification.showError(
+        context,
+        'A category named "$enteredName" already exists.',
       );
       return;
     }
@@ -548,8 +547,28 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         tagsBloc.add(const LoadTagsRequested());
       });
     }
+    final messenger = ScaffoldMessenger.of(context);
+    final isNew = widget.existingTemplate == null;
     _canPopNow = true;
     Navigator.of(context).pop();
+
+    if (isNew) {
+      AppNotification.showSuccess(
+        context,
+        'Category "$enteredName" created',
+        messenger: messenger,
+        iconWidget: Text(_icon, style: const TextStyle(fontSize: 18)),
+        accentColor: Color(_colorSeed),
+      );
+    } else {
+      AppNotification.showSuccess(
+        context,
+        'Category "$enteredName" updated',
+        messenger: messenger,
+        iconWidget: Text(_icon, style: const TextStyle(fontSize: 18)),
+        accentColor: Color(_colorSeed),
+      );
+    }
   }
 
   void _navigateToCategoryLogs() {
@@ -666,8 +685,13 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
 
       _canPopNow = true;
       navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text('Category "$finalName" cloned successfully.')),
+      if (!mounted) return;
+      AppNotification.showSuccess(
+        context,
+        'Category "$finalName" cloned successfully.',
+        messenger: messenger,
+        iconWidget: Text(_icon, style: const TextStyle(fontSize: 18)),
+        accentColor: Color(_colorSeed),
       );
     }
   }
