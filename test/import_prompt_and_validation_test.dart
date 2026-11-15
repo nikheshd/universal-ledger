@@ -58,8 +58,8 @@ void main() {
       expect(prompt, contains('Compressed Format Specification'));
       expect(prompt, contains('# Universal Ledger: Food & Dining'));
       expect(prompt, contains('Do NOT return JSON'));
-      expect(prompt, contains('@tag: SampleTag 🏷️'));
-      expect(prompt, contains('Cost | Calories | Tip'));
+      expect(prompt, contains('@tags: Tag1 🏷️, Tag2 📊'));
+      expect(prompt, contains('Cost|Calories|Tip'));
     });
   });
 
@@ -313,9 +313,9 @@ Hope this helps! Let me know if you need more.
       );
 
       expect(exported, contains('# Universal Ledger: Food & Dining'));
-      expect(exported, contains('@tag: Lunch 🥪'));
+      expect(exported, contains('@tags: Lunch 🥪'));
       expect(exported, contains('---'));
-      expect(exported, contains('2026-11-15 12:30 | Healthy Lunch | 25.5 | 650 | 3.82 | Lunch | Salad and green tea'));
+      expect(exported, contains('2026-11-15 12:30|Healthy Lunch|25.5|650|3.82|Lunch|Salad and green tea'));
       expect(exported, isNot(contains('{')));
       expect(exported, isNot(contains('}')));
       expect(exported, isNot(contains('"')));

@@ -128,29 +128,37 @@ class CategoryImportPromptHelper {
       activeNumLabels.add('Amount');
       activeNumExamples.add('45.5');
     }
-    final numColumnsExample = activeNumLabels.join(' | ');
-    final numValuesExample = activeNumExamples.join(' | ');
+    final numColumnsExample = activeNumLabels.join('|');
+    final numValuesExample = activeNumExamples.join('|');
 
     buffer.writeln('## Compressed Format Specification');
     buffer.writeln('Do NOT return JSON. Do NOT use braces { }, quotes " \', or = signs.');
+    buffer.writeln('Shrink and compress the data: do NOT add extra spaces around pipes or commas, and omit trailing empty pipes.');
     buffer.writeln('Output each log entry on a single line separated by pipes `|`:');
-    buffer.writeln('`Date [HH:MM] | Title | $numColumnsExample | Tags | Notes`');
+    buffer.writeln('`Date [HH:MM]|Title|$numColumnsExample|Tags|Notes`');
+    buffer.writeln();
+    buffer.writeln('### One-Click Copy Requirement:');
+    buffer.writeln('Always wrap the entire output in a single markdown text code block (```text ... ```) so that the user can copy all data with one tap using the chat UI\'s "Copy code" button.');
+    buffer.writeln('Output ONLY this code block. Do NOT include any text, greetings, explanations, or commentary outside the code block.');
     buffer.writeln();
     buffer.writeln('### Example Output:');
+    buffer.writeln('```text');
     buffer.writeln('# Universal Ledger: ${template.name}');
-    buffer.writeln('@tag: SampleTag 🏷️');
+    buffer.writeln('@tags: Tag1 🏷️, Tag2 📊');
     buffer.writeln('---');
-    buffer.writeln('2026-11-15 13:30 | Sample Entry | $numValuesExample | Tag1, Tag2 | Optional notes');
-    buffer.writeln('2026-11-15 | Another Log | $numValuesExample | Tag1 |');
+    buffer.writeln('2026-11-15 13:30|Sample Entry|$numValuesExample|Tag1,Tag2|Optional notes');
+    buffer.writeln('2026-11-15|Another Log|$numValuesExample|Tag1');
+    buffer.writeln('```');
     buffer.writeln();
 
     // 6. Strict Rules & Guidance
     buffer.writeln('## Rules & Instructions:');
-    buffer.writeln('1. **Date & Time**: Format as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`. If specific time is not known, just provide `YYYY-MM-DD`.');
-    buffer.writeln('2. **Numerics**: Plain numbers only (e.g. 45.5, not \$45.50 or 45.5kg). Leave empty if not recorded.');
-    buffer.writeln('3. **Tags**: Comma-separated. Prefer existing category tags or other tags listed above. If creating a new tag, declare it at the top using `@tag: TagName Emoji`. Do not include "Imported" tag; the app automatically tags imported logs.');
-    buffer.writeln('4. **Notes**: Any extra context, comments, or remarks.');
-    buffer.writeln('5. **Clean Output**: Output ONLY the raw formatted lines. Do NOT include JSON, code fences, greetings, or conversational remarks.');
+    buffer.writeln('1. **Shrink & Compress**: Use plain pipes `|` without extra spaces around them. Do not add unnecessary whitespace or blank lines. Omit trailing empty pipes if notes or tags are empty.');
+    buffer.writeln('2. **Date & Time**: Format as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`. If specific time is not known, just provide `YYYY-MM-DD`.');
+    buffer.writeln('3. **Numerics**: Plain numbers only (e.g. 45.5, not \$45.50 or 45.5kg). Leave empty if not recorded.');
+    buffer.writeln('4. **Tags**: Comma-separated without spaces around commas (e.g. `Tag1,Tag2`). Prefer existing category tags or other tags listed above. If creating new tags, declare them compactly on one line at the top using `@tags: TagName Emoji, AnotherTag Emoji`. Do not include "Imported" tag; the app automatically tags imported logs.');
+    buffer.writeln('5. **Notes**: Any extra context, comments, or remarks. Omit trailing pipe if notes are empty.');
+    buffer.writeln('6. **Single Code Block**: Output must be exclusively within a single ```text code block for easy one-click copying.');
 
     return buffer.toString();
   }

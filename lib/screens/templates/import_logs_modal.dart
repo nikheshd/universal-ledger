@@ -897,7 +897,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Prompt Box',
+                              'Prompt',
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: accentColor,

@@ -234,7 +234,7 @@ void main() {
 
       // Verify upfront position: validation_errors_card is above Prompt Box
       final errorTop = tester.getTopLeft(find.byKey(const Key('validation_errors_card'))).dy;
-      final promptTop = tester.getTopLeft(find.text('Prompt Box')).dy;
+      final promptTop = tester.getTopLeft(find.text('Prompt')).dy;
       expect(errorTop, lessThan(promptTop));
 
       // Dismiss button closes the error card

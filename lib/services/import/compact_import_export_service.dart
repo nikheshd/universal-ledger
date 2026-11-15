@@ -17,22 +17,19 @@ class CompactImportExportService {
 
     // 1. Header with category metadata
     buffer.writeln('# Universal Ledger: ${template.name}');
-    final now = DateTime.now();
-    final dateStr = '${now.year}-${_twoDigits(now.month)}-${_twoDigits(now.day)} ${_twoDigits(now.hour)}:${_twoDigits(now.minute)}';
-    buffer.writeln('# Exported: $dateStr');
-    buffer.writeln('# Total: ${logs.length} entries');
 
-    // 2. Category tags declarations
+    // 2. Category tags declarations (compact, single line)
     final exportedTags = categoryTags.where((t) {
       final l = t.name.trim().toLowerCase();
       return l != 'imported' && l != 'repetitive';
     }).toList();
 
     if (exportedTags.isNotEmpty) {
-      for (final tag in exportedTags) {
+      final tagStrings = exportedTags.map((tag) {
         final iconStr = (tag.icon != null && tag.icon!.trim().isNotEmpty) ? ' ${tag.icon!.trim()}' : '';
-        buffer.writeln('@tag: ${tag.name.trim()}$iconStr');
-      }
+        return '${tag.name.trim()}$iconStr';
+      }).join(', ');
+      buffer.writeln('@tags: $tagStrings');
     }
 
     buffer.writeln('---');
@@ -45,7 +42,7 @@ class CompactImportExportService {
       buffer.writeln(line);
     }
 
-    return buffer.toString();
+    return buffer.toString().trim();
   }
 
   /// Formats a single [log] into a pipe-delimited line.
@@ -82,7 +79,7 @@ class CompactImportExportService {
               lt != '🔁' &&
               lt != '⤓';
         })
-        .join(', ');
+        .join(',');
 
     // Notes
     final notes = log.string1?.trim() ?? '';
@@ -95,12 +92,13 @@ class CompactImportExportService {
       notes,
     ];
 
-    // Trim trailing empty pipes for clean output
-    while (parts.length > 3 && parts.last.isEmpty) {
+    // Trim trailing empty pipes for clean, compact output
+    final minTokens = 2 + numCols.length;
+    while (parts.length > minTokens && parts.last.isEmpty) {
       parts.removeLast();
     }
 
-    return parts.join(' | ');
+    return parts.join('|');
   }
 
   /// Splits raw input into individual logical lines, even if newlines were collapsed
@@ -109,6 +107,9 @@ class CompactImportExportService {
     if (rawText.trim().isEmpty) return [];
 
     var text = rawText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+
+    // 0. Strip markdown code fences if present (e.g. ```text or ```)
+    text = text.replaceAll(RegExp(r'^\s*```[a-zA-Z]*\s*$', multiLine: true), '');
 
     // 1. Ensure newlines before and after divider lines (---, ===, ___)
     text = text.replaceAllMapped(
@@ -132,7 +133,7 @@ class CompactImportExportService {
     return text
         .split('\n')
         .map((l) => l.trim())
-        .where((l) => l.isNotEmpty)
+        .where((l) => l.isNotEmpty && !l.startsWith('```'))
         .toList();
   }
 
@@ -183,7 +184,7 @@ class CompactImportExportService {
 
     for (int i = 0; i < lines.length; i++) {
       final line = lines[i].trim();
-      if (line.isEmpty) continue;
+      if (line.isEmpty || line.startsWith('```')) continue;
 
       // Handle comments & header
       if (line.startsWith('#')) {

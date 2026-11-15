@@ -123,7 +123,7 @@ void main() {
       // Modal is visible
       expect(find.text('Import Logs'), findsAtLeastNWidgets(1));
       expect(find.widgetWithText(Tab, 'Paste Data'), findsOneWidget);
-      expect(find.text('Prompt Box'), findsOneWidget);
+      expect(find.text('Prompt'), findsOneWidget);
       expect(find.text('Copy Prompt'), findsOneWidget);
       expect(find.text('Validate & Preview'), findsOneWidget);
     });
