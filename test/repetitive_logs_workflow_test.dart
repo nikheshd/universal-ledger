@@ -259,7 +259,7 @@ void main() {
       expect(find.text('Monthly'), findsOneWidget);
 
       // Enter Count
-      final countField = find.widgetWithText(TextField, 'Count');
+      final countField = find.widgetWithText(TextField, 'Count *');
       expect(countField, findsOneWidget);
       await tester.enterText(countField, '12');
       await tester.pumpAndSettle();
@@ -616,9 +616,9 @@ void main() {
       expect(find.text('Repetitive Schedule'), findsOneWidget);
       expect(find.text('Add Sub-Log'), findsNothing);
 
-      // Turn Off repetitive schedule via Switch
-      expect(find.byType(Switch), findsOneWidget);
-      await tester.tap(find.byType(Switch));
+      // Turn Off repetitive schedule via simple X button
+      expect(find.byKey(const Key('cancel_repetitive_button')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cancel_repetitive_button')));
       await tester.pumpAndSettle();
 
       // Child Logs section returns, repetitive schedule is hidden
@@ -649,6 +649,57 @@ void main() {
       // Should show error SnackBar and not enable schedule
       expect(find.text('Sub-logs cannot be repetitive.'), findsOneWidget);
       expect(find.text('Repetitive Schedule'), findsNothing);
+    });
+
+    testWidgets('Repetitive log creation is blocked when required fields (count or end date) are missing', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      fakeRepetitiveLogsBloc.lastAddedEvent = null;
+
+      await tester.pumpWidget(
+        buildApp(
+          QuickLogBottomSheet(template: testTemplate),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Enter Log Name
+      final nameField = find.widgetWithText(TextField, 'Log Name (e.g. Dining, Lunch)');
+      await tester.enterText(nameField, 'Cloud Storage');
+      await tester.pumpAndSettle();
+
+      // Toggle Repetitive Log
+      await tester.tap(find.text('Repetitive Log').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Repetitive Schedule'), findsOneWidget);
+
+      // Tap Confirm without entering count or end date
+      final confirmBtn = find.widgetWithText(ElevatedButton, 'Confirm');
+      await tester.tap(confirmBtn);
+      await tester.pumpAndSettle();
+
+      // Validation fails: event is not dispatched, error toast is displayed
+      expect(fakeRepetitiveLogsBloc.lastAddedEvent, isNull);
+      expect(find.text('Please specify repetition count or end date'), findsWidgets);
+
+      // Now enter valid count
+      final countField = find.widgetWithText(TextField, 'Count *');
+      await tester.enterText(countField, '6');
+      await tester.pumpAndSettle();
+
+      // Tap Confirm again
+      await tester.tap(confirmBtn);
+      await tester.pumpAndSettle();
+
+      // Now successfully dispatched
+      expect(fakeRepetitiveLogsBloc.lastAddedEvent, isA<CreateRepetitiveLogRequested>());
+      final event = fakeRepetitiveLogsBloc.lastAddedEvent as CreateRepetitiveLogRequested;
+      expect(event.name, 'Cloud Storage');
+      expect(event.totalCount, 6);
     });
   });
 }
