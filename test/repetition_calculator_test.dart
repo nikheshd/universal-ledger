@@ -154,6 +154,130 @@ void main() {
         'Daily at 9:30 AM',
       );
     });
+
+    group('computeFirstDueDate and shouldLogFirstInstallmentNow Tests', () {
+      final now = DateTime(2026, 11, 15, 14, 30); // 15th Nov 2026 at 2:30 PM (Sunday)
+
+      test('Monthly: day passed this month schedules for next month and does not log now', () {
+        // Today is 15th, target is 2nd (already passed this month)
+        final firstDue = RepetitionCalculator.computeFirstDueDate(
+          now: now,
+          frequency: RepetitionFrequency.monthly,
+          dayOfMonth: 2,
+        );
+        expect(firstDue.year, 2026);
+        expect(firstDue.month, 12); // Dec
+        expect(firstDue.day, 2);
+
+        final shouldLogNow = RepetitionCalculator.shouldLogFirstInstallmentNow(
+          firstDueDate: firstDue,
+          frequency: RepetitionFrequency.monthly,
+          now: now,
+        );
+        expect(shouldLogNow, isFalse);
+      });
+
+      test('Monthly: day is today logs now regardless of time', () {
+        // Today is 15th, target is 15th
+        final firstDue = RepetitionCalculator.computeFirstDueDate(
+          now: now,
+          frequency: RepetitionFrequency.monthly,
+          dayOfMonth: 15,
+        );
+        expect(firstDue.year, 2026);
+        expect(firstDue.month, 11);
+        expect(firstDue.day, 15);
+
+        final shouldLogNow = RepetitionCalculator.shouldLogFirstInstallmentNow(
+          firstDueDate: firstDue,
+          frequency: RepetitionFrequency.monthly,
+          now: now,
+        );
+        expect(shouldLogNow, isTrue);
+      });
+
+      test('Monthly: day is upcoming later this month does not log now', () {
+        // Today is 15th, target is 25th
+        final firstDue = RepetitionCalculator.computeFirstDueDate(
+          now: now,
+          frequency: RepetitionFrequency.monthly,
+          dayOfMonth: 25,
+        );
+        expect(firstDue.year, 2026);
+        expect(firstDue.month, 11);
+        expect(firstDue.day, 25);
+
+        final shouldLogNow = RepetitionCalculator.shouldLogFirstInstallmentNow(
+          firstDueDate: firstDue,
+          frequency: RepetitionFrequency.monthly,
+          now: now,
+        );
+        expect(shouldLogNow, isFalse);
+      });
+
+      test('Daily: time already passed today schedules for tomorrow and does not log now', () {
+        // Now is 14:30, scheduled time is 10:00 (passed)
+        final firstDue = RepetitionCalculator.computeFirstDueDate(
+          now: now,
+          frequency: RepetitionFrequency.daily,
+          scheduledTime: const TimeOfDay(hour: 10, minute: 0),
+        );
+        expect(firstDue.year, 2026);
+        expect(firstDue.month, 11);
+        expect(firstDue.day, 16); // Tomorrow
+        expect(firstDue.hour, 10);
+        expect(firstDue.minute, 0);
+
+        final shouldLogNow = RepetitionCalculator.shouldLogFirstInstallmentNow(
+          firstDueDate: firstDue,
+          frequency: RepetitionFrequency.daily,
+          now: now,
+        );
+        expect(shouldLogNow, isFalse);
+      });
+
+      test('Daily: time is later today schedules for today and does not log now', () {
+        // Now is 14:30, scheduled time is 18:00 (later today)
+        final firstDue = RepetitionCalculator.computeFirstDueDate(
+          now: now,
+          frequency: RepetitionFrequency.daily,
+          scheduledTime: const TimeOfDay(hour: 18, minute: 0),
+        );
+        expect(firstDue.year, 2026);
+        expect(firstDue.month, 11);
+        expect(firstDue.day, 15); // Today
+        expect(firstDue.hour, 18);
+        expect(firstDue.minute, 0);
+
+        final shouldLogNow = RepetitionCalculator.shouldLogFirstInstallmentNow(
+          firstDueDate: firstDue,
+          frequency: RepetitionFrequency.daily,
+          now: now,
+        );
+        expect(shouldLogNow, isFalse);
+      });
+
+      test('Daily: exact same time and date logs now', () {
+        // Now is 14:30, scheduled time is 14:30
+        final firstDue = RepetitionCalculator.computeFirstDueDate(
+          now: now,
+          frequency: RepetitionFrequency.daily,
+          scheduledTime: const TimeOfDay(hour: 14, minute: 30),
+        );
+        expect(firstDue.year, 2026);
+        expect(firstDue.month, 11);
+        expect(firstDue.day, 15);
+        expect(firstDue.hour, 14);
+        expect(firstDue.minute, 30);
+
+        final shouldLogNow = RepetitionCalculator.shouldLogFirstInstallmentNow(
+          firstDueDate: firstDue,
+          frequency: RepetitionFrequency.daily,
+          now: now,
+        );
+        expect(shouldLogNow, isTrue);
+      });
+    });
   });
 }
 

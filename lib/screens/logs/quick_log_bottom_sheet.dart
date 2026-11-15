@@ -372,67 +372,36 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     }
   }
 
+  void _updateRepetitiveSelectedTime() {
+    _selectedTime = RepetitionCalculator.computeFirstDueDate(
+      now: DateTime.now(),
+      frequency: _frequency,
+      dayOfWeek: _dayOfWeek,
+      dayOfMonth: _dayOfMonth,
+      monthOfYear: _monthOfYear,
+      scheduledTime: _scheduledTime,
+    );
+    _recalculateLinkedDuration();
+  }
+
   void _onFrequencyChanged(RepetitionFrequency newFreq) {
+    if (_showNumpad) {
+      _showNumpad = false;
+    }
     setState(() {
       _frequency = newFreq;
+      final now = DateTime.now();
       if (_frequency == RepetitionFrequency.monthly) {
         _dayOfMonth = (_dayOfMonth != null && _dayOfMonth! >= 1 && _dayOfMonth! <= 28)
             ? _dayOfMonth
-            : (_selectedTime.day <= 28 ? _selectedTime.day : 28);
-        final validDay = RepetitionCalculator.clampDay(_selectedTime.year, _selectedTime.month, _dayOfMonth!);
-        _selectedTime = DateTime(
-          _selectedTime.year,
-          _selectedTime.month,
-          validDay,
-          _selectedTime.hour,
-          _selectedTime.minute,
-        );
+            : (now.day <= 28 ? now.day : 28);
       } else if (_frequency == RepetitionFrequency.yearly) {
-        _monthOfYear ??= _selectedTime.month;
-        _dayOfMonth ??= _selectedTime.day;
-        final maxDays = RepetitionCalculator.daysInMonth(_selectedTime.year, _monthOfYear!);
-        if (_dayOfMonth! > maxDays) {
-          _dayOfMonth = maxDays;
-        }
-        final validDay = RepetitionCalculator.clampDay(_selectedTime.year, _monthOfYear!, _dayOfMonth!);
-        _selectedTime = DateTime(
-          _selectedTime.year,
-          _monthOfYear!,
-          validDay,
-          _selectedTime.hour,
-          _selectedTime.minute,
-        );
+        _monthOfYear ??= now.month;
+        _dayOfMonth ??= (now.day <= 28 ? now.day : 28);
       } else if (_frequency == RepetitionFrequency.weekly) {
-        _dayOfWeek ??= _selectedTime.weekday;
-        final diff = _dayOfWeek! - _selectedTime.weekday;
-        if (diff != 0) {
-          _selectedTime = _selectedTime.add(Duration(days: diff));
-        }
+        _dayOfWeek ??= now.weekday;
       }
-
-      final count = int.tryParse(_countController.text.trim());
-      if (count != null && count > 0) {
-        _tillDate = RepetitionCalculator.calculateEndDate(
-          startDate: _selectedTime,
-          frequency: _frequency,
-          count: count,
-          dayOfWeek: _dayOfWeek,
-          dayOfMonth: _dayOfMonth,
-          monthOfYear: _monthOfYear,
-          time: _scheduledTime,
-        );
-      } else if (_tillDate != null) {
-        final newCount = RepetitionCalculator.calculateCount(
-          startDate: _selectedTime,
-          frequency: _frequency,
-          endDate: _tillDate!,
-          dayOfWeek: _dayOfWeek,
-          dayOfMonth: _dayOfMonth,
-          monthOfYear: _monthOfYear,
-          time: _scheduledTime,
-        );
-        _countController.text = newCount.toString();
-      }
+      _updateRepetitiveSelectedTime();
     });
   }
 
@@ -960,7 +929,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final today = DateTime(now.year, now.month, now.day);
     final target = DateTime(dt.year, dt.month, dt.day);
     final diffDays = target.difference(today).inDays;
-    if (diffDays == 1) return 'Tomorrow';
+    if (diffDays == 0) return 'Today at ${_formatTime(dt)}';
+    if (diffDays == 1) return 'Tomorrow at ${_formatTime(dt)}';
     if (diffDays > 1 && diffDays < 7) return 'in $diffDays days';
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${months[dt.month - 1]} ${dt.day}';
@@ -1286,10 +1256,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       }
 
       final now = DateTime.now();
-      final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
-      final isFutureDate = _selectedTime.isAfter(todayEnd);
+      final isFutureTime = _selectedTime.isAfter(now);
       final wasPlanned = widget.existingLog != null && PlannedLogHelper.isPlanned(widget.existingLog!);
-      final shouldBePlanned = isFutureDate || (wasPlanned && !widget.existingLog!.logTime.isBefore(_selectedTime));
+      final shouldBePlanned = isFutureTime || (wasPlanned && _selectedTime.isAfter(now));
       final updatedMetadata = PlannedLogHelper.setPlanned(widget.existingLog?.metadataJson, shouldBePlanned);
 
       logsBloc.add(
@@ -1385,19 +1354,39 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           _canPopNow = true;
           Navigator.of(context).pop();
 
-          AppNotification.show(
-            context,
-            'Repetitive log for $targetName created',
-            messenger: messenger,
+          final firstDueDate = RepetitionCalculator.computeFirstDueDate(
+            now: DateTime.now(),
+            frequency: _frequency,
+            dayOfWeek: _dayOfWeek,
+            dayOfMonth: _dayOfMonth,
+            monthOfYear: _monthOfYear,
+            scheduledTime: _scheduledTime,
           );
+          final willLogNow = RepetitionCalculator.shouldLogFirstInstallmentNow(
+            firstDueDate: firstDueDate,
+            frequency: _frequency,
+          );
+
+          if (willLogNow) {
+            AppNotification.show(
+              context,
+              'Logged 1st installment for $targetName (repeats ${_frequency.name})',
+              messenger: messenger,
+            );
+          } else {
+            AppNotification.show(
+              context,
+              'Repetitive log for $targetName scheduled (starts ${_formatUpcomingDate(firstDueDate)})',
+              messenger: messenger,
+            );
+          }
           return;
         }
       }
 
       final now = DateTime.now();
-      final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
-      final isFutureDate = _selectedTime.isAfter(todayEnd);
-      final plannedMetadata = PlannedLogHelper.setPlanned(null, isFutureDate);
+      final isFutureTime = _selectedTime.isAfter(now);
+      final plannedMetadata = PlannedLogHelper.setPlanned(null, isFutureTime);
 
       logsBloc.add(
         SaveLogRequested(
@@ -1429,7 +1418,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       final targetName = logName.isNotEmpty ? logName : widget.template.name;
       final activeVal = _evaluate(_currentExpr);
       final displayStr = activeVal != null ? '${_formatNumber(activeVal)} ${_activeField.unit}'.trim() : '';
-      if (isFutureDate) {
+      if (isFutureTime) {
         AppNotification.show(
           context,
           'Scheduled for ${_formatUpcomingDate(_selectedTime)} for $targetName'.trim(),
@@ -2432,6 +2421,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     _dayOfMonth ??= (_selectedTime.day <= 28 ? _selectedTime.day : 28);
                     _monthOfYear ??= _selectedTime.month;
                     _scheduledTime ??= TimeOfDay(hour: _selectedTime.hour, minute: _selectedTime.minute);
+                    _updateRepetitiveSelectedTime();
                   });
                 },
                 child: Padding(
@@ -2799,7 +2789,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                                 initialTime: _scheduledTime ?? TimeOfDay.now(),
                               );
                               if (picked != null) {
-                                setState(() => _scheduledTime = picked);
+                                setState(() {
+                                  _scheduledTime = picked;
+                                  _updateRepetitiveSelectedTime();
+                                });
                               }
                             },
                             child: Text(_scheduledTime?.format(context) ?? 'Set Time'),
@@ -2825,9 +2818,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                                   onSelected: (_) {
                                     setState(() {
                                       _dayOfWeek = i;
-                                      final diff = i - _selectedTime.weekday;
-                                      _selectedTime = _selectedTime.add(Duration(days: diff));
-                                      _recalculateLinkedDuration();
+                                      _updateRepetitiveSelectedTime();
                                     });
                                   },
                                 ),
@@ -2865,15 +2856,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                                 if (val != null) {
                                   setState(() {
                                     _dayOfMonth = val;
-                                    final validDay = RepetitionCalculator.clampDay(_selectedTime.year, _selectedTime.month, val);
-                                    _selectedTime = DateTime(
-                                      _selectedTime.year,
-                                      _selectedTime.month,
-                                      validDay,
-                                      _selectedTime.hour,
-                                      _selectedTime.minute,
-                                    );
-                                    _recalculateLinkedDuration();
+                                    _updateRepetitiveSelectedTime();
                                   });
                                 }
                               },
@@ -2926,15 +2909,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                                     if (_dayOfMonth != null && _dayOfMonth! > maxDays) {
                                       _dayOfMonth = maxDays;
                                     }
-                                    final validDay = RepetitionCalculator.clampDay(_selectedTime.year, val, _dayOfMonth ?? _selectedTime.day);
-                                    _selectedTime = DateTime(
-                                      _selectedTime.year,
-                                      val,
-                                      validDay,
-                                      _selectedTime.hour,
-                                      _selectedTime.minute,
-                                    );
-                                    _recalculateLinkedDuration();
+                                    _updateRepetitiveSelectedTime();
                                   });
                                 }
                               },
@@ -2968,16 +2943,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                                     if (val != null) {
                                       setState(() {
                                         _dayOfMonth = val;
-                                        final targetMonth = _monthOfYear ?? _selectedTime.month;
-                                        final validDay = RepetitionCalculator.clampDay(_selectedTime.year, targetMonth, val);
-                                        _selectedTime = DateTime(
-                                          _selectedTime.year,
-                                          targetMonth,
-                                          validDay,
-                                          _selectedTime.hour,
-                                          _selectedTime.minute,
-                                        );
-                                        _recalculateLinkedDuration();
+                                        _updateRepetitiveSelectedTime();
                                       });
                                     }
                                   },

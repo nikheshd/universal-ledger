@@ -893,7 +893,11 @@ class _LogsScreenState extends State<LogsScreen> {
                                                   schedule.nextDueDate.day,
                                                 );
                                                 final isOverdue = target.isBefore(today);
-                                                final timeLabel = isOverdue ? 'Overdue' : 'Due Today';
+                                                final timeLabel = isOverdue
+                                                    ? 'Overdue'
+                                                    : (schedule.nextDueDate.isAfter(now)
+                                                        ? 'Scheduled at ${_formatTime(schedule.nextDueDate)}'
+                                                        : 'Due Today');
                                                 final accent = template?.colorSeed != null
                                                     ? Color(template!.colorSeed!)
                                                     : colorScheme.primary;
@@ -928,7 +932,11 @@ class _LogsScreenState extends State<LogsScreen> {
                                                   log.logTime.day,
                                                 );
                                                 final isOverdue = target.isBefore(today);
-                                                final timeLabel = isOverdue ? 'Overdue' : 'Due Today';
+                                                final timeLabel = isOverdue
+                                                    ? 'Overdue'
+                                                    : (log.logTime.isAfter(now)
+                                                        ? 'Scheduled at ${_formatTime(log.logTime)}'
+                                                        : 'Due Today');
                                                 final accent = template?.colorSeed != null
                                                     ? Color(template!.colorSeed!)
                                                     : colorScheme.primary;

@@ -245,5 +245,115 @@ class RepetitionCalculator {
         return 'Repeats Yearly';
     }
   }
+
+  /// Computes the first installment due date when creating a repetitive schedule.
+  ///
+  /// - For [RepetitionFrequency.monthly]: If [dayOfMonth] is today, the first installment
+  ///   is today. If [dayOfMonth] has already passed this month, the first installment is next month.
+  ///   If it hasn't occurred yet this month, it is later this month.
+  /// - For [RepetitionFrequency.daily]: If the [scheduledTime] has already passed today, the
+  ///   first installment is tomorrow. If it is later today or exactly now, it is today.
+  /// - For [RepetitionFrequency.weekly]: If [dayOfWeek] is today and time has passed, next week.
+  ///   Otherwise the upcoming day of week.
+  /// - For [RepetitionFrequency.yearly]: If this year's date has passed, next year's date.
+  static DateTime computeFirstDueDate({
+    required DateTime now,
+    required RepetitionFrequency frequency,
+    int? dayOfWeek,
+    int? dayOfMonth,
+    int? monthOfYear,
+    TimeOfDay? scheduledTime,
+  }) {
+    switch (frequency) {
+      case RepetitionFrequency.daily:
+        final time = scheduledTime ?? TimeOfDay(hour: now.hour, minute: now.minute);
+        final scheduledToday = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+        if (scheduledToday.isBefore(now) &&
+            (scheduledToday.hour != now.hour || scheduledToday.minute != now.minute)) {
+          return DateTime(now.year, now.month, now.day + 1, time.hour, time.minute);
+        }
+        return scheduledToday;
+
+      case RepetitionFrequency.weekly:
+        final targetDay = dayOfWeek ?? now.weekday;
+        final time = scheduledTime ?? TimeOfDay(hour: now.hour, minute: now.minute);
+        if (targetDay == now.weekday) {
+          final scheduledToday = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+          if (scheduledToday.isBefore(now) &&
+              (scheduledToday.hour != now.hour || scheduledToday.minute != now.minute)) {
+            return DateTime(now.year, now.month, now.day + 7, time.hour, time.minute);
+          }
+          return scheduledToday;
+        }
+        var diff = targetDay - now.weekday;
+        if (diff < 0) {
+          diff += 7;
+        }
+        return DateTime(now.year, now.month, now.day + diff, time.hour, time.minute);
+
+      case RepetitionFrequency.monthly:
+        final targetDay = dayOfMonth ?? now.day;
+        if (now.day == targetDay) {
+          return DateTime(now.year, now.month, targetDay, now.hour, now.minute);
+        } else if (targetDay > now.day) {
+          final validDay = clampDay(now.year, now.month, targetDay);
+          return DateTime(now.year, now.month, validDay, now.hour, now.minute);
+        } else {
+          int nextYear = now.year;
+          int nextMonth = now.month + 1;
+          if (nextMonth > 12) {
+            nextMonth = 1;
+            nextYear += 1;
+          }
+          final validDay = clampDay(nextYear, nextMonth, targetDay);
+          return DateTime(nextYear, nextMonth, validDay, now.hour, now.minute);
+        }
+
+      case RepetitionFrequency.yearly:
+        final targetMonth = monthOfYear ?? now.month;
+        final targetDay = dayOfMonth ?? now.day;
+        if (now.month == targetMonth && now.day == targetDay) {
+          return DateTime(now.year, targetMonth, targetDay, now.hour, now.minute);
+        }
+        final validDayThisYear = clampDay(now.year, targetMonth, targetDay);
+        final thisYearDate = DateTime(now.year, targetMonth, validDayThisYear, now.hour, now.minute);
+        if (thisYearDate.isAfter(now)) {
+          return thisYearDate;
+        } else {
+          final nextYear = now.year + 1;
+          final validDayNextYear = clampDay(nextYear, targetMonth, targetDay);
+          return DateTime(nextYear, targetMonth, validDayNextYear, now.hour, now.minute);
+        }
+    }
+  }
+
+  /// Determines whether the first installment should be logged into the historical logs feed right now.
+  ///
+  /// - For [RepetitionFrequency.monthly]: If today is the scheduled day (e.g. today is 2nd),
+  ///   the log is logged today regardless of the time.
+  /// - For other frequencies: Logged right now if and only if the scheduled date and time
+  ///   are currently occurring (not a future time today, and not another date).
+  static bool shouldLogFirstInstallmentNow({
+    required DateTime firstDueDate,
+    required RepetitionFrequency frequency,
+    DateTime? now,
+  }) {
+    final current = now ?? DateTime.now();
+    switch (frequency) {
+      case RepetitionFrequency.monthly:
+        return firstDueDate.year == current.year &&
+            firstDueDate.month == current.month &&
+            firstDueDate.day == current.day;
+
+      case RepetitionFrequency.daily:
+      case RepetitionFrequency.weekly:
+      case RepetitionFrequency.yearly:
+        return firstDueDate.year == current.year &&
+            firstDueDate.month == current.month &&
+            firstDueDate.day == current.day &&
+            firstDueDate.hour == current.hour &&
+            firstDueDate.minute == current.minute;
+    }
+  }
 }
 

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
@@ -61,20 +62,55 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
     }
   }
 
+  TimeOfDay? _parseTimeOfDay(String? timeStr) {
+    if (timeStr == null || timeStr.isEmpty) return null;
+    final parts = timeStr.split(':');
+    if (parts.length == 2) {
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (h != null && m != null) {
+        return TimeOfDay(hour: h, minute: m);
+      }
+    }
+    return null;
+  }
+
   Future<void> _onCreateRepetitiveLog(
     CreateRepetitiveLogRequested event,
     Emitter<RepetitiveLogsState> emit,
   ) async {
     try {
       final freq = RepetitionFrequency.fromString(event.frequency);
-      final nextDue = RepetitionCalculator.calculateNextDueDate(
-        currentDate: event.startDate,
+      final now = DateTime.now();
+      final scheduledTime = _parseTimeOfDay(event.scheduledTime);
+
+      final firstDueDate = RepetitionCalculator.computeFirstDueDate(
+        now: now,
         frequency: freq,
         dayOfWeek: event.dayOfWeek,
         dayOfMonth: event.dayOfMonth,
         monthOfYear: event.monthOfYear,
+        scheduledTime: scheduledTime,
       );
 
+      final logNow = RepetitionCalculator.shouldLogFirstInstallmentNow(
+        firstDueDate: firstDueDate,
+        frequency: freq,
+        now: now,
+      );
+
+      final nextDue = logNow
+          ? RepetitionCalculator.calculateNextDueDate(
+              currentDate: firstDueDate,
+              frequency: freq,
+              dayOfWeek: event.dayOfWeek,
+              dayOfMonth: event.dayOfMonth,
+              monthOfYear: event.monthOfYear,
+              time: scheduledTime,
+            )
+          : firstDueDate;
+
+      final initialCompletedCount = logNow ? 1 : 0;
       final repId = uuid.v4();
 
       await database.transaction(() async {
@@ -104,10 +140,10 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
                 dayOfMonth: Value(event.dayOfMonth),
                 monthOfYear: Value(event.monthOfYear),
                 scheduledTime: Value(event.scheduledTime),
-                startDate: event.startDate,
+                startDate: firstDueDate,
                 endDate: Value(event.endDate),
                 totalCount: Value(event.totalCount),
-                completedCount: const Value(1), // First installment is logged now
+                completedCount: Value(initialCompletedCount),
                 nextDueDate: nextDue,
                 numeric1: Value(event.numeric1),
                 numeric2: Value(event.numeric2),
@@ -124,34 +160,36 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
               ),
             );
 
-        // 2. Insert 1st Installment in Logs
-        final logMetadata = jsonEncode({
-          'repetitiveLogId': repId,
-          'installment': 1,
-          'totalCount': event.totalCount,
-          'isRepetitive': true,
-        });
+        // 2. Insert 1st Installment in Logs ONLY if it is due right now
+        if (logNow) {
+          final logMetadata = jsonEncode({
+            'repetitiveLogId': repId,
+            'installment': 1,
+            'totalCount': event.totalCount,
+            'isRepetitive': true,
+          });
 
-        await database.into(database.logs).insert(
-              LogsCompanion.insert(
-                templateId: event.templateId,
-                name: Value(event.name),
-                logTime: event.startDate,
-                numeric1: Value(event.numeric1),
-                numeric2: Value(event.numeric2),
-                numeric3: Value(event.numeric3),
-                numeric4: Value(event.numeric4),
-                numeric5: Value(event.numeric5),
-                numeric6: Value(event.numeric6),
-                string1: Value(event.string1),
-                tag1: Value(repTags[0]),
-                tag2: Value(repTags.length > 1 ? repTags[1] : null),
-                tag3: Value(repTags.length > 2 ? repTags[2] : null),
-                tag4: Value(repTags.length > 3 ? repTags[3] : null),
-                tag5: Value(repTags.length > 4 ? repTags[4] : null),
-                metadataJson: Value(logMetadata),
-              ),
-            );
+          await database.into(database.logs).insert(
+                LogsCompanion.insert(
+                  templateId: event.templateId,
+                  name: Value(event.name),
+                  logTime: firstDueDate,
+                  numeric1: Value(event.numeric1),
+                  numeric2: Value(event.numeric2),
+                  numeric3: Value(event.numeric3),
+                  numeric4: Value(event.numeric4),
+                  numeric5: Value(event.numeric5),
+                  numeric6: Value(event.numeric6),
+                  string1: Value(event.string1),
+                  tag1: Value(repTags[0]),
+                  tag2: Value(repTags.length > 1 ? repTags[1] : null),
+                  tag3: Value(repTags.length > 2 ? repTags[2] : null),
+                  tag4: Value(repTags.length > 3 ? repTags[3] : null),
+                  tag5: Value(repTags.length > 4 ? repTags[4] : null),
+                  metadataJson: Value(logMetadata),
+                ),
+              );
+        }
       });
 
       final items = await (database.select(database.repetitiveLogs)

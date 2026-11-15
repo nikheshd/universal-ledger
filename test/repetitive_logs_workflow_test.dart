@@ -16,6 +16,7 @@ import 'package:universal_ledger/blocs/templates/templates_state.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/screens/logs/logs_screen.dart';
 import 'package:universal_ledger/screens/logs/quick_log_bottom_sheet.dart';
+import 'package:universal_ledger/utils/planned_log_helper.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 
 class MockLogsBloc extends MockBloc<LogsEvent, LogsState> implements LogsBloc {}
@@ -414,14 +415,15 @@ void main() {
         ),
       );
 
+      final todayDay = DateTime.now().day <= 28 ? DateTime.now().day : 28;
       // Create with custom tags where 'Fitness' is tag1 and 'Cardio' is tag2
       bloc.add(
         CreateRepetitiveLogRequested(
           templateId: 't-subs',
           name: 'Gym',
           frequency: 'monthly',
-          dayOfMonth: 15,
-          startDate: DateTime(2026, 11, 1),
+          dayOfMonth: todayDay,
+          startDate: DateTime.now(),
           numeric1: 50.0,
           tag1: 'Fitness',
           tag2: 'Cardio',
@@ -700,6 +702,110 @@ void main() {
       final event = fakeRepetitiveLogsBloc.lastAddedEvent as CreateRepetitiveLogRequested;
       expect(event.name, 'Cloud Storage');
       expect(event.totalCount, 6);
+    });
+
+    test('RepetitiveLogsBloc does NOT insert first installment if first due date is in the future', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final bloc = RepetitiveLogsBloc(database: db);
+
+      await db.into(db.templates).insert(
+        TemplatesCompanion.insert(
+          id: const Value('t-subs'),
+          name: 'Subscriptions',
+        ),
+      );
+
+      final now = DateTime.now();
+      // Target a day of month that has passed this month (e.g. day 1 if today > 1)
+      final passedDay = now.day > 1 ? 1 : 28;
+      bloc.add(
+        CreateRepetitiveLogRequested(
+          templateId: 't-subs',
+          name: 'Future Subscription',
+          frequency: 'monthly',
+          dayOfMonth: passedDay,
+          startDate: now,
+          numeric1: 20.0,
+        ),
+      );
+      await pumpEventQueue();
+
+      // RepetitiveLog should be created with completedCount = 0 and nextDueDate in the upcoming month
+      final repList = bloc.state.activeRepetitiveLogs;
+      expect(repList.length, equals(1));
+      final rep = repList.first;
+      expect(rep.completedCount, equals(0));
+      expect(rep.nextDueDate.isAfter(now), isTrue);
+
+      // database.logs should NOT have any log inserted!
+      final logs = await db.select(db.logs).get();
+      expect(logs, isEmpty);
+
+      await bloc.close();
+      await db.close();
+    });
+
+    test('RepetitiveLogsBloc inserts first installment if first due date is today for monthly repetition', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final bloc = RepetitiveLogsBloc(database: db);
+
+      await db.into(db.templates).insert(
+        TemplatesCompanion.insert(
+          id: const Value('t-subs'),
+          name: 'Subscriptions',
+        ),
+      );
+
+      final now = DateTime.now();
+      final todayDay = now.day <= 28 ? now.day : 28;
+      bloc.add(
+        CreateRepetitiveLogRequested(
+          templateId: 't-subs',
+          name: 'Today Subscription',
+          frequency: 'monthly',
+          dayOfMonth: todayDay,
+          startDate: now,
+          numeric1: 30.0,
+        ),
+      );
+      await pumpEventQueue();
+
+      // RepetitiveLog created with completedCount = 1 and nextDueDate advanced to next month
+      final repList = bloc.state.activeRepetitiveLogs;
+      expect(repList.length, equals(1));
+      final rep = repList.first;
+      expect(rep.completedCount, equals(1));
+      expect(rep.nextDueDate.isAfter(now), isTrue);
+
+      // database.logs MUST have 1 row inserted for today
+      final logs = await db.select(db.logs).get();
+      expect(logs.length, equals(1));
+      expect(logs.first.name, equals('Today Subscription'));
+      expect(logs.first.numeric1, equals(30.0));
+
+      await bloc.close();
+      await db.close();
+    });
+
+    test('Scheduled log for later today is saved as planned and stacks in duePlannedLogs', () {
+      final now = DateTime.now();
+      final laterToday = now.add(const Duration(hours: 2));
+      final plannedJson = PlannedLogHelper.setPlanned(null, true);
+
+      final scheduledLog = Log(
+        id: 'scheduled-later-today',
+        templateId: 'tpl-subs',
+        name: 'Movie Ticket',
+        numeric1: 12.0,
+        logTime: laterToday,
+        createdAt: now,
+        updatedAt: now,
+        metadataJson: plannedJson,
+      );
+
+      expect(PlannedLogHelper.isPlanned(scheduledLog), isTrue);
+      expect(PlannedLogHelper.isDue(scheduledLog), isTrue);
+      expect(PlannedLogHelper.isUpcoming(scheduledLog), isFalse);
     });
   });
 }
