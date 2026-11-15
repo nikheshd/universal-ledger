@@ -1,4 +1,4 @@
-package com.example.vidha
+package com.vidha
 
 import io.flutter.embedding.android.FlutterActivity
 
