@@ -30,6 +30,9 @@ class QuickLogBottomSheet extends StatefulWidget {
   /// Optional existing repetitive log schedule to edit.
   final RepetitiveLog? existingRepetitiveLog;
 
+  /// Optional log whose values should be copied to prefill a new log creation.
+  final Log? copiedFromLog;
+
   /// Optional parent log ID if this log is being created as a child of a grouped session.
   final String? parentLogId;
 
@@ -45,6 +48,7 @@ class QuickLogBottomSheet extends StatefulWidget {
     required this.template,
     this.existingLog,
     this.existingRepetitiveLog,
+    this.copiedFromLog,
     this.parentLogId,
     this.onSaveCustom,
     this.onDeleteCustom,
@@ -56,6 +60,7 @@ class QuickLogBottomSheet extends StatefulWidget {
     required Template template,
     Log? existingLog,
     RepetitiveLog? existingRepetitiveLog,
+    Log? copiedFromLog,
     String? parentLogId,
     ValueChanged<Log>? onSaveCustom,
     ValueChanged<Log>? onDeleteCustom,
@@ -96,6 +101,7 @@ class QuickLogBottomSheet extends StatefulWidget {
           template: template,
           existingLog: existingLog,
           existingRepetitiveLog: existingRepetitiveLog,
+          copiedFromLog: copiedFromLog,
           parentLogId: parentLogId,
           onSaveCustom: onSaveCustom,
           onDeleteCustom: onDeleteCustom,
@@ -163,11 +169,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   late final List<_NumericFieldInfo> _fields;
   late int _activeFieldIndex;
 
+  bool _isCopiedCreation = false;
+
   /// Whether this bottom sheet is editing an existing log rather than creating a new one.
-  bool get isEditing => widget.existingLog != null;
+  bool get isEditing => widget.existingLog != null && !_isCopiedCreation;
 
   /// Whether this bottom sheet is editing an existing repetitive log schedule.
-  bool get isEditingRepetitive => widget.existingRepetitiveLog != null;
+  bool get isEditingRepetitive => widget.existingRepetitiveLog != null && !_isCopiedCreation;
 
   /// Stores the active keypad entry or calculation string for each numeric index (1..5).
   final Map<int, String> _expressions = {1: '', 2: '', 3: '', 4: '', 5: ''};
@@ -526,6 +534,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
     final existing = widget.existingLog;
     final existingRep = widget.existingRepetitiveLog;
+    final copied = widget.copiedFromLog;
 
     if (existing != null) {
       _selectedTime = existing.logTime;
@@ -544,6 +553,23 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       if (existing.numeric3 != null) _expressions[3] = _formatNumber(existing.numeric3!);
       if (existing.numeric4 != null) _expressions[4] = _formatNumber(existing.numeric4!);
       if (existing.numeric5 != null) _expressions[5] = _formatNumber(existing.numeric5!);
+    } else if (copied != null) {
+      _selectedTime = DateTime.now();
+      _logNameController.text = copied.name ?? '';
+      if (copied.string1 != null && copied.string1!.trim().isNotEmpty) {
+        _showNotes = true;
+        _notesController.text = copied.string1!.trim();
+      }
+      final rawTags = [copied.tag1, copied.tag2, copied.tag3, copied.tag4, copied.tag5]
+          .where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t))
+          .cast<String>()
+          .toList();
+      _selectedTags = List.from(rawTags);
+      if (copied.numeric1 != null) _expressions[1] = _formatNumber(copied.numeric1!);
+      if (copied.numeric2 != null) _expressions[2] = _formatNumber(copied.numeric2!);
+      if (copied.numeric3 != null) _expressions[3] = _formatNumber(copied.numeric3!);
+      if (copied.numeric4 != null) _expressions[4] = _formatNumber(copied.numeric4!);
+      if (copied.numeric5 != null) _expressions[5] = _formatNumber(copied.numeric5!);
     } else if (existingRep != null) {
       _isRepetitive = true;
       _selectedTime = existingRep.nextDueDate;
@@ -1057,6 +1083,21 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     });
   }
 
+  /// Prepares a new log creation pre-filled with the current values and current timestamp.
+  void _copyLog() {
+    if (!isEditing && !isEditingRepetitive) return;
+
+    setState(() {
+      _isCopiedCreation = true;
+      _selectedTime = DateTime.now();
+    });
+
+    AppNotification.show(
+      context,
+      'Ready to create new log entry',
+    );
+  }
+
   /// Evaluates all tab calculations and dispatches either [UpdateLogRequested] or [SaveLogRequested].
   void _onConfirm() {
     final num1 = _evaluate(_expressions[1] ?? '');
@@ -1122,29 +1163,37 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           widget.existingLog!.tag5
         ].any((t) => t != null && t.trim().toLowerCase() == 'imported');
 
-    // Prioritize special tags ('Repetitive', 'Imported') to always come first before any other tags
-    final sortedSelectedTags = List<String>.from(_selectedTags);
-    if (wasImported && !sortedSelectedTags.any((t) => t.trim().toLowerCase() == 'imported')) {
-      sortedSelectedTags.insert(0, 'Imported');
+    final wasRepetitive = widget.existingLog != null &&
+        [
+          widget.existingLog!.tag1,
+          widget.existingLog!.tag2,
+          widget.existingLog!.tag3,
+          widget.existingLog!.tag4,
+          widget.existingLog!.tag5
+        ].any((t) => t != null && t.trim().toLowerCase() == 'repetitive');
+
+    // System tags ('Repetitive', 'Imported') always come first, user tags maintain their custom order
+    final systemTags = <String>[];
+    if (isEditingRepetitive || _isRepetitive || wasRepetitive) {
+      systemTags.add('Repetitive');
+    }
+    if (wasImported && !systemTags.contains('Imported')) {
+      systemTags.add('Imported');
+    }
+    for (final t in _selectedTags) {
+      if (_isSystemTagName(t) && !systemTags.contains(t)) {
+        systemTags.add(t);
+      }
     }
 
-    bool isSpecialTag(String t) {
-      final l = t.trim().toLowerCase();
-      return l == 'repetitive' || l == 'imported';
-    }
-    sortedSelectedTags.sort((a, b) {
-      final aSp = isSpecialTag(a);
-      final bSp = isSpecialTag(b);
-      if (aSp && !bSp) return -1;
-      if (!aSp && bSp) return 1;
-      return 0;
-    });
+    final userTags = _selectedTags.where((t) => !_isSystemTagName(t) && t.trim().isNotEmpty).toList();
+    final orderedFinalTags = [...systemTags, ...userTags];
 
-    final tag1 = sortedSelectedTags.isNotEmpty ? sortedSelectedTags[0] : null;
-    final tag2 = sortedSelectedTags.length > 1 ? sortedSelectedTags[1] : null;
-    final tag3 = sortedSelectedTags.length > 2 ? sortedSelectedTags[2] : null;
-    final tag4 = sortedSelectedTags.length > 3 ? sortedSelectedTags[3] : null;
-    final tag5 = sortedSelectedTags.length > 4 ? sortedSelectedTags[4] : null;
+    final tag1 = orderedFinalTags.isNotEmpty ? orderedFinalTags[0] : null;
+    final tag2 = orderedFinalTags.length > 1 ? orderedFinalTags[1] : null;
+    final tag3 = orderedFinalTags.length > 2 ? orderedFinalTags[2] : null;
+    final tag4 = orderedFinalTags.length > 3 ? orderedFinalTags[3] : null;
+    final tag5 = orderedFinalTags.length > 4 ? orderedFinalTags[4] : null;
 
     if (isEditingRepetitive) {
       final rep = widget.existingRepetitiveLog!;
@@ -1597,22 +1646,35 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                         ),
                       ),
                     ),
+                    if (isEditing) ...[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const Key('copy_log_button'),
+                        icon: Icon(Icons.content_copy_rounded, color: colorScheme.onSurfaceVariant, size: 20),
+                        tooltip: 'Duplicate Log (Now)',
+                        onPressed: _copyLog,
+                      ),
+                    ],
                     if (isEditing || isEditingRepetitive) ...[
                       const SizedBox(width: 4),
                       IconButton(
+                        key: const Key('delete_log_button'),
                         icon: Icon(Icons.delete_outline, color: colorScheme.error, size: 22),
                         tooltip: isEditingRepetitive ? 'Cancel Schedule' : 'Delete Entry',
                         onPressed: _confirmDelete,
                       ),
                     ],
-                    const SizedBox(width: 4),
-                    // Close Button
-                    IconButton(
-                      icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant, size: 20),
-                      onPressed: _handleBackPress,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
+                    if (!isEditing && !isEditingRepetitive) ...[
+                      const SizedBox(width: 4),
+                      // Close Button
+                      IconButton(
+                        key: const Key('close_sheet_button'),
+                        icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant, size: 20),
+                        onPressed: _handleBackPress,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
                   ],
                 ),
 
@@ -1877,10 +1939,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                           FocusScope.of(context).unfocus();
                           setState(() {
                             _activeFieldIndex = field.index;
-                            _showNumpad = true;
-                            _hideTitleSuggestions = true;
+                            if (_showNumpad) {
+                              _hideTitleSuggestions = true;
+                            }
                           });
-                          _scrollToBottom();
+                          if (_showNumpad) {
+                            _scrollToBottom();
+                          }
                         },
                       );
                     },
@@ -3085,6 +3150,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     ];
 
     return Column(
+      key: const Key('quick_log_numpad'),
       children: keypadLayout.map((row) {
         return Padding(
           padding: const EdgeInsets.only(bottom: 8.0),
@@ -3219,15 +3285,45 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         final categoryTags = tagsState.tags
             .where((t) => t.templateId.trim().toLowerCase() == targetTemplateId.toLowerCase() && !_isSystemTag(t))
             .toList();
-        final categoryTagNames = categoryTags.map((t) => t.name.trim().toLowerCase()).toSet();
-        final extraSelected = _selectedTags
-            .where((name) => !categoryTagNames.contains(name.trim().toLowerCase()) && !_isSystemTagName(name))
-            .toList();
 
-        // Selected tags appear at the start of the list
-        final selectedCategoryTags = categoryTags
-            .where((t) => _selectedTags.any((st) => st.trim().toLowerCase() == t.name.trim().toLowerCase()))
-            .toList();
+        final wasImported = widget.existingLog != null &&
+            [
+              widget.existingLog!.tag1,
+              widget.existingLog!.tag2,
+              widget.existingLog!.tag3,
+              widget.existingLog!.tag4,
+              widget.existingLog!.tag5
+            ].any((t) => t != null && t.trim().toLowerCase() == 'imported');
+
+        final wasRepetitive = widget.existingLog != null &&
+            [
+              widget.existingLog!.tag1,
+              widget.existingLog!.tag2,
+              widget.existingLog!.tag3,
+              widget.existingLog!.tag4,
+              widget.existingLog!.tag5
+            ].any((t) => t != null && t.trim().toLowerCase() == 'repetitive');
+
+        // System tags ('Repetitive', 'Imported') always come first and cannot be removed/reordered
+        final systemTags = <String>[];
+        if (isEditingRepetitive || _isRepetitive || wasRepetitive) {
+          systemTags.add('Repetitive');
+        }
+        if (wasImported && !systemTags.contains('Imported')) {
+          systemTags.add('Imported');
+        }
+
+        // Selected user tags in exact _selectedTags custom order
+        final userSelectedTagInfos = _selectedTags
+            .where((t) => !_isSystemTagName(t))
+            .map((tagName) {
+              final match = categoryTags.cast<Tag?>().firstWhere(
+                (t) => t?.name.trim().toLowerCase() == tagName.trim().toLowerCase(),
+                orElse: () => null,
+              );
+              return (name: tagName, icon: match?.icon ?? '🏷️');
+            }).toList();
+
         final unselectedCategoryTags = categoryTags
             .where((t) => !_selectedTags.any((st) => st.trim().toLowerCase() == t.name.trim().toLowerCase()))
             .toList();
@@ -3293,93 +3389,131 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     ),
                     const SizedBox(width: 6),
 
-                    // "+ Tag" button to create or pick tags
-                    ActionChip(
-                      avatar: Icon(Icons.add, size: 14, color: accentColor),
-                      label: Text(
-                        'Tag',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: accentColor,
+                    // Concise "+" button to create or pick tags (icon only, no text)
+                    Material(
+                      color: Colors.transparent,
+                      child: Tooltip(
+                        message: 'Add tag',
+                        child: InkWell(
+                          key: const Key('add_tag_icon_button'),
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () {
+                            TagManagerModal.show(
+                              context,
+                              templateId: targetTemplateId,
+                              templateName: widget.template.name,
+                              onTagSelected: (newTag) {
+                                setState(() {
+                                  if (!_selectedTags.any((st) => st.trim().toLowerCase() == newTag.name.trim().toLowerCase()) &&
+                                      _selectedTags.length < 5) {
+                                    _selectedTags.add(newTag.name);
+                                  }
+                                });
+                              },
+                            );
+                          },
+                          child: Container(
+                            height: 32,
+                            width: 34,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: accentColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: accentColor.withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.add,
+                              size: 18,
+                              color: accentColor,
+                            ),
+                          ),
                         ),
                       ),
-                      backgroundColor: accentColor.withValues(alpha: 0.1),
-                      side: BorderSide(color: accentColor.withValues(alpha: 0.35)),
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      onPressed: () {
-                        TagManagerModal.show(
-                          context,
-                          templateId: targetTemplateId,
-                          templateName: widget.template.name,
-                          onTagSelected: (newTag) {
+                    ),
+                    const SizedBox(width: 6),
+
+                    // Selected user tags appear in the chosen order (tag1, tag2, ...)
+                    // with fluid real-time animated reordering like apps on an Android home screen
+                    if (userSelectedTagInfos.isNotEmpty)
+                      SizedBox(
+                        height: 36,
+                        child: ReorderableListView(
+                          scrollDirection: Axis.horizontal,
+                          shrinkWrap: true,
+                          buildDefaultDragHandles: false,
+                          physics: const NeverScrollableScrollPhysics(),
+                          proxyDecorator: (child, index, animation) {
+                            return AnimatedBuilder(
+                              animation: animation,
+                              builder: (context, child) {
+                                final animValue = Curves.easeInOut.transform(animation.value);
+                                final elevation = Tween<double>(begin: 0, end: 8).transform(animValue);
+                                final scale = Tween<double>(begin: 1.0, end: 1.08).transform(animValue);
+                                return Transform.scale(
+                                  scale: scale,
+                                  child: Material(
+                                    elevation: elevation,
+                                    color: Colors.transparent,
+                                    shadowColor: Colors.black45,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: child,
+                            );
+                          },
+                          onReorderItem: (oldIndex, newIndex) {
                             setState(() {
-                              if (!_selectedTags.any((st) => st.trim().toLowerCase() == newTag.name.trim().toLowerCase()) &&
-                                  _selectedTags.length < 5) {
-                                _selectedTags.add(newTag.name);
+                              final draggedInfo = userSelectedTagInfos[oldIndex];
+                              final targetInfo = userSelectedTagInfos[newIndex];
+                              final fromReal = _selectedTags.indexWhere((st) => st.trim().toLowerCase() == draggedInfo.name.trim().toLowerCase());
+                              final toReal = _selectedTags.indexWhere((st) => st.trim().toLowerCase() == targetInfo.name.trim().toLowerCase());
+                              if (fromReal != -1 && toReal != -1) {
+                                final item = _selectedTags.removeAt(fromReal);
+                                _selectedTags.insert(toReal, item);
                               }
                             });
                           },
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    // Selected category tags appear at the start of the list
-                    ...selectedCategoryTags.map((tag) {
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6.0),
-                        child: FilterChip(
-                          showCheckmark: false,
-                          selected: true,
-                          avatar: Text(
-                            tag.icon ?? '🏷️',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                          label: Text(tag.name),
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: accentColor,
-                          ),
-                          selectedColor: accentColor.withValues(alpha: 0.22),
-                          side: BorderSide(color: accentColor),
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
-                            });
-                          },
+                          children: [
+                            for (int index = 0; index < userSelectedTagInfos.length; index++)
+                              ReorderableDelayedDragStartListener(
+                                key: ValueKey('sel_tag_${userSelectedTagInfos[index].name}'),
+                                index: index,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: 6.0),
+                                  child: FilterChip(
+                                    key: Key('selected_tag_${userSelectedTagInfos[index].name}'),
+                                    showCheckmark: false,
+                                    selected: true,
+                                    avatar: Text(
+                                      userSelectedTagInfos[index].icon,
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                    label: Text(userSelectedTagInfos[index].name),
+                                    labelStyle: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: accentColor,
+                                    ),
+                                    selectedColor: accentColor.withValues(alpha: 0.22),
+                                    side: BorderSide(color: accentColor),
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    onSelected: (_) {
+                                      setState(() {
+                                        _selectedTags.removeWhere((st) => st.trim().toLowerCase() == userSelectedTagInfos[index].name.trim().toLowerCase());
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                      );
-                    }),
-                    // Extra selected tags (also selected, so placed at the start)
-                    ...extraSelected.map((tagName) {
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6.0),
-                        child: FilterChip(
-                          showCheckmark: false,
-                          selected: true,
-                          avatar: const Text('🏷️', style: TextStyle(fontSize: 13)),
-                          label: Text(tagName),
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: accentColor,
-                          ),
-                          selectedColor: accentColor.withValues(alpha: 0.22),
-                          side: BorderSide(color: accentColor),
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tagName.trim().toLowerCase());
-                            });
-                          },
-                        ),
-                      );
-                    }),
+                      ),
+
                     // Unselected category tags follow afterwards
                     ...unselectedCategoryTags.map((tag) {
                       return Padding(

@@ -1150,6 +1150,7 @@ class TemplateDetailScreen extends StatelessWidget {
                       template: currentTemplate,
                       allTags: tags,
                       formattedTime: _formatTime(log.logTime),
+                      onCategoryTap: () {},
                       onTap: () => EditLogBottomSheet.show(context, log: log, template: currentTemplate),
                     ),
                   );

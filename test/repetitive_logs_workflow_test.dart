@@ -201,7 +201,7 @@ void main() {
       expect(event.repetitiveLogId, 'rep-future-1');
     });
 
-    testWidgets('Tapping card opens detailed repetition bottom sheet with schedule details and cancel option', (tester) async {
+    testWidgets('Tapping card opens unified QuickLogBottomSheet with schedule details and cancel option', (tester) async {
       await tester.pumpWidget(buildApp(const LogsScreen()));
       await tester.pumpAndSettle();
 
@@ -209,23 +209,22 @@ void main() {
       await tester.tap(find.text('Spotify Due Today'));
       await tester.pumpAndSettle();
 
-      // Bottom sheet details
+      // Unified edit view (QuickLogBottomSheet)
+      expect(find.byType(QuickLogBottomSheet), findsOneWidget);
       expect(find.text('Spotify Due Today'), findsWidgets);
-      expect(find.text('Repetitive'), findsWidgets);
-      expect(find.byIcon(Icons.repeat_rounded), findsWidgets);
-      expect(find.text('Cancel Schedule'), findsOneWidget);
-      expect(find.text('Log Now'), findsOneWidget);
+      expect(find.text('Edit Repetitive Schedule'), findsOneWidget);
+      expect(find.byKey(const Key('delete_log_button')), findsOneWidget);
 
-      // Tapping Cancel Schedule prompts confirmation
-      await tester.tap(find.text('Cancel Schedule'));
+      // Tapping Cancel / Delete Schedule prompts confirmation
+      await tester.tap(find.byKey(const Key('delete_log_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('Cancel Repetitive Schedule?'), findsOneWidget);
-      expect(find.text('Keep Active'), findsOneWidget);
-      expect(find.text('Cancel Repetition'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Cancel Schedule'), findsOneWidget);
 
       // Confirm cancel
-      await tester.tap(find.text('Cancel Repetition'));
+      await tester.tap(find.text('Cancel Schedule'));
       await tester.pumpAndSettle();
 
       expect(fakeRepetitiveLogsBloc.lastAddedEvent, isA<CancelRepetitiveLogRequested>());
@@ -788,7 +787,7 @@ void main() {
     });
 
     test('Scheduled log for later today is saved as planned and stacks in duePlannedLogs', () {
-      final now = DateTime.now();
+      final now = DateTime(2026, 11, 16, 12, 0);
       final laterToday = now.add(const Duration(hours: 2));
       final plannedJson = PlannedLogHelper.setPlanned(null, true);
 
@@ -804,8 +803,8 @@ void main() {
       );
 
       expect(PlannedLogHelper.isPlanned(scheduledLog), isTrue);
-      expect(PlannedLogHelper.isDue(scheduledLog), isTrue);
-      expect(PlannedLogHelper.isUpcoming(scheduledLog), isFalse);
+      expect(PlannedLogHelper.isDue(scheduledLog, now: now), isTrue);
+      expect(PlannedLogHelper.isUpcoming(scheduledLog, now: now), isFalse);
     });
   });
 }

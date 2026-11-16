@@ -261,21 +261,16 @@ void main() {
       expect(find.byIcon(Icons.file_download_outlined), findsAtLeastNWidgets(1));
     });
 
-    testWidgets('Swiping candidate removes it from import preview and updates count', (tester) async {
+    testWidgets('Swiping candidate does not dismiss it from import preview', (tester) async {
       final now = DateTime.now();
       final validJson = jsonEncode({
         'version': 1,
         'categoryName': 'Food & Dining',
         'logs': [
           {
-            'name': 'Log To Remove',
-            'logTime': now.toIso8601String(),
-            'numeric1': 10.0,
-          },
-          {
             'name': 'Log To Keep',
             'logTime': now.toIso8601String(),
-            'numeric1': 20.0,
+            'numeric1': 10.0,
           },
         ],
       });
@@ -295,14 +290,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('2 entries ready'), findsOneWidget);
+      expect(find.text('1 entry ready'), findsOneWidget);
+      expect(find.byType(Dismissible), findsNothing);
 
-      // Swipe out 'Log To Remove'
-      await tester.drag(find.text('Log To Remove'), const Offset(-500.0, 0.0));
+      // Attempt swipe
+      await tester.drag(find.text('Log To Keep'), const Offset(-500.0, 0.0));
       await tester.pumpAndSettle();
 
-      // Count is updated
-      expect(find.text('Log To Remove'), findsNothing);
+      // Card is still present and not dismissed
       expect(find.text('Log To Keep'), findsOneWidget);
       expect(find.text('1 entry ready'), findsOneWidget);
       expect(find.text('Confirm Import (1 Log)'), findsOneWidget);

@@ -419,9 +419,9 @@ void main() {
       expect(find.text('Due Today'), findsAtLeastNWidgets(1));
       expect(find.text('Water Bill Due Today'), findsOneWidget);
 
-      // Confirm button (check) and discard button (delete) must be present
+      // Confirm button (check) is present, delete icon is removed from card
       expect(find.byKey(const Key('confirm_due_log_plan-due-1')), findsOneWidget);
-      expect(find.byKey(const Key('discard_due_log_plan-due-1')), findsOneWidget);
+      expect(find.byKey(const Key('discard_due_log_plan-due-1')), findsNothing);
 
       // Tap confirm button -> dispatches UpdateLogRequested with isPlanned: false
       await tester.tap(find.byKey(const Key('confirm_due_log_plan-due-1')));

@@ -10,6 +10,7 @@ import '../../database/database.dart';
 import '../../models/default_templates.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/card_expansion_page_route.dart';
 import '../../widgets/app_notification.dart';
 import '../logs/log_card.dart';
 import '../logs/quick_log_bottom_sheet.dart';
@@ -71,13 +72,6 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       ),
       child: Row(
         children: [
-          if (Navigator.of(context).canPop()) ...[
-            IconButton(
-              icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(width: 4),
-          ],
           Expanded(
             child: Text(
               _isReorderMode ? 'Rearrange Categories' : 'Categories',
@@ -155,8 +149,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       } catch (_) {}
 
       Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => MultiBlocProvider(
+        CardExpansionPageRoute(
+          child: MultiBlocProvider(
             providers: [
               BlocProvider<TemplatesBloc>.value(value: templatesBloc),
               BlocProvider<LogsBloc>.value(value: logsBloc),
@@ -681,8 +675,8 @@ class _TemplateCard extends StatelessWidget {
                   final templatesBloc = context.read<TemplatesBloc>();
                   final logsBloc = context.read<LogsBloc>();
                   Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => MultiBlocProvider(
+                    CardExpansionPageRoute(
+                      child: MultiBlocProvider(
                         providers: [
                           BlocProvider<TemplatesBloc>.value(value: templatesBloc),
                           BlocProvider<LogsBloc>.value(value: logsBloc),

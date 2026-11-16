@@ -2,6 +2,22 @@ import 'package:flutter/material.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 
+/// Supported fields for sorting logs.
+enum LogSortField {
+  logTime,
+  numeric1,
+  numeric2,
+  numeric3,
+  numeric4,
+  numeric5,
+}
+
+/// Sort direction.
+enum LogSortOrder {
+  desc,
+  asc,
+}
+
 /// Encapsulates filtering parameters for the Logs History view.
 class LogFilterCriteria {
   /// Selected template/category IDs to filter by (empty means all categories).
@@ -13,16 +29,27 @@ class LogFilterCriteria {
   /// Optional date range to filter logs by [Log.logTime].
   final DateTimeRange? dateRange;
 
+  /// Field by which to sort logs (default is [LogSortField.logTime]).
+  final LogSortField sortField;
+
+  /// Sort direction (default is [LogSortOrder.desc]).
+  final LogSortOrder sortOrder;
+
   /// Creates a [LogFilterCriteria] configuration.
   const LogFilterCriteria({
     this.selectedCategoryIds = const {},
     this.selectedTags = const {},
     this.dateRange,
+    this.sortField = LogSortField.logTime,
+    this.sortOrder = LogSortOrder.desc,
   });
+
+  /// Whether a custom (non-default) sort is applied.
+  bool get isCustomSort => sortField != LogSortField.logTime || sortOrder != LogSortOrder.desc;
 
   /// Whether any filter is actively applied.
   bool get isActive =>
-      selectedCategoryIds.isNotEmpty || selectedTags.isNotEmpty || dateRange != null;
+      selectedCategoryIds.isNotEmpty || selectedTags.isNotEmpty || dateRange != null || isCustomSort;
 
   /// Total count of active filter dimensions.
   int get activeCount {
@@ -30,6 +57,7 @@ class LogFilterCriteria {
     count += selectedCategoryIds.length;
     count += selectedTags.length;
     if (dateRange != null) count += 1;
+    if (isCustomSort) count += 1;
     return count;
   }
 
@@ -38,11 +66,15 @@ class LogFilterCriteria {
     Set<String>? selectedCategoryIds,
     Set<String>? selectedTags,
     DateTimeRange? Function()? dateRange,
+    LogSortField? sortField,
+    LogSortOrder? sortOrder,
   }) {
     return LogFilterCriteria(
       selectedCategoryIds: selectedCategoryIds ?? this.selectedCategoryIds,
       selectedTags: selectedTags ?? this.selectedTags,
       dateRange: dateRange != null ? dateRange() : this.dateRange,
+      sortField: sortField ?? this.sortField,
+      sortOrder: sortOrder ?? this.sortOrder,
     );
   }
 }
@@ -102,6 +134,8 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
   late Set<String> _selectedCategoryIds;
   late Set<String> _selectedTags;
   DateTimeRange? _selectedDateRange;
+  late LogSortField _selectedSortField;
+  late LogSortOrder _selectedSortOrder;
 
   @override
   void initState() {
@@ -109,6 +143,8 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
     _selectedCategoryIds = Set<String>.from(widget.initialCriteria.selectedCategoryIds);
     _selectedTags = Set<String>.from(widget.initialCriteria.selectedTags);
     _selectedDateRange = widget.initialCriteria.dateRange;
+    _selectedSortField = widget.initialCriteria.sortField;
+    _selectedSortOrder = widget.initialCriteria.sortOrder;
   }
 
   void _resetAll() {
@@ -116,14 +152,19 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
       _selectedCategoryIds.clear();
       _selectedTags.clear();
       _selectedDateRange = null;
+      _selectedSortField = LogSortField.logTime;
+      _selectedSortOrder = LogSortOrder.desc;
     });
   }
 
   void _apply() {
+    final isSingleCat = _selectedCategoryIds.length == 1;
     final criteria = LogFilterCriteria(
       selectedCategoryIds: _selectedCategoryIds,
       selectedTags: _selectedTags,
       dateRange: _selectedDateRange,
+      sortField: isSingleCat ? _selectedSortField : LogSortField.logTime,
+      sortOrder: isSingleCat ? _selectedSortOrder : LogSortOrder.desc,
     );
     Navigator.of(context).pop(criteria);
   }
@@ -253,6 +294,30 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
       if (key == 'no tag' || key == 'notag' || key == 'imported' || key == 'repetitive') continue;
       if (!uniqueTagsByName.containsKey(key)) {
         uniqueTagsByName[key] = tag;
+      }
+    }
+
+    final Template? singleSelectedTemplate = _selectedCategoryIds.length == 1
+        ? widget.templates.where((t) => t.id == _selectedCategoryIds.first).firstOrNull
+        : null;
+
+    final availableSortFields = <(LogSortField, String)>[];
+    if (singleSelectedTemplate != null) {
+      availableSortFields.add((LogSortField.logTime, 'Log Time'));
+      if (singleSelectedTemplate.numeric1Label != null && singleSelectedTemplate.numeric1Label!.trim().isNotEmpty) {
+        availableSortFields.add((LogSortField.numeric1, singleSelectedTemplate.numeric1Label!.trim()));
+      }
+      if (singleSelectedTemplate.numeric2Label != null && singleSelectedTemplate.numeric2Label!.trim().isNotEmpty) {
+        availableSortFields.add((LogSortField.numeric2, singleSelectedTemplate.numeric2Label!.trim()));
+      }
+      if (singleSelectedTemplate.numeric3Label != null && singleSelectedTemplate.numeric3Label!.trim().isNotEmpty) {
+        availableSortFields.add((LogSortField.numeric3, singleSelectedTemplate.numeric3Label!.trim()));
+      }
+      if (singleSelectedTemplate.numeric4Label != null && singleSelectedTemplate.numeric4Label!.trim().isNotEmpty) {
+        availableSortFields.add((LogSortField.numeric4, singleSelectedTemplate.numeric4Label!.trim()));
+      }
+      if (singleSelectedTemplate.numeric5Label != null && singleSelectedTemplate.numeric5Label!.trim().isNotEmpty) {
+        availableSortFields.add((LogSortField.numeric5, singleSelectedTemplate.numeric5Label!.trim()));
       }
     }
 
@@ -705,6 +770,169 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                         }),
                       ],
                     ),
+
+                    if (singleSelectedTemplate != null) ...[
+                      const SizedBox(height: 14),
+                      const Divider(height: 1),
+                      const SizedBox(height: 12),
+
+                      // SECTION 4: SORT LOGS (Enabled when exactly one category is selected)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.sort_rounded, size: 16, color: colorScheme.primary),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Sort Logs (${singleSelectedTemplate.name})',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: colorScheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_selectedSortField != LogSortField.logTime || _selectedSortOrder != LogSortOrder.desc)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _selectedSortField = LogSortField.logTime;
+                                  _selectedSortOrder = LogSortOrder.desc;
+                                });
+                              },
+                              child: const Text('Default', style: TextStyle(fontSize: 11)),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+
+                      // Field selection chips
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: availableSortFields.map((fieldTuple) {
+                          final field = fieldTuple.$1;
+                          final label = fieldTuple.$2;
+                          final isSelected = _selectedSortField == field;
+                          return ChoiceChip(
+                            key: Key('sort_field_${field.name}'),
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            label: Text(label),
+                            selected: isSelected,
+                            selectedColor: colorScheme.primaryContainer,
+                            labelStyle: TextStyle(
+                              fontSize: 11,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              color: isSelected ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
+                            ),
+                            side: BorderSide(
+                              color: isSelected
+                                  ? colorScheme.primary
+                                  : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                            ),
+                            onSelected: (selected) {
+                              if (selected) {
+                                setState(() => _selectedSortField = field);
+                              }
+                            },
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Direction chips: Descending vs Ascending
+                      Row(
+                        children: [
+                          Text(
+                            'Order:',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ChoiceChip(
+                            key: const Key('sort_order_desc'),
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            avatar: Icon(
+                              Icons.arrow_downward_rounded,
+                              size: 13,
+                              color: _selectedSortOrder == LogSortOrder.desc
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                            label: const Text('Desc', style: TextStyle(fontSize: 11)),
+                            selected: _selectedSortOrder == LogSortOrder.desc,
+                            selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+                            side: BorderSide(
+                              color: _selectedSortOrder == LogSortOrder.desc
+                                  ? colorScheme.primary
+                                  : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                            ),
+                            labelStyle: TextStyle(
+                              fontSize: 11,
+                              fontWeight: _selectedSortOrder == LogSortOrder.desc
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: _selectedSortOrder == LogSortOrder.desc
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                            onSelected: (selected) {
+                              if (selected) {
+                                setState(() => _selectedSortOrder = LogSortOrder.desc);
+                              }
+                            },
+                          ),
+                          const SizedBox(width: 6),
+                          ChoiceChip(
+                            key: const Key('sort_order_asc'),
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            avatar: Icon(
+                              Icons.arrow_upward_rounded,
+                              size: 13,
+                              color: _selectedSortOrder == LogSortOrder.asc
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                            label: const Text('Asc', style: TextStyle(fontSize: 11)),
+                            selected: _selectedSortOrder == LogSortOrder.asc,
+                            selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+                            side: BorderSide(
+                              color: _selectedSortOrder == LogSortOrder.asc
+                                  ? colorScheme.primary
+                                  : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                            ),
+                            labelStyle: TextStyle(
+                              fontSize: 11,
+                              fontWeight: _selectedSortOrder == LogSortOrder.asc
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: _selectedSortOrder == LogSortOrder.asc
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                            onSelected: (selected) {
+                              if (selected) {
+                                setState(() => _selectedSortOrder = LogSortOrder.asc);
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
 
                     const SizedBox(height: 12),
                   ],

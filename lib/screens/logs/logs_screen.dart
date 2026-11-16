@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
 import '../../blocs/logs/logs_state.dart';
@@ -12,7 +13,6 @@ import '../../blocs/repetitive_logs/repetitive_logs_state.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/planned_log_helper.dart';
-import '../../utils/repetition_calculator.dart';
 import 'log_card.dart';
 import 'edit_log_bottom_sheet.dart';
 import 'quick_log_bottom_sheet.dart';
@@ -556,6 +556,49 @@ class _LogsScreenState extends State<LogsScreen> {
                     return true;
                   }).toList();
 
+                  // Apply single-category custom sort (or default logTime desc)
+                  final isSingleCategory = _filterCriteria.selectedCategoryIds.length == 1;
+                  final effectiveSortField = isSingleCategory ? _filterCriteria.sortField : LogSortField.logTime;
+                  final effectiveSortOrder = isSingleCategory ? _filterCriteria.sortOrder : LogSortOrder.desc;
+
+                  double? getNumericValue(Log log, LogSortField field) {
+                    switch (field) {
+                      case LogSortField.numeric1:
+                        return log.numeric1;
+                      case LogSortField.numeric2:
+                        return log.numeric2;
+                      case LogSortField.numeric3:
+                        return log.numeric3;
+                      case LogSortField.numeric4:
+                        return log.numeric4;
+                      case LogSortField.numeric5:
+                        return log.numeric5;
+                      case LogSortField.logTime:
+                        return null;
+                    }
+                  }
+
+                  filteredLogs.sort((a, b) {
+                    if (effectiveSortField == LogSortField.logTime) {
+                      final cmp = a.logTime.compareTo(b.logTime);
+                      return effectiveSortOrder == LogSortOrder.asc ? cmp : -cmp;
+                    }
+
+                    final valA = getNumericValue(a, effectiveSortField);
+                    final valB = getNumericValue(b, effectiveSortField);
+                    if (valA == null && valB == null) {
+                      return b.logTime.compareTo(a.logTime);
+                    }
+                    if (valA == null) return 1;
+                    if (valB == null) return -1;
+
+                    final cmp = valA.compareTo(valB);
+                    if (cmp == 0) {
+                      return b.logTime.compareTo(a.logTime);
+                    }
+                    return effectiveSortOrder == LogSortOrder.asc ? cmp : -cmp;
+                  });
+
                   final hasOlderLogs = hasLogsDateFilter &&
                       logsState.logs.any((log) {
                         if (PlannedLogHelper.isUpcoming(log) || PlannedLogHelper.isDue(log)) return false;
@@ -758,10 +801,13 @@ class _LogsScreenState extends State<LogsScreen> {
                       ...dueSchedules.map((rep) => _DueScheduleItem(rep)),
                       ...duePlannedLogs.map((log) => _DuePlannedLogItem(log)),
                     ],
-                    for (final entry in groupedByDay.entries) ...[
-                      _DayHeaderItem(entry.key),
-                      ...entry.value.map((log) => _LogCardItem(log)),
-                    ],
+                    if (effectiveSortField != LogSortField.logTime)
+                      ...filteredLogs.map((log) => _LogCardItem(log))
+                    else
+                      for (final entry in groupedByDay.entries) ...[
+                        _DayHeaderItem(entry.key),
+                        ...entry.value.map((log) => _LogCardItem(log)),
+                      ],
                     if (hasOlderLogs) const _ViewMoreItem(),
                   ];
 
@@ -852,7 +898,7 @@ class _LogsScreenState extends State<LogsScreen> {
                                                   ),
                                                   const SizedBox(width: 6),
                                                   Text(
-                                                    'Due Today',
+                                                    'Due',
                                                     style: theme.textTheme.labelLarge?.copyWith(
                                                       color: colorScheme.primary,
                                                       fontWeight: FontWeight.bold,
@@ -916,7 +962,7 @@ class _LogsScreenState extends State<LogsScreen> {
                                                       onPressed: () => _logRepetitiveInstallment(context, schedule),
                                                       tooltip: 'Log installment #${schedule.completedCount + 1}',
                                                     ),
-                                                    onTap: () => _showRepetitiveDetailSheet(context, schedule, template),
+                                                    onTap: () => _editRepetitiveSchedule(context, schedule, template),
                                                   ),
                                                 );
                                               },
@@ -955,12 +1001,6 @@ class _LogsScreenState extends State<LogsScreen> {
                                                       icon: Icons.check,
                                                       onPressed: () => _confirmDuePlannedLog(context, log, template),
                                                       tooltip: 'Log this entry',
-                                                    ),
-                                                    trailing: IconButton(
-                                                      key: Key('discard_due_log_${log.id}'),
-                                                      icon: Icon(Icons.delete_outline, size: 20, color: colorScheme.error),
-                                                      tooltip: "Don't log (Delete)",
-                                                      onPressed: () => _confirmDiscardPlannedLog(context, log, template),
                                                     ),
                                                     onTap: () => EditLogBottomSheet.show(context, log: log, template: template),
                                                   ),
@@ -1164,6 +1204,7 @@ class _LogsScreenState extends State<LogsScreen> {
           onPressed: () => setState(() => _isSearchOpen = true),
         ),
         IconButton(
+          key: const Key('filter_button'),
           icon: Badge(
             isLabelVisible: _filterCriteria.isActive,
             label: Text('${_filterCriteria.activeCount}'),
@@ -1572,6 +1613,7 @@ class _LogsScreenState extends State<LogsScreen> {
           onPressed: () => setState(() => _isSearchOpen = true),
         ),
         IconButton(
+          key: const Key('filter_button'),
           icon: Badge(
             isLabelVisible: _filterCriteria.isActive,
             label: Text('${_filterCriteria.activeCount}'),
@@ -1651,12 +1693,20 @@ class _LogsScreenState extends State<LogsScreen> {
       );
     }
 
+    final showBackButton = widget.initialTemplateId != null || widget.isSelectionMode;
+
     return Row(
       children: [
-        if (Navigator.of(context).canPop()) ...[
+        if (showBackButton) ...[
           IconButton(
             icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              if (GoRouter.maybeOf(context)?.canPop() ?? false) {
+                context.pop();
+              } else if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
+            },
           ),
           const SizedBox(width: 4),
         ],
@@ -1683,6 +1733,7 @@ class _LogsScreenState extends State<LogsScreen> {
           onPressed: () => setState(() => _isSearchOpen = true),
         ),
         IconButton(
+          key: const Key('filter_button'),
           icon: Badge(
             isLabelVisible: _filterCriteria.isActive,
             label: Text('${_filterCriteria.activeCount}'),
@@ -1711,8 +1762,10 @@ class _LogsScreenState extends State<LogsScreen> {
     final hasDate = activeDate != null;
     final hasCategory = _filterCriteria.selectedCategoryIds.isNotEmpty;
     final hasTags = _filterCriteria.selectedTags.isNotEmpty;
+    final isSingleCategory = _filterCriteria.selectedCategoryIds.length == 1;
+    final isCustomSort = isSingleCategory && _filterCriteria.isCustomSort;
 
-    if (!hasDate && !hasCategory && !hasTags) {
+    if (!hasDate && !hasCategory && !hasTags && !isCustomSort) {
       return const SizedBox.shrink();
     }
 
@@ -1829,7 +1882,11 @@ class _LogsScreenState extends State<LogsScreen> {
                           setState(() {
                             final updated =
                                 Set<String>.from(_filterCriteria.selectedCategoryIds)..remove(catId);
-                            _filterCriteria = _filterCriteria.copyWith(selectedCategoryIds: updated);
+                            _filterCriteria = _filterCriteria.copyWith(
+                              selectedCategoryIds: updated,
+                              sortField: updated.length == 1 ? _filterCriteria.sortField : LogSortField.logTime,
+                              sortOrder: updated.length == 1 ? _filterCriteria.sortOrder : LogSortOrder.desc,
+                            );
                           });
                           _syncSessionFilters();
                         },
@@ -1961,9 +2018,101 @@ class _LogsScreenState extends State<LogsScreen> {
                 ],
               ),
             ),
+
+          if (isCustomSort) ...[
+            if (hasDate || hasCategory || hasTags) const SizedBox(height: 3),
+            // 4. SORT ROW (only if single category and custom sort is active)
+            SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: styles?.spacingMedium ?? 16.0),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6.0),
+                    child: Center(
+                      child: Text(
+                        'Sort:',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  InputChip(
+                    key: const Key('active_sort_chip'),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    avatar: Icon(
+                      _filterCriteria.sortOrder == LogSortOrder.asc
+                          ? Icons.arrow_upward_rounded
+                          : Icons.arrow_downward_rounded,
+                      size: 14,
+                      color: colorScheme.primary,
+                    ),
+                    label: Text(_getSortChipLabel(templateMap[_filterCriteria.selectedCategoryIds.first])),
+                    labelStyle: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.primary,
+                    ),
+                    backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.35),
+                    side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.35)),
+                    deleteIcon: Icon(Icons.close, size: 14, color: colorScheme.primary),
+                    onDeleted: () {
+                      setState(() {
+                        _filterCriteria = _filterCriteria.copyWith(
+                          sortField: LogSortField.logTime,
+                          sortOrder: LogSortOrder.desc,
+                        );
+                      });
+                      _syncSessionFilters();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  String _getSortChipLabel(Template? template) {
+    final orderSuffix = _filterCriteria.sortOrder == LogSortOrder.asc ? 'Asc' : 'Desc';
+    String fieldName;
+    switch (_filterCriteria.sortField) {
+      case LogSortField.logTime:
+        fieldName = 'Log Time';
+        break;
+      case LogSortField.numeric1:
+        fieldName = template?.numeric1Label?.trim().isNotEmpty == true
+            ? template!.numeric1Label!
+            : 'Numeric 1';
+        break;
+      case LogSortField.numeric2:
+        fieldName = template?.numeric2Label?.trim().isNotEmpty == true
+            ? template!.numeric2Label!
+            : 'Numeric 2';
+        break;
+      case LogSortField.numeric3:
+        fieldName = template?.numeric3Label?.trim().isNotEmpty == true
+            ? template!.numeric3Label!
+            : 'Numeric 3';
+        break;
+      case LogSortField.numeric4:
+        fieldName = template?.numeric4Label?.trim().isNotEmpty == true
+            ? template!.numeric4Label!
+            : 'Numeric 4';
+        break;
+      case LogSortField.numeric5:
+        fieldName = template?.numeric5Label?.trim().isNotEmpty == true
+            ? template!.numeric5Label!
+            : 'Numeric 5';
+        break;
+    }
+    return '$fieldName ($orderSuffix)';
   }
 
   TagsBloc? _findTagsBloc(BuildContext context) {
@@ -2413,8 +2562,8 @@ class _LogsScreenState extends State<LogsScreen> {
     required BuildContext context,
     required Color accentColor,
     required VoidCallback onPressed,
-    String tooltip = 'Log repetition now',
-    IconData icon = Icons.replay_rounded,
+    String tooltip = 'Log now',
+    IconData icon = Icons.check,
     Key? key,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -2456,13 +2605,12 @@ class _LogsScreenState extends State<LogsScreen> {
   ) async {
     final updatedMetadata = PlannedLogHelper.setPlanned(log.metadataJson, false);
     final now = DateTime.now();
-    final updatedTime = log.logTime.isAfter(now) ? now : log.logTime;
 
     context.read<LogsBloc>().add(
       UpdateLogRequested(
         id: log.id,
         templateId: log.templateId,
-        logTime: updatedTime,
+        logTime: now,
         name: log.name,
         parentLogId: log.parentLogId,
         numeric1: log.numeric1,
@@ -2491,49 +2639,6 @@ class _LogsScreenState extends State<LogsScreen> {
         duration: const Duration(seconds: 2),
       ),
     );
-  }
-
-  Future<void> _confirmDiscardPlannedLog(
-    BuildContext context,
-    Log log,
-    Template? template,
-  ) async {
-    final targetName = log.name?.isNotEmpty == true ? log.name! : (template?.name ?? 'entry');
-    final logsBloc = context.read<LogsBloc>();
-    final messenger = ScaffoldMessenger.of(context);
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Discard Scheduled Log?'),
-        content: Text(
-          'Are you sure you want to discard this scheduled log for "$targetName"?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Keep'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      logsBloc.add(DeleteLogRequested(logId: log.id));
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('Discarded "$targetName"'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
   }
 
   Log _repetitiveLogToTempLog(RepetitiveLog rep) {
@@ -2612,214 +2717,6 @@ class _LogsScreenState extends State<LogsScreen> {
     }
   }
 
-  Future<void> _cancelRepetitiveLog(BuildContext context, RepetitiveLog rep) async {
-    final repBloc = _findRepetitiveLogsBloc(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Cancel Repetitive Schedule?'),
-        content: Text(
-          'Are you sure you want to stop repeating "${rep.name ?? 'this log'}"? Past logs will remain in your history.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Keep Active'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Cancel Repetition'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      repBloc?.add(CancelRepetitiveLogRequested(repetitiveLogId: rep.id));
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('Repetitive schedule for "${rep.name ?? 'log'}" cancelled'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  void _showRepetitiveDetailSheet(
-    BuildContext context,
-    RepetitiveLog rep,
-    Template? template,
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final accent = template?.colorSeed != null ? Color(template!.colorSeed!) : colorScheme.primary;
-    final icon = template?.icon ?? '📁';
-    final freq = RepetitionFrequency.fromString(rep.frequency);
-    final freqDesc = RepetitionCalculator.formatScheduleDescription(
-      frequency: freq,
-      dayOfWeek: rep.dayOfWeek,
-      dayOfMonth: rep.dayOfMonth,
-      monthOfYear: rep.monthOfYear,
-      scheduledTimeStr: rep.scheduledTime,
-    );
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Center(child: Text(icon, style: const TextStyle(fontSize: 22))),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          rep.name ?? template?.name ?? 'Repetitive Log',
-                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          template?.name ?? 'Category',
-                          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.repeat_rounded, size: 14, color: colorScheme.onPrimaryContainer),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Repetitive',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onPrimaryContainer,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(14.0),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
-                ),
-                child: Column(
-                  children: [
-                    _buildDetailRow('Schedule', freqDesc),
-                    const Divider(height: 16),
-                    _buildDetailRow('Next Due Date', _getDayHeader(rep.nextDueDate)),
-                    const Divider(height: 16),
-                    _buildDetailRow(
-                      'Progress',
-                      rep.totalCount != null
-                          ? '${rep.completedCount} of ${rep.totalCount} completed'
-                          : '${rep.completedCount} completed',
-                    ),
-                    if (rep.endDate != null) ...[
-                      const Divider(height: 16),
-                      _buildDetailRow('Ends on', _getDayHeader(rep.endDate!)),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  IconButton.outlined(
-                    tooltip: 'Edit Schedule',
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                    onPressed: () {
-                      Navigator.of(ctx).pop();
-                      _editRepetitiveSchedule(context, rep, template);
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: colorScheme.error,
-                        side: BorderSide(color: colorScheme.error.withValues(alpha: 0.5)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(Icons.cancel_outlined, size: 18),
-                      label: const Text('Cancel Schedule'),
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        _cancelRepetitiveLog(context, rep);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(Icons.replay_rounded, size: 18),
-                      label: const Text('Log Now'),
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        _logRepetitiveInstallment(context, rep);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   void _editRepetitiveSchedule(
     BuildContext context,
     RepetitiveLog rep,
@@ -2848,16 +2745,6 @@ class _LogsScreenState extends State<LogsScreen> {
       context,
       template: targetTemplate,
       existingRepetitiveLog: rep,
-    );
-  }
-
-  Widget _buildDetailRow(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-      ],
     );
   }
 }

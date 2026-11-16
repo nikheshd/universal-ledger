@@ -3,7 +3,9 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/card_expansion_page_route.dart';
 import '../../utils/display_format_helper.dart';
+import '../templates/template_detail_screen.dart';
 
 /// A compact, single-line horizontal crawler (ticker) for formatted text.
 ///
@@ -231,6 +233,12 @@ class LogCard extends StatelessWidget {
   /// Optional leading action widget displayed on the far left before the category icon (e.g. reload button).
   final Widget? leading;
 
+  /// Optional template entity for category navigation.
+  final Template? template;
+
+  /// Optional callback invoked when the user taps on the category icon.
+  final VoidCallback? onCategoryTap;
+
   /// Creates a [LogCard] with the given display parameters.
   const LogCard({
     super.key,
@@ -244,6 +252,8 @@ class LogCard extends StatelessWidget {
     this.childCount = 0,
     this.trailing,
     this.leading,
+    this.template,
+    this.onCategoryTap,
   });
 
   /// Creates a [LogCard] populated from a [Log] database entity and optional [Template].
@@ -254,6 +264,7 @@ class LogCard extends StatelessWidget {
     List<Tag>? allTags,
     String? formattedTime,
     VoidCallback? onTap,
+    VoidCallback? onCategoryTap,
     Widget? trailing,
     Widget? leading,
   }) {
@@ -344,6 +355,8 @@ class LogCard extends StatelessWidget {
       childCount: childCount,
       trailing: trailing,
       leading: leading,
+      template: template,
+      onCategoryTap: onCategoryTap,
     );
   }
 
@@ -441,18 +454,35 @@ class LogCard extends StatelessWidget {
             const SizedBox(width: 8),
           ],
 
-          // Left: Boxed Category Icon
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.25),
+          // Left: Boxed Category Icon (tappable to open category view)
+          Material(
+            key: const Key('log_category_icon_button'),
+            color: Colors.transparent,
+            child: InkWell(
               borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 10.0),
-            ),
-            child: Center(
-              child: Text(
-                icon,
-                style: const TextStyle(fontSize: 18),
+              onTap: onCategoryTap ??
+                  (template != null
+                      ? () {
+                          Navigator.of(context).push(
+                            CardExpansionPageRoute(
+                              child: TemplateDetailScreen(template: template!),
+                            ),
+                          );
+                        }
+                      : null),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 10.0),
+                ),
+                child: Center(
+                  child: Text(
+                    icon,
+                    style: const TextStyle(fontSize: 18),
+                  ),
+                ),
               ),
             ),
           ),

@@ -329,31 +329,12 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
 
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 8.0),
-                              child: Dismissible(
-                                key: ValueKey('candidate_${candidate.id}'),
-                                direction: DismissDirection.endToStart,
-                                background: Container(
-                                  alignment: Alignment.centerRight,
-                                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.error,
-                                    borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
-                                  ),
-                                  child: Icon(Icons.delete_outline, color: colorScheme.onError),
-                                ),
-                                onDismissed: (_) {
-                                  setState(() {
-                                    _stagedLogs.removeWhere((c) => c.id == candidate.id);
-                                  });
-                                  AppNotification.show(context, 'Entry removed');
-                                },
-                                child: LogCard.fromLog(
-                                  log: log,
-                                  template: widget.template,
-                                  allTags: combinedTags,
-                                  formattedTime: _formatTime(candidate.logTime),
-                                  onTap: () => _editCandidate(originalIndex),
-                                ),
+                              child: LogCard.fromLog(
+                                log: log,
+                                template: widget.template,
+                                allTags: combinedTags,
+                                formattedTime: _formatTime(candidate.logTime),
+                                onTap: () => _editCandidate(originalIndex),
                               ),
                             );
                           }),

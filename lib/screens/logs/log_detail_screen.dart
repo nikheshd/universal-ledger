@@ -10,11 +10,13 @@ import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_state.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/card_expansion_page_route.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
 import '../templates/template_detail_screen.dart';
 import 'edit_log_bottom_sheet.dart';
 import 'log_card.dart';
+import 'quick_log_bottom_sheet.dart';
 
 /// A dedicated view page for an individual Log entry.
 ///
@@ -103,8 +105,8 @@ class LogDetailScreen extends StatelessWidget {
       } catch (_) {}
 
       Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => MultiBlocProvider(
+        CardExpansionPageRoute(
+          child: MultiBlocProvider(
             providers: [
               BlocProvider<TemplatesBloc>.value(value: templatesBloc),
               BlocProvider<LogsBloc>.value(value: logsBloc),
@@ -170,6 +172,18 @@ class LogDetailScreen extends StatelessWidget {
                 appBar: AppBar(
                   title: const Text('Log Entry'),
                   actions: [
+                    IconButton(
+                      key: const Key('copy_log_button'),
+                      icon: const Icon(Icons.content_copy_rounded),
+                      tooltip: 'Duplicate Log (Now)',
+                      onPressed: () {
+                        QuickLogBottomSheet.show(
+                          context,
+                          template: currentTemplate,
+                          copiedFromLog: currentLog,
+                        );
+                      },
+                    ),
                     IconButton(
                       icon: const Icon(Icons.edit_outlined),
                       tooltip: 'Edit Entry',
