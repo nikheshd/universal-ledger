@@ -1,4 +1,4 @@
-import '../database/database.dart';
+ import '../database/database.dart';
 import '../utils/formula_evaluator.dart';
 
 /// Model representing a default preset category that users can select to get started.
@@ -135,7 +135,7 @@ class DefaultTemplatePreset {
       unit4Label: 'g',
       numeric5Label: 'Fibre',
       unit5Label: 'g',
-      displayFormat: '[Calories][kcal] . [Protein][g] Protein . [Carbs][g] Carbs . [Fats][g] Fats . [Fibre][g] Fibre',
+      displayFormat: '[Calories][kcal] • [Protein][g] Protein • [Carbs][g] Carbs • [Fats][g] Fats • [Fibre][g] Fibre',
       defaultTags: [
         DefaultTagPreset('Breakfast', '🍳'),
         DefaultTagPreset('Lunch', '🥪'),

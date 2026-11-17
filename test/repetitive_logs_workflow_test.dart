@@ -19,8 +19,25 @@ import 'package:universal_ledger/screens/logs/quick_log_bottom_sheet.dart';
 import 'package:universal_ledger/utils/planned_log_helper.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 
-class MockLogsBloc extends MockBloc<LogsEvent, LogsState> implements LogsBloc {}
 class MockTemplatesBloc extends MockBloc<TemplatesEvent, TemplatesState> implements TemplatesBloc {}
+
+class FakeLogsBloc extends Fake implements LogsBloc {
+  LogsEvent? lastAddedEvent;
+  @override
+  LogsState state;
+  @override
+  Stream<LogsState> get stream => Stream.value(state);
+  @override
+  final AppDatabase database;
+
+  FakeLogsBloc({required this.state, AppDatabase? db})
+      : database = db ?? AppDatabase(NativeDatabase.memory());
+
+  @override
+  void add(LogsEvent event) {
+    lastAddedEvent = event;
+  }
+}
 
 class FakeRepetitiveLogsBloc extends Fake implements RepetitiveLogsBloc {
   RepetitiveLogsEvent? lastAddedEvent;
@@ -38,7 +55,7 @@ class FakeRepetitiveLogsBloc extends Fake implements RepetitiveLogsBloc {
 }
 
 void main() {
-  late MockLogsBloc mockLogsBloc;
+  late FakeLogsBloc fakeLogsBloc;
   late MockTemplatesBloc mockTemplatesBloc;
   late FakeRepetitiveLogsBloc fakeRepetitiveLogsBloc;
 
@@ -100,9 +117,45 @@ void main() {
     updatedAt: pastDate,
   );
 
-  setUp(() {
+  final dueScheduledInstallment = ScheduledLog(
+    id: 'sched-due-1',
+    templateId: 'tpl-subs',
+    name: 'Spotify Due Today',
+    scheduledDate: now,
+    numeric1: 9.99,
+    tag1: 'Repetitive',
+    repetitiveLogId: 'rep-due-1',
+    installmentIndex: 2,
+    createdAt: pastDate,
+    updatedAt: pastDate,
+  );
+
+  late AppDatabase sharedTestDb;
+
+  setUp(() async {
     LogsScreen.resetSessionFilters();
-    mockLogsBloc = MockLogsBloc();
+    sharedTestDb = AppDatabase(NativeDatabase.memory());
+    await sharedTestDb.into(sharedTestDb.templates).insert(
+      TemplatesCompanion.insert(
+        id: Value(testTemplate.id),
+        name: testTemplate.name,
+      ),
+    );
+    await sharedTestDb.into(sharedTestDb.repetitiveLogs).insert(
+      dueSchedule.toCompanion(true),
+    );
+    await sharedTestDb.into(sharedTestDb.repetitiveLogs).insert(
+      futureSchedule.toCompanion(true),
+    );
+
+    fakeLogsBloc = FakeLogsBloc(
+      state: LogsState(
+        status: LogsStatus.success,
+        logs: [historicalLog],
+        scheduledLogs: [dueScheduledInstallment],
+      ),
+      db: sharedTestDb,
+    );
     mockTemplatesBloc = MockTemplatesBloc();
     fakeRepetitiveLogsBloc = FakeRepetitiveLogsBloc(
       state: RepetitiveLogsState(
@@ -116,12 +169,6 @@ void main() {
       Stream.value(TemplatesState(templates: [testTemplate])),
       initialState: TemplatesState(templates: [testTemplate]),
     );
-
-    whenListen(
-      mockLogsBloc,
-      Stream.value(LogsState(status: LogsStatus.success, logs: [historicalLog])),
-      initialState: LogsState(status: LogsStatus.success, logs: [historicalLog]),
-    );
   });
 
   Widget buildApp(Widget child) {
@@ -130,7 +177,7 @@ void main() {
       home: MultiBlocProvider(
         providers: [
           BlocProvider<TemplatesBloc>.value(value: mockTemplatesBloc),
-          BlocProvider<LogsBloc>.value(value: mockLogsBloc),
+          BlocProvider<LogsBloc>.value(value: fakeLogsBloc),
           BlocProvider<RepetitiveLogsBloc>.value(value: fakeRepetitiveLogsBloc),
         ],
         child: Scaffold(body: child),
@@ -149,28 +196,28 @@ void main() {
       expect(find.text('2'), findsWidgets);
     });
 
-    testWidgets('Logs tab stacks due repetitive logs at the top with reload button and 🔁 tag', (tester) async {
+    testWidgets('Logs tab stacks due scheduled installment at the top with tick button and Repetitive tag', (tester) async {
       await tester.pumpWidget(buildApp(const LogsScreen()));
       await tester.pumpAndSettle();
 
       // Stacked "Due Today" section is rendered
-      expect(find.text('Due Today'), findsWidgets);
+      expect(find.text('Due Today • Installment #2'), findsOneWidget);
       expect(find.text('Spotify Due Today'), findsOneWidget);
 
       // The historical log is also rendered below
       expect(find.text('Netflix 1st Installment'), findsOneWidget);
 
-      // Reload button is rendered to the left of the due log card
-      final reloadBtn = find.byKey(const Key('reload_button_rep-due-1'));
-      expect(reloadBtn, findsOneWidget);
+      // Tick button is rendered to the left of the due log card
+      final tickBtn = find.byKey(const Key('confirm_due_log_sched-due-1'));
+      expect(tickBtn, findsOneWidget);
 
-      // Tapping reload button dispatches LogInstallmentRequested
-      await tester.tap(reloadBtn);
+      // Tapping tick button dispatches ConfirmScheduledLogRequested
+      await tester.tap(tickBtn);
       await tester.pumpAndSettle();
 
-      expect(fakeRepetitiveLogsBloc.lastAddedEvent, isA<LogInstallmentRequested>());
-      final event = fakeRepetitiveLogsBloc.lastAddedEvent as LogInstallmentRequested;
-      expect(event.repetitiveLogId, 'rep-due-1');
+      expect(fakeLogsBloc.lastAddedEvent, isA<ConfirmScheduledLogRequested>());
+      final event = fakeLogsBloc.lastAddedEvent as ConfirmScheduledLogRequested;
+      expect(event.scheduledLogId, 'sched-due-1');
     });
 
     testWidgets('Switching to Upcoming tab displays all upcoming schedules with progress badge and reload button', (tester) async {
@@ -185,23 +232,22 @@ void main() {
       expect(find.text('Spotify Due Today'), findsOneWidget);
       expect(find.text('Netflix Future'), findsOneWidget);
 
-      // Progress badges: #2/12
-      expect(find.text('#2/12'), findsWidgets);
+      // Progress badges: #1/12 (completed 1 of 12)
+      expect(find.text('#1/12'), findsWidgets);
 
       // Upcoming reload button
       final upcomingReload = find.byKey(const Key('upcoming_reload_button_rep-future-1'));
       expect(upcomingReload, findsOneWidget);
 
-      // Tapping upcoming reload dispatches LogInstallmentRequested
+      // Tapping upcoming reload directly logs the installment and opens edit view in normal logs tab
       await tester.tap(upcomingReload);
       await tester.pumpAndSettle();
 
-      expect(fakeRepetitiveLogsBloc.lastAddedEvent, isA<LogInstallmentRequested>());
-      final event = fakeRepetitiveLogsBloc.lastAddedEvent as LogInstallmentRequested;
-      expect(event.repetitiveLogId, 'rep-future-1');
+      expect(fakeRepetitiveLogsBloc.lastAddedEvent, isA<LoadRepetitiveLogsRequested>());
+      expect(find.byType(QuickLogBottomSheet), findsOneWidget);
     });
 
-    testWidgets('Tapping card opens unified QuickLogBottomSheet with schedule details and cancel option', (tester) async {
+    testWidgets('Tapping scheduled installment card opens unified QuickLogBottomSheet with scheduled details', (tester) async {
       await tester.pumpWidget(buildApp(const LogsScreen()));
       await tester.pumpAndSettle();
 
@@ -212,24 +258,7 @@ void main() {
       // Unified edit view (QuickLogBottomSheet)
       expect(find.byType(QuickLogBottomSheet), findsOneWidget);
       expect(find.text('Spotify Due Today'), findsWidgets);
-      expect(find.text('Edit Repetitive Schedule'), findsOneWidget);
       expect(find.byKey(const Key('delete_log_button')), findsOneWidget);
-
-      // Tapping Cancel / Delete Schedule prompts confirmation
-      await tester.tap(find.byKey(const Key('delete_log_button')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Cancel Repetitive Schedule?'), findsOneWidget);
-      expect(find.text('Cancel'), findsOneWidget);
-      expect(find.text('Cancel Schedule'), findsOneWidget);
-
-      // Confirm cancel
-      await tester.tap(find.text('Cancel Schedule'));
-      await tester.pumpAndSettle();
-
-      expect(fakeRepetitiveLogsBloc.lastAddedEvent, isA<CancelRepetitiveLogRequested>());
-      final event = fakeRepetitiveLogsBloc.lastAddedEvent as CancelRepetitiveLogRequested;
-      expect(event.repetitiveLogId, 'rep-due-1');
     });
 
     testWidgets('QuickLogBottomSheet allows toggling Repetitive Log and dispatches CreateRepetitiveLogRequested', (tester) async {
@@ -436,22 +465,22 @@ void main() {
       expect(rep.tag2, equals('Fitness'));
       expect(rep.tag3, equals('Cardio'));
 
-      // Verify 1st installment has 'Repetitive' as tag1
-      final logs = await db.select(db.logs).get();
-      expect(logs.length, equals(1));
-      expect(logs.first.tag1, equals('Repetitive'));
-      expect(logs.first.tag2, equals('Fitness'));
-      expect(logs.first.tag3, equals('Cardio'));
+      // Verify 1st installment in scheduledLogs has 'Repetitive' as tag1
+      final scheduled = await db.select(db.scheduledLogs).get();
+      expect(scheduled.length, equals(1));
+      expect(scheduled.first.tag1, equals('Repetitive'));
+      expect(scheduled.first.tag2, equals('Fitness'));
+      expect(scheduled.first.tag3, equals('Cardio'));
 
       // Log next installment
       bloc.add(LogInstallmentRequested(repetitiveLogId: rep.id));
       await pumpEventQueue();
 
-      final updatedLogs = await db.select(db.logs).get();
-      expect(updatedLogs.length, equals(2));
-      expect(updatedLogs.last.tag1, equals('Repetitive'));
-      expect(updatedLogs.last.tag2, equals('Fitness'));
-      expect(updatedLogs.last.tag3, equals('Cardio'));
+      final updatedScheduled = await db.select(db.scheduledLogs).get();
+      expect(updatedScheduled.length, equals(2));
+      expect(updatedScheduled.last.tag1, equals('Repetitive'));
+      expect(updatedScheduled.last.tag2, equals('Fitness'));
+      expect(updatedScheduled.last.tag3, equals('Cardio'));
 
       await bloc.close();
       await db.close();
@@ -486,10 +515,10 @@ void main() {
       await pumpEventQueue();
       final after = DateTime.now().add(const Duration(seconds: 2));
 
-      // Verify the normal log entry created in database.logs
-      final createdLogs = await db.select(db.logs).get();
-      expect(createdLogs.length, equals(1));
-      final logged = createdLogs.first;
+      // Verify installment created in database.scheduledLogs and confirmed with current datetime as logTime
+      final scheduled = await db.select(db.scheduledLogs).get();
+      expect(scheduled.length, equals(1));
+      final logged = await db.confirmScheduledLog(scheduled.first.id);
       expect(logged.name, equals('Internet'));
       expect(logged.numeric1, equals(60.0));
       // logTime must be current datetime (between before and after), NOT futureInstallmentDate (2027)
@@ -515,7 +544,7 @@ void main() {
           home: MultiBlocProvider(
             providers: [
               BlocProvider<TemplatesBloc>.value(value: mockTemplatesBloc),
-              BlocProvider<LogsBloc>.value(value: mockLogsBloc),
+              BlocProvider<LogsBloc>.value(value: fakeLogsBloc),
               BlocProvider<RepetitiveLogsBloc>.value(value: fakeRepetitiveLogsBloc),
             ],
             child: Navigator(
@@ -546,7 +575,7 @@ void main() {
           home: MultiBlocProvider(
             providers: [
               BlocProvider<TemplatesBloc>.value(value: mockTemplatesBloc),
-              BlocProvider<LogsBloc>.value(value: mockLogsBloc),
+              BlocProvider<LogsBloc>.value(value: fakeLogsBloc),
               BlocProvider<RepetitiveLogsBloc>.value(value: fakeRepetitiveLogsBloc),
             ],
             child: Navigator(
@@ -643,12 +672,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Attempt to tap Repetitive Log
-      await tester.tap(find.text('Repetitive Log').first);
-      await tester.pumpAndSettle();
-
-      // Should show error SnackBar and not enable schedule
-      expect(find.text('Sub-logs cannot be repetitive.'), findsOneWidget);
+      // When log is a sub-log (parentLogId != null), repetition button is disabled entirely
+      expect(find.text('Repetitive Log'), findsNothing);
       expect(find.text('Repetitive Schedule'), findsNothing);
     });
 
@@ -769,18 +794,18 @@ void main() {
       );
       await pumpEventQueue();
 
-      // RepetitiveLog created with completedCount = 1 and nextDueDate advanced to next month
+      // RepetitiveLog created with completedCount = 0 and nextDueDate at firstDueDate
       final repList = bloc.state.activeRepetitiveLogs;
       expect(repList.length, equals(1));
       final rep = repList.first;
-      expect(rep.completedCount, equals(1));
-      expect(rep.nextDueDate.isAfter(now), isTrue);
+      expect(rep.completedCount, equals(0));
+      expect(rep.nextDueDate.day, equals(now.day));
 
-      // database.logs MUST have 1 row inserted for today
-      final logs = await db.select(db.logs).get();
-      expect(logs.length, equals(1));
-      expect(logs.first.name, equals('Today Subscription'));
-      expect(logs.first.numeric1, equals(30.0));
+      // database.scheduledLogs MUST have 1 row inserted for today
+      final scheduled = await db.select(db.scheduledLogs).get();
+      expect(scheduled.length, equals(1));
+      expect(scheduled.first.name, equals('Today Subscription'));
+      expect(scheduled.first.numeric1, equals(30.0));
 
       await bloc.close();
       await db.close();

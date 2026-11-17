@@ -26,13 +26,29 @@ class DisplayFormatHelper {
     required Template? template,
   }) {
     final format = template?.displayFormat;
-    final numValues = [log.numeric1, log.numeric2, log.numeric3, log.numeric4, log.numeric5];
+    final numValues = [
+      log.numeric1,
+      log.numeric2,
+      log.numeric3,
+      log.numeric4,
+      log.numeric5,
+      log.numeric6,
+      log.numeric7,
+      log.numeric8,
+      log.numeric9,
+      log.numeric10,
+    ];
     final numLabels = [
       template?.numeric1Label,
       template?.numeric2Label,
       template?.numeric3Label,
       template?.numeric4Label,
       template?.numeric5Label,
+      template?.numeric6Label,
+      template?.numeric7Label,
+      template?.numeric8Label,
+      template?.numeric9Label,
+      template?.numeric10Label,
     ];
     final unitLabels = [
       template?.unit1Label,
@@ -40,6 +56,11 @@ class DisplayFormatHelper {
       template?.unit3Label,
       template?.unit4Label,
       template?.unit5Label,
+      template?.unit6Label,
+      template?.unit7Label,
+      template?.unit8Label,
+      template?.unit9Label,
+      template?.unit10Label,
     ];
 
     if (format != null && format.trim().isNotEmpty) {

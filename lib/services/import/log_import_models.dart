@@ -60,13 +60,17 @@ class LogImportCandidate {
   /// When the event actually took place.
   final DateTime logTime;
 
-  /// Generic numeric values (1..6) matching category fields.
+  /// Generic numeric values (1..10) matching category fields.
   final double? numeric1;
   final double? numeric2;
   final double? numeric3;
   final double? numeric4;
   final double? numeric5;
   final double? numeric6;
+  final double? numeric7;
+  final double? numeric8;
+  final double? numeric9;
+  final double? numeric10;
 
   /// Primary notes string (mapped to `string1`).
   final String? notes;
@@ -77,8 +81,17 @@ class LogImportCandidate {
   /// Tertiary string field.
   final String? string3;
 
-  /// List of tag names assigned to this entry (max 5 in SQLite).
+  /// List of tag names assigned to this entry (max 10 in SQLite).
   final List<String> tags;
+
+  /// ID of an existing log if this candidate represents an edit/modification.
+  final String? existingLogId;
+
+  /// Whether this entry is a nested child log under another entry.
+  final bool isChild;
+
+  /// Temporary ID of the parent candidate log if this entry is a child.
+  final String? parentCandidateId;
 
   LogImportCandidate({
     String? id,
@@ -90,16 +103,23 @@ class LogImportCandidate {
     this.numeric4,
     this.numeric5,
     this.numeric6,
+    this.numeric7,
+    this.numeric8,
+    this.numeric9,
+    this.numeric10,
     this.notes,
     this.string2,
     this.string3,
     this.tags = const [],
+    this.existingLogId,
+    this.isChild = false,
+    this.parentCandidateId,
   }) : id = id ?? _uuid.v4();
 
   /// Converts this candidate log into a Drift [Log] database row companion or entity.
   Log toLog(String templateId) {
     return Log(
-      id: id,
+      id: existingLogId ?? id,
       templateId: templateId,
       logTime: logTime,
       createdAt: DateTime.now(),
@@ -111,6 +131,10 @@ class LogImportCandidate {
       numeric4: numeric4,
       numeric5: numeric5,
       numeric6: numeric6,
+      numeric7: numeric7,
+      numeric8: numeric8,
+      numeric9: numeric9,
+      numeric10: numeric10,
       string1: notes,
       string2: string2,
       string3: string3,
@@ -119,18 +143,35 @@ class LogImportCandidate {
       tag3: tags.length > 2 ? tags[2] : null,
       tag4: tags.length > 3 ? tags[3] : null,
       tag5: tags.length > 4 ? tags[4] : null,
+      tag6: tags.length > 5 ? tags[5] : null,
+      tag7: tags.length > 6 ? tags[6] : null,
+      tag8: tags.length > 7 ? tags[7] : null,
+      tag9: tags.length > 8 ? tags[8] : null,
+      tag10: tags.length > 9 ? tags[9] : null,
     );
   }
 
   /// Creates a [LogImportCandidate] from an existing [Log] entity.
   factory LogImportCandidate.fromLog(Log log) {
-    final t = [log.tag1, log.tag2, log.tag3, log.tag4, log.tag5]
+    final t = [
+      log.tag1,
+      log.tag2,
+      log.tag3,
+      log.tag4,
+      log.tag5,
+      log.tag6,
+      log.tag7,
+      log.tag8,
+      log.tag9,
+      log.tag10,
+    ]
         .where((tag) => tag != null && tag.trim().isNotEmpty)
         .cast<String>()
         .toList();
 
     return LogImportCandidate(
       id: log.id,
+      existingLogId: log.id,
       name: log.name,
       logTime: log.logTime,
       numeric1: log.numeric1,
@@ -139,6 +180,10 @@ class LogImportCandidate {
       numeric4: log.numeric4,
       numeric5: log.numeric5,
       numeric6: log.numeric6,
+      numeric7: log.numeric7,
+      numeric8: log.numeric8,
+      numeric9: log.numeric9,
+      numeric10: log.numeric10,
       notes: log.string1,
       string2: log.string2,
       string3: log.string3,
@@ -156,10 +201,17 @@ class LogImportCandidate {
     double? numeric4,
     double? numeric5,
     double? numeric6,
+    double? numeric7,
+    double? numeric8,
+    double? numeric9,
+    double? numeric10,
     String? notes,
     String? string2,
     String? string3,
     List<String>? tags,
+    String? existingLogId,
+    bool? isChild,
+    String? parentCandidateId,
   }) {
     return LogImportCandidate(
       id: id,
@@ -171,10 +223,17 @@ class LogImportCandidate {
       numeric4: numeric4 ?? this.numeric4,
       numeric5: numeric5 ?? this.numeric5,
       numeric6: numeric6 ?? this.numeric6,
+      numeric7: numeric7 ?? this.numeric7,
+      numeric8: numeric8 ?? this.numeric8,
+      numeric9: numeric9 ?? this.numeric9,
+      numeric10: numeric10 ?? this.numeric10,
       notes: notes ?? this.notes,
       string2: string2 ?? this.string2,
       string3: string3 ?? this.string3,
       tags: tags ?? this.tags,
+      existingLogId: existingLogId ?? this.existingLogId,
+      isChild: isChild ?? this.isChild,
+      parentCandidateId: parentCandidateId ?? this.parentCandidateId,
     );
   }
 }

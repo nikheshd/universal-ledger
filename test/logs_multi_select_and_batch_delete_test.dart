@@ -136,7 +136,7 @@ void main() {
 
       // Multi-select mode is now active
       expect(find.text('0 selected'), findsOneWidget);
-      expect(find.byTooltip('Delete all logs'), findsOneWidget);
+      expect(find.byTooltip('Actions'), findsOneWidget);
       expect(find.byType(Checkbox), findsNWidgets(3));
 
       // Close button exits multi-select mode
@@ -184,10 +184,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('0 selected'), findsOneWidget);
-      expect(find.byTooltip('Delete all logs'), findsOneWidget);
+      expect(find.byTooltip('Actions'), findsOneWidget);
 
-      // Tap Delete all logs button
-      await tester.tap(find.byTooltip('Delete all logs'));
+      // Open 3-dots actions menu and select Delete all
+      await tester.tap(find.byTooltip('Actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete all'));
       await tester.pumpAndSettle();
 
       // Dialog is open confirming deletion of all 2 filtered logs
@@ -205,8 +207,10 @@ void main() {
 
       expect(find.text('Delete All 2 Logs?'), findsNothing);
 
-      // Tap Delete all logs again and confirm
-      await tester.tap(find.byTooltip('Delete all logs'));
+      // Open 3-dots actions menu again and confirm delete all
+      await tester.tap(find.byTooltip('Actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete all'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.widgetWithText(FilledButton, 'Delete All'));
@@ -236,8 +240,10 @@ void main() {
 
       expect(find.text('3 selected'), findsOneWidget);
 
-      // Tap delete button
-      await tester.tap(find.byTooltip('Delete selected'));
+      // Open 3-dots actions menu and tap Delete
+      await tester.tap(find.byTooltip('Actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
       // Dialog is open with category breakdown
@@ -255,8 +261,10 @@ void main() {
       expect(find.text('Delete 3 Logs?'), findsNothing);
       expect(find.text('3 selected'), findsOneWidget);
 
-      // Tap delete again and confirm
-      await tester.tap(find.byTooltip('Delete selected'));
+      // Tap delete again from actions menu and confirm
+      await tester.tap(find.byTooltip('Actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));

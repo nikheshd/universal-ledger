@@ -12,16 +12,19 @@ import '../../theme/app_theme.dart';
 /// in an ultra-compact, token-efficient delimited format without JSON boilerplate.
 class ExportLogsModal extends StatefulWidget {
   final Template template;
+  final List<Log>? customLogs;
 
   const ExportLogsModal({
     super.key,
     required this.template,
+    this.customLogs,
   });
 
   /// Displays the [ExportLogsModal] bottom sheet with required BLoC dependencies.
   static Future<void> show(
     BuildContext context, {
     required Template template,
+    List<Log>? customLogs,
   }) {
     final styles = Theme.of(context).extension<AppStyles>();
     final logsBloc = context.read<LogsBloc>();
@@ -44,7 +47,10 @@ class ExportLogsModal extends StatefulWidget {
         ],
         child: FractionallySizedBox(
           heightFactor: 0.88,
-          child: ExportLogsModal(template: template),
+          child: ExportLogsModal(
+            template: template,
+            customLogs: customLogs,
+          ),
         ),
       ),
     );
@@ -65,9 +71,14 @@ class _ExportLogsModalState extends State<ExportLogsModal> {
   }
 
   void _generateExportData() {
-    final logsState = context.read<LogsBloc>().state;
-    final allLogs = logsState.logs;
-    final categoryLogs = allLogs.where((l) => l.templateId == widget.template.id).toList();
+    final List<Log> categoryLogs;
+    if (widget.customLogs != null) {
+      categoryLogs = widget.customLogs!;
+    } else {
+      final logsState = context.read<LogsBloc>().state;
+      final allLogs = logsState.logs;
+      categoryLogs = allLogs.where((l) => l.templateId == widget.template.id).toList();
+    }
 
     final tagsState = context.read<TagsBloc>().state;
     final categoryTags = tagsState.tagsForTemplate(widget.template.id);

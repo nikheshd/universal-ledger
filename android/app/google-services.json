@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "392990192143",
+    "project_id": "vidha-bc947",
+    "storage_bucket": "vidha-bc947.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:392990192143:android:a9a2d1334ee8e74689297a",
+        "android_client_info": {
+          "package_name": "com.vidha"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "392990192143-sm1jn93dcf5ul4t2hutqs66ptb4la69l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAoDdu0s2pAH11b1vXf-vr6W1AjJV4SzII"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "392990192143-sm1jn93dcf5ul4t2hutqs66ptb4la69l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

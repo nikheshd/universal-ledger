@@ -137,7 +137,7 @@ void main() {
       expect(nutrition.unit5Label, 'g');
       expect(
         nutrition.displayFormat,
-        '[Calories][kcal] . [Protein][g] Protein . [Carbs][g] Carbs . [Fats][g] Fats . [Fibre][g] Fibre',
+        '[Calories][kcal] • [Protein][g] Protein • [Carbs][g] Carbs • [Fats][g] Fats • [Fibre][g] Fibre',
       );
 
       final mileage = presets.firstWhere((p) => p.name == 'Mileage');
@@ -174,7 +174,7 @@ void main() {
       expect(evaluated, '₹ 250');
     });
 
-    test('Nutrition display format evaluates correctly to xkcal . yg Protein . Zg Carbs ...', () {
+    test('Nutrition display format evaluates correctly to xkcal • yg Protein • Zg Carbs ...', () {
       final nutrition = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Nutrition');
       final evaluated = DisplayFormatHelper.evaluateFormat(
         format: nutrition.displayFormat,
@@ -194,7 +194,7 @@ void main() {
           nutrition.unit5Label,
         ],
       );
-      expect(evaluated, '2100kcal . 150g Protein . 200g Carbs . 65g Fats . 30g Fibre');
+      expect(evaluated, '2100kcal • 150g Protein • 200g Carbs • 65g Fats • 30g Fibre');
     });
 
     test('Mileage displays Distance, Fuel, and kmpl correctly', () {

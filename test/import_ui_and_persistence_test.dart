@@ -6,11 +6,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ledger/blocs/logs/logs_bloc.dart';
 import 'package:universal_ledger/blocs/logs/logs_event.dart';
+import 'package:universal_ledger/blocs/logs/logs_state.dart';
 import 'package:universal_ledger/blocs/tags/tags_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_event.dart';
 import 'package:universal_ledger/database/database.dart';
-import 'package:universal_ledger/screens/logs/log_card.dart';
+import 'package:universal_ledger/screens/logs/logs_screen.dart';
 import 'package:universal_ledger/screens/templates/import_logs_modal.dart';
 import 'package:universal_ledger/screens/templates/import_preview_screen.dart';
 import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
@@ -74,6 +75,7 @@ void main() {
     templatesBloc.add(LoadTemplatesRequested());
     tagsBloc.add(const LoadTagsRequested());
     logsBloc.add(const LoadLogsRequested());
+    await logsBloc.stream.firstWhere((s) => s.status == LogsStatus.success);
   });
 
   tearDown(() async {
@@ -129,16 +131,23 @@ void main() {
       expect(find.text('Validate & Preview'), findsOneWidget);
     });
 
-    testWidgets('Tapping Export card opens ExportLogsModal with compressed preview and copy action', (tester) async {
+    testWidgets('Tapping Export card opens export state in LogsScreen and shows Export option in actions menu', (tester) async {
       await tester.pumpWidget(buildTestApp(TemplateDetailScreen(template: testTemplate)));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('category_export_card')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // Navigated to LogsScreen in multi-select mode with category selected
+      expect(find.byType(LogsScreen), findsOneWidget);
+      expect(find.byTooltip('Actions'), findsOneWidget);
+
+      // Tap Actions menu -> shows Export
+      await tester.tap(find.byTooltip('Actions'));
       await tester.pumpAndSettle();
 
-      // Export modal is visible
-      expect(find.text('Export Logs'), findsAtLeastNWidgets(1));
-      expect(find.byKey(const Key('copy_export_button')), findsOneWidget);
+      expect(find.text('Export'), findsOneWidget);
     });
 
     testWidgets('Validating invalid data displays error messages in ImportLogsModal', (tester) async {

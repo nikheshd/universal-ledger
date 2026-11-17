@@ -299,12 +299,14 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
     final tagsState = context.read<TagsBloc>().state;
     final categoryTags = tagsState.tagsForTemplate(widget.template.id);
     final globalTags = tagsState.tags;
+    final existingLogs = context.read<LogsBloc>().state.logs;
 
     final result = LogImportValidator.validate(
       rawJson: rawText,
       template: widget.template,
       categoryTags: categoryTags,
       globalTags: globalTags,
+      existingLogs: existingLogs,
     );
 
     setState(() {

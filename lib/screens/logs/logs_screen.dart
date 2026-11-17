@@ -17,6 +17,7 @@ import 'log_card.dart';
 import 'edit_log_bottom_sheet.dart';
 import 'quick_log_bottom_sheet.dart';
 import 'log_filter_bottom_sheet.dart';
+import '../templates/export_logs_modal.dart';
 
 export 'log_card.dart';
 export 'edit_log_bottom_sheet.dart';
@@ -39,6 +40,9 @@ class LogsScreen extends StatefulWidget {
   /// Initially selected log IDs in selection mode.
   final Set<String>? initialSelectedLogIds;
 
+  /// Whether to open directly in multi-select mode.
+  final bool initialMultiSelect;
+
   /// Creates a [LogsScreen] with an optional [initialTemplateId] filter or selection mode.
   const LogsScreen({
     super.key,
@@ -46,6 +50,7 @@ class LogsScreen extends StatefulWidget {
     this.isSelectionMode = false,
     this.excludeLogId,
     this.initialSelectedLogIds,
+    this.initialMultiSelect = false,
   });
 
   /// Displays [LogsScreen] in a modal sheet for picking existing child logs.
@@ -260,6 +265,7 @@ class _LogsScreenState extends State<LogsScreen> {
       }
     }
     _selectedLogIds = Set<String>.from(widget.initialSelectedLogIds ?? {});
+    _isMultiSelectMode = widget.initialMultiSelect;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -504,11 +510,19 @@ class _LogsScreenState extends State<LogsScreen> {
                     if (hasTagFilter) {
                       bool isTagEmpty(String? t) =>
                           t == null || t.trim().isEmpty || t.trim().toLowerCase() == 'no tag';
-                      final isUntagged = isTagEmpty(log.tag1) &&
-                          isTagEmpty(log.tag2) &&
-                          isTagEmpty(log.tag3) &&
-                          isTagEmpty(log.tag4) &&
-                          isTagEmpty(log.tag5);
+                      final tags = [
+                        log.tag1,
+                        log.tag2,
+                        log.tag3,
+                        log.tag4,
+                        log.tag5,
+                        log.tag6,
+                        log.tag7,
+                        log.tag8,
+                        log.tag9,
+                        log.tag10,
+                      ];
+                      final isUntagged = tags.every(isTagEmpty);
                       final matchesUntagged = filterUntagged && isUntagged;
                       bool tagMatches(String? t) {
                         if (t == null || isTagEmpty(t)) return false;
@@ -532,11 +546,7 @@ class _LogsScreenState extends State<LogsScreen> {
                         return false;
                       }
 
-                      final matchesNamedTag = tagMatches(log.tag1) ||
-                          tagMatches(log.tag2) ||
-                          tagMatches(log.tag3) ||
-                          tagMatches(log.tag4) ||
-                          tagMatches(log.tag5);
+                      final matchesNamedTag = tags.any(tagMatches);
                       if (!matchesUntagged && !matchesNamedTag) {
                         return false;
                       }
@@ -610,11 +620,19 @@ class _LogsScreenState extends State<LogsScreen> {
                         if (hasTagFilter) {
                           bool isTagEmpty(String? t) =>
                               t == null || t.trim().isEmpty || t.trim().toLowerCase() == 'no tag';
-                          final isUntagged = isTagEmpty(log.tag1) &&
-                              isTagEmpty(log.tag2) &&
-                              isTagEmpty(log.tag3) &&
-                              isTagEmpty(log.tag4) &&
-                              isTagEmpty(log.tag5);
+                          final tags = [
+                            log.tag1,
+                            log.tag2,
+                            log.tag3,
+                            log.tag4,
+                            log.tag5,
+                            log.tag6,
+                            log.tag7,
+                            log.tag8,
+                            log.tag9,
+                            log.tag10,
+                          ];
+                          final isUntagged = tags.every(isTagEmpty);
                           final matchesUntagged = filterUntagged && isUntagged;
                           bool tagMatches(String? t) {
                             if (t == null || isTagEmpty(t)) return false;
@@ -638,11 +656,7 @@ class _LogsScreenState extends State<LogsScreen> {
                             return false;
                           }
 
-                          final matchesNamedTag = tagMatches(log.tag1) ||
-                              tagMatches(log.tag2) ||
-                              tagMatches(log.tag3) ||
-                              tagMatches(log.tag4) ||
-                              tagMatches(log.tag5);
+                          final matchesNamedTag = tags.any(tagMatches);
                           if (!matchesUntagged && !matchesNamedTag) return false;
                         }
                         if (hasSearch) {
@@ -653,45 +667,41 @@ class _LogsScreenState extends State<LogsScreen> {
                         return log.logTime.isBefore(logsDateStart!);
                       });
 
-                  // Precompute due repetitive logs for the Logs tab
-                  final dueSchedules = repState.dueRepetitiveLogs.where((rep) {
-                    if (hasCategoryFilter && !categoryFilterSet.contains(rep.templateId)) {
-                      return false;
-                    }
-                    if (hasSearch) {
-                      final title = rep.name ?? templateMap[rep.templateId]?.name ?? '';
-                      if (!title.toLowerCase().contains(query)) {
-                        return false;
-                      }
-                    }
-                    return true;
-                  }).toList();
+                  final endOfToday = DateTime(now.year, now.month, now.day, 23, 59, 59);
 
-                  // Precompute due planned future logs for the Logs tab (stacked on log day like repetitives)
-                  final duePlannedLogs = logsState.logs.where((log) {
-                    if (!PlannedLogHelper.isDue(log)) return false;
-                    if (hasCategoryFilter && !categoryFilterSet.contains(log.templateId)) return false;
+                  // Precompute due scheduled logs for the Logs tab (only scheduled logs can appear in logs tab when due today or overdue)
+                  final dueScheduledLogs = logsState.scheduledLogs.where((s) {
+                    if (s.scheduledDate.isAfter(endOfToday)) return false;
+                    if (hasCategoryFilter && !categoryFilterSet.contains(s.templateId)) return false;
                     if (hasTagFilter) {
                       bool isTagEmpty(String? t) =>
                           t == null || t.trim().isEmpty || t.trim().toLowerCase() == 'no tag';
-                      final isUntagged = isTagEmpty(log.tag1) &&
-                          isTagEmpty(log.tag2) &&
-                          isTagEmpty(log.tag3) &&
-                          isTagEmpty(log.tag4) &&
-                          isTagEmpty(log.tag5);
+                      final sTags = [
+                        s.tag1,
+                        s.tag2,
+                        s.tag3,
+                        s.tag4,
+                        s.tag5,
+                        s.tag6,
+                        s.tag7,
+                        s.tag8,
+                        s.tag9,
+                        s.tag10,
+                      ];
+                      final isUntagged = sTags.every(isTagEmpty);
                       final matchesUntagged = filterUntagged && isUntagged;
                       bool tagMatches(String? t) {
                         if (t == null || isTagEmpty(t)) return false;
                         if (tagFilterSet.contains(t)) return true;
                         final lt = t.trim().toLowerCase();
-                        for (final s in tagFilterSet) {
-                          final ls = s.trim().toLowerCase();
-                          if (ls == lt) return true;
-                          if (ls == 'imported' &&
+                        for (final st in tagFilterSet) {
+                          final lst = st.trim().toLowerCase();
+                          if (lst == lt) return true;
+                          if (lst == 'imported' &&
                               (lt == 'imported' || lt == '⤓' || lt == 'file_download_outlined')) {
                             return true;
                           }
-                          if (ls == 'repetitive' &&
+                          if (lst == 'repetitive' &&
                               (lt == 'repetitive' ||
                                   lt == '🔁' ||
                                   lt == 'repeat_rounded' ||
@@ -702,23 +712,19 @@ class _LogsScreenState extends State<LogsScreen> {
                         return false;
                       }
 
-                      final matchesNamedTag = tagMatches(log.tag1) ||
-                          tagMatches(log.tag2) ||
-                          tagMatches(log.tag3) ||
-                          tagMatches(log.tag4) ||
-                          tagMatches(log.tag5);
+                      final matchesNamedTag = sTags.any(tagMatches);
                       if (!matchesUntagged && !matchesNamedTag) return false;
                     }
                     if (hasSearch) {
-                      final hasName = log.name != null && log.name!.trim().isNotEmpty;
-                      final title = hasName ? log.name!.trim() : (templateMap[log.templateId]?.name ?? '');
+                      final hasName = s.name != null && s.name!.trim().isNotEmpty;
+                      final title = hasName ? s.name!.trim() : (templateMap[s.templateId]?.name ?? '');
                       if (!title.toLowerCase().contains(query)) return false;
                     }
                     return true;
                   }).toList()
-                    ..sort((a, b) => a.logTime.compareTo(b.logTime));
+                    ..sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate));
 
-                  final totalDueCount = dueSchedules.length + duePlannedLogs.length;
+                  final totalDueCount = dueScheduledLogs.length;
 
                   // Precompute upcoming repetitive logs for the Upcoming tab (all active schedules irrespective of date filter)
                   final upcomingSchedules = repState.activeRepetitiveLogs.where((rep) {
@@ -735,31 +741,40 @@ class _LogsScreenState extends State<LogsScreen> {
                   }).toList()
                     ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
 
-                  // Precompute upcoming non-repetitive future logs for the Upcoming tab (irrespective of date filter)
-                  final upcomingFutureLogs = logsState.logs.where((log) {
-                    if (!PlannedLogHelper.isUpcoming(log)) return false;
-                    if (hasCategoryFilter && !categoryFilterSet.contains(log.templateId)) return false;
+                  // Precompute upcoming standalone scheduled logs for Upcoming tab (excluding child repetitive installments)
+                  final upcomingScheduledLogs = logsState.scheduledLogs.where((s) {
+                    if (!s.scheduledDate.isAfter(endOfToday)) return false;
+                    if (s.repetitiveLogId != null) return false;
+                    if (hasCategoryFilter && !categoryFilterSet.contains(s.templateId)) return false;
                     if (hasTagFilter) {
                       bool isTagEmpty(String? t) =>
                           t == null || t.trim().isEmpty || t.trim().toLowerCase() == 'no tag';
-                      final isUntagged = isTagEmpty(log.tag1) &&
-                          isTagEmpty(log.tag2) &&
-                          isTagEmpty(log.tag3) &&
-                          isTagEmpty(log.tag4) &&
-                          isTagEmpty(log.tag5);
+                      final sTags = [
+                        s.tag1,
+                        s.tag2,
+                        s.tag3,
+                        s.tag4,
+                        s.tag5,
+                        s.tag6,
+                        s.tag7,
+                        s.tag8,
+                        s.tag9,
+                        s.tag10,
+                      ];
+                      final isUntagged = sTags.every(isTagEmpty);
                       final matchesUntagged = filterUntagged && isUntagged;
                       bool tagMatches(String? t) {
                         if (t == null || isTagEmpty(t)) return false;
                         if (tagFilterSet.contains(t)) return true;
                         final lt = t.trim().toLowerCase();
-                        for (final s in tagFilterSet) {
-                          final ls = s.trim().toLowerCase();
-                          if (ls == lt) return true;
-                          if (ls == 'imported' &&
+                        for (final st in tagFilterSet) {
+                          final lst = st.trim().toLowerCase();
+                          if (lst == lt) return true;
+                          if (lst == 'imported' &&
                               (lt == 'imported' || lt == '⤓' || lt == 'file_download_outlined')) {
                             return true;
                           }
-                          if (ls == 'repetitive' &&
+                          if (lst == 'repetitive' &&
                               (lt == 'repetitive' ||
                                   lt == '🔁' ||
                                   lt == 'repeat_rounded' ||
@@ -770,23 +785,19 @@ class _LogsScreenState extends State<LogsScreen> {
                         return false;
                       }
 
-                      final matchesNamedTag = tagMatches(log.tag1) ||
-                          tagMatches(log.tag2) ||
-                          tagMatches(log.tag3) ||
-                          tagMatches(log.tag4) ||
-                          tagMatches(log.tag5);
+                      final matchesNamedTag = sTags.any(tagMatches);
                       if (!matchesUntagged && !matchesNamedTag) return false;
                     }
                     if (hasSearch) {
-                      final hasName = log.name != null && log.name!.trim().isNotEmpty;
-                      final title = hasName ? log.name!.trim() : (templateMap[log.templateId]?.name ?? '');
+                      final hasName = s.name != null && s.name!.trim().isNotEmpty;
+                      final title = hasName ? s.name!.trim() : (templateMap[s.templateId]?.name ?? '');
                       if (!title.toLowerCase().contains(query)) return false;
                     }
                     return true;
                   }).toList()
-                    ..sort((a, b) => a.logTime.compareTo(b.logTime));
+                    ..sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate));
 
-                  final totalUpcomingCount = upcomingSchedules.length + upcomingFutureLogs.length;
+                  final totalUpcomingCount = upcomingSchedules.length + upcomingScheduledLogs.length;
 
                   // Group logs by day
                   final Map<String, List<Log>> groupedByDay = {};
@@ -798,8 +809,7 @@ class _LogsScreenState extends State<LogsScreen> {
                   final feedItems = <_LogFeedItem>[
                     if (totalDueCount > 0) ...[
                       _DueHeaderItem(totalDueCount),
-                      ...dueSchedules.map((rep) => _DueScheduleItem(rep)),
-                      ...duePlannedLogs.map((log) => _DuePlannedLogItem(log)),
+                      ...dueScheduledLogs.map((s) => _DueScheduledLogItem(s)),
                     ],
                     if (effectiveSortField != LogSortField.logTime)
                       ...filteredLogs.map((log) => _LogCardItem(log))
@@ -868,7 +878,7 @@ class _LogsScreenState extends State<LogsScreen> {
                                       colorScheme: colorScheme,
                                       styles: styles,
                                       schedules: upcomingSchedules,
-                                      futureLogs: upcomingFutureLogs,
+                                      scheduledLogs: upcomingScheduledLogs,
                                       templateMap: templateMap,
                                       allTags: allTags,
                                     ))
@@ -927,26 +937,47 @@ class _LogsScreenState extends State<LogsScreen> {
                                                 ],
                                               ),
                                             ),
-                                          _DueScheduleItem(:final schedule) => Builder(
+                                          _DueScheduledLogItem(:final scheduledLog) => Builder(
                                               builder: (context) {
-                                                final template = templateMap[schedule.templateId];
-                                                final tempLog = _repetitiveLogToTempLog(schedule);
+                                                final template = templateMap[scheduledLog.templateId];
+                                                final tempLog = _scheduledLogToTempLog(scheduledLog);
                                                 final now = DateTime.now();
                                                 final today = DateTime(now.year, now.month, now.day);
                                                 final target = DateTime(
-                                                  schedule.nextDueDate.year,
-                                                  schedule.nextDueDate.month,
-                                                  schedule.nextDueDate.day,
+                                                  scheduledLog.scheduledDate.year,
+                                                  scheduledLog.scheduledDate.month,
+                                                  scheduledLog.scheduledDate.day,
                                                 );
                                                 final isOverdue = target.isBefore(today);
-                                                final timeLabel = isOverdue
+                                                final baseTime = isOverdue
                                                     ? 'Overdue'
-                                                    : (schedule.nextDueDate.isAfter(now)
-                                                        ? 'Scheduled at ${_formatTime(schedule.nextDueDate)}'
+                                                    : (scheduledLog.scheduledDate.isAfter(now)
+                                                        ? 'Scheduled at ${_formatTime(scheduledLog.scheduledDate)}'
                                                         : 'Due Today');
+                                                final timeLabel = scheduledLog.installmentIndex != null
+                                                    ? '$baseTime • Installment #${scheduledLog.installmentIndex}'
+                                                    : baseTime;
                                                 final accent = template?.colorSeed != null
                                                     ? Color(template!.colorSeed!)
                                                     : colorScheme.primary;
+
+                                                final progressBadge = scheduledLog.installmentIndex != null
+                                                    ? Container(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                        decoration: BoxDecoration(
+                                                          color: colorScheme.surfaceContainerHighest,
+                                                          borderRadius: BorderRadius.circular(8),
+                                                        ),
+                                                        child: Text(
+                                                          '#${scheduledLog.installmentIndex}',
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight: FontWeight.bold,
+                                                            color: colorScheme.onSurfaceVariant,
+                                                          ),
+                                                        ),
+                                                      )
+                                                    : null;
 
                                                 return Padding(
                                                   padding: const EdgeInsets.only(bottom: 8.0),
@@ -955,54 +986,16 @@ class _LogsScreenState extends State<LogsScreen> {
                                                     template: template,
                                                     allTags: allTags,
                                                     formattedTime: timeLabel,
+                                                    trailing: progressBadge,
                                                     leading: _buildReloadButton(
-                                                      key: Key('reload_button_${schedule.id}'),
-                                                      context: context,
-                                                      accentColor: accent,
-                                                      onPressed: () => _logRepetitiveInstallment(context, schedule),
-                                                      tooltip: 'Log installment #${schedule.completedCount + 1}',
-                                                    ),
-                                                    onTap: () => _editRepetitiveSchedule(context, schedule, template),
-                                                  ),
-                                                );
-                                              },
-                                            ),
-                                          _DuePlannedLogItem(:final log) => Builder(
-                                              builder: (context) {
-                                                final template = templateMap[log.templateId];
-                                                final now = DateTime.now();
-                                                final today = DateTime(now.year, now.month, now.day);
-                                                final target = DateTime(
-                                                  log.logTime.year,
-                                                  log.logTime.month,
-                                                  log.logTime.day,
-                                                );
-                                                final isOverdue = target.isBefore(today);
-                                                final timeLabel = isOverdue
-                                                    ? 'Overdue'
-                                                    : (log.logTime.isAfter(now)
-                                                        ? 'Scheduled at ${_formatTime(log.logTime)}'
-                                                        : 'Due Today');
-                                                final accent = template?.colorSeed != null
-                                                    ? Color(template!.colorSeed!)
-                                                    : colorScheme.primary;
-
-                                                return Padding(
-                                                  padding: const EdgeInsets.only(bottom: 8.0),
-                                                  child: LogCard.fromLog(
-                                                    log: log,
-                                                    template: template,
-                                                    allTags: allTags,
-                                                    formattedTime: timeLabel,
-                                                    leading: _buildReloadButton(
-                                                      key: Key('confirm_due_log_${log.id}'),
+                                                      key: Key('confirm_due_log_${scheduledLog.id}'),
                                                       context: context,
                                                       accentColor: accent,
                                                       icon: Icons.check,
-                                                      onPressed: () => _confirmDuePlannedLog(context, log, template),
+                                                      onPressed: () => _confirmScheduledLog(context, scheduledLog, template),
                                                       tooltip: 'Log this entry',
                                                     ),
-                                                    onTap: () => EditLogBottomSheet.show(context, log: log, template: template),
+                                                    onTap: () => _editScheduledLog(context, scheduledLog, template),
                                                   ),
                                                 );
                                               },
@@ -1213,25 +1206,86 @@ class _LogsScreenState extends State<LogsScreen> {
           tooltip: 'Filter logs',
           onPressed: () => _openFilterSheet(templates, allTags),
         ),
-        IconButton(
-          icon: Icon(
-            Icons.delete_outline,
-            color: _selectedLogIds.isNotEmpty ? colorScheme.error : colorScheme.outline,
-          ),
-          tooltip: 'Delete selected',
-          onPressed: _selectedLogIds.isEmpty
-              ? null
-              : () => _confirmDeleteSelected(context, allLogs, templateMap),
-        ),
-        IconButton(
-          icon: Icon(
-            Icons.delete_sweep_outlined,
-            color: filteredLogs.isNotEmpty ? colorScheme.error : colorScheme.outline,
-          ),
-          tooltip: 'Delete all logs',
-          onPressed: filteredLogs.isEmpty
-              ? null
-              : () => _confirmDeleteAll(context, filteredLogs, templateMap),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert),
+          tooltip: 'Actions',
+          onSelected: (action) {
+            if (action == 'select_all') {
+              setState(() {
+                if (_selectedLogIds.length == filteredLogs.length && filteredLogs.isNotEmpty) {
+                  _selectedLogIds.clear();
+                } else {
+                  _selectedLogIds.addAll(filteredLogs.map((l) => l.id));
+                }
+              });
+            } else if (action == 'delete') {
+              _confirmDeleteSelected(context, allLogs, templateMap);
+            } else if (action == 'delete_all') {
+              _confirmDeleteAll(context, filteredLogs, templateMap);
+            } else if (action == 'export') {
+              final targetTemplateId = _filterCriteria.selectedCategoryIds.isNotEmpty
+                  ? _filterCriteria.selectedCategoryIds.first
+                  : widget.initialTemplateId;
+              final targetTemplate = targetTemplateId != null ? templateMap[targetTemplateId] : null;
+              if (targetTemplate != null) {
+                final exportLogs = _selectedLogIds.isNotEmpty
+                    ? allLogs.where((l) => _selectedLogIds.contains(l.id)).toList()
+                    : filteredLogs;
+                ExportLogsModal.show(context, template: targetTemplate, customLogs: exportLogs);
+              }
+            }
+          },
+          itemBuilder: (context) {
+            final isSingleCategory = _filterCriteria.selectedCategoryIds.length == 1 ||
+                (widget.initialTemplateId != null && _filterCriteria.selectedCategoryIds.isEmpty);
+            final allSelected = filteredLogs.isNotEmpty && _selectedLogIds.length == filteredLogs.length;
+
+            return [
+              PopupMenuItem(
+                value: 'select_all',
+                child: Row(
+                  children: [
+                    Icon(allSelected ? Icons.deselect : Icons.select_all, size: 20),
+                    const SizedBox(width: 8),
+                    Text(allSelected ? 'Deselect all' : 'Select all'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                enabled: _selectedLogIds.isNotEmpty,
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline, size: 20, color: _selectedLogIds.isNotEmpty ? colorScheme.error : null),
+                    const SizedBox(width: 8),
+                    Text('Delete', style: TextStyle(color: _selectedLogIds.isNotEmpty ? colorScheme.error : null)),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'delete_all',
+                enabled: filteredLogs.isNotEmpty,
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_sweep_outlined, size: 20, color: filteredLogs.isNotEmpty ? colorScheme.error : null),
+                    const SizedBox(width: 8),
+                    Text('Delete all', style: TextStyle(color: filteredLogs.isNotEmpty ? colorScheme.error : null)),
+                  ],
+                ),
+              ),
+              if (isSingleCategory)
+                const PopupMenuItem(
+                  value: 'export',
+                  child: Row(
+                    children: [
+                      Icon(Icons.file_upload_outlined, size: 20),
+                      SizedBox(width: 8),
+                      Text('Export'),
+                    ],
+                  ),
+                ),
+            ];
+          },
         ),
       ],
     );
@@ -1693,7 +1747,9 @@ class _LogsScreenState extends State<LogsScreen> {
       );
     }
 
-    final showBackButton = widget.initialTemplateId != null || widget.isSelectionMode;
+    final canPopRouter = GoRouter.maybeOf(context)?.canPop() ?? false;
+    final canPopNav = Navigator.of(context).canPop();
+    final showBackButton = (widget.initialTemplateId != null || widget.isSelectionMode) && (canPopRouter || canPopNav);
 
     return Row(
       children: [
@@ -1701,8 +1757,9 @@ class _LogsScreenState extends State<LogsScreen> {
           IconButton(
             icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
             onPressed: () {
-              if (GoRouter.maybeOf(context)?.canPop() ?? false) {
-                context.pop();
+              final router = GoRouter.maybeOf(context);
+              if (router != null && router.canPop()) {
+                router.pop();
               } else if (Navigator.of(context).canPop()) {
                 Navigator.of(context).pop();
               }
@@ -1721,12 +1778,6 @@ class _LogsScreenState extends State<LogsScreen> {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        if (_selectedTab == 0)
-          IconButton(
-            icon: const Icon(Icons.checklist_rtl),
-            tooltip: 'Select multiple logs',
-            onPressed: () => setState(() => _isMultiSelectMode = true),
-          ),
         IconButton(
           icon: const Icon(Icons.search),
           tooltip: 'Search logs',
@@ -1742,6 +1793,12 @@ class _LogsScreenState extends State<LogsScreen> {
           tooltip: 'Filter logs',
           onPressed: () => _openFilterSheet(templates, allTags),
         ),
+        if (_selectedTab == 0)
+          IconButton(
+            icon: const Icon(Icons.checklist_rtl),
+            tooltip: 'Select multiple logs',
+            onPressed: () => setState(() => _isMultiSelectMode = true),
+          ),
       ],
     );
   }
@@ -2395,13 +2452,13 @@ class _LogsScreenState extends State<LogsScreen> {
     required ColorScheme colorScheme,
     required AppStyles? styles,
     required List<RepetitiveLog> schedules,
-    required List<Log> futureLogs,
+    required List<ScheduledLog> scheduledLogs,
     required Map<String, Template> templateMap,
     required List<Tag> allTags,
   }) {
     final items = <_UpcomingFeedItem>[
       ...schedules.map((s) => _UpcomingRepItem(s)),
-      ...futureLogs.map((l) => _UpcomingLogItem(l)),
+      ...scheduledLogs.map((s) => _UpcomingScheduledLogItem(s)),
     ]..sort((a, b) => a.date.compareTo(b.date));
 
     return ListView.builder(
@@ -2432,7 +2489,7 @@ class _LogsScreenState extends State<LogsScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '#${schedule.completedCount + 1}/${schedule.totalCount}',
+                          '#${schedule.completedCount}/${schedule.totalCount}',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
@@ -2447,7 +2504,7 @@ class _LogsScreenState extends State<LogsScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '#${schedule.completedCount + 1}',
+                          '#${schedule.completedCount}',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
@@ -2468,7 +2525,8 @@ class _LogsScreenState extends State<LogsScreen> {
                       key: Key('upcoming_reload_button_${schedule.id}'),
                       context: context,
                       accentColor: accent,
-                      onPressed: () => _logRepetitiveInstallment(context, schedule),
+                      icon: Icons.replay_rounded,
+                      onPressed: () => _logRepetitiveInstallment(schedule),
                       tooltip: 'Log installment #${schedule.completedCount + 1} now',
                     ),
                     onTap: () => _editRepetitiveSchedule(context, schedule, template),
@@ -2476,10 +2534,11 @@ class _LogsScreenState extends State<LogsScreen> {
                 );
               },
             ),
-          _UpcomingLogItem(:final log) => Builder(
+          _UpcomingScheduledLogItem(:final scheduledLog) => Builder(
               builder: (context) {
-                final template = templateMap[log.templateId];
-                final dueDesc = _formatUpcomingDueDate(log.logTime);
+                final template = templateMap[scheduledLog.templateId];
+                final tempLog = _scheduledLogToTempLog(scheduledLog);
+                final dueDesc = _formatUpcomingDueDate(scheduledLog.scheduledDate);
                 final accent = template?.colorSeed != null
                     ? Color(template!.colorSeed!)
                     : colorScheme.primary;
@@ -2487,20 +2546,20 @@ class _LogsScreenState extends State<LogsScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8.0),
                   child: LogCard.fromLog(
-                    log: log,
+                    log: tempLog,
                     template: template,
                     allTags: allTags,
                     formattedTime: dueDesc,
                     trailing: null,
                     leading: _buildReloadButton(
-                      key: Key('confirm_upcoming_log_${log.id}'),
+                      key: Key('confirm_upcoming_log_${scheduledLog.id}'),
                       context: context,
                       accentColor: accent,
                       icon: Icons.check,
-                      onPressed: () => _confirmDuePlannedLog(context, log, template),
+                      onPressed: () => _confirmScheduledLog(context, scheduledLog, template),
                       tooltip: 'Log now (mark completed)',
                     ),
-                    onTap: () => EditLogBottomSheet.show(context, log: log, template: template),
+                    onTap: () => _editScheduledLog(context, scheduledLog, template),
                   ),
                 );
               },
@@ -2598,40 +2657,22 @@ class _LogsScreenState extends State<LogsScreen> {
     );
   }
 
-  Future<void> _confirmDuePlannedLog(
+  void _confirmScheduledLog(
     BuildContext context,
-    Log log,
+    ScheduledLog scheduledLog,
     Template? template,
-  ) async {
-    final updatedMetadata = PlannedLogHelper.setPlanned(log.metadataJson, false);
-    final now = DateTime.now();
-
+  ) {
     context.read<LogsBloc>().add(
-      UpdateLogRequested(
-        id: log.id,
-        templateId: log.templateId,
-        logTime: now,
-        name: log.name,
-        parentLogId: log.parentLogId,
-        numeric1: log.numeric1,
-        numeric2: log.numeric2,
-        numeric3: log.numeric3,
-        numeric4: log.numeric4,
-        numeric5: log.numeric5,
-        numeric6: log.numeric6,
-        string1: log.string1,
-        string2: log.string2,
-        string3: log.string3,
-        tag1: log.tag1,
-        tag2: log.tag2,
-        tag3: log.tag3,
-        tag4: log.tag4,
-        tag5: log.tag5,
-        metadataJson: updatedMetadata,
-      ),
-    );
+          ConfirmScheduledLogRequested(scheduledLog.id),
+        );
+    try {
+      final repBloc = _findRepetitiveLogsBloc(context);
+      repBloc?.add(const LoadRepetitiveLogsRequested());
+    } catch (_) {}
 
-    final targetName = log.name?.isNotEmpty == true ? log.name! : (template?.name ?? 'Entry');
+    final targetName = scheduledLog.name?.isNotEmpty == true
+        ? scheduledLog.name!
+        : (template?.name ?? 'Entry');
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Logged "$targetName"'),
@@ -2641,12 +2682,92 @@ class _LogsScreenState extends State<LogsScreen> {
     );
   }
 
+  void _editScheduledLog(
+    BuildContext context,
+    ScheduledLog scheduledLog,
+    Template? template,
+  ) {
+    Template? targetTemplate = template;
+    if (targetTemplate == null) {
+      try {
+        final templatesBloc = context.read<TemplatesBloc>();
+        final matches = templatesBloc.state.templates.where((t) => t.id == scheduledLog.templateId);
+        if (matches.isNotEmpty) {
+          targetTemplate = matches.first;
+        }
+      } catch (_) {}
+    }
+
+    targetTemplate ??= Template(
+      id: scheduledLog.templateId,
+      name: scheduledLog.name ?? 'Scheduled Entry',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      isPinnedToDashboard: false,
+    );
+
+    QuickLogBottomSheet.show(
+      context,
+      template: targetTemplate,
+      existingScheduledLog: scheduledLog,
+    );
+  }
+
+  Log _scheduledLogToTempLog(ScheduledLog s) {
+    return Log(
+      id: s.id,
+      templateId: s.templateId,
+      name: s.name,
+      logTime: s.scheduledDate,
+      numeric1: s.numeric1,
+      numeric2: s.numeric2,
+      numeric3: s.numeric3,
+      numeric4: s.numeric4,
+      numeric5: s.numeric5,
+      numeric6: s.numeric6,
+      numeric7: s.numeric7,
+      numeric8: s.numeric8,
+      numeric9: s.numeric9,
+      numeric10: s.numeric10,
+      string1: s.string1,
+      string2: s.string2,
+      string3: s.string3,
+      tag1: s.tag1,
+      tag2: s.tag2,
+      tag3: s.tag3,
+      tag4: s.tag4,
+      tag5: s.tag5,
+      tag6: s.tag6,
+      tag7: s.tag7,
+      tag8: s.tag8,
+      tag9: s.tag9,
+      tag10: s.tag10,
+      parentLogId: s.parentLogId,
+      repetitiveLogId: s.repetitiveLogId,
+      installmentIndex: s.installmentIndex,
+      metadataJson: s.metadataJson,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+    );
+  }
+
   Log _repetitiveLogToTempLog(RepetitiveLog rep) {
-    final otherTags = [rep.tag1, rep.tag2, rep.tag3, rep.tag4, rep.tag5]
+    final otherTags = [
+      rep.tag1,
+      rep.tag2,
+      rep.tag3,
+      rep.tag4,
+      rep.tag5,
+      rep.tag6,
+      rep.tag7,
+      rep.tag8,
+      rep.tag9,
+      rep.tag10,
+    ]
         .where((t) => t != null && t.trim().isNotEmpty && t.trim().toLowerCase() != 'repetitive')
         .cast<String>()
         .toList();
-    final tagList = ['Repetitive', ...otherTags.take(4)];
+    final tagList = ['Repetitive', ...otherTags.take(9)];
 
     return Log(
       id: rep.id,
@@ -2659,12 +2780,21 @@ class _LogsScreenState extends State<LogsScreen> {
       numeric4: rep.numeric4,
       numeric5: rep.numeric5,
       numeric6: rep.numeric6,
+      numeric7: rep.numeric7,
+      numeric8: rep.numeric8,
+      numeric9: rep.numeric9,
+      numeric10: rep.numeric10,
       string1: rep.string1,
       tag1: tagList.isNotEmpty ? tagList[0] : 'Repetitive',
       tag2: tagList.length > 1 ? tagList[1] : null,
       tag3: tagList.length > 2 ? tagList[2] : null,
       tag4: tagList.length > 3 ? tagList[3] : null,
       tag5: tagList.length > 4 ? tagList[4] : null,
+      tag6: tagList.length > 5 ? tagList[5] : null,
+      tag7: tagList.length > 6 ? tagList[6] : null,
+      tag8: tagList.length > 7 ? tagList[7] : null,
+      tag9: tagList.length > 8 ? tagList[8] : null,
+      tag10: tagList.length > 9 ? tagList[9] : null,
       createdAt: rep.createdAt,
       updatedAt: rep.updatedAt,
     );
@@ -2692,27 +2822,57 @@ class _LogsScreenState extends State<LogsScreen> {
     }
   }
 
-  Future<void> _logRepetitiveInstallment(BuildContext context, RepetitiveLog rep) async {
+  Future<void> _logRepetitiveInstallment(RepetitiveLog rep) async {
     final repBloc = _findRepetitiveLogsBloc(context);
     final logsBloc = context.read<LogsBloc>();
+    TemplatesBloc? templatesBloc;
+    try {
+      templatesBloc = context.read<TemplatesBloc>();
+    } catch (_) {}
     final messenger = ScaffoldMessenger.of(context);
-    if (repBloc == null) return;
+    final db = logsBloc.database;
 
-    repBloc.add(LogInstallmentRequested(
-      repetitiveLogId: rep.id,
-      logTime: DateTime.now(),
-    ));
-    await Future.delayed(const Duration(milliseconds: 60));
+    final newLog = await db.logRepetitiveInstallmentDirectly(rep.id, logTime: DateTime.now());
+
+    if (repBloc != null) {
+      repBloc.add(const LoadRepetitiveLogsRequested());
+    }
+    logsBloc.add(const LoadLogsRequested());
+
+    Template? template;
+    if (templatesBloc != null) {
+      final matches = templatesBloc.state.templates.where((t) => t.id == rep.templateId);
+      if (matches.isNotEmpty) {
+        template = matches.first;
+      }
+    }
+    template ??= Template(
+      id: rep.templateId,
+      name: rep.name ?? 'Log',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      isPinnedToDashboard: false,
+    );
+
     if (mounted) {
-      logsBloc.add(const LoadLogsRequested());
+      // Switch to normal logs tab (tab 0)
+      setState(() => _selectedTab = 0);
+
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Logged installment #${rep.completedCount + 1} for ${rep.name ?? 'Repetitive Log'}',
+            'Logged installment #${newLog.installmentIndex ?? rep.completedCount + 1} for ${rep.name ?? 'Repetitive Log'}',
           ),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
         ),
+      );
+
+      // Show the edit view of this normal log in normal log tab
+      await QuickLogBottomSheet.show(
+        context,
+        template: template,
+        existingLog: newLog,
       );
     }
   }
@@ -2759,14 +2919,9 @@ class _DueHeaderItem extends _LogFeedItem {
   const _DueHeaderItem(this.count);
 }
 
-class _DueScheduleItem extends _LogFeedItem {
-  final RepetitiveLog schedule;
-  const _DueScheduleItem(this.schedule);
-}
-
-class _DuePlannedLogItem extends _LogFeedItem {
-  final Log log;
-  const _DuePlannedLogItem(this.log);
+class _DueScheduledLogItem extends _LogFeedItem {
+  final ScheduledLog scheduledLog;
+  const _DueScheduledLogItem(this.scheduledLog);
 }
 
 class _DayHeaderItem extends _LogFeedItem {
@@ -2796,10 +2951,10 @@ class _UpcomingRepItem extends _UpcomingFeedItem {
   DateTime get date => schedule.nextDueDate;
 }
 
-class _UpcomingLogItem extends _UpcomingFeedItem {
-  final Log log;
-  _UpcomingLogItem(this.log);
+class _UpcomingScheduledLogItem extends _UpcomingFeedItem {
+  final ScheduledLog scheduledLog;
+  _UpcomingScheduledLogItem(this.scheduledLog);
 
   @override
-  DateTime get date => log.logTime;
+  DateTime get date => scheduledLog.scheduledDate;
 }

@@ -150,7 +150,8 @@ class CategoryImportPromptHelper {
     buffer.writeln('# Universal Ledger: ${template.name}');
     buffer.writeln('@tags: Tag1 🏷️, Tag2 📊');
     buffer.writeln('---');
-    buffer.writeln('2026-11-15 13:30|Sample Entry|$numValuesExample|Tag1,Tag2|Optional notes');
+    buffer.writeln('2026-11-15 13:30|Sample Entry|$numValuesExample|Tag1,Tag2|Optional notes #id:existing-id-123');
+    buffer.writeln('  -> 2026-11-15 13:35|Sub-entry|$numValuesExample|Tag1|Sublog detail');
     buffer.writeln('2026-11-15|Another Log|$numValuesExample|Tag1');
     buffer.writeln('```');
     buffer.writeln();
@@ -159,13 +160,21 @@ class CategoryImportPromptHelper {
     buffer.writeln('## Rules & Instructions:');
     buffer.writeln('1. **Shrink & Compress**: Use plain pipes `|` without extra spaces around them. Do not add unnecessary whitespace or blank lines. Omit trailing empty pipes if notes or tags are empty.');
     buffer.writeln('2. **Date & Time**: Format as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`. If specific time is not known, just provide `YYYY-MM-DD`.');
-    buffer.writeln('3. **Numerics**: Plain numbers only (e.g. 45.5, not \$45.50 or 45.5kg). Leave empty if not recorded.');
-    buffer.writeln('4. **Tags & Icons**:');
+    buffer.writeln('3. **Modifying Existing Logs (Complete Replacement)**: If editing previously exported logs, keep the `#id:<logId>` token at the end of the line. Universal Ledger updates the existing entry in place instead of creating duplicates. **The new imported log replaces the old log completely**: if an existing parent log is imported without child sub-logs (`  -> `), it is converted into a normal standalone log and its previous child logs are detached. If creating a brand new log, simply omit `#id:`.');
+    buffer.writeln('4. **Grouped / Nested Logs**: To create or maintain grouped child sub-logs under a parent log, place child lines directly beneath the parent line, indented with `  -> `:');
+    buffer.writeln('   `2026-11-15 12:00|Parent Log|...`');
+    buffer.writeln('   `  -> 2026-11-15 12:05|Child Sub-Log 1|...`');
+    buffer.writeln('   `  -> 2026-11-15 12:10|Child Sub-Log 2|...`');
+    buffer.writeln('   If modifying an existing parent log and you want to keep its child sub-logs, you must include the child lines under it (using their `#id:<childId>` if existing). Any child logs omitted from the parent will be detached.');
+    buffer.writeln('   **Hierarchy limit**: A parent log cannot be a child log to another log (maximum 1 level of nesting: parent -> child; no recursive or multi-level nesting).');
+    buffer.writeln('5. **Multi-Category Import**: You can import logs across multiple categories in one payload by providing `# Universal Ledger: Category Name` followed by its entries for each category.');
+    buffer.writeln('6. **Numerics**: Plain numbers only (e.g. 45.5, not \$45.50 or 45.5kg). Leave empty if not recorded. Categories support up to 10 numeric slots.');
+    buffer.writeln('7. **Tags & Icons**:');
     buffer.writeln('   - **Existing tags**: Use the existing tags listed above whenever they fit the data. Use their plain name in the data rows (e.g. `Completed`, `Favourite`), because the app already has their icons configured.');
-    buffer.writeln('   - **Creating new tags with icons**: You are strongly encouraged to categorize entries with relevant new tags and matching emojis! You can declare them at the top on `@tags: TagName Emoji` (e.g. `@tags: Action 💥, Multiplayer 👥`), or include them directly in the entries (e.g. `Multiplayer 👥` or `👥 Multiplayer`). The app will automatically extract the emoji and create the new tag with its icon for this category!');
+    buffer.writeln('   - **Creating new tags with icons**: You are strongly encouraged to categorize entries with relevant new tags and matching emojis! You can declare them at the top on `@tags: TagName Emoji` (e.g. `@tags: Action 💥, Multiplayer 👥`), or include them directly in the entries (e.g. `Multiplayer 👥` or `👥 Multiplayer`). The app will automatically extract the emoji and create the new tag with its icon for this category! Supports up to 10 tags per entry.');
     buffer.writeln('   - Do not include "Imported" tag; the app automatically tags all imported logs.');
-    buffer.writeln('5. **Notes**: Any extra context, comments, or remarks. Omit trailing pipe if notes are empty.');
-    buffer.writeln('6. **Single Code Block**: Output must be exclusively within a single ```text code block for easy one-click copying.');
+    buffer.writeln('8. **Notes**: Any extra context, comments, or remarks. Omit trailing pipe if notes are empty.');
+    buffer.writeln('9. **Single Code Block**: Output must be exclusively within a single ```text code block for easy one-click copying.');
 
     return buffer.toString();
   }

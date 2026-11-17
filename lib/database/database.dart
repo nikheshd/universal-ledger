@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import '../utils/repetition_calculator.dart';
 
 part 'database.g.dart';
 
@@ -52,6 +53,10 @@ class Templates extends Table {
   TextColumn get numeric4Label => text().nullable()();
   TextColumn get numeric5Label => text().nullable()();
   TextColumn get numeric6Label => text().nullable()();
+  TextColumn get numeric7Label => text().nullable()();
+  TextColumn get numeric8Label => text().nullable()();
+  TextColumn get numeric9Label => text().nullable()();
+  TextColumn get numeric10Label => text().nullable()();
 
   // --- Unit labels paired with each numeric (e.g. "kg", "reps") ---
   TextColumn get unit1Label => text().nullable()();
@@ -60,6 +65,10 @@ class Templates extends Table {
   TextColumn get unit4Label => text().nullable()();
   TextColumn get unit5Label => text().nullable()();
   TextColumn get unit6Label => text().nullable()();
+  TextColumn get unit7Label => text().nullable()();
+  TextColumn get unit8Label => text().nullable()();
+  TextColumn get unit9Label => text().nullable()();
+  TextColumn get unit10Label => text().nullable()();
 
   // --- String field labels (user-defined names, e.g. "Notes", "Mood") ---
   TextColumn get string1Label => text().nullable()();
@@ -88,6 +97,12 @@ class Logs extends Table {
   
   /// Links this log to a parent session log for hierarchical (grouped) tracking.
   TextColumn get parentLogId => text().nullable()(); 
+
+  /// Links this log to a repetitive schedule rule if it originated from a repetition.
+  TextColumn get repetitiveLogId => text().nullable()();
+
+  /// Installment number if this log is an installment of a repetitive schedule.
+  IntColumn get installmentIndex => integer().nullable()();
   
   /// Records when the event actually occurred from the user's perspective.
   DateTimeColumn get logTime => dateTime()();
@@ -100,6 +115,11 @@ class Logs extends Table {
   TextColumn get tag3 => text().nullable()();
   TextColumn get tag4 => text().nullable()();
   TextColumn get tag5 => text().nullable()();
+  TextColumn get tag6 => text().nullable()();
+  TextColumn get tag7 => text().nullable()();
+  TextColumn get tag8 => text().nullable()();
+  TextColumn get tag9 => text().nullable()();
+  TextColumn get tag10 => text().nullable()();
   
   /// Provides an optional specific note or title for the individual log.
   TextColumn get name => text().nullable()();
@@ -117,6 +137,14 @@ class Logs extends Table {
   /// Holds child log count for grouped parent logs, or custom 6th numeric.
   RealColumn get numeric6 => real().nullable()();
   TextColumn get unit6 => text().nullable()();
+  RealColumn get numeric7 => real().nullable()();
+  TextColumn get unit7 => text().nullable()();
+  RealColumn get numeric8 => real().nullable()();
+  TextColumn get unit8 => text().nullable()();
+  RealColumn get numeric9 => real().nullable()();
+  TextColumn get unit9 => text().nullable()();
+  RealColumn get numeric10 => real().nullable()();
+  TextColumn get unit10 => text().nullable()();
 
   TextColumn get string1 => text().nullable()();
   TextColumn get string2 => text().nullable()();
@@ -171,7 +199,7 @@ class RepetitiveLogs extends Table {
   DateTimeColumn get startDate => dateTime()();
   DateTimeColumn get endDate => dateTime().nullable()();
   IntColumn get totalCount => integer().nullable()();
-  IntColumn get completedCount => integer().withDefault(const Constant(1))();
+  IntColumn get completedCount => integer().withDefault(const Constant(0))();
   DateTimeColumn get nextDueDate => dateTime()();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
 
@@ -181,6 +209,10 @@ class RepetitiveLogs extends Table {
   RealColumn get numeric4 => real().nullable()();
   RealColumn get numeric5 => real().nullable()();
   RealColumn get numeric6 => real().nullable()();
+  RealColumn get numeric7 => real().nullable()();
+  RealColumn get numeric8 => real().nullable()();
+  RealColumn get numeric9 => real().nullable()();
+  RealColumn get numeric10 => real().nullable()();
   TextColumn get string1 => text().nullable()();
   TextColumn get string2 => text().nullable()();
   TextColumn get string3 => text().nullable()();
@@ -189,6 +221,71 @@ class RepetitiveLogs extends Table {
   TextColumn get tag3 => text().nullable()();
   TextColumn get tag4 => text().nullable()();
   TextColumn get tag5 => text().nullable()();
+  TextColumn get tag6 => text().nullable()();
+  TextColumn get tag7 => text().nullable()();
+  TextColumn get tag8 => text().nullable()();
+  TextColumn get tag9 => text().nullable()();
+  TextColumn get tag10 => text().nullable()();
+
+  DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get updatedAt => dateTime().clientDefault(() => DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Represents pending and due scheduled logs, including installments spawned
+/// from repetitive logs and one-off planned entries.
+@TableIndex(name: 'idx_scheduled_logs_template', columns: {#templateId})
+@TableIndex(name: 'idx_scheduled_logs_date', columns: {#scheduledDate})
+@TableIndex(name: 'idx_scheduled_logs_repetitive', columns: {#repetitiveLogId})
+class ScheduledLogs extends Table {
+  TextColumn get id => text().clientDefault(() => uuid.v4())();
+  TextColumn get templateId => text().references(Templates, #id)();
+  TextColumn get repetitiveLogId => text().nullable()();
+  TextColumn get parentLogId => text().nullable()();
+  IntColumn get installmentIndex => integer().nullable()();
+  DateTimeColumn get scheduledDate => dateTime()();
+
+  TextColumn get name => text().nullable()();
+
+  RealColumn get numeric1 => real().nullable()();
+  TextColumn get unit1 => text().nullable()();
+  RealColumn get numeric2 => real().nullable()();
+  TextColumn get unit2 => text().nullable()();
+  RealColumn get numeric3 => real().nullable()();
+  TextColumn get unit3 => text().nullable()();
+  RealColumn get numeric4 => real().nullable()();
+  TextColumn get unit4 => text().nullable()();
+  RealColumn get numeric5 => real().nullable()();
+  TextColumn get unit5 => text().nullable()();
+  RealColumn get numeric6 => real().nullable()();
+  TextColumn get unit6 => text().nullable()();
+  RealColumn get numeric7 => real().nullable()();
+  TextColumn get unit7 => text().nullable()();
+  RealColumn get numeric8 => real().nullable()();
+  TextColumn get unit8 => text().nullable()();
+  RealColumn get numeric9 => real().nullable()();
+  TextColumn get unit9 => text().nullable()();
+  RealColumn get numeric10 => real().nullable()();
+  TextColumn get unit10 => text().nullable()();
+
+  TextColumn get string1 => text().nullable()();
+  TextColumn get string2 => text().nullable()();
+  TextColumn get string3 => text().nullable()();
+
+  TextColumn get tag1 => text().nullable()();
+  TextColumn get tag2 => text().nullable()();
+  TextColumn get tag3 => text().nullable()();
+  TextColumn get tag4 => text().nullable()();
+  TextColumn get tag5 => text().nullable()();
+  TextColumn get tag6 => text().nullable()();
+  TextColumn get tag7 => text().nullable()();
+  TextColumn get tag8 => text().nullable()();
+  TextColumn get tag9 => text().nullable()();
+  TextColumn get tag10 => text().nullable()();
+
+  TextColumn get metadataJson => text().nullable()();
 
   DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
   DateTimeColumn get updatedAt => dateTime().clientDefault(() => DateTime.now())();
@@ -224,12 +321,12 @@ LazyDatabase _openConnection() {
   });
 }
 
-@DriftDatabase(tables: [Templates, Logs, Tags, LogRelations, RepetitiveLogs])
+@DriftDatabase(tables: [Templates, Logs, Tags, LogRelations, RepetitiveLogs, ScheduledLogs])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   /// Executes only when the app is installed for the very first time.
   @override
@@ -282,17 +379,62 @@ class AppDatabase extends _$AppDatabase {
           await addColumnSafely(repetitiveLogs, repetitiveLogs.tag4);
           await addColumnSafely(repetitiveLogs, repetitiveLogs.tag5);
         }
+        if (from < 7) {
+          await addColumnSafely(templates, templates.numeric7Label);
+          await addColumnSafely(templates, templates.numeric8Label);
+          await addColumnSafely(templates, templates.numeric9Label);
+          await addColumnSafely(templates, templates.numeric10Label);
+          await addColumnSafely(templates, templates.unit7Label);
+          await addColumnSafely(templates, templates.unit8Label);
+          await addColumnSafely(templates, templates.unit9Label);
+          await addColumnSafely(templates, templates.unit10Label);
+
+          await addColumnSafely(logs, logs.repetitiveLogId);
+          await addColumnSafely(logs, logs.installmentIndex);
+          await addColumnSafely(logs, logs.numeric7);
+          await addColumnSafely(logs, logs.numeric8);
+          await addColumnSafely(logs, logs.numeric9);
+          await addColumnSafely(logs, logs.numeric10);
+          await addColumnSafely(logs, logs.unit7);
+          await addColumnSafely(logs, logs.unit8);
+          await addColumnSafely(logs, logs.unit9);
+          await addColumnSafely(logs, logs.unit10);
+          await addColumnSafely(logs, logs.tag6);
+          await addColumnSafely(logs, logs.tag7);
+          await addColumnSafely(logs, logs.tag8);
+          await addColumnSafely(logs, logs.tag9);
+          await addColumnSafely(logs, logs.tag10);
+
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.numeric7);
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.numeric8);
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.numeric9);
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.numeric10);
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.tag6);
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.tag7);
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.tag8);
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.tag9);
+          await addColumnSafely(repetitiveLogs, repetitiveLogs.tag10);
+
+          try {
+            await m.createTable(scheduledLogs);
+          } catch (_) {}
+
+          try {
+            await customStatement("UPDATE templates SET display_format = REPLACE(display_format, ' . ', ' • ') WHERE id = 'nutrition' OR display_format LIKE '% . %';");
+          } catch (_) {}
+        }
       },
       beforeOpen: (details) async {
         // Automatically normalize imported and repetitive tags across historical records
         try {
           await customStatement("UPDATE tags SET icon = 'file_download_outlined' WHERE LOWER(name) = 'imported' AND (icon IS NULL OR icon = '⤓' OR icon = '📥');");
           await customStatement("UPDATE tags SET icon = 'repeat_rounded' WHERE LOWER(name) = 'repetitive' AND (icon IS NULL OR icon = '🔁');");
-          for (int i = 1; i <= 5; i++) {
+          for (int i = 1; i <= 10; i++) {
             await customStatement("UPDATE logs SET tag$i = 'Imported' WHERE tag$i = '⤓';");
             await customStatement("UPDATE logs SET tag$i = 'Repetitive' WHERE tag$i = '🔁';");
             await customStatement("UPDATE repetitive_logs SET tag$i = 'Repetitive' WHERE tag$i = '🔁';");
           }
+          await customStatement("UPDATE templates SET display_format = REPLACE(display_format, ' . ', ' • ') WHERE id = 'nutrition' OR display_format LIKE '% . %';");
         } catch (_) {}
       },
     );
@@ -432,6 +574,9 @@ class AppDatabase extends _$AppDatabase {
           childLogId: childId,
         ),
       );
+      await (update(logs)..where((l) => l.id.equals(childId))).write(
+        LogsCompanion(parentLogId: Value(parentLogId)),
+      );
     }
     await recalculateParentGroup(parentLogId);
   }
@@ -444,6 +589,9 @@ class AppDatabase extends _$AppDatabase {
     await (delete(logRelations)
           ..where((r) => r.parentLogId.equals(parentLogId) & r.childLogId.equals(childLogId)))
         .go();
+    await (update(logs)..where((l) => l.id.equals(childLogId) & l.parentLogId.equals(parentLogId))).write(
+      const LogsCompanion(parentLogId: Value(null)),
+    );
     await recalculateParentGroup(parentLogId);
   }
 
@@ -522,6 +670,10 @@ class AppDatabase extends _$AppDatabase {
     final num3 = aggregateField(3, sameCategoryChildren.map((c) => c.numeric3).toList());
     final num4 = aggregateField(4, sameCategoryChildren.map((c) => c.numeric4).toList());
     final num5 = aggregateField(5, sameCategoryChildren.map((c) => c.numeric5).toList());
+    final num7 = aggregateField(7, sameCategoryChildren.map((c) => c.numeric7).toList());
+    final num8 = aggregateField(8, sameCategoryChildren.map((c) => c.numeric8).toList());
+    final num9 = aggregateField(9, sameCategoryChildren.map((c) => c.numeric9).toList());
+    final num10 = aggregateField(10, sameCategoryChildren.map((c) => c.numeric10).toList());
 
     await (update(logs)..where((l) => l.id.equals(parentLogId))).write(
       LogsCompanion(
@@ -531,7 +683,304 @@ class AppDatabase extends _$AppDatabase {
         numeric4: Value(num4),
         numeric5: Value(num5),
         numeric6: Value(childCount),
+        numeric7: Value(num7),
+        numeric8: Value(num8),
+        numeric9: Value(num9),
+        numeric10: Value(num10),
       ),
     );
+  }
+
+  /// Checks all active repetitive logs. If a repetitive log's nextDueDate is <= now
+  /// (or today), and no scheduled log or confirmed log already exists for that installment,
+  /// automatically creates an installment in [scheduledLogs].
+  Future<void> checkAndGenerateScheduledRepetitiveInstallments() async {
+    final now = DateTime.now();
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
+
+    final activeReps = await (select(repetitiveLogs)
+          ..where((r) => r.isActive.equals(true) & r.nextDueDate.isSmallerOrEqualValue(todayEnd)))
+        .get();
+
+    for (final rep in activeReps) {
+      final installmentNum = rep.completedCount + 1;
+      // Check if scheduled log already exists for this rep & installment
+      final existingScheduled = await (select(scheduledLogs)
+            ..where((s) => s.repetitiveLogId.equals(rep.id) & s.installmentIndex.equals(installmentNum)))
+          .getSingleOrNull();
+
+      if (existingScheduled != null) continue;
+
+      // Check if already logged into logs
+      final existingLog = await (select(logs)
+            ..where((l) => l.repetitiveLogId.equals(rep.id) & l.installmentIndex.equals(installmentNum)))
+          .getSingleOrNull();
+
+      if (existingLog != null) continue;
+
+      // Create new scheduled log
+      final tagList = <String>['Repetitive'];
+      final rawTags = [
+        rep.tag1, rep.tag2, rep.tag3, rep.tag4, rep.tag5,
+        rep.tag6, rep.tag7, rep.tag8, rep.tag9, rep.tag10,
+      ].where((t) => t != null && t.trim().isNotEmpty && t.trim().toLowerCase() != 'repetitive').cast<String>().toList();
+      tagList.addAll(rawTags.take(9));
+
+      final note = 'Installment #$installmentNum${rep.totalCount != null ? ' of ${rep.totalCount}' : ''}${rep.string1 != null && rep.string1!.trim().isNotEmpty ? ' - ${rep.string1!.trim()}' : ''}';
+
+      final metadata = jsonEncode({
+        'repetitiveLogId': rep.id,
+        'installment': installmentNum,
+        'totalCount': rep.totalCount,
+        'frequency': rep.frequency,
+      });
+
+      await into(scheduledLogs).insert(
+        ScheduledLogsCompanion.insert(
+          templateId: rep.templateId,
+          repetitiveLogId: Value(rep.id),
+          installmentIndex: Value(installmentNum),
+          scheduledDate: rep.nextDueDate,
+          name: Value(rep.name),
+          numeric1: Value(rep.numeric1),
+          numeric2: Value(rep.numeric2),
+          numeric3: Value(rep.numeric3),
+          numeric4: Value(rep.numeric4),
+          numeric5: Value(rep.numeric5),
+          numeric6: Value(rep.numeric6),
+          numeric7: Value(rep.numeric7),
+          numeric8: Value(rep.numeric8),
+          numeric9: Value(rep.numeric9),
+          numeric10: Value(rep.numeric10),
+          string1: Value(note),
+          string2: Value(rep.string2),
+          string3: Value(rep.string3),
+          tag1: Value(tagList.isNotEmpty ? tagList[0] : null),
+          tag2: Value(tagList.length > 1 ? tagList[1] : null),
+          tag3: Value(tagList.length > 2 ? tagList[2] : null),
+          tag4: Value(tagList.length > 3 ? tagList[3] : null),
+          tag5: Value(tagList.length > 4 ? tagList[4] : null),
+          tag6: Value(tagList.length > 5 ? tagList[5] : null),
+          tag7: Value(tagList.length > 6 ? tagList[6] : null),
+          tag8: Value(tagList.length > 7 ? tagList[7] : null),
+          tag9: Value(tagList.length > 8 ? tagList[8] : null),
+          tag10: Value(tagList.length > 9 ? tagList[9] : null),
+          metadataJson: Value(metadata),
+        ),
+      );
+    }
+  }
+
+  /// Confirms a scheduled log by moving it into [logs] table with current timestamp [DateTime.now()].
+  /// If it was part of a repetitive log schedule, advances the schedule's nextDueDate and completedCount.
+  Future<Log> confirmScheduledLog(String scheduledLogId) async {
+    return await transaction(() async {
+      final s = await (select(scheduledLogs)..where((t) => t.id.equals(scheduledLogId))).getSingle();
+
+      final now = DateTime.now();
+
+      final newLogId = uuid.v4();
+      await into(logs).insert(
+        LogsCompanion.insert(
+          id: Value(newLogId),
+          templateId: s.templateId,
+          parentLogId: Value(s.parentLogId),
+          repetitiveLogId: Value(s.repetitiveLogId),
+          installmentIndex: Value(s.installmentIndex),
+          logTime: now,
+          name: Value(s.name),
+          numeric1: Value(s.numeric1),
+          numeric2: Value(s.numeric2),
+          numeric3: Value(s.numeric3),
+          numeric4: Value(s.numeric4),
+          numeric5: Value(s.numeric5),
+          numeric6: Value(s.numeric6),
+          numeric7: Value(s.numeric7),
+          numeric8: Value(s.numeric8),
+          numeric9: Value(s.numeric9),
+          numeric10: Value(s.numeric10),
+          string1: Value(s.string1),
+          string2: Value(s.string2),
+          string3: Value(s.string3),
+          tag1: Value(s.tag1),
+          tag2: Value(s.tag2),
+          tag3: Value(s.tag3),
+          tag4: Value(s.tag4),
+          tag5: Value(s.tag5),
+          tag6: Value(s.tag6),
+          tag7: Value(s.tag7),
+          tag8: Value(s.tag8),
+          tag9: Value(s.tag9),
+          tag10: Value(s.tag10),
+          metadataJson: Value(s.metadataJson),
+        ),
+      );
+
+      // If this scheduled log was an installment of a repetitive schedule, update the schedule
+      if (s.repetitiveLogId != null) {
+        final rep = await (select(repetitiveLogs)..where((r) => r.id.equals(s.repetitiveLogId!))).getSingleOrNull();
+        if (rep != null) {
+          final newCompletedCount = (s.installmentIndex != null && s.installmentIndex! > rep.completedCount)
+              ? s.installmentIndex!
+              : rep.completedCount + 1;
+          final freq = RepetitionFrequency.fromString(rep.frequency);
+          final nextDue = RepetitionCalculator.calculateNextDueDate(
+            currentDate: rep.nextDueDate,
+            frequency: freq,
+            dayOfWeek: rep.dayOfWeek,
+            dayOfMonth: rep.dayOfMonth,
+            monthOfYear: rep.monthOfYear,
+          );
+
+          bool isNowFinished = false;
+          if (rep.totalCount != null && newCompletedCount >= rep.totalCount!) {
+            isNowFinished = true;
+          }
+          if (rep.endDate != null && nextDue.isAfter(rep.endDate!)) {
+            isNowFinished = true;
+          }
+
+          await (update(repetitiveLogs)..where((r) => r.id.equals(rep.id))).write(
+            RepetitiveLogsCompanion(
+              completedCount: Value(newCompletedCount),
+              nextDueDate: Value(nextDue),
+              isActive: Value(!isNowFinished),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+        }
+      }
+
+      // Delete from scheduled logs
+      await (delete(scheduledLogs)..where((t) => t.id.equals(scheduledLogId))).go();
+
+      return await (select(logs)..where((l) => l.id.equals(newLogId))).getSingle();
+    });
+  }
+
+  /// Deletes a scheduled log.
+  Future<void> deleteScheduledLog(String scheduledLogId) async {
+    await (delete(scheduledLogs)..where((s) => s.id.equals(scheduledLogId))).go();
+  }
+
+  /// Fetches all scheduled installments pending for a repetitive schedule.
+  Future<List<ScheduledLog>> getScheduledLogsForRepetitive(String repetitiveLogId) async {
+    return await (select(scheduledLogs)
+          ..where((s) => s.repetitiveLogId.equals(repetitiveLogId))
+          ..orderBy([(s) => OrderingTerm(expression: s.scheduledDate, mode: OrderingMode.asc)]))
+        .get();
+  }
+
+  /// Directly logs a repetitive installment, advancing the repetitive schedule and skipping
+  /// the scheduled logs transition.
+  Future<Log> logRepetitiveInstallmentDirectly(
+    String repetitiveLogId, {
+    DateTime? logTime,
+  }) async {
+    return await transaction(() async {
+      final rep = await (select(repetitiveLogs)..where((r) => r.id.equals(repetitiveLogId))).getSingle();
+      final now = logTime ?? DateTime.now();
+      final newCompletedCount = rep.completedCount + 1;
+      final newLogId = const Uuid().v4();
+
+      final freq = RepetitionFrequency.fromString(rep.frequency);
+      final nextDue = RepetitionCalculator.calculateNextDueDate(
+        currentDate: rep.nextDueDate,
+        frequency: freq,
+        dayOfWeek: rep.dayOfWeek,
+        dayOfMonth: rep.dayOfMonth,
+        monthOfYear: rep.monthOfYear,
+      );
+
+      bool isNowFinished = false;
+      if (rep.totalCount != null && newCompletedCount >= rep.totalCount!) {
+        isNowFinished = true;
+      }
+      if (rep.endDate != null && nextDue.isAfter(rep.endDate!)) {
+        isNowFinished = true;
+      }
+
+      final note = 'Installment #$newCompletedCount${rep.totalCount != null ? ' of ${rep.totalCount}' : ''}${rep.string1 != null && rep.string1!.trim().isNotEmpty ? ' - ${rep.string1!.trim()}' : ''}';
+      final logMetadata = jsonEncode({
+        'repetitiveLogId': rep.id,
+        'installment': newCompletedCount,
+        'totalCount': rep.totalCount,
+        'frequency': rep.frequency,
+      });
+
+      final otherTags = [
+        rep.tag1,
+        rep.tag2,
+        rep.tag3,
+        rep.tag4,
+        rep.tag5,
+        rep.tag6,
+        rep.tag7,
+        rep.tag8,
+        rep.tag9,
+        rep.tag10,
+      ]
+          .where((t) => t != null && t.trim().isNotEmpty && t.trim().toLowerCase() != 'repetitive')
+          .cast<String>()
+          .toList();
+      final repTags = ['Repetitive', ...otherTags.take(9)];
+
+      // 1. Insert directly into logs table
+      await into(logs).insert(
+        LogsCompanion.insert(
+          id: Value(newLogId),
+          templateId: rep.templateId,
+          logTime: now,
+          name: Value(rep.name),
+          repetitiveLogId: Value(rep.id),
+          installmentIndex: Value(newCompletedCount),
+          numeric1: Value(rep.numeric1),
+          numeric2: Value(rep.numeric2),
+          numeric3: Value(rep.numeric3),
+          numeric4: Value(rep.numeric4),
+          numeric5: Value(rep.numeric5),
+          numeric6: Value(rep.numeric6),
+          numeric7: Value(rep.numeric7),
+          numeric8: Value(rep.numeric8),
+          numeric9: Value(rep.numeric9),
+          numeric10: Value(rep.numeric10),
+          string1: Value(note),
+          tag1: Value(repTags[0]),
+          tag2: Value(repTags.length > 1 ? repTags[1] : null),
+          tag3: Value(repTags.length > 2 ? repTags[2] : null),
+          tag4: Value(repTags.length > 3 ? repTags[3] : null),
+          tag5: Value(repTags.length > 4 ? repTags[4] : null),
+          tag6: Value(repTags.length > 5 ? repTags[5] : null),
+          tag7: Value(repTags.length > 6 ? repTags[6] : null),
+          tag8: Value(repTags.length > 7 ? repTags[7] : null),
+          tag9: Value(repTags.length > 8 ? repTags[8] : null),
+          tag10: Value(repTags.length > 9 ? repTags[9] : null),
+          metadataJson: Value(logMetadata),
+        ),
+      );
+
+      // 2. Delete any pending scheduled installment for this repetitive log
+      await (delete(scheduledLogs)..where((s) => s.repetitiveLogId.equals(rep.id))).go();
+
+      // 3. Update repetitiveLog schedule
+      await (update(repetitiveLogs)..where((r) => r.id.equals(rep.id))).write(
+        RepetitiveLogsCompanion(
+          completedCount: Value(newCompletedCount),
+          nextDueDate: Value(nextDue),
+          isActive: Value(!isNowFinished),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+      return await (select(logs)..where((l) => l.id.equals(newLogId))).getSingle();
+    });
+  }
+
+  /// Fetches all confirmed logs belonging to a repetitive schedule.
+  Future<List<Log>> getLogsForRepetitive(String repetitiveLogId) async {
+    return await (select(logs)
+          ..where((l) => l.repetitiveLogId.equals(repetitiveLogId) | l.metadataJson.like('%"repetitiveLogId":"$repetitiveLogId"%'))
+          ..orderBy([(l) => OrderingTerm(expression: l.logTime, mode: OrderingMode.asc)]))
+        .get();
   }
 }

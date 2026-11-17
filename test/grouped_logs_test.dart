@@ -15,6 +15,9 @@ import 'package:universal_ledger/utils/formula_evaluator.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
+import 'package:universal_ledger/services/import/compact_import_export_service.dart';
+import 'package:universal_ledger/services/import/log_import_models.dart';
+import 'package:universal_ledger/screens/templates/import_preview_screen.dart';
 
 class MockTemplatesBloc extends MockBloc<TemplatesEvent, TemplatesState> implements TemplatesBloc {}
 class MockLogsBloc extends MockBloc<LogsEvent, LogsState> implements LogsBloc {}
@@ -313,6 +316,42 @@ void main() {
       expect(find.text('5'), findsOneWidget);
     });
 
+    testWidgets('LogCard renders BOTH file_download_outlined (Imported) AND layers count badge in tag row when log is imported and has children', (tester) async {
+      final workoutTemplate = await (database.select(database.templates)..where((t) => t.id.equals('t-workout'))).getSingle();
+
+      final importedParentLog = Log(
+        id: 'imported-parent-badge-test',
+        templateId: 't-workout',
+        name: 'Imported Routine',
+        numeric1: 120.0,
+        numeric6: 3.0, // 3 children
+        tag1: 'Imported',
+        tag2: 'Strength',
+        logTime: DateTime(2026, 10, 21, 11, 0),
+        createdAt: DateTime(2026, 10, 21, 11, 0),
+        updatedAt: DateTime(2026, 10, 21, 11, 0),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: LogCard.fromLog(
+              log: importedParentLog,
+              template: workoutTemplate,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verifies BOTH the download/imported icon AND the layers badge with count '3' are rendered
+      expect(find.byIcon(Icons.file_download_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.layers_rounded), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('Strength'), findsOneWidget);
+    });
+
     testWidgets('LogCard does not render layers badge for regular logs without children', (tester) async {
       final workoutTemplate = await (database.select(database.templates)..where((t) => t.id.equals('t-workout'))).getSingle();
 
@@ -534,8 +573,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Should show 'Part of Groups (1)'
-      expect(find.textContaining('Part of Groups'), findsOneWidget);
+      // Should show 'Group'
+      expect(find.text('Group'), findsOneWidget);
       expect(find.text('Main Session Group'), findsOneWidget);
 
       // Should have a Detach button
@@ -595,8 +634,462 @@ void main() {
       await tester.tap(find.text('Add Sub-Log'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Create New Log'), findsOneWidget);
-      expect(find.text('Add Existing Logs'), findsOneWidget);
+      expect(find.text('Create New'), findsOneWidget);
+      expect(find.text('Add Existing'), findsOneWidget);
+    });
+
+    test('Batch import with nested child logs and existing ID updates database and logRelations correctly', () async {
+      // 1. Create template matching the import header
+      await database.into(database.templates).insert(
+        TemplatesCompanion.insert(
+          id: const Value('t-big-name'),
+          name: 'Test with big name',
+          templateType: const Value('standard'),
+          numeric1Label: const Value('Value'),
+        ),
+      );
+
+      // 2. Insert existing log that will be modified by the import
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('7b16276c-254d-4333-90ed-0ed5a15680bc'),
+          templateId: 't-big-name',
+          name: const Value('Old Name'),
+          numeric1: const Value(5.0),
+          logTime: DateTime(2026, 11, 17, 12, 0),
+        ),
+      );
+
+      final template = await (database.select(database.templates)..where((t) => t.id.equals('t-big-name'))).getSingle();
+
+      const importText = '''
+# Universal Ledger: Test with big name
+@tags: Parent Log 👨‍👧,Child Log 🧒,Nested 🔗
+---
+2026-11-17 17:20|New Parent Log|100|Parent Log,Nested|New parent with one existing and one new child
+  -> 2026-11-17 17:02|custom1|15 #id:7b16276c-254d-4333-90ed-0ed5a15680bc
+  -> 2026-11-17 17:21|New Child Log|25|Child Log,Nested|New child under new parent
+''';
+
+      final parsed = CompactImportExportService.parseCompressedFormat(
+        rawText: importText,
+        template: template,
+      );
+
+      expect(parsed.isValid, isTrue);
+      expect(parsed.stagedLogs.length, equals(3));
+      expect(parsed.stagedLogs[0].isChild, isFalse);
+      expect(parsed.stagedLogs[0].numeric6, equals(2.0)); // child count set to 2.0
+      expect(parsed.stagedLogs[1].isChild, isTrue);
+      expect(parsed.stagedLogs[1].parentCandidateId, equals(parsed.stagedLogs[0].id));
+      expect(parsed.stagedLogs[1].existingLogId, equals('7b16276c-254d-4333-90ed-0ed5a15680bc'));
+      expect(parsed.stagedLogs[2].isChild, isTrue);
+      expect(parsed.stagedLogs[2].parentCandidateId, equals(parsed.stagedLogs[0].id));
+
+      // 3. Dispatch BatchImportLogsRequested
+      logsBloc.add(
+        BatchImportLogsRequested(
+          templateId: template.id,
+          candidates: parsed.stagedLogs,
+          newTags: parsed.newTagsToCreate,
+        ),
+      );
+      await pumpEventQueue();
+
+      // 4. Verify parent log in database
+      final allLogs = await (database.select(database.logs)..where((l) => l.templateId.equals('t-big-name'))).get();
+      expect(allLogs.length, equals(3));
+
+      final parentLog = allLogs.firstWhere((l) => l.name == 'New Parent Log');
+      expect(parentLog.numeric1, equals(40.0)); // Aggregated sum from children: 15 + 25 = 40
+      expect(parentLog.numeric6, equals(2.0)); // group child count is 2
+      expect(parentLog.tag1, equals('Imported'));
+      expect(parentLog.tag2, equals('Parent Log'));
+      expect(parentLog.tag3, equals('Nested'));
+
+      // 5. Verify modified existing log
+      final updatedChild1 = allLogs.firstWhere((l) => l.id == '7b16276c-254d-4333-90ed-0ed5a15680bc');
+      expect(updatedChild1.name, equals('custom1'));
+      expect(updatedChild1.numeric1, equals(15.0));
+      expect(updatedChild1.parentLogId, equals(parentLog.id));
+
+      // 6. Verify newly inserted child log
+      final newChild2 = allLogs.firstWhere((l) => l.name == 'New Child Log');
+      expect(newChild2.numeric1, equals(25.0));
+      expect(newChild2.parentLogId, equals(parentLog.id));
+
+      // 7. Verify log_relations table links
+      final relations = await (database.select(database.logRelations)..where((r) => r.parentLogId.equals(parentLog.id))).get();
+      expect(relations.length, equals(2));
+      final childIds = relations.map((r) => r.childLogId).toSet();
+      expect(childIds.contains('7b16276c-254d-4333-90ed-0ed5a15680bc'), isTrue);
+      expect(childIds.contains(newChild2.id), isTrue);
+
+      // 8. Verify getChildLogsForParent returns both
+      final children = await database.getChildLogsForParent(parentLog.id);
+      expect(children.length, equals(2));
+    });
+
+    testWidgets('ImportPreviewScreen renders normal log cards without arrow icons for nested child logs', (tester) async {
+      final template = await (database.select(database.templates)..where((t) => t.id.equals('t-workout'))).getSingle();
+      final parentCandidate = LogImportCandidate(
+        id: 'p-cand-1',
+        name: 'Parent Workout',
+        logTime: DateTime(2026, 11, 17, 10, 0),
+        numeric1: 100,
+        numeric6: 1.0,
+      );
+      final childCandidate = LogImportCandidate(
+        id: 'c-cand-1',
+        name: 'Child Set',
+        logTime: DateTime(2026, 11, 17, 10, 5),
+        numeric1: 50,
+        isChild: true,
+        parentCandidateId: 'p-cand-1',
+      );
+
+      final validationResult = LogImportValidationResult(
+        isValid: true,
+        stagedLogs: [parentCandidate, childCandidate],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+            ],
+            child: ImportPreviewScreen(
+              template: template,
+              validationResult: validationResult,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Normal log cards should be rendered
+      expect(find.text('Parent Workout'), findsOneWidget);
+      expect(find.text('Child Set'), findsOneWidget);
+
+      // Verify no subdirectory arrow icon exists
+      expect(find.byIcon(Icons.subdirectory_arrow_right_rounded), findsNothing);
+    });
+
+    test('Batch import with old parent, 1 old child, and 1 new child updates and inserts correctly', () async {
+      // 1. Insert existing parent log in Workout category
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('p-old'),
+          templateId: 't-workout',
+          logTime: DateTime(2026, 11, 17, 12, 0),
+          name: const Value('Old Parent'),
+          numeric1: const Value(10.0),
+        ),
+      );
+
+      // 2. Insert existing child log in Workout category
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('c-old'),
+          templateId: 't-workout',
+          logTime: DateTime(2026, 11, 17, 12, 5),
+          name: const Value('Old Child'),
+          numeric1: const Value(5.0),
+        ),
+      );
+
+      final template = await (database.select(database.templates)..where((t) => t.id.equals('t-workout'))).getSingle();
+
+      // 3. Import text updating Old Parent, updating Old Child, and creating New Child
+      final rawImport = '''
+# Universal Ledger: Workout
+---
+2026-11-17 12:00|Old Parent|10 #id:p-old
+  -> 2026-11-17 12:05|Old Child|15 #id:c-old
+  -> 2026-11-17 12:10|Brand New Child|20
+''';
+
+      final parsed = CompactImportExportService.parseCompressedFormat(
+        rawText: rawImport,
+        template: template,
+      );
+
+      expect(parsed.isValid, isTrue);
+      expect(parsed.stagedLogs.length, equals(3));
+
+      // 4. Dispatch BatchImportLogsRequested
+      logsBloc.add(
+        BatchImportLogsRequested(
+          templateId: template.id,
+          candidates: parsed.stagedLogs,
+          newTags: parsed.newTagsToCreate,
+        ),
+      );
+      await pumpEventQueue();
+
+      // 5. Verify parent log updated
+      final parentLog = await (database.select(database.logs)..where((l) => l.id.equals('p-old'))).getSingle();
+      expect(parentLog.numeric1, equals(35.0)); // SUM: 15 + 20 = 35
+      expect(parentLog.numeric6, equals(2.0)); // 2 children
+
+      // 6. Verify old child updated
+      final oldChild = await (database.select(database.logs)..where((l) => l.id.equals('c-old'))).getSingle();
+      expect(oldChild.numeric1, equals(15.0));
+      expect(oldChild.parentLogId, equals('p-old'));
+
+      // 7. Verify new child inserted
+      final newChild = await (database.select(database.logs)..where((l) => l.name.equals('Brand New Child'))).getSingle();
+      expect(newChild.numeric1, equals(20.0));
+      expect(newChild.parentLogId, equals('p-old'));
+
+      // 8. Verify database child query
+      final children = await database.getChildLogsForParent('p-old');
+      expect(children.length, equals(2));
+    });
+
+    test('Moving an existing child from Parent A to Parent B detaches from A and links to B', () async {
+      // 1. Insert Parent A with Child X
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('p-a'),
+          templateId: 't-workout',
+          logTime: DateTime(2026, 11, 17, 10, 0),
+          name: const Value('Parent A'),
+          numeric1: const Value(50.0),
+          numeric6: const Value(1.0),
+        ),
+      );
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('c-x'),
+          templateId: 't-workout',
+          logTime: DateTime(2026, 11, 17, 10, 5),
+          name: const Value('Child X'),
+          numeric1: const Value(50.0),
+          parentLogId: const Value('p-a'),
+        ),
+      );
+      await database.into(database.logRelations).insert(
+        LogRelationsCompanion.insert(
+          parentLogId: 'p-a',
+          childLogId: 'c-x',
+        ),
+      );
+
+      final template = await (database.select(database.templates)..where((t) => t.id.equals('t-workout'))).getSingle();
+
+      // 2. Import text creating Parent B and attaching Child X to Parent B
+      final rawImport = '''
+# Universal Ledger: Workout
+---
+2026-11-17 11:00|Parent B|0
+  -> 2026-11-17 10:05|Child X|50 #id:c-x
+''';
+
+      final parsed = CompactImportExportService.parseCompressedFormat(
+        rawText: rawImport,
+        template: template,
+      );
+
+      logsBloc.add(
+        BatchImportLogsRequested(
+          templateId: template.id,
+          candidates: parsed.stagedLogs,
+          newTags: parsed.newTagsToCreate,
+        ),
+      );
+      await pumpEventQueue();
+
+      // 3. Parent A should now have 0 children
+      final parentA = await (database.select(database.logs)..where((l) => l.id.equals('p-a'))).getSingle();
+      expect(parentA.numeric6, equals(0.0));
+      final childrenA = await database.getChildLogsForParent('p-a');
+      expect(childrenA.isEmpty, isTrue);
+
+      // 4. Parent B should now have Child X
+      final parentB = await (database.select(database.logs)..where((l) => l.name.equals('Parent B'))).getSingle();
+      expect(parentB.numeric6, equals(1.0));
+      final childrenB = await database.getChildLogsForParent(parentB.id);
+      expect(childrenB.length, equals(1));
+      expect(childrenB.first.id, equals('c-x'));
+      expect(childrenB.first.parentLogId, equals(parentB.id));
+    });
+
+    test('parseCompressedFormat preserves existing log tags and notes if omitted in compact update line', () async {
+      final template = await (database.select(database.templates)..where((t) => t.id.equals('t-workout'))).getSingle();
+      final existingDbLog = Log(
+        id: 'old-log-uuid',
+        templateId: 't-workout',
+        logTime: DateTime(2026, 11, 17, 9, 0),
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+        name: 'Bench Press',
+        numeric1: 80.0,
+        tag1: 'Chest',
+        tag2: 'Upper Body',
+        string1: 'Felt very smooth',
+      );
+
+      // Line updates amount to 85 but omits tags and notes
+      const rawText = '''
+# Universal Ledger: Workout
+---
+2026-11-17 09:00|Bench Press|85 #id:old-log-uuid
+''';
+
+      final parsed = CompactImportExportService.parseCompressedFormat(
+        rawText: rawText,
+        template: template,
+        existingLogs: [existingDbLog],
+      );
+
+      expect(parsed.isValid, isTrue);
+      expect(parsed.stagedLogs.length, equals(1));
+      final candidate = parsed.stagedLogs.first;
+      expect(candidate.numeric1, equals(85.0)); // updated
+      expect(candidate.tags.contains('Chest'), isTrue); // preserved from DB
+      expect(candidate.tags.contains('Upper Body'), isTrue); // preserved from DB
+      expect(candidate.tags.contains('Imported'), isTrue); // system tag added
+      expect(candidate.notes, equals('Felt very smooth')); // preserved from DB
+    });
+
+    test('Batch import completely replaces existing parent log: pasting parent without child logs detaches all children and makes it a normal log', () async {
+      // 1. Insert parent with 2 children in DB
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('p-orig'),
+          templateId: 't-workout',
+          logTime: DateTime(2026, 11, 17, 10, 0),
+          name: const Value('Original Parent'),
+          numeric1: const Value(100.0),
+          numeric6: const Value(2.0),
+        ),
+      );
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('c-orig-1'),
+          templateId: 't-workout',
+          logTime: DateTime(2026, 11, 17, 10, 5),
+          name: const Value('Child 1'),
+          numeric1: const Value(50.0),
+          parentLogId: const Value('p-orig'),
+        ),
+      );
+      await database.into(database.logs).insert(
+        LogsCompanion.insert(
+          id: const Value('c-orig-2'),
+          templateId: 't-workout',
+          logTime: DateTime(2026, 11, 17, 10, 10),
+          name: const Value('Child 2'),
+          numeric1: const Value(50.0),
+          parentLogId: const Value('p-orig'),
+        ),
+      );
+      await database.into(database.logRelations).insert(
+        LogRelationsCompanion.insert(parentLogId: 'p-orig', childLogId: 'c-orig-1'),
+      );
+      await database.into(database.logRelations).insert(
+        LogRelationsCompanion.insert(parentLogId: 'p-orig', childLogId: 'c-orig-2'),
+      );
+
+      final template = await (database.select(database.templates)..where((t) => t.id.equals('t-workout'))).getSingle();
+
+      // 2. Import pastes ONLY the parent log without its child logs
+      final rawImport = '''
+# Universal Ledger: Workout
+---
+2026-11-17 10:00|Original Parent|120 #id:p-orig
+''';
+
+      final parsed = CompactImportExportService.parseCompressedFormat(
+        rawText: rawImport,
+        template: template,
+      );
+
+      logsBloc.add(
+        BatchImportLogsRequested(
+          templateId: template.id,
+          candidates: parsed.stagedLogs,
+          newTags: parsed.newTagsToCreate,
+        ),
+      );
+      await pumpEventQueue();
+
+      // 3. Parent should now be a normal standalone log (numeric6 == null, 0 child relations)
+      final parent = await (database.select(database.logs)..where((l) => l.id.equals('p-orig'))).getSingle();
+      expect(parent.numeric6, isNull);
+      final childrenOfParent = await database.getChildLogsForParent('p-orig');
+      expect(childrenOfParent.isEmpty, isTrue);
+
+      // 4. Previous children should now be standalone (parentLogId == null)
+      final child1 = await (database.select(database.logs)..where((l) => l.id.equals('c-orig-1'))).getSingle();
+      expect(child1.parentLogId, isNull);
+      final child2 = await (database.select(database.logs)..where((l) => l.id.equals('c-orig-2'))).getSingle();
+      expect(child2.parentLogId, isNull);
+    });
+
+    testWidgets('Tapping candidate parent or child in ImportPreviewScreen displays Child Logs box and Group box in review sheet', (tester) async {
+      final template = await (database.select(database.templates)..where((t) => t.id.equals('t-workout'))).getSingle();
+      final parentCandidate = LogImportCandidate(
+        id: 'cand-parent',
+        name: 'Review Parent',
+        logTime: DateTime(2026, 11, 17, 10, 0),
+        numeric1: 100,
+        numeric6: 1.0,
+      );
+      final childCandidate = LogImportCandidate(
+        id: 'cand-child',
+        name: 'Review Child',
+        logTime: DateTime(2026, 11, 17, 10, 5),
+        numeric1: 50,
+        isChild: true,
+        parentCandidateId: 'cand-parent',
+      );
+
+      final validationResult = LogImportValidationResult(
+        isValid: true,
+        stagedLogs: [parentCandidate, childCandidate],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+            ],
+            child: ImportPreviewScreen(
+              template: template,
+              validationResult: validationResult,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap parent card to review
+      await tester.tap(find.text('Review Parent'));
+      await tester.pumpAndSettle();
+
+      // Child Logs box should be visible with child candidate listed
+      expect(find.textContaining('Child Logs (1)'), findsOneWidget);
+      expect(find.descendant(of: find.byType(QuickLogBottomSheet), matching: find.text('Review Child')), findsOneWidget);
+
+      // Close bottom sheet
+      Navigator.of(tester.element(find.byType(QuickLogBottomSheet))).pop();
+      await tester.pumpAndSettle();
+
+      // Tap child card to review
+      await tester.tap(find.text('Review Child'));
+      await tester.pumpAndSettle();
+
+      // Group box should be visible with parent candidate listed
+      expect(find.text('Group'), findsOneWidget);
+      expect(find.descendant(of: find.byType(QuickLogBottomSheet), matching: find.text('Review Parent')), findsOneWidget);
     });
   });
 }

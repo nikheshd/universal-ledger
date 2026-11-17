@@ -68,6 +68,30 @@ class SaveTemplateRequested extends TemplatesEvent {
   /// Unit for numeric slot 6.
   final String? unit6Label;
 
+  /// Label for numeric slot 7.
+  final String? numeric7Label;
+
+  /// Unit for numeric slot 7.
+  final String? unit7Label;
+
+  /// Label for numeric slot 8.
+  final String? numeric8Label;
+
+  /// Unit for numeric slot 8.
+  final String? unit8Label;
+
+  /// Label for numeric slot 9.
+  final String? numeric9Label;
+
+  /// Unit for numeric slot 9.
+  final String? unit9Label;
+
+  /// Label for numeric slot 10.
+  final String? numeric10Label;
+
+  /// Unit for numeric slot 10.
+  final String? unit10Label;
+
   /// Serialized JSON string containing numeric formulas and grouped configs.
   final String? fieldsConfigJson;
 
@@ -100,6 +124,14 @@ class SaveTemplateRequested extends TemplatesEvent {
     this.unit5Label,
     this.numeric6Label,
     this.unit6Label,
+    this.numeric7Label,
+    this.unit7Label,
+    this.numeric8Label,
+    this.unit8Label,
+    this.numeric9Label,
+    this.unit9Label,
+    this.numeric10Label,
+    this.unit10Label,
     this.fieldsConfigJson,
     this.displayFormat,
     this.isPinnedToDashboard = false,
@@ -112,6 +144,8 @@ class SaveTemplateRequested extends TemplatesEvent {
         numeric1Label, unit1Label, numeric2Label, unit2Label,
         numeric3Label, unit3Label, numeric4Label, unit4Label,
         numeric5Label, unit5Label, numeric6Label, unit6Label,
+        numeric7Label, unit7Label, numeric8Label, unit8Label,
+        numeric9Label, unit9Label, numeric10Label, unit10Label,
         fieldsConfigJson, displayFormat, isPinnedToDashboard, initialTags,
       ];
 }
@@ -175,6 +209,30 @@ class UpdateTemplateRequested extends TemplatesEvent {
   /// Unit for numeric slot 6.
   final String? unit6Label;
 
+  /// Label for numeric slot 7.
+  final String? numeric7Label;
+
+  /// Unit for numeric slot 7.
+  final String? unit7Label;
+
+  /// Label for numeric slot 8.
+  final String? numeric8Label;
+
+  /// Unit for numeric slot 8.
+  final String? unit8Label;
+
+  /// Label for numeric slot 9.
+  final String? numeric9Label;
+
+  /// Unit for numeric slot 9.
+  final String? unit9Label;
+
+  /// Label for numeric slot 10.
+  final String? numeric10Label;
+
+  /// Unit for numeric slot 10.
+  final String? unit10Label;
+
   /// Serialized JSON string containing numeric formulas and grouped configs.
   final String? fieldsConfigJson;
 
@@ -205,6 +263,14 @@ class UpdateTemplateRequested extends TemplatesEvent {
     this.unit5Label,
     this.numeric6Label,
     this.unit6Label,
+    this.numeric7Label,
+    this.unit7Label,
+    this.numeric8Label,
+    this.unit8Label,
+    this.numeric9Label,
+    this.unit9Label,
+    this.numeric10Label,
+    this.unit10Label,
     this.fieldsConfigJson,
     this.displayFormat,
     this.isPinnedToDashboard = false,
@@ -216,6 +282,8 @@ class UpdateTemplateRequested extends TemplatesEvent {
         numeric1Label, unit1Label, numeric2Label, unit2Label,
         numeric3Label, unit3Label, numeric4Label, unit4Label,
         numeric5Label, unit5Label, numeric6Label, unit6Label,
+        numeric7Label, unit7Label, numeric8Label, unit8Label,
+        numeric9Label, unit9Label, numeric10Label, unit10Label,
         fieldsConfigJson, displayFormat, isPinnedToDashboard,
       ];
 }

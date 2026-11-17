@@ -31,12 +31,21 @@ class CreateRepetitiveLogRequested extends RepetitiveLogsEvent {
   final double? numeric4;
   final double? numeric5;
   final double? numeric6;
+  final double? numeric7;
+  final double? numeric8;
+  final double? numeric9;
+  final double? numeric10;
   final String? string1;
   final String? tag1;
   final String? tag2;
   final String? tag3;
   final String? tag4;
   final String? tag5;
+  final String? tag6;
+  final String? tag7;
+  final String? tag8;
+  final String? tag9;
+  final String? tag10;
 
   const CreateRepetitiveLogRequested({
     required this.templateId,
@@ -55,12 +64,21 @@ class CreateRepetitiveLogRequested extends RepetitiveLogsEvent {
     this.numeric4,
     this.numeric5,
     this.numeric6,
+    this.numeric7,
+    this.numeric8,
+    this.numeric9,
+    this.numeric10,
     this.string1,
     this.tag1,
     this.tag2,
     this.tag3,
     this.tag4,
     this.tag5,
+    this.tag6,
+    this.tag7,
+    this.tag8,
+    this.tag9,
+    this.tag10,
   });
 
   @override
@@ -81,12 +99,21 @@ class CreateRepetitiveLogRequested extends RepetitiveLogsEvent {
         numeric4,
         numeric5,
         numeric6,
+        numeric7,
+        numeric8,
+        numeric9,
+        numeric10,
         string1,
         tag1,
         tag2,
         tag3,
         tag4,
         tag5,
+        tag6,
+        tag7,
+        tag8,
+        tag9,
+        tag10,
       ];
 }
 
@@ -110,12 +137,21 @@ class UpdateRepetitiveLogRequested extends RepetitiveLogsEvent {
   final double? numeric4;
   final double? numeric5;
   final double? numeric6;
+  final double? numeric7;
+  final double? numeric8;
+  final double? numeric9;
+  final double? numeric10;
   final String? string1;
   final String? tag1;
   final String? tag2;
   final String? tag3;
   final String? tag4;
   final String? tag5;
+  final String? tag6;
+  final String? tag7;
+  final String? tag8;
+  final String? tag9;
+  final String? tag10;
 
   const UpdateRepetitiveLogRequested({
     required this.id,
@@ -136,12 +172,21 @@ class UpdateRepetitiveLogRequested extends RepetitiveLogsEvent {
     this.numeric4,
     this.numeric5,
     this.numeric6,
+    this.numeric7,
+    this.numeric8,
+    this.numeric9,
+    this.numeric10,
     this.string1,
     this.tag1,
     this.tag2,
     this.tag3,
     this.tag4,
     this.tag5,
+    this.tag6,
+    this.tag7,
+    this.tag8,
+    this.tag9,
+    this.tag10,
   });
 
   @override
@@ -164,12 +209,21 @@ class UpdateRepetitiveLogRequested extends RepetitiveLogsEvent {
         numeric4,
         numeric5,
         numeric6,
+        numeric7,
+        numeric8,
+        numeric9,
+        numeric10,
         string1,
         tag1,
         tag2,
         tag3,
         tag4,
         tag5,
+        tag6,
+        tag7,
+        tag8,
+        tag9,
+        tag10,
       ];
 }
 

@@ -19,11 +19,32 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     on<SaveLogRequested>(_onSaveLogRequested);
     on<UpdateLogRequested>(_onUpdateLogRequested);
     on<DeleteLogRequested>(_onDeleteLogRequested);
+    on<ConfirmScheduledLogRequested>(_onConfirmScheduledLogRequested);
+    on<DeleteScheduledLogRequested>(_onDeleteScheduledLogRequested);
+    on<SaveScheduledLogRequested>(_onSaveScheduledLogRequested);
+    on<UpdateScheduledLogRequested>(_onUpdateScheduledLogRequested);
+    on<SaveLogWithStagedChildrenRequested>(_onSaveLogWithStagedChildrenRequested);
     on<AttachChildLogsRequested>(_onAttachChildLogsRequested);
     on<DetachChildLogRequested>(_onDetachChildLogRequested);
     on<DeleteChildLogInParentRequested>(_onDeleteChildLogInParentRequested);
     on<BatchImportLogsRequested>(_onBatchImportLogsRequested);
     on<BatchDeleteLogsRequested>(_onBatchDeleteLogsRequested);
+  }
+
+  List<String> _sortTagsWithSpecial(List<String?> tags) {
+    final inputTags = tags.where((t) => t != null && t.trim().isNotEmpty).cast<String>().toList();
+    bool isSpecial(String t) {
+      final l = t.trim().toLowerCase();
+      return l == 'repetitive' || l == 'imported';
+    }
+    inputTags.sort((a, b) {
+      final aSp = isSpecial(a);
+      final bSp = isSpecial(b);
+      if (aSp && !bSp) return -1;
+      if (!aSp && bSp) return 1;
+      return 0;
+    });
+    return inputTags;
   }
 
   /// Handles fetching logs from the database.
@@ -36,6 +57,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
   ) async {
     emit(state.copyWith(status: LogsStatus.loading));
     try {
+      await _database.checkAndGenerateScheduledRepetitiveInstallments();
+
       final query = _database.select(_database.logs)
         ..orderBy([(l) => OrderingTerm(expression: l.logTime, mode: OrderingMode.desc)]);
 
@@ -46,7 +69,14 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
 
       final logs = await query.get();
 
-      emit(state.copyWith(status: LogsStatus.success, logs: logs));
+      final scheduledQuery = _database.select(_database.scheduledLogs)
+        ..orderBy([(s) => OrderingTerm(expression: s.scheduledDate, mode: OrderingMode.asc)]);
+      if (event.templateId != null) {
+        scheduledQuery.where((s) => s.templateId.equals(event.templateId!));
+      }
+      final scheduledLogs = await scheduledQuery.get();
+
+      emit(state.copyWith(status: LogsStatus.success, logs: logs, scheduledLogs: scheduledLogs));
     } catch (e) {
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
@@ -65,27 +95,11 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     try {
       final logId = const Uuid().v4();
 
-      // Ensure special tags ('Repetitive', 'Imported') always come before any other tags
-      final inputTags = [event.tag1, event.tag2, event.tag3, event.tag4, event.tag5]
-          .where((t) => t != null && t.trim().isNotEmpty)
-          .cast<String>()
-          .toList();
-      bool isSpecial(String t) {
-        final l = t.trim().toLowerCase();
-        return l == 'repetitive' || l == 'imported';
-      }
-      inputTags.sort((a, b) {
-        final aSp = isSpecial(a);
-        final bSp = isSpecial(b);
-        if (aSp && !bSp) return -1;
-        if (!aSp && bSp) return 1;
-        return 0;
-      });
-      final t1 = inputTags.isNotEmpty ? inputTags[0] : null;
-      final t2 = inputTags.length > 1 ? inputTags[1] : null;
-      final t3 = inputTags.length > 2 ? inputTags[2] : null;
-      final t4 = inputTags.length > 3 ? inputTags[3] : null;
-      final t5 = inputTags.length > 4 ? inputTags[4] : null;
+      final sortedTags = _sortTagsWithSpecial([
+        event.tag1, event.tag2, event.tag3, event.tag4, event.tag5,
+        event.tag6, event.tag7, event.tag8, event.tag9, event.tag10,
+      ]);
+      String? tagAt(int i) => sortedTags.length > i ? sortedTags[i] : null;
 
       await _database.into(_database.logs).insert(
         LogsCompanion.insert(
@@ -94,20 +108,31 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
           logTime: event.logTime,
           name: Value(event.name),
           parentLogId: Value(event.parentLogId),
+          repetitiveLogId: Value(event.repetitiveLogId),
+          installmentIndex: Value(event.installmentIndex),
           numeric1: Value(event.numeric1),
           numeric2: Value(event.numeric2),
           numeric3: Value(event.numeric3),
           numeric4: Value(event.numeric4),
           numeric5: Value(event.numeric5),
           numeric6: Value(event.numeric6),
+          numeric7: Value(event.numeric7),
+          numeric8: Value(event.numeric8),
+          numeric9: Value(event.numeric9),
+          numeric10: Value(event.numeric10),
           string1: Value(event.string1),
           string2: Value(event.string2),
           string3: Value(event.string3),
-          tag1: Value(t1),
-          tag2: Value(t2),
-          tag3: Value(t3),
-          tag4: Value(t4),
-          tag5: Value(t5),
+          tag1: Value(tagAt(0)),
+          tag2: Value(tagAt(1)),
+          tag3: Value(tagAt(2)),
+          tag4: Value(tagAt(3)),
+          tag5: Value(tagAt(4)),
+          tag6: Value(tagAt(5)),
+          tag7: Value(tagAt(6)),
+          tag8: Value(tagAt(7)),
+          tag9: Value(tagAt(8)),
+          tag10: Value(tagAt(9)),
           metadataJson: Value(event.metadataJson),
         ),
       );
@@ -129,10 +154,7 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
       }
 
       emit(state.copyWith(status: LogsStatus.success));
-      
-      // Trigger fresh reload without filters to keep timeline up to date
       add(const LoadLogsRequested());
-
     } catch (e) {
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
@@ -149,27 +171,11 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     emit(state.copyWith(status: LogsStatus.loading));
 
     try {
-      // Ensure special tags ('Repetitive', 'Imported') always come before any other tags
-      final inputTags = [event.tag1, event.tag2, event.tag3, event.tag4, event.tag5]
-          .where((t) => t != null && t.trim().isNotEmpty)
-          .cast<String>()
-          .toList();
-      bool isSpecial(String t) {
-        final l = t.trim().toLowerCase();
-        return l == 'repetitive' || l == 'imported';
-      }
-      inputTags.sort((a, b) {
-        final aSp = isSpecial(a);
-        final bSp = isSpecial(b);
-        if (aSp && !bSp) return -1;
-        if (!aSp && bSp) return 1;
-        return 0;
-      });
-      final t1 = inputTags.isNotEmpty ? inputTags[0] : null;
-      final t2 = inputTags.length > 1 ? inputTags[1] : null;
-      final t3 = inputTags.length > 2 ? inputTags[2] : null;
-      final t4 = inputTags.length > 3 ? inputTags[3] : null;
-      final t5 = inputTags.length > 4 ? inputTags[4] : null;
+      final sortedTags = _sortTagsWithSpecial([
+        event.tag1, event.tag2, event.tag3, event.tag4, event.tag5,
+        event.tag6, event.tag7, event.tag8, event.tag9, event.tag10,
+      ]);
+      String? tagAt(int i) => sortedTags.length > i ? sortedTags[i] : null;
 
       await (_database.update(_database.logs)..where((l) => l.id.equals(event.id))).write(
         LogsCompanion(
@@ -178,20 +184,31 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
           updatedAt: Value(DateTime.now()),
           name: Value(event.name),
           parentLogId: Value(event.parentLogId),
+          repetitiveLogId: Value(event.repetitiveLogId),
+          installmentIndex: Value(event.installmentIndex),
           numeric1: Value(event.numeric1),
           numeric2: Value(event.numeric2),
           numeric3: Value(event.numeric3),
           numeric4: Value(event.numeric4),
           numeric5: Value(event.numeric5),
           numeric6: Value(event.numeric6),
+          numeric7: Value(event.numeric7),
+          numeric8: Value(event.numeric8),
+          numeric9: Value(event.numeric9),
+          numeric10: Value(event.numeric10),
           string1: Value(event.string1),
           string2: Value(event.string2),
           string3: Value(event.string3),
-          tag1: Value(t1),
-          tag2: Value(t2),
-          tag3: Value(t3),
-          tag4: Value(t4),
-          tag5: Value(t5),
+          tag1: Value(tagAt(0)),
+          tag2: Value(tagAt(1)),
+          tag3: Value(tagAt(2)),
+          tag4: Value(tagAt(3)),
+          tag5: Value(tagAt(4)),
+          tag6: Value(tagAt(5)),
+          tag7: Value(tagAt(6)),
+          tag8: Value(tagAt(7)),
+          tag9: Value(tagAt(8)),
+          tag10: Value(tagAt(9)),
           metadataJson: Value(event.metadataJson),
         ),
       );
@@ -206,6 +223,256 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
 
       // If this log is a parent itself, recalculate its own aggregations
       await _database.recalculateParentGroup(event.id);
+
+      emit(state.copyWith(status: LogsStatus.success));
+      add(const LoadLogsRequested());
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  Future<void> _onConfirmScheduledLogRequested(
+    ConfirmScheduledLogRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    try {
+      await _database.confirmScheduledLog(event.scheduledLogId);
+      add(const LoadLogsRequested());
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  Future<void> _onDeleteScheduledLogRequested(
+    DeleteScheduledLogRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    try {
+      await _database.deleteScheduledLog(event.scheduledLogId);
+      add(const LoadLogsRequested());
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  Future<void> _onSaveScheduledLogRequested(
+    SaveScheduledLogRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    try {
+      final sortedTags = _sortTagsWithSpecial([
+        event.tag1, event.tag2, event.tag3, event.tag4, event.tag5,
+        event.tag6, event.tag7, event.tag8, event.tag9, event.tag10,
+      ]);
+      String? tagAt(int i) => sortedTags.length > i ? sortedTags[i] : null;
+
+      await _database.into(_database.scheduledLogs).insert(
+        ScheduledLogsCompanion.insert(
+          templateId: event.templateId,
+          scheduledDate: event.scheduledDate,
+          name: Value(event.name),
+          repetitiveLogId: Value(event.repetitiveLogId),
+          installmentIndex: Value(event.installmentIndex),
+          numeric1: Value(event.numeric1),
+          numeric2: Value(event.numeric2),
+          numeric3: Value(event.numeric3),
+          numeric4: Value(event.numeric4),
+          numeric5: Value(event.numeric5),
+          numeric6: Value(event.numeric6),
+          numeric7: Value(event.numeric7),
+          numeric8: Value(event.numeric8),
+          numeric9: Value(event.numeric9),
+          numeric10: Value(event.numeric10),
+          string1: Value(event.string1),
+          string2: Value(event.string2),
+          string3: Value(event.string3),
+          tag1: Value(tagAt(0)),
+          tag2: Value(tagAt(1)),
+          tag3: Value(tagAt(2)),
+          tag4: Value(tagAt(3)),
+          tag5: Value(tagAt(4)),
+          tag6: Value(tagAt(5)),
+          tag7: Value(tagAt(6)),
+          tag8: Value(tagAt(7)),
+          tag9: Value(tagAt(8)),
+          tag10: Value(tagAt(9)),
+          metadataJson: Value(event.metadataJson),
+        ),
+      );
+      add(const LoadLogsRequested());
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  Future<void> _onUpdateScheduledLogRequested(
+    UpdateScheduledLogRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    try {
+      final sortedTags = _sortTagsWithSpecial([
+        event.tag1, event.tag2, event.tag3, event.tag4, event.tag5,
+        event.tag6, event.tag7, event.tag8, event.tag9, event.tag10,
+      ]);
+      String? tagAt(int i) => sortedTags.length > i ? sortedTags[i] : null;
+
+      await (_database.update(_database.scheduledLogs)..where((s) => s.id.equals(event.id))).write(
+        ScheduledLogsCompanion(
+          templateId: Value(event.templateId),
+          scheduledDate: Value(event.scheduledDate),
+          updatedAt: Value(DateTime.now()),
+          name: Value(event.name),
+          repetitiveLogId: Value(event.repetitiveLogId),
+          installmentIndex: Value(event.installmentIndex),
+          numeric1: Value(event.numeric1),
+          numeric2: Value(event.numeric2),
+          numeric3: Value(event.numeric3),
+          numeric4: Value(event.numeric4),
+          numeric5: Value(event.numeric5),
+          numeric6: Value(event.numeric6),
+          numeric7: Value(event.numeric7),
+          numeric8: Value(event.numeric8),
+          numeric9: Value(event.numeric9),
+          numeric10: Value(event.numeric10),
+          string1: Value(event.string1),
+          string2: Value(event.string2),
+          string3: Value(event.string3),
+          tag1: Value(tagAt(0)),
+          tag2: Value(tagAt(1)),
+          tag3: Value(tagAt(2)),
+          tag4: Value(tagAt(3)),
+          tag5: Value(tagAt(4)),
+          tag6: Value(tagAt(5)),
+          tag7: Value(tagAt(6)),
+          tag8: Value(tagAt(7)),
+          tag9: Value(tagAt(8)),
+          tag10: Value(tagAt(9)),
+          metadataJson: Value(event.metadataJson),
+        ),
+      );
+      add(const LoadLogsRequested());
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  Future<void> _onSaveLogWithStagedChildrenRequested(
+    SaveLogWithStagedChildrenRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    emit(state.copyWith(status: LogsStatus.loading));
+    try {
+      final parentId = const Uuid().v4();
+      final pEvent = event.parentLog;
+
+      final pSortedTags = _sortTagsWithSpecial([
+        pEvent.tag1, pEvent.tag2, pEvent.tag3, pEvent.tag4, pEvent.tag5,
+        pEvent.tag6, pEvent.tag7, pEvent.tag8, pEvent.tag9, pEvent.tag10,
+      ]);
+      String? pTagAt(int i) => pSortedTags.length > i ? pSortedTags[i] : null;
+
+      await _database.transaction(() async {
+        // 1. Insert parent
+        await _database.into(_database.logs).insert(
+          LogsCompanion.insert(
+            id: Value(parentId),
+            templateId: pEvent.templateId,
+            logTime: pEvent.logTime,
+            name: Value(pEvent.name),
+            parentLogId: Value(pEvent.parentLogId),
+            numeric1: Value(pEvent.numeric1),
+            numeric2: Value(pEvent.numeric2),
+            numeric3: Value(pEvent.numeric3),
+            numeric4: Value(pEvent.numeric4),
+            numeric5: Value(pEvent.numeric5),
+            numeric6: Value(pEvent.numeric6),
+            numeric7: Value(pEvent.numeric7),
+            numeric8: Value(pEvent.numeric8),
+            numeric9: Value(pEvent.numeric9),
+            numeric10: Value(pEvent.numeric10),
+            string1: Value(pEvent.string1),
+            string2: Value(pEvent.string2),
+            string3: Value(pEvent.string3),
+            tag1: Value(pTagAt(0)),
+            tag2: Value(pTagAt(1)),
+            tag3: Value(pTagAt(2)),
+            tag4: Value(pTagAt(3)),
+            tag5: Value(pTagAt(4)),
+            tag6: Value(pTagAt(5)),
+            tag7: Value(pTagAt(6)),
+            tag8: Value(pTagAt(7)),
+            tag9: Value(pTagAt(8)),
+            tag10: Value(pTagAt(9)),
+            metadataJson: Value(pEvent.metadataJson),
+          ),
+        );
+
+        // 2. Insert staged children
+        for (final childEvent in event.stagedChildren) {
+          final childId = const Uuid().v4();
+          final cSortedTags = _sortTagsWithSpecial([
+            childEvent.tag1, childEvent.tag2, childEvent.tag3, childEvent.tag4, childEvent.tag5,
+            childEvent.tag6, childEvent.tag7, childEvent.tag8, childEvent.tag9, childEvent.tag10,
+          ]);
+          String? cTagAt(int i) => cSortedTags.length > i ? cSortedTags[i] : null;
+
+          await _database.into(_database.logs).insert(
+            LogsCompanion.insert(
+              id: Value(childId),
+              templateId: childEvent.templateId,
+              logTime: childEvent.logTime,
+              name: Value(childEvent.name),
+              parentLogId: Value(parentId),
+              numeric1: Value(childEvent.numeric1),
+              numeric2: Value(childEvent.numeric2),
+              numeric3: Value(childEvent.numeric3),
+              numeric4: Value(childEvent.numeric4),
+              numeric5: Value(childEvent.numeric5),
+              numeric6: Value(childEvent.numeric6),
+              numeric7: Value(childEvent.numeric7),
+              numeric8: Value(childEvent.numeric8),
+              numeric9: Value(childEvent.numeric9),
+              numeric10: Value(childEvent.numeric10),
+              string1: Value(childEvent.string1),
+              string2: Value(childEvent.string2),
+              string3: Value(childEvent.string3),
+              tag1: Value(cTagAt(0)),
+              tag2: Value(cTagAt(1)),
+              tag3: Value(cTagAt(2)),
+              tag4: Value(cTagAt(3)),
+              tag5: Value(cTagAt(4)),
+              tag6: Value(cTagAt(5)),
+              tag7: Value(cTagAt(6)),
+              tag8: Value(cTagAt(7)),
+              tag9: Value(cTagAt(8)),
+              tag10: Value(cTagAt(9)),
+              metadataJson: Value(childEvent.metadataJson),
+            ),
+          );
+
+          await _database.into(_database.logRelations).insert(
+            LogRelationsCompanion.insert(
+              parentLogId: parentId,
+              childLogId: childId,
+            ),
+          );
+        }
+
+        // 3. Attach any existing child logs
+        if (pEvent.initialChildLogIds != null && pEvent.initialChildLogIds!.isNotEmpty) {
+          for (final existingChildId in pEvent.initialChildLogIds!) {
+            await _database.into(_database.logRelations).insert(
+              LogRelationsCompanion.insert(
+                parentLogId: parentId,
+                childLogId: existingChildId,
+              ),
+            );
+          }
+        }
+
+        // 4. Recalculate parent
+        await _database.recalculateParentGroup(parentId);
+      });
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
@@ -367,19 +634,101 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
           }
         }
 
-        // 2. Insert all staged logs
-        final companions = <LogsCompanion>[];
+        // 2. Map IDs and existing logs to handle updates vs new inserts
+        final allDbLogs = await _database.select(_database.logs).get();
+        final existingDbIds = allDbLogs.map((l) => l.id).toSet();
+
+        // Map each candidate's ID to its target DB log ID
+        final candidateIdToDbId = <String, String>{};
         for (final rawLog in event.candidates) {
-          final List<String> rawTagsList;
           if (rawLog is LogImportCandidate) {
+            if (rawLog.existingLogId != null && existingDbIds.contains(rawLog.existingLogId)) {
+              candidateIdToDbId[rawLog.id] = rawLog.existingLogId!;
+              candidateIdToDbId[rawLog.existingLogId!] = rawLog.existingLogId!;
+            } else {
+              candidateIdToDbId[rawLog.id] = rawLog.id;
+            }
+          } else if (rawLog is Log) {
+            candidateIdToDbId[rawLog.id] = rawLog.id;
+          }
+        }
+
+        // Map child logs to parents and parent to children
+        final childToParent = <String, String>{};
+        final parentToChildren = <String, List<String>>{};
+        for (final rawLog in event.candidates) {
+          if (rawLog is LogImportCandidate && rawLog.isChild && rawLog.parentCandidateId != null) {
+            final childDbId = candidateIdToDbId[rawLog.id];
+            final parentDbId = candidateIdToDbId[rawLog.parentCandidateId!];
+            if (childDbId != null && parentDbId != null) {
+              childToParent[childDbId] = parentDbId;
+              (parentToChildren[parentDbId] ??= []).add(childDbId);
+            }
+          }
+        }
+
+        // Process each candidate and insert/update
+        for (final rawLog in event.candidates) {
+          final String logId;
+          final DateTime logTime;
+          final String? name;
+          final double? num1, num2, num3, num4, num5, num6, num7, num8, num9, num10;
+          final String? string1, string2, string3;
+          final List<String> rawTagsList;
+
+          if (rawLog is LogImportCandidate) {
+            logId = candidateIdToDbId[rawLog.id]!;
+            logTime = rawLog.logTime;
+            name = rawLog.name;
+            num1 = rawLog.numeric1;
+            num2 = rawLog.numeric2;
+            num3 = rawLog.numeric3;
+            num4 = rawLog.numeric4;
+            num5 = rawLog.numeric5;
+            num6 = parentToChildren[logId] != null
+                ? parentToChildren[logId]!.length.toDouble()
+                : rawLog.numeric6;
+            num7 = rawLog.numeric7;
+            num8 = rawLog.numeric8;
+            num9 = rawLog.numeric9;
+            num10 = rawLog.numeric10;
+            string1 = rawLog.notes;
+            string2 = rawLog.string2;
+            string3 = rawLog.string3;
             rawTagsList = List<String>.from(rawLog.tags);
           } else if (rawLog is Log) {
-            rawTagsList = [rawLog.tag1, rawLog.tag2, rawLog.tag3, rawLog.tag4, rawLog.tag5]
-                .where((t) => t != null && t.trim().isNotEmpty)
-                .cast<String>()
-                .toList();
+            logId = rawLog.id;
+            logTime = rawLog.logTime;
+            name = rawLog.name;
+            num1 = rawLog.numeric1;
+            num2 = rawLog.numeric2;
+            num3 = rawLog.numeric3;
+            num4 = rawLog.numeric4;
+            num5 = rawLog.numeric5;
+            num6 = parentToChildren[logId] != null
+                ? parentToChildren[logId]!.length.toDouble()
+                : rawLog.numeric6;
+            num7 = rawLog.numeric7;
+            num8 = rawLog.numeric8;
+            num9 = rawLog.numeric9;
+            num10 = rawLog.numeric10;
+            string1 = rawLog.string1;
+            string2 = rawLog.string2;
+            string3 = rawLog.string3;
+            rawTagsList = [
+              rawLog.tag1,
+              rawLog.tag2,
+              rawLog.tag3,
+              rawLog.tag4,
+              rawLog.tag5,
+              rawLog.tag6,
+              rawLog.tag7,
+              rawLog.tag8,
+              rawLog.tag9,
+              rawLog.tag10,
+            ].where((t) => t != null && t.trim().isNotEmpty).cast<String>().toList();
           } else {
-            rawTagsList = const [];
+            continue;
           }
 
           // Prioritize special tags ('Repetitive', 'Imported') without pushing out user tags
@@ -391,77 +740,163 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
             final l = t.trim().toLowerCase();
             return l == 'repetitive' || l == 'imported';
           }).toList();
-
-          final List<String> sortedTags;
-          if (specialTags.isEmpty) {
-            sortedTags = nonSpecialTags.take(5).toList();
-          } else if (nonSpecialTags.length >= 5) {
-            // User provided 5 full tags; preserve all 5 user tags
-            sortedTags = nonSpecialTags.take(5).toList();
-          } else {
-            // Room for special tag(s) + user tags
-            sortedTags = [...specialTags, ...nonSpecialTags].take(5).toList();
+          if (!specialTags.any((t) => t.toLowerCase() == 'imported')) {
+            specialTags.add('Imported');
           }
 
-          final t1 = sortedTags.isNotEmpty ? sortedTags[0] : null;
-          final t2 = sortedTags.length > 1 ? sortedTags[1] : null;
-          final t3 = sortedTags.length > 2 ? sortedTags[2] : null;
-          final t4 = sortedTags.length > 3 ? sortedTags[3] : null;
-          final t5 = sortedTags.length > 4 ? sortedTags[4] : null;
+          final List<String> sortedTags;
+          if (nonSpecialTags.length >= 10) {
+            sortedTags = ['Imported', ...nonSpecialTags.take(9)];
+          } else {
+            sortedTags = [...specialTags, ...nonSpecialTags].take(10).toList();
+          }
 
-          if (rawLog is LogImportCandidate) {
-            companions.add(
-              LogsCompanion.insert(
-                id: Value(rawLog.id),
-                templateId: event.templateId,
-                logTime: rawLog.logTime,
-                name: Value(rawLog.name),
-                numeric1: Value(rawLog.numeric1),
-                numeric2: Value(rawLog.numeric2),
-                numeric3: Value(rawLog.numeric3),
-                numeric4: Value(rawLog.numeric4),
-                numeric5: Value(rawLog.numeric5),
-                numeric6: Value(rawLog.numeric6),
-                string1: Value(rawLog.notes),
-                string2: Value(rawLog.string2),
-                string3: Value(rawLog.string3),
-                tag1: Value(t1),
-                tag2: Value(t2),
-                tag3: Value(t3),
-                tag4: Value(t4),
-                tag5: Value(t5),
+          String? tagAt(int idx) => sortedTags.length > idx ? sortedTags[idx] : null;
+
+          final parentId = childToParent[logId];
+
+          if (existingDbIds.contains(logId)) {
+            // Update existing log
+            await (_database.update(_database.logs)..where((l) => l.id.equals(logId))).write(
+              LogsCompanion(
+                name: Value(name),
+                logTime: Value(logTime),
+                parentLogId: Value(parentId),
+                numeric1: Value(num1),
+                numeric2: Value(num2),
+                numeric3: Value(num3),
+                numeric4: Value(num4),
+                numeric5: Value(num5),
+                numeric6: Value(num6),
+                numeric7: Value(num7),
+                numeric8: Value(num8),
+                numeric9: Value(num9),
+                numeric10: Value(num10),
+                string1: Value(string1),
+                string2: Value(string2),
+                string3: Value(string3),
+                tag1: Value(tagAt(0)),
+                tag2: Value(tagAt(1)),
+                tag3: Value(tagAt(2)),
+                tag4: Value(tagAt(3)),
+                tag5: Value(tagAt(4)),
+                tag6: Value(tagAt(5)),
+                tag7: Value(tagAt(6)),
+                tag8: Value(tagAt(7)),
+                tag9: Value(tagAt(8)),
+                tag10: Value(tagAt(9)),
+                updatedAt: Value(DateTime.now()),
               ),
             );
-          } else if (rawLog is Log) {
-            companions.add(
+          } else {
+            // Insert new log
+            await _database.into(_database.logs).insert(
               LogsCompanion.insert(
-                id: Value(rawLog.id),
+                id: Value(logId),
                 templateId: event.templateId,
-                logTime: rawLog.logTime,
-                name: Value(rawLog.name),
-                numeric1: Value(rawLog.numeric1),
-                numeric2: Value(rawLog.numeric2),
-                numeric3: Value(rawLog.numeric3),
-                numeric4: Value(rawLog.numeric4),
-                numeric5: Value(rawLog.numeric5),
-                numeric6: Value(rawLog.numeric6),
-                string1: Value(rawLog.string1),
-                string2: Value(rawLog.string2),
-                string3: Value(rawLog.string3),
-                tag1: Value(t1),
-                tag2: Value(t2),
-                tag3: Value(t3),
-                tag4: Value(t4),
-                tag5: Value(t5),
+                logTime: logTime,
+                name: Value(name),
+                parentLogId: Value(parentId),
+                numeric1: Value(num1),
+                numeric2: Value(num2),
+                numeric3: Value(num3),
+                numeric4: Value(num4),
+                numeric5: Value(num5),
+                numeric6: Value(num6),
+                numeric7: Value(num7),
+                numeric8: Value(num8),
+                numeric9: Value(num9),
+                numeric10: Value(num10),
+                string1: Value(string1),
+                string2: Value(string2),
+                string3: Value(string3),
+                tag1: Value(tagAt(0)),
+                tag2: Value(tagAt(1)),
+                tag3: Value(tagAt(2)),
+                tag4: Value(tagAt(3)),
+                tag5: Value(tagAt(4)),
+                tag6: Value(tagAt(5)),
+                tag7: Value(tagAt(6)),
+                tag8: Value(tagAt(7)),
+                tag9: Value(tagAt(8)),
+                tag10: Value(tagAt(9)),
               ),
             );
           }
         }
 
-        if (companions.isNotEmpty) {
-          await _database.batch((batch) {
-            batch.insertAll(_database.logs, companions);
-          });
+        // Clean up obsolete relations for all modified existing logs (complete replacement)
+        final importedExistingLogIds = candidateIdToDbId.values.where((id) => existingDbIds.contains(id)).toSet();
+        for (final existingId in importedExistingLogIds) {
+          final desiredChildIds = parentToChildren[existingId] ?? <String>[];
+          final prevChildRels = await (_database.select(_database.logRelations)
+                ..where((r) => r.parentLogId.equals(existingId)))
+              .get();
+          final obsoleteChildIds = prevChildRels
+              .map((r) => r.childLogId)
+              .where((cId) => !desiredChildIds.contains(cId))
+              .toList();
+
+          for (final remId in obsoleteChildIds) {
+            await (_database.delete(_database.logRelations)
+                  ..where((r) => r.parentLogId.equals(existingId) & r.childLogId.equals(remId)))
+                .go();
+            await (_database.update(_database.logs)
+                  ..where((l) => l.id.equals(remId) & l.parentLogId.equals(existingId)))
+                .write(const LogsCompanion(parentLogId: Value(null)));
+          }
+
+          if (desiredChildIds.isEmpty && prevChildRels.isNotEmpty) {
+            await (_database.update(_database.logs)..where((l) => l.id.equals(existingId))).write(
+              const LogsCompanion(numeric6: Value(null)),
+            );
+          }
+
+          final desiredParentId = childToParent[existingId];
+          final prevParentRels = await (_database.select(_database.logRelations)
+                ..where((r) => r.childLogId.equals(existingId)))
+              .get();
+          for (final prevRel in prevParentRels) {
+            if (prevRel.parentLogId != desiredParentId) {
+              await (_database.delete(_database.logRelations)..where((r) => r.id.equals(prevRel.id))).go();
+              await _database.recalculateParentGroup(prevRel.parentLogId);
+            }
+          }
+          if (desiredParentId == null && prevParentRels.isNotEmpty) {
+            await (_database.update(_database.logs)..where((l) => l.id.equals(existingId))).write(
+              const LogsCompanion(parentLogId: Value(null)),
+            );
+          }
+        }
+
+        // Insert logRelations for all parent-child pairs
+        for (final entry in parentToChildren.entries) {
+          final parentDbId = entry.key;
+          for (final childDbId in entry.value) {
+            // If child was previously linked to another parent, remove the old relation and recalculate old parent
+            final oldRels = await (_database.select(_database.logRelations)
+                  ..where((r) => r.childLogId.equals(childDbId) & r.parentLogId.isNotValue(parentDbId)))
+                .get();
+            for (final oldRel in oldRels) {
+              await (_database.delete(_database.logRelations)
+                    ..where((r) => r.id.equals(oldRel.id)))
+                  .go();
+              await _database.recalculateParentGroup(oldRel.parentLogId);
+            }
+
+            final existingRel = await (_database.select(_database.logRelations)
+                  ..where((r) => r.parentLogId.equals(parentDbId) & r.childLogId.equals(childDbId)))
+                .get();
+            if (existingRel.isEmpty) {
+              await _database.into(_database.logRelations).insert(
+                LogRelationsCompanion.insert(
+                  parentLogId: parentDbId,
+                  childLogId: childDbId,
+                ),
+              );
+            }
+          }
+          await _database.recalculateParentGroup(parentDbId);
         }
       });
 

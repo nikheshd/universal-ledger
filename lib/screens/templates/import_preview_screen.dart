@@ -42,9 +42,37 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
     super.initState();
     // Create an editable copy of candidates and new tags
     _stagedLogs = List<LogImportCandidate>.from(widget.validationResult.stagedLogs);
-    // Sort chronologically descending
-    _stagedLogs.sort((a, b) => b.logTime.compareTo(a.logTime));
+    _preserveHierarchyOrder();
     _newTagsToCreate = List<LogImportTag>.from(widget.validationResult.newTagsToCreate);
+  }
+
+  void _preserveHierarchyOrder() {
+    final topLevel = <LogImportCandidate>[];
+    final childrenByParent = <String, List<LogImportCandidate>>{};
+    for (final c in _stagedLogs) {
+      if (c.parentCandidateId != null) {
+        (childrenByParent[c.parentCandidateId!] ??= []).add(c);
+      } else {
+        topLevel.add(c);
+      }
+    }
+    topLevel.sort((a, b) => b.logTime.compareTo(a.logTime));
+
+    final ordered = <LogImportCandidate>[];
+    for (final parent in topLevel) {
+      ordered.add(parent);
+      final children = childrenByParent[parent.id];
+      if (children != null) {
+        children.sort((a, b) => a.logTime.compareTo(b.logTime));
+        ordered.addAll(children);
+      }
+    }
+    for (final c in _stagedLogs) {
+      if (c.parentCandidateId != null && !ordered.contains(c)) {
+        ordered.add(c);
+      }
+    }
+    _stagedLogs = ordered;
   }
 
   /// Formats [dt] into human-readable 12-hour time (e.g. `'2:30 PM'`).
@@ -81,19 +109,72 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
     final candidate = _stagedLogs[index];
     final log = candidate.toLog(widget.template.id);
 
+    // In-memory child logs staged for this parent candidate
+    final childLogs = _stagedLogs
+        .where((c) => c.parentCandidateId == candidate.id)
+        .map((c) => c.toLog(widget.template.id))
+        .toList();
+
+    // In-memory parent logs staged for this child candidate
+    final parentLogs = <Log>[];
+    if (candidate.isChild && candidate.parentCandidateId != null) {
+      final parentMatches = _stagedLogs
+          .where((c) => c.id == candidate.parentCandidateId)
+          .map((c) => c.toLog(widget.template.id));
+      if (parentMatches.isNotEmpty) {
+        parentLogs.addAll(parentMatches);
+      }
+    }
+
     EditLogBottomSheet.show(
       context,
       log: log,
       template: widget.template,
+      initialChildLogs: childLogs.isNotEmpty ? childLogs : null,
+      initialParentLogs: parentLogs.isNotEmpty ? parentLogs : null,
       onSaveCustom: (updatedLog) {
         setState(() {
-          _stagedLogs[index] = LogImportCandidate.fromLog(updatedLog);
-          _stagedLogs.sort((a, b) => b.logTime.compareTo(a.logTime));
+          final old = _stagedLogs[index];
+          _stagedLogs[index] = old.copyWith(
+            name: updatedLog.name,
+            logTime: updatedLog.logTime,
+            numeric1: updatedLog.numeric1,
+            numeric2: updatedLog.numeric2,
+            numeric3: updatedLog.numeric3,
+            numeric4: updatedLog.numeric4,
+            numeric5: updatedLog.numeric5,
+            numeric6: updatedLog.numeric6,
+            numeric7: updatedLog.numeric7,
+            numeric8: updatedLog.numeric8,
+            numeric9: updatedLog.numeric9,
+            numeric10: updatedLog.numeric10,
+            notes: updatedLog.string1,
+            string2: updatedLog.string2,
+            string3: updatedLog.string3,
+            tags: [
+              updatedLog.tag1,
+              updatedLog.tag2,
+              updatedLog.tag3,
+              updatedLog.tag4,
+              updatedLog.tag5,
+              updatedLog.tag6,
+              updatedLog.tag7,
+              updatedLog.tag8,
+              updatedLog.tag9,
+              updatedLog.tag10,
+            ].where((t) => t != null && t.trim().isNotEmpty).cast<String>().toList(),
+          );
+          _preserveHierarchyOrder();
         });
       },
       onDeleteCustom: (deletedLog) {
         setState(() {
-          _stagedLogs.removeAt(index);
+          final removed = _stagedLogs.removeAt(index);
+          for (int i = 0; i < _stagedLogs.length; i++) {
+            if (_stagedLogs[i].parentCandidateId == removed.id) {
+              _stagedLogs[i] = _stagedLogs[i].copyWith(isChild: false, parentCandidateId: null);
+            }
+          }
         });
       },
     );
@@ -146,12 +227,61 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
           )),
     ];
 
-    // Group candidates by day
-    final Map<String, List<MapEntry<int, LogImportCandidate>>> groupedLogs = {};
+    final existingLogs = context.watch<LogsBloc>().state.logs;
+    final existingDbIds = existingLogs.map((l) => l.id).toSet();
+
+    final modifiedEntries = <MapEntry<int, LogImportCandidate>>[];
+    final newEntries = <MapEntry<int, LogImportCandidate>>[];
+
     for (int i = 0; i < _stagedLogs.length; i++) {
-      final candidate = _stagedLogs[i];
-      final header = _getDayHeader(candidate.logTime);
-      groupedLogs.putIfAbsent(header, () => []).add(MapEntry(i, candidate));
+      final c = _stagedLogs[i];
+      if (c.existingLogId != null && existingDbIds.contains(c.existingLogId)) {
+        modifiedEntries.add(MapEntry(i, c));
+      } else {
+        newEntries.add(MapEntry(i, c));
+      }
+    }
+
+    Widget buildEntryList(List<MapEntry<int, LogImportCandidate>> entries) {
+      final Map<String, List<MapEntry<int, LogImportCandidate>>> grouped = {};
+      for (final entry in entries) {
+        final header = _getDayHeader(entry.value.logTime);
+        grouped.putIfAbsent(header, () => []).add(entry);
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final group in grouped.entries) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 4.0),
+              child: Text(
+                group.key,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            ...group.value.map((entry) {
+              final originalIndex = entry.key;
+              final candidate = entry.value;
+              final log = candidate.toLog(widget.template.id);
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: LogCard.fromLog(
+                  log: log,
+                  template: widget.template,
+                  allTags: combinedTags,
+                  formattedTime: _formatTime(candidate.logTime),
+                  onTap: () => _editCandidate(originalIndex),
+                ),
+              );
+            }),
+          ],
+        ],
+      );
     }
 
     return Scaffold(
@@ -180,7 +310,9 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '${_stagedLogs.length} ${_stagedLogs.length == 1 ? 'entry' : 'entries'} ready',
+                      modifiedEntries.isNotEmpty
+                          ? '${modifiedEntries.length} to update, ${newEntries.length} new'
+                          : '${_stagedLogs.length} ${_stagedLogs.length == 1 ? 'entry' : 'entries'} ready',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
@@ -301,46 +433,49 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
                       ],
                     ),
                   )
-                : ListView.builder(
+                : ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-                    itemCount: groupedLogs.length,
-                    itemBuilder: (context, groupIndex) {
-                      final groupEntry = groupedLogs.entries.elementAt(groupIndex);
-                      final dayHeader = groupEntry.key;
-                      final entriesInDay = groupEntry.value;
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
-                            child: Text(
-                              dayHeader,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.bold,
+                    children: [
+                      if (modifiedEntries.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4.0, bottom: 8.0),
+                          child: Row(
+                            children: [
+                              Icon(Icons.edit_note_rounded, size: 18, color: colorScheme.secondary),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Modified Logs (${modifiedEntries.length})',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.secondary,
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                          ...entriesInDay.map((entry) {
-                            final originalIndex = entry.key;
-                            final candidate = entry.value;
-                            final log = candidate.toLog(widget.template.id);
-
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 8.0),
-                              child: LogCard.fromLog(
-                                log: log,
-                                template: widget.template,
-                                allTags: combinedTags,
-                                formattedTime: _formatTime(candidate.logTime),
-                                onTap: () => _editCandidate(originalIndex),
+                        ),
+                        buildEntryList(modifiedEntries),
+                        const SizedBox(height: 16),
+                      ],
+                      if (newEntries.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4.0, bottom: 8.0),
+                          child: Row(
+                            children: [
+                              Icon(Icons.add_circle_outline, size: 18, color: accentColor),
+                              const SizedBox(width: 8),
+                              Text(
+                                'New Logs (${newEntries.length})',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: accentColor,
+                                ),
                               ),
-                            );
-                          }),
-                        ],
-                      );
-                    },
+                            ],
+                          ),
+                        ),
+                        buildEntryList(newEntries),
+                      ],
+                    ],
                   ),
           ),
 

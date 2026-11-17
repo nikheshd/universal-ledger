@@ -704,7 +704,7 @@ void main() {
       await database.close();
     });
 
-    testWidgets('QuickLogBottomSheet allows selecting up to 5 tags and warns on 6th', (tester) async {
+    testWidgets('QuickLogBottomSheet allows selecting up to 10 tags and warns on 11th', (tester) async {
       tester.view.physicalSize = const Size(1400, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -729,6 +729,11 @@ void main() {
         Tag(id: 't4', templateId: 't-multi', name: 'Delta'),
         Tag(id: 't5', templateId: 't-multi', name: 'Epsilon'),
         Tag(id: 't6', templateId: 't-multi', name: 'Zeta'),
+        Tag(id: 't7', templateId: 't-multi', name: 'Eta'),
+        Tag(id: 't8', templateId: 't-multi', name: 'Theta'),
+        Tag(id: 't9', templateId: 't-multi', name: 'Iota'),
+        Tag(id: 't10', templateId: 't-multi', name: 'Kappa'),
+        Tag(id: 't11', templateId: 't-multi', name: 'Lambda'),
       ];
 
       await tester.pumpWidget(
@@ -758,8 +763,8 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
-      // Tap first 5 tags
-      for (final name in ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']) {
+      // Tap first 10 tags
+      for (final name in ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa']) {
         final chipFinder = find.widgetWithText(FilterChip, name);
         await tester.ensureVisible(chipFinder);
         await tester.pumpAndSettle();
@@ -768,16 +773,16 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // Tap 6th tag 'Zeta'
-      final zetaFinder = find.widgetWithText(FilterChip, 'Zeta');
-      await tester.ensureVisible(zetaFinder);
+      // Tap 11th tag 'Lambda'
+      final lambdaFinder = find.widgetWithText(FilterChip, 'Lambda');
+      await tester.ensureVisible(lambdaFinder);
       await tester.pumpAndSettle();
-      expect(zetaFinder, findsOneWidget);
-      await tester.tap(zetaFinder);
+      expect(lambdaFinder, findsOneWidget);
+      await tester.tap(lambdaFinder);
       await tester.pumpAndSettle();
 
-      // Should show maximum 5 tags warning
-      expect(find.text('Maximum 5 tags per log entry.'), findsOneWidget);
+      // Should show maximum 10 tags warning
+      expect(find.text('Maximum 10 tags per log entry.'), findsOneWidget);
 
       await database.close();
     });

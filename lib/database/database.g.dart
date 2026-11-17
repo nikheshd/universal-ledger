@@ -165,6 +165,50 @@ class $TemplatesTable extends Templates
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _numeric7LabelMeta = const VerificationMeta(
+    'numeric7Label',
+  );
+  @override
+  late final GeneratedColumn<String> numeric7Label = GeneratedColumn<String>(
+    'numeric7_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric8LabelMeta = const VerificationMeta(
+    'numeric8Label',
+  );
+  @override
+  late final GeneratedColumn<String> numeric8Label = GeneratedColumn<String>(
+    'numeric8_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric9LabelMeta = const VerificationMeta(
+    'numeric9Label',
+  );
+  @override
+  late final GeneratedColumn<String> numeric9Label = GeneratedColumn<String>(
+    'numeric9_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric10LabelMeta = const VerificationMeta(
+    'numeric10Label',
+  );
+  @override
+  late final GeneratedColumn<String> numeric10Label = GeneratedColumn<String>(
+    'numeric10_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _unit1LabelMeta = const VerificationMeta(
     'unit1Label',
   );
@@ -226,6 +270,50 @@ class $TemplatesTable extends Templates
   @override
   late final GeneratedColumn<String> unit6Label = GeneratedColumn<String>(
     'unit6_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit7LabelMeta = const VerificationMeta(
+    'unit7Label',
+  );
+  @override
+  late final GeneratedColumn<String> unit7Label = GeneratedColumn<String>(
+    'unit7_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit8LabelMeta = const VerificationMeta(
+    'unit8Label',
+  );
+  @override
+  late final GeneratedColumn<String> unit8Label = GeneratedColumn<String>(
+    'unit8_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit9LabelMeta = const VerificationMeta(
+    'unit9Label',
+  );
+  @override
+  late final GeneratedColumn<String> unit9Label = GeneratedColumn<String>(
+    'unit9_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit10LabelMeta = const VerificationMeta(
+    'unit10Label',
+  );
+  @override
+  late final GeneratedColumn<String> unit10Label = GeneratedColumn<String>(
+    'unit10_label',
     aliasedName,
     true,
     type: DriftSqlType.string,
@@ -302,12 +390,20 @@ class $TemplatesTable extends Templates
     numeric4Label,
     numeric5Label,
     numeric6Label,
+    numeric7Label,
+    numeric8Label,
+    numeric9Label,
+    numeric10Label,
     unit1Label,
     unit2Label,
     unit3Label,
     unit4Label,
     unit5Label,
     unit6Label,
+    unit7Label,
+    unit8Label,
+    unit9Label,
+    unit10Label,
     string1Label,
     string2Label,
     string3Label,
@@ -439,6 +535,42 @@ class $TemplatesTable extends Templates
         ),
       );
     }
+    if (data.containsKey('numeric7_label')) {
+      context.handle(
+        _numeric7LabelMeta,
+        numeric7Label.isAcceptableOrUnknown(
+          data['numeric7_label']!,
+          _numeric7LabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('numeric8_label')) {
+      context.handle(
+        _numeric8LabelMeta,
+        numeric8Label.isAcceptableOrUnknown(
+          data['numeric8_label']!,
+          _numeric8LabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('numeric9_label')) {
+      context.handle(
+        _numeric9LabelMeta,
+        numeric9Label.isAcceptableOrUnknown(
+          data['numeric9_label']!,
+          _numeric9LabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('numeric10_label')) {
+      context.handle(
+        _numeric10LabelMeta,
+        numeric10Label.isAcceptableOrUnknown(
+          data['numeric10_label']!,
+          _numeric10LabelMeta,
+        ),
+      );
+    }
     if (data.containsKey('unit1_label')) {
       context.handle(
         _unit1LabelMeta,
@@ -473,6 +605,33 @@ class $TemplatesTable extends Templates
       context.handle(
         _unit6LabelMeta,
         unit6Label.isAcceptableOrUnknown(data['unit6_label']!, _unit6LabelMeta),
+      );
+    }
+    if (data.containsKey('unit7_label')) {
+      context.handle(
+        _unit7LabelMeta,
+        unit7Label.isAcceptableOrUnknown(data['unit7_label']!, _unit7LabelMeta),
+      );
+    }
+    if (data.containsKey('unit8_label')) {
+      context.handle(
+        _unit8LabelMeta,
+        unit8Label.isAcceptableOrUnknown(data['unit8_label']!, _unit8LabelMeta),
+      );
+    }
+    if (data.containsKey('unit9_label')) {
+      context.handle(
+        _unit9LabelMeta,
+        unit9Label.isAcceptableOrUnknown(data['unit9_label']!, _unit9LabelMeta),
+      );
+    }
+    if (data.containsKey('unit10_label')) {
+      context.handle(
+        _unit10LabelMeta,
+        unit10Label.isAcceptableOrUnknown(
+          data['unit10_label']!,
+          _unit10LabelMeta,
+        ),
       );
     }
     if (data.containsKey('string1_label')) {
@@ -585,6 +744,22 @@ class $TemplatesTable extends Templates
         DriftSqlType.string,
         data['${effectivePrefix}numeric6_label'],
       ),
+      numeric7Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}numeric7_label'],
+      ),
+      numeric8Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}numeric8_label'],
+      ),
+      numeric9Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}numeric9_label'],
+      ),
+      numeric10Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}numeric10_label'],
+      ),
       unit1Label: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}unit1_label'],
@@ -608,6 +783,22 @@ class $TemplatesTable extends Templates
       unit6Label: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}unit6_label'],
+      ),
+      unit7Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit7_label'],
+      ),
+      unit8Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit8_label'],
+      ),
+      unit9Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit9_label'],
+      ),
+      unit10Label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit10_label'],
       ),
       string1Label: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -670,12 +861,20 @@ class Template extends DataClass implements Insertable<Template> {
   final String? numeric4Label;
   final String? numeric5Label;
   final String? numeric6Label;
+  final String? numeric7Label;
+  final String? numeric8Label;
+  final String? numeric9Label;
+  final String? numeric10Label;
   final String? unit1Label;
   final String? unit2Label;
   final String? unit3Label;
   final String? unit4Label;
   final String? unit5Label;
   final String? unit6Label;
+  final String? unit7Label;
+  final String? unit8Label;
+  final String? unit9Label;
+  final String? unit10Label;
   final String? string1Label;
   final String? string2Label;
   final String? string3Label;
@@ -702,12 +901,20 @@ class Template extends DataClass implements Insertable<Template> {
     this.numeric4Label,
     this.numeric5Label,
     this.numeric6Label,
+    this.numeric7Label,
+    this.numeric8Label,
+    this.numeric9Label,
+    this.numeric10Label,
     this.unit1Label,
     this.unit2Label,
     this.unit3Label,
     this.unit4Label,
     this.unit5Label,
     this.unit6Label,
+    this.unit7Label,
+    this.unit8Label,
+    this.unit9Label,
+    this.unit10Label,
     this.string1Label,
     this.string2Label,
     this.string3Label,
@@ -749,6 +956,18 @@ class Template extends DataClass implements Insertable<Template> {
     if (!nullToAbsent || numeric6Label != null) {
       map['numeric6_label'] = Variable<String>(numeric6Label);
     }
+    if (!nullToAbsent || numeric7Label != null) {
+      map['numeric7_label'] = Variable<String>(numeric7Label);
+    }
+    if (!nullToAbsent || numeric8Label != null) {
+      map['numeric8_label'] = Variable<String>(numeric8Label);
+    }
+    if (!nullToAbsent || numeric9Label != null) {
+      map['numeric9_label'] = Variable<String>(numeric9Label);
+    }
+    if (!nullToAbsent || numeric10Label != null) {
+      map['numeric10_label'] = Variable<String>(numeric10Label);
+    }
     if (!nullToAbsent || unit1Label != null) {
       map['unit1_label'] = Variable<String>(unit1Label);
     }
@@ -766,6 +985,18 @@ class Template extends DataClass implements Insertable<Template> {
     }
     if (!nullToAbsent || unit6Label != null) {
       map['unit6_label'] = Variable<String>(unit6Label);
+    }
+    if (!nullToAbsent || unit7Label != null) {
+      map['unit7_label'] = Variable<String>(unit7Label);
+    }
+    if (!nullToAbsent || unit8Label != null) {
+      map['unit8_label'] = Variable<String>(unit8Label);
+    }
+    if (!nullToAbsent || unit9Label != null) {
+      map['unit9_label'] = Variable<String>(unit9Label);
+    }
+    if (!nullToAbsent || unit10Label != null) {
+      map['unit10_label'] = Variable<String>(unit10Label);
     }
     if (!nullToAbsent || string1Label != null) {
       map['string1_label'] = Variable<String>(string1Label);
@@ -817,6 +1048,18 @@ class Template extends DataClass implements Insertable<Template> {
       numeric6Label: numeric6Label == null && nullToAbsent
           ? const Value.absent()
           : Value(numeric6Label),
+      numeric7Label: numeric7Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric7Label),
+      numeric8Label: numeric8Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric8Label),
+      numeric9Label: numeric9Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric9Label),
+      numeric10Label: numeric10Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric10Label),
       unit1Label: unit1Label == null && nullToAbsent
           ? const Value.absent()
           : Value(unit1Label),
@@ -835,6 +1078,18 @@ class Template extends DataClass implements Insertable<Template> {
       unit6Label: unit6Label == null && nullToAbsent
           ? const Value.absent()
           : Value(unit6Label),
+      unit7Label: unit7Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit7Label),
+      unit8Label: unit8Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit8Label),
+      unit9Label: unit9Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit9Label),
+      unit10Label: unit10Label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit10Label),
       string1Label: string1Label == null && nullToAbsent
           ? const Value.absent()
           : Value(string1Label),
@@ -875,12 +1130,20 @@ class Template extends DataClass implements Insertable<Template> {
       numeric4Label: serializer.fromJson<String?>(json['numeric4Label']),
       numeric5Label: serializer.fromJson<String?>(json['numeric5Label']),
       numeric6Label: serializer.fromJson<String?>(json['numeric6Label']),
+      numeric7Label: serializer.fromJson<String?>(json['numeric7Label']),
+      numeric8Label: serializer.fromJson<String?>(json['numeric8Label']),
+      numeric9Label: serializer.fromJson<String?>(json['numeric9Label']),
+      numeric10Label: serializer.fromJson<String?>(json['numeric10Label']),
       unit1Label: serializer.fromJson<String?>(json['unit1Label']),
       unit2Label: serializer.fromJson<String?>(json['unit2Label']),
       unit3Label: serializer.fromJson<String?>(json['unit3Label']),
       unit4Label: serializer.fromJson<String?>(json['unit4Label']),
       unit5Label: serializer.fromJson<String?>(json['unit5Label']),
       unit6Label: serializer.fromJson<String?>(json['unit6Label']),
+      unit7Label: serializer.fromJson<String?>(json['unit7Label']),
+      unit8Label: serializer.fromJson<String?>(json['unit8Label']),
+      unit9Label: serializer.fromJson<String?>(json['unit9Label']),
+      unit10Label: serializer.fromJson<String?>(json['unit10Label']),
       string1Label: serializer.fromJson<String?>(json['string1Label']),
       string2Label: serializer.fromJson<String?>(json['string2Label']),
       string3Label: serializer.fromJson<String?>(json['string3Label']),
@@ -906,12 +1169,20 @@ class Template extends DataClass implements Insertable<Template> {
       'numeric4Label': serializer.toJson<String?>(numeric4Label),
       'numeric5Label': serializer.toJson<String?>(numeric5Label),
       'numeric6Label': serializer.toJson<String?>(numeric6Label),
+      'numeric7Label': serializer.toJson<String?>(numeric7Label),
+      'numeric8Label': serializer.toJson<String?>(numeric8Label),
+      'numeric9Label': serializer.toJson<String?>(numeric9Label),
+      'numeric10Label': serializer.toJson<String?>(numeric10Label),
       'unit1Label': serializer.toJson<String?>(unit1Label),
       'unit2Label': serializer.toJson<String?>(unit2Label),
       'unit3Label': serializer.toJson<String?>(unit3Label),
       'unit4Label': serializer.toJson<String?>(unit4Label),
       'unit5Label': serializer.toJson<String?>(unit5Label),
       'unit6Label': serializer.toJson<String?>(unit6Label),
+      'unit7Label': serializer.toJson<String?>(unit7Label),
+      'unit8Label': serializer.toJson<String?>(unit8Label),
+      'unit9Label': serializer.toJson<String?>(unit9Label),
+      'unit10Label': serializer.toJson<String?>(unit10Label),
       'string1Label': serializer.toJson<String?>(string1Label),
       'string2Label': serializer.toJson<String?>(string2Label),
       'string3Label': serializer.toJson<String?>(string3Label),
@@ -935,12 +1206,20 @@ class Template extends DataClass implements Insertable<Template> {
     Value<String?> numeric4Label = const Value.absent(),
     Value<String?> numeric5Label = const Value.absent(),
     Value<String?> numeric6Label = const Value.absent(),
+    Value<String?> numeric7Label = const Value.absent(),
+    Value<String?> numeric8Label = const Value.absent(),
+    Value<String?> numeric9Label = const Value.absent(),
+    Value<String?> numeric10Label = const Value.absent(),
     Value<String?> unit1Label = const Value.absent(),
     Value<String?> unit2Label = const Value.absent(),
     Value<String?> unit3Label = const Value.absent(),
     Value<String?> unit4Label = const Value.absent(),
     Value<String?> unit5Label = const Value.absent(),
     Value<String?> unit6Label = const Value.absent(),
+    Value<String?> unit7Label = const Value.absent(),
+    Value<String?> unit8Label = const Value.absent(),
+    Value<String?> unit9Label = const Value.absent(),
+    Value<String?> unit10Label = const Value.absent(),
     Value<String?> string1Label = const Value.absent(),
     Value<String?> string2Label = const Value.absent(),
     Value<String?> string3Label = const Value.absent(),
@@ -973,12 +1252,28 @@ class Template extends DataClass implements Insertable<Template> {
     numeric6Label: numeric6Label.present
         ? numeric6Label.value
         : this.numeric6Label,
+    numeric7Label: numeric7Label.present
+        ? numeric7Label.value
+        : this.numeric7Label,
+    numeric8Label: numeric8Label.present
+        ? numeric8Label.value
+        : this.numeric8Label,
+    numeric9Label: numeric9Label.present
+        ? numeric9Label.value
+        : this.numeric9Label,
+    numeric10Label: numeric10Label.present
+        ? numeric10Label.value
+        : this.numeric10Label,
     unit1Label: unit1Label.present ? unit1Label.value : this.unit1Label,
     unit2Label: unit2Label.present ? unit2Label.value : this.unit2Label,
     unit3Label: unit3Label.present ? unit3Label.value : this.unit3Label,
     unit4Label: unit4Label.present ? unit4Label.value : this.unit4Label,
     unit5Label: unit5Label.present ? unit5Label.value : this.unit5Label,
     unit6Label: unit6Label.present ? unit6Label.value : this.unit6Label,
+    unit7Label: unit7Label.present ? unit7Label.value : this.unit7Label,
+    unit8Label: unit8Label.present ? unit8Label.value : this.unit8Label,
+    unit9Label: unit9Label.present ? unit9Label.value : this.unit9Label,
+    unit10Label: unit10Label.present ? unit10Label.value : this.unit10Label,
     string1Label: string1Label.present ? string1Label.value : this.string1Label,
     string2Label: string2Label.present ? string2Label.value : this.string2Label,
     string3Label: string3Label.present ? string3Label.value : this.string3Label,
@@ -1025,6 +1320,18 @@ class Template extends DataClass implements Insertable<Template> {
       numeric6Label: data.numeric6Label.present
           ? data.numeric6Label.value
           : this.numeric6Label,
+      numeric7Label: data.numeric7Label.present
+          ? data.numeric7Label.value
+          : this.numeric7Label,
+      numeric8Label: data.numeric8Label.present
+          ? data.numeric8Label.value
+          : this.numeric8Label,
+      numeric9Label: data.numeric9Label.present
+          ? data.numeric9Label.value
+          : this.numeric9Label,
+      numeric10Label: data.numeric10Label.present
+          ? data.numeric10Label.value
+          : this.numeric10Label,
       unit1Label: data.unit1Label.present
           ? data.unit1Label.value
           : this.unit1Label,
@@ -1043,6 +1350,18 @@ class Template extends DataClass implements Insertable<Template> {
       unit6Label: data.unit6Label.present
           ? data.unit6Label.value
           : this.unit6Label,
+      unit7Label: data.unit7Label.present
+          ? data.unit7Label.value
+          : this.unit7Label,
+      unit8Label: data.unit8Label.present
+          ? data.unit8Label.value
+          : this.unit8Label,
+      unit9Label: data.unit9Label.present
+          ? data.unit9Label.value
+          : this.unit9Label,
+      unit10Label: data.unit10Label.present
+          ? data.unit10Label.value
+          : this.unit10Label,
       string1Label: data.string1Label.present
           ? data.string1Label.value
           : this.string1Label,
@@ -1078,12 +1397,20 @@ class Template extends DataClass implements Insertable<Template> {
           ..write('numeric4Label: $numeric4Label, ')
           ..write('numeric5Label: $numeric5Label, ')
           ..write('numeric6Label: $numeric6Label, ')
+          ..write('numeric7Label: $numeric7Label, ')
+          ..write('numeric8Label: $numeric8Label, ')
+          ..write('numeric9Label: $numeric9Label, ')
+          ..write('numeric10Label: $numeric10Label, ')
           ..write('unit1Label: $unit1Label, ')
           ..write('unit2Label: $unit2Label, ')
           ..write('unit3Label: $unit3Label, ')
           ..write('unit4Label: $unit4Label, ')
           ..write('unit5Label: $unit5Label, ')
           ..write('unit6Label: $unit6Label, ')
+          ..write('unit7Label: $unit7Label, ')
+          ..write('unit8Label: $unit8Label, ')
+          ..write('unit9Label: $unit9Label, ')
+          ..write('unit10Label: $unit10Label, ')
           ..write('string1Label: $string1Label, ')
           ..write('string2Label: $string2Label, ')
           ..write('string3Label: $string3Label, ')
@@ -1109,12 +1436,20 @@ class Template extends DataClass implements Insertable<Template> {
     numeric4Label,
     numeric5Label,
     numeric6Label,
+    numeric7Label,
+    numeric8Label,
+    numeric9Label,
+    numeric10Label,
     unit1Label,
     unit2Label,
     unit3Label,
     unit4Label,
     unit5Label,
     unit6Label,
+    unit7Label,
+    unit8Label,
+    unit9Label,
+    unit10Label,
     string1Label,
     string2Label,
     string3Label,
@@ -1139,12 +1474,20 @@ class Template extends DataClass implements Insertable<Template> {
           other.numeric4Label == this.numeric4Label &&
           other.numeric5Label == this.numeric5Label &&
           other.numeric6Label == this.numeric6Label &&
+          other.numeric7Label == this.numeric7Label &&
+          other.numeric8Label == this.numeric8Label &&
+          other.numeric9Label == this.numeric9Label &&
+          other.numeric10Label == this.numeric10Label &&
           other.unit1Label == this.unit1Label &&
           other.unit2Label == this.unit2Label &&
           other.unit3Label == this.unit3Label &&
           other.unit4Label == this.unit4Label &&
           other.unit5Label == this.unit5Label &&
           other.unit6Label == this.unit6Label &&
+          other.unit7Label == this.unit7Label &&
+          other.unit8Label == this.unit8Label &&
+          other.unit9Label == this.unit9Label &&
+          other.unit10Label == this.unit10Label &&
           other.string1Label == this.string1Label &&
           other.string2Label == this.string2Label &&
           other.string3Label == this.string3Label &&
@@ -1167,12 +1510,20 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
   final Value<String?> numeric4Label;
   final Value<String?> numeric5Label;
   final Value<String?> numeric6Label;
+  final Value<String?> numeric7Label;
+  final Value<String?> numeric8Label;
+  final Value<String?> numeric9Label;
+  final Value<String?> numeric10Label;
   final Value<String?> unit1Label;
   final Value<String?> unit2Label;
   final Value<String?> unit3Label;
   final Value<String?> unit4Label;
   final Value<String?> unit5Label;
   final Value<String?> unit6Label;
+  final Value<String?> unit7Label;
+  final Value<String?> unit8Label;
+  final Value<String?> unit9Label;
+  final Value<String?> unit10Label;
   final Value<String?> string1Label;
   final Value<String?> string2Label;
   final Value<String?> string3Label;
@@ -1194,12 +1545,20 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     this.numeric4Label = const Value.absent(),
     this.numeric5Label = const Value.absent(),
     this.numeric6Label = const Value.absent(),
+    this.numeric7Label = const Value.absent(),
+    this.numeric8Label = const Value.absent(),
+    this.numeric9Label = const Value.absent(),
+    this.numeric10Label = const Value.absent(),
     this.unit1Label = const Value.absent(),
     this.unit2Label = const Value.absent(),
     this.unit3Label = const Value.absent(),
     this.unit4Label = const Value.absent(),
     this.unit5Label = const Value.absent(),
     this.unit6Label = const Value.absent(),
+    this.unit7Label = const Value.absent(),
+    this.unit8Label = const Value.absent(),
+    this.unit9Label = const Value.absent(),
+    this.unit10Label = const Value.absent(),
     this.string1Label = const Value.absent(),
     this.string2Label = const Value.absent(),
     this.string3Label = const Value.absent(),
@@ -1222,12 +1581,20 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     this.numeric4Label = const Value.absent(),
     this.numeric5Label = const Value.absent(),
     this.numeric6Label = const Value.absent(),
+    this.numeric7Label = const Value.absent(),
+    this.numeric8Label = const Value.absent(),
+    this.numeric9Label = const Value.absent(),
+    this.numeric10Label = const Value.absent(),
     this.unit1Label = const Value.absent(),
     this.unit2Label = const Value.absent(),
     this.unit3Label = const Value.absent(),
     this.unit4Label = const Value.absent(),
     this.unit5Label = const Value.absent(),
     this.unit6Label = const Value.absent(),
+    this.unit7Label = const Value.absent(),
+    this.unit8Label = const Value.absent(),
+    this.unit9Label = const Value.absent(),
+    this.unit10Label = const Value.absent(),
     this.string1Label = const Value.absent(),
     this.string2Label = const Value.absent(),
     this.string3Label = const Value.absent(),
@@ -1250,12 +1617,20 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     Expression<String>? numeric4Label,
     Expression<String>? numeric5Label,
     Expression<String>? numeric6Label,
+    Expression<String>? numeric7Label,
+    Expression<String>? numeric8Label,
+    Expression<String>? numeric9Label,
+    Expression<String>? numeric10Label,
     Expression<String>? unit1Label,
     Expression<String>? unit2Label,
     Expression<String>? unit3Label,
     Expression<String>? unit4Label,
     Expression<String>? unit5Label,
     Expression<String>? unit6Label,
+    Expression<String>? unit7Label,
+    Expression<String>? unit8Label,
+    Expression<String>? unit9Label,
+    Expression<String>? unit10Label,
     Expression<String>? string1Label,
     Expression<String>? string2Label,
     Expression<String>? string3Label,
@@ -1280,12 +1655,20 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
       if (numeric4Label != null) 'numeric4_label': numeric4Label,
       if (numeric5Label != null) 'numeric5_label': numeric5Label,
       if (numeric6Label != null) 'numeric6_label': numeric6Label,
+      if (numeric7Label != null) 'numeric7_label': numeric7Label,
+      if (numeric8Label != null) 'numeric8_label': numeric8Label,
+      if (numeric9Label != null) 'numeric9_label': numeric9Label,
+      if (numeric10Label != null) 'numeric10_label': numeric10Label,
       if (unit1Label != null) 'unit1_label': unit1Label,
       if (unit2Label != null) 'unit2_label': unit2Label,
       if (unit3Label != null) 'unit3_label': unit3Label,
       if (unit4Label != null) 'unit4_label': unit4Label,
       if (unit5Label != null) 'unit5_label': unit5Label,
       if (unit6Label != null) 'unit6_label': unit6Label,
+      if (unit7Label != null) 'unit7_label': unit7Label,
+      if (unit8Label != null) 'unit8_label': unit8Label,
+      if (unit9Label != null) 'unit9_label': unit9Label,
+      if (unit10Label != null) 'unit10_label': unit10Label,
       if (string1Label != null) 'string1_label': string1Label,
       if (string2Label != null) 'string2_label': string2Label,
       if (string3Label != null) 'string3_label': string3Label,
@@ -1310,12 +1693,20 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     Value<String?>? numeric4Label,
     Value<String?>? numeric5Label,
     Value<String?>? numeric6Label,
+    Value<String?>? numeric7Label,
+    Value<String?>? numeric8Label,
+    Value<String?>? numeric9Label,
+    Value<String?>? numeric10Label,
     Value<String?>? unit1Label,
     Value<String?>? unit2Label,
     Value<String?>? unit3Label,
     Value<String?>? unit4Label,
     Value<String?>? unit5Label,
     Value<String?>? unit6Label,
+    Value<String?>? unit7Label,
+    Value<String?>? unit8Label,
+    Value<String?>? unit9Label,
+    Value<String?>? unit10Label,
     Value<String?>? string1Label,
     Value<String?>? string2Label,
     Value<String?>? string3Label,
@@ -1338,12 +1729,20 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
       numeric4Label: numeric4Label ?? this.numeric4Label,
       numeric5Label: numeric5Label ?? this.numeric5Label,
       numeric6Label: numeric6Label ?? this.numeric6Label,
+      numeric7Label: numeric7Label ?? this.numeric7Label,
+      numeric8Label: numeric8Label ?? this.numeric8Label,
+      numeric9Label: numeric9Label ?? this.numeric9Label,
+      numeric10Label: numeric10Label ?? this.numeric10Label,
       unit1Label: unit1Label ?? this.unit1Label,
       unit2Label: unit2Label ?? this.unit2Label,
       unit3Label: unit3Label ?? this.unit3Label,
       unit4Label: unit4Label ?? this.unit4Label,
       unit5Label: unit5Label ?? this.unit5Label,
       unit6Label: unit6Label ?? this.unit6Label,
+      unit7Label: unit7Label ?? this.unit7Label,
+      unit8Label: unit8Label ?? this.unit8Label,
+      unit9Label: unit9Label ?? this.unit9Label,
+      unit10Label: unit10Label ?? this.unit10Label,
       string1Label: string1Label ?? this.string1Label,
       string2Label: string2Label ?? this.string2Label,
       string3Label: string3Label ?? this.string3Label,
@@ -1398,6 +1797,18 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     if (numeric6Label.present) {
       map['numeric6_label'] = Variable<String>(numeric6Label.value);
     }
+    if (numeric7Label.present) {
+      map['numeric7_label'] = Variable<String>(numeric7Label.value);
+    }
+    if (numeric8Label.present) {
+      map['numeric8_label'] = Variable<String>(numeric8Label.value);
+    }
+    if (numeric9Label.present) {
+      map['numeric9_label'] = Variable<String>(numeric9Label.value);
+    }
+    if (numeric10Label.present) {
+      map['numeric10_label'] = Variable<String>(numeric10Label.value);
+    }
     if (unit1Label.present) {
       map['unit1_label'] = Variable<String>(unit1Label.value);
     }
@@ -1415,6 +1826,18 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
     }
     if (unit6Label.present) {
       map['unit6_label'] = Variable<String>(unit6Label.value);
+    }
+    if (unit7Label.present) {
+      map['unit7_label'] = Variable<String>(unit7Label.value);
+    }
+    if (unit8Label.present) {
+      map['unit8_label'] = Variable<String>(unit8Label.value);
+    }
+    if (unit9Label.present) {
+      map['unit9_label'] = Variable<String>(unit9Label.value);
+    }
+    if (unit10Label.present) {
+      map['unit10_label'] = Variable<String>(unit10Label.value);
     }
     if (string1Label.present) {
       map['string1_label'] = Variable<String>(string1Label.value);
@@ -1454,12 +1877,20 @@ class TemplatesCompanion extends UpdateCompanion<Template> {
           ..write('numeric4Label: $numeric4Label, ')
           ..write('numeric5Label: $numeric5Label, ')
           ..write('numeric6Label: $numeric6Label, ')
+          ..write('numeric7Label: $numeric7Label, ')
+          ..write('numeric8Label: $numeric8Label, ')
+          ..write('numeric9Label: $numeric9Label, ')
+          ..write('numeric10Label: $numeric10Label, ')
           ..write('unit1Label: $unit1Label, ')
           ..write('unit2Label: $unit2Label, ')
           ..write('unit3Label: $unit3Label, ')
           ..write('unit4Label: $unit4Label, ')
           ..write('unit5Label: $unit5Label, ')
           ..write('unit6Label: $unit6Label, ')
+          ..write('unit7Label: $unit7Label, ')
+          ..write('unit8Label: $unit8Label, ')
+          ..write('unit9Label: $unit9Label, ')
+          ..write('unit10Label: $unit10Label, ')
           ..write('string1Label: $string1Label, ')
           ..write('string2Label: $string2Label, ')
           ..write('string3Label: $string3Label, ')
@@ -1509,6 +1940,28 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     aliasedName,
     true,
     type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _repetitiveLogIdMeta = const VerificationMeta(
+    'repetitiveLogId',
+  );
+  @override
+  late final GeneratedColumn<String> repetitiveLogId = GeneratedColumn<String>(
+    'repetitive_log_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _installmentIndexMeta = const VerificationMeta(
+    'installmentIndex',
+  );
+  @override
+  late final GeneratedColumn<int> installmentIndex = GeneratedColumn<int>(
+    'installment_index',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
   static const VerificationMeta _logTimeMeta = const VerificationMeta(
@@ -1586,6 +2039,51 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
   @override
   late final GeneratedColumn<String> tag5 = GeneratedColumn<String>(
     'tag5',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag6Meta = const VerificationMeta('tag6');
+  @override
+  late final GeneratedColumn<String> tag6 = GeneratedColumn<String>(
+    'tag6',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag7Meta = const VerificationMeta('tag7');
+  @override
+  late final GeneratedColumn<String> tag7 = GeneratedColumn<String>(
+    'tag7',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag8Meta = const VerificationMeta('tag8');
+  @override
+  late final GeneratedColumn<String> tag8 = GeneratedColumn<String>(
+    'tag8',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag9Meta = const VerificationMeta('tag9');
+  @override
+  late final GeneratedColumn<String> tag9 = GeneratedColumn<String>(
+    'tag9',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag10Meta = const VerificationMeta('tag10');
+  @override
+  late final GeneratedColumn<String> tag10 = GeneratedColumn<String>(
+    'tag10',
     aliasedName,
     true,
     type: DriftSqlType.string,
@@ -1720,6 +2218,86 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _numeric7Meta = const VerificationMeta(
+    'numeric7',
+  );
+  @override
+  late final GeneratedColumn<double> numeric7 = GeneratedColumn<double>(
+    'numeric7',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit7Meta = const VerificationMeta('unit7');
+  @override
+  late final GeneratedColumn<String> unit7 = GeneratedColumn<String>(
+    'unit7',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric8Meta = const VerificationMeta(
+    'numeric8',
+  );
+  @override
+  late final GeneratedColumn<double> numeric8 = GeneratedColumn<double>(
+    'numeric8',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit8Meta = const VerificationMeta('unit8');
+  @override
+  late final GeneratedColumn<String> unit8 = GeneratedColumn<String>(
+    'unit8',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric9Meta = const VerificationMeta(
+    'numeric9',
+  );
+  @override
+  late final GeneratedColumn<double> numeric9 = GeneratedColumn<double>(
+    'numeric9',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit9Meta = const VerificationMeta('unit9');
+  @override
+  late final GeneratedColumn<String> unit9 = GeneratedColumn<String>(
+    'unit9',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric10Meta = const VerificationMeta(
+    'numeric10',
+  );
+  @override
+  late final GeneratedColumn<double> numeric10 = GeneratedColumn<double>(
+    'numeric10',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit10Meta = const VerificationMeta('unit10');
+  @override
+  late final GeneratedColumn<String> unit10 = GeneratedColumn<String>(
+    'unit10',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _string1Meta = const VerificationMeta(
     'string1',
   );
@@ -1769,6 +2347,8 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     id,
     templateId,
     parentLogId,
+    repetitiveLogId,
+    installmentIndex,
     logTime,
     createdAt,
     updatedAt,
@@ -1777,6 +2357,11 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     tag3,
     tag4,
     tag5,
+    tag6,
+    tag7,
+    tag8,
+    tag9,
+    tag10,
     name,
     numeric1,
     unit1,
@@ -1790,6 +2375,14 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     unit5,
     numeric6,
     unit6,
+    numeric7,
+    unit7,
+    numeric8,
+    unit8,
+    numeric9,
+    unit9,
+    numeric10,
+    unit10,
     string1,
     string2,
     string3,
@@ -1824,6 +2417,24 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         parentLogId.isAcceptableOrUnknown(
           data['parent_log_id']!,
           _parentLogIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('repetitive_log_id')) {
+      context.handle(
+        _repetitiveLogIdMeta,
+        repetitiveLogId.isAcceptableOrUnknown(
+          data['repetitive_log_id']!,
+          _repetitiveLogIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('installment_index')) {
+      context.handle(
+        _installmentIndexMeta,
+        installmentIndex.isAcceptableOrUnknown(
+          data['installment_index']!,
+          _installmentIndexMeta,
         ),
       );
     }
@@ -1875,6 +2486,36 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
       context.handle(
         _tag5Meta,
         tag5.isAcceptableOrUnknown(data['tag5']!, _tag5Meta),
+      );
+    }
+    if (data.containsKey('tag6')) {
+      context.handle(
+        _tag6Meta,
+        tag6.isAcceptableOrUnknown(data['tag6']!, _tag6Meta),
+      );
+    }
+    if (data.containsKey('tag7')) {
+      context.handle(
+        _tag7Meta,
+        tag7.isAcceptableOrUnknown(data['tag7']!, _tag7Meta),
+      );
+    }
+    if (data.containsKey('tag8')) {
+      context.handle(
+        _tag8Meta,
+        tag8.isAcceptableOrUnknown(data['tag8']!, _tag8Meta),
+      );
+    }
+    if (data.containsKey('tag9')) {
+      context.handle(
+        _tag9Meta,
+        tag9.isAcceptableOrUnknown(data['tag9']!, _tag9Meta),
+      );
+    }
+    if (data.containsKey('tag10')) {
+      context.handle(
+        _tag10Meta,
+        tag10.isAcceptableOrUnknown(data['tag10']!, _tag10Meta),
       );
     }
     if (data.containsKey('name')) {
@@ -1955,6 +2596,54 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         unit6.isAcceptableOrUnknown(data['unit6']!, _unit6Meta),
       );
     }
+    if (data.containsKey('numeric7')) {
+      context.handle(
+        _numeric7Meta,
+        numeric7.isAcceptableOrUnknown(data['numeric7']!, _numeric7Meta),
+      );
+    }
+    if (data.containsKey('unit7')) {
+      context.handle(
+        _unit7Meta,
+        unit7.isAcceptableOrUnknown(data['unit7']!, _unit7Meta),
+      );
+    }
+    if (data.containsKey('numeric8')) {
+      context.handle(
+        _numeric8Meta,
+        numeric8.isAcceptableOrUnknown(data['numeric8']!, _numeric8Meta),
+      );
+    }
+    if (data.containsKey('unit8')) {
+      context.handle(
+        _unit8Meta,
+        unit8.isAcceptableOrUnknown(data['unit8']!, _unit8Meta),
+      );
+    }
+    if (data.containsKey('numeric9')) {
+      context.handle(
+        _numeric9Meta,
+        numeric9.isAcceptableOrUnknown(data['numeric9']!, _numeric9Meta),
+      );
+    }
+    if (data.containsKey('unit9')) {
+      context.handle(
+        _unit9Meta,
+        unit9.isAcceptableOrUnknown(data['unit9']!, _unit9Meta),
+      );
+    }
+    if (data.containsKey('numeric10')) {
+      context.handle(
+        _numeric10Meta,
+        numeric10.isAcceptableOrUnknown(data['numeric10']!, _numeric10Meta),
+      );
+    }
+    if (data.containsKey('unit10')) {
+      context.handle(
+        _unit10Meta,
+        unit10.isAcceptableOrUnknown(data['unit10']!, _unit10Meta),
+      );
+    }
     if (data.containsKey('string1')) {
       context.handle(
         _string1Meta,
@@ -2003,6 +2692,14 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         DriftSqlType.string,
         data['${effectivePrefix}parent_log_id'],
       ),
+      repetitiveLogId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}repetitive_log_id'],
+      ),
+      installmentIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}installment_index'],
+      ),
       logTime: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}log_time'],
@@ -2034,6 +2731,26 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
       tag5: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}tag5'],
+      ),
+      tag6: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag6'],
+      ),
+      tag7: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag7'],
+      ),
+      tag8: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag8'],
+      ),
+      tag9: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag9'],
+      ),
+      tag10: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag10'],
       ),
       name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -2087,6 +2804,38 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         DriftSqlType.string,
         data['${effectivePrefix}unit6'],
       ),
+      numeric7: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric7'],
+      ),
+      unit7: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit7'],
+      ),
+      numeric8: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric8'],
+      ),
+      unit8: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit8'],
+      ),
+      numeric9: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric9'],
+      ),
+      unit9: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit9'],
+      ),
+      numeric10: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric10'],
+      ),
+      unit10: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit10'],
+      ),
       string1: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}string1'],
@@ -2119,6 +2868,12 @@ class Log extends DataClass implements Insertable<Log> {
   /// Links this log to a parent session log for hierarchical (grouped) tracking.
   final String? parentLogId;
 
+  /// Links this log to a repetitive schedule rule if it originated from a repetition.
+  final String? repetitiveLogId;
+
+  /// Installment number if this log is an installment of a repetitive schedule.
+  final int? installmentIndex;
+
   /// Records when the event actually occurred from the user's perspective.
   final DateTime logTime;
   final DateTime createdAt;
@@ -2128,6 +2883,11 @@ class Log extends DataClass implements Insertable<Log> {
   final String? tag3;
   final String? tag4;
   final String? tag5;
+  final String? tag6;
+  final String? tag7;
+  final String? tag8;
+  final String? tag9;
+  final String? tag10;
 
   /// Provides an optional specific note or title for the individual log.
   final String? name;
@@ -2145,6 +2905,14 @@ class Log extends DataClass implements Insertable<Log> {
   /// Holds child log count for grouped parent logs, or custom 6th numeric.
   final double? numeric6;
   final String? unit6;
+  final double? numeric7;
+  final String? unit7;
+  final double? numeric8;
+  final String? unit8;
+  final double? numeric9;
+  final String? unit9;
+  final double? numeric10;
+  final String? unit10;
   final String? string1;
   final String? string2;
   final String? string3;
@@ -2155,6 +2923,8 @@ class Log extends DataClass implements Insertable<Log> {
     required this.id,
     required this.templateId,
     this.parentLogId,
+    this.repetitiveLogId,
+    this.installmentIndex,
     required this.logTime,
     required this.createdAt,
     required this.updatedAt,
@@ -2163,6 +2933,11 @@ class Log extends DataClass implements Insertable<Log> {
     this.tag3,
     this.tag4,
     this.tag5,
+    this.tag6,
+    this.tag7,
+    this.tag8,
+    this.tag9,
+    this.tag10,
     this.name,
     this.numeric1,
     this.unit1,
@@ -2176,6 +2951,14 @@ class Log extends DataClass implements Insertable<Log> {
     this.unit5,
     this.numeric6,
     this.unit6,
+    this.numeric7,
+    this.unit7,
+    this.numeric8,
+    this.unit8,
+    this.numeric9,
+    this.unit9,
+    this.numeric10,
+    this.unit10,
     this.string1,
     this.string2,
     this.string3,
@@ -2188,6 +2971,12 @@ class Log extends DataClass implements Insertable<Log> {
     map['template_id'] = Variable<String>(templateId);
     if (!nullToAbsent || parentLogId != null) {
       map['parent_log_id'] = Variable<String>(parentLogId);
+    }
+    if (!nullToAbsent || repetitiveLogId != null) {
+      map['repetitive_log_id'] = Variable<String>(repetitiveLogId);
+    }
+    if (!nullToAbsent || installmentIndex != null) {
+      map['installment_index'] = Variable<int>(installmentIndex);
     }
     map['log_time'] = Variable<DateTime>(logTime);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -2206,6 +2995,21 @@ class Log extends DataClass implements Insertable<Log> {
     }
     if (!nullToAbsent || tag5 != null) {
       map['tag5'] = Variable<String>(tag5);
+    }
+    if (!nullToAbsent || tag6 != null) {
+      map['tag6'] = Variable<String>(tag6);
+    }
+    if (!nullToAbsent || tag7 != null) {
+      map['tag7'] = Variable<String>(tag7);
+    }
+    if (!nullToAbsent || tag8 != null) {
+      map['tag8'] = Variable<String>(tag8);
+    }
+    if (!nullToAbsent || tag9 != null) {
+      map['tag9'] = Variable<String>(tag9);
+    }
+    if (!nullToAbsent || tag10 != null) {
+      map['tag10'] = Variable<String>(tag10);
     }
     if (!nullToAbsent || name != null) {
       map['name'] = Variable<String>(name);
@@ -2246,6 +3050,30 @@ class Log extends DataClass implements Insertable<Log> {
     if (!nullToAbsent || unit6 != null) {
       map['unit6'] = Variable<String>(unit6);
     }
+    if (!nullToAbsent || numeric7 != null) {
+      map['numeric7'] = Variable<double>(numeric7);
+    }
+    if (!nullToAbsent || unit7 != null) {
+      map['unit7'] = Variable<String>(unit7);
+    }
+    if (!nullToAbsent || numeric8 != null) {
+      map['numeric8'] = Variable<double>(numeric8);
+    }
+    if (!nullToAbsent || unit8 != null) {
+      map['unit8'] = Variable<String>(unit8);
+    }
+    if (!nullToAbsent || numeric9 != null) {
+      map['numeric9'] = Variable<double>(numeric9);
+    }
+    if (!nullToAbsent || unit9 != null) {
+      map['unit9'] = Variable<String>(unit9);
+    }
+    if (!nullToAbsent || numeric10 != null) {
+      map['numeric10'] = Variable<double>(numeric10);
+    }
+    if (!nullToAbsent || unit10 != null) {
+      map['unit10'] = Variable<String>(unit10);
+    }
     if (!nullToAbsent || string1 != null) {
       map['string1'] = Variable<String>(string1);
     }
@@ -2268,6 +3096,12 @@ class Log extends DataClass implements Insertable<Log> {
       parentLogId: parentLogId == null && nullToAbsent
           ? const Value.absent()
           : Value(parentLogId),
+      repetitiveLogId: repetitiveLogId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repetitiveLogId),
+      installmentIndex: installmentIndex == null && nullToAbsent
+          ? const Value.absent()
+          : Value(installmentIndex),
       logTime: Value(logTime),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -2276,6 +3110,13 @@ class Log extends DataClass implements Insertable<Log> {
       tag3: tag3 == null && nullToAbsent ? const Value.absent() : Value(tag3),
       tag4: tag4 == null && nullToAbsent ? const Value.absent() : Value(tag4),
       tag5: tag5 == null && nullToAbsent ? const Value.absent() : Value(tag5),
+      tag6: tag6 == null && nullToAbsent ? const Value.absent() : Value(tag6),
+      tag7: tag7 == null && nullToAbsent ? const Value.absent() : Value(tag7),
+      tag8: tag8 == null && nullToAbsent ? const Value.absent() : Value(tag8),
+      tag9: tag9 == null && nullToAbsent ? const Value.absent() : Value(tag9),
+      tag10: tag10 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tag10),
       name: name == null && nullToAbsent ? const Value.absent() : Value(name),
       numeric1: numeric1 == null && nullToAbsent
           ? const Value.absent()
@@ -2313,6 +3154,30 @@ class Log extends DataClass implements Insertable<Log> {
       unit6: unit6 == null && nullToAbsent
           ? const Value.absent()
           : Value(unit6),
+      numeric7: numeric7 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric7),
+      unit7: unit7 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit7),
+      numeric8: numeric8 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric8),
+      unit8: unit8 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit8),
+      numeric9: numeric9 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric9),
+      unit9: unit9 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit9),
+      numeric10: numeric10 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric10),
+      unit10: unit10 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit10),
       string1: string1 == null && nullToAbsent
           ? const Value.absent()
           : Value(string1),
@@ -2337,6 +3202,8 @@ class Log extends DataClass implements Insertable<Log> {
       id: serializer.fromJson<String>(json['id']),
       templateId: serializer.fromJson<String>(json['templateId']),
       parentLogId: serializer.fromJson<String?>(json['parentLogId']),
+      repetitiveLogId: serializer.fromJson<String?>(json['repetitiveLogId']),
+      installmentIndex: serializer.fromJson<int?>(json['installmentIndex']),
       logTime: serializer.fromJson<DateTime>(json['logTime']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -2345,6 +3212,11 @@ class Log extends DataClass implements Insertable<Log> {
       tag3: serializer.fromJson<String?>(json['tag3']),
       tag4: serializer.fromJson<String?>(json['tag4']),
       tag5: serializer.fromJson<String?>(json['tag5']),
+      tag6: serializer.fromJson<String?>(json['tag6']),
+      tag7: serializer.fromJson<String?>(json['tag7']),
+      tag8: serializer.fromJson<String?>(json['tag8']),
+      tag9: serializer.fromJson<String?>(json['tag9']),
+      tag10: serializer.fromJson<String?>(json['tag10']),
       name: serializer.fromJson<String?>(json['name']),
       numeric1: serializer.fromJson<double?>(json['numeric1']),
       unit1: serializer.fromJson<String?>(json['unit1']),
@@ -2358,6 +3230,14 @@ class Log extends DataClass implements Insertable<Log> {
       unit5: serializer.fromJson<String?>(json['unit5']),
       numeric6: serializer.fromJson<double?>(json['numeric6']),
       unit6: serializer.fromJson<String?>(json['unit6']),
+      numeric7: serializer.fromJson<double?>(json['numeric7']),
+      unit7: serializer.fromJson<String?>(json['unit7']),
+      numeric8: serializer.fromJson<double?>(json['numeric8']),
+      unit8: serializer.fromJson<String?>(json['unit8']),
+      numeric9: serializer.fromJson<double?>(json['numeric9']),
+      unit9: serializer.fromJson<String?>(json['unit9']),
+      numeric10: serializer.fromJson<double?>(json['numeric10']),
+      unit10: serializer.fromJson<String?>(json['unit10']),
       string1: serializer.fromJson<String?>(json['string1']),
       string2: serializer.fromJson<String?>(json['string2']),
       string3: serializer.fromJson<String?>(json['string3']),
@@ -2371,6 +3251,8 @@ class Log extends DataClass implements Insertable<Log> {
       'id': serializer.toJson<String>(id),
       'templateId': serializer.toJson<String>(templateId),
       'parentLogId': serializer.toJson<String?>(parentLogId),
+      'repetitiveLogId': serializer.toJson<String?>(repetitiveLogId),
+      'installmentIndex': serializer.toJson<int?>(installmentIndex),
       'logTime': serializer.toJson<DateTime>(logTime),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -2379,6 +3261,11 @@ class Log extends DataClass implements Insertable<Log> {
       'tag3': serializer.toJson<String?>(tag3),
       'tag4': serializer.toJson<String?>(tag4),
       'tag5': serializer.toJson<String?>(tag5),
+      'tag6': serializer.toJson<String?>(tag6),
+      'tag7': serializer.toJson<String?>(tag7),
+      'tag8': serializer.toJson<String?>(tag8),
+      'tag9': serializer.toJson<String?>(tag9),
+      'tag10': serializer.toJson<String?>(tag10),
       'name': serializer.toJson<String?>(name),
       'numeric1': serializer.toJson<double?>(numeric1),
       'unit1': serializer.toJson<String?>(unit1),
@@ -2392,6 +3279,14 @@ class Log extends DataClass implements Insertable<Log> {
       'unit5': serializer.toJson<String?>(unit5),
       'numeric6': serializer.toJson<double?>(numeric6),
       'unit6': serializer.toJson<String?>(unit6),
+      'numeric7': serializer.toJson<double?>(numeric7),
+      'unit7': serializer.toJson<String?>(unit7),
+      'numeric8': serializer.toJson<double?>(numeric8),
+      'unit8': serializer.toJson<String?>(unit8),
+      'numeric9': serializer.toJson<double?>(numeric9),
+      'unit9': serializer.toJson<String?>(unit9),
+      'numeric10': serializer.toJson<double?>(numeric10),
+      'unit10': serializer.toJson<String?>(unit10),
       'string1': serializer.toJson<String?>(string1),
       'string2': serializer.toJson<String?>(string2),
       'string3': serializer.toJson<String?>(string3),
@@ -2403,6 +3298,8 @@ class Log extends DataClass implements Insertable<Log> {
     String? id,
     String? templateId,
     Value<String?> parentLogId = const Value.absent(),
+    Value<String?> repetitiveLogId = const Value.absent(),
+    Value<int?> installmentIndex = const Value.absent(),
     DateTime? logTime,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -2411,6 +3308,11 @@ class Log extends DataClass implements Insertable<Log> {
     Value<String?> tag3 = const Value.absent(),
     Value<String?> tag4 = const Value.absent(),
     Value<String?> tag5 = const Value.absent(),
+    Value<String?> tag6 = const Value.absent(),
+    Value<String?> tag7 = const Value.absent(),
+    Value<String?> tag8 = const Value.absent(),
+    Value<String?> tag9 = const Value.absent(),
+    Value<String?> tag10 = const Value.absent(),
     Value<String?> name = const Value.absent(),
     Value<double?> numeric1 = const Value.absent(),
     Value<String?> unit1 = const Value.absent(),
@@ -2424,6 +3326,14 @@ class Log extends DataClass implements Insertable<Log> {
     Value<String?> unit5 = const Value.absent(),
     Value<double?> numeric6 = const Value.absent(),
     Value<String?> unit6 = const Value.absent(),
+    Value<double?> numeric7 = const Value.absent(),
+    Value<String?> unit7 = const Value.absent(),
+    Value<double?> numeric8 = const Value.absent(),
+    Value<String?> unit8 = const Value.absent(),
+    Value<double?> numeric9 = const Value.absent(),
+    Value<String?> unit9 = const Value.absent(),
+    Value<double?> numeric10 = const Value.absent(),
+    Value<String?> unit10 = const Value.absent(),
     Value<String?> string1 = const Value.absent(),
     Value<String?> string2 = const Value.absent(),
     Value<String?> string3 = const Value.absent(),
@@ -2432,6 +3342,12 @@ class Log extends DataClass implements Insertable<Log> {
     id: id ?? this.id,
     templateId: templateId ?? this.templateId,
     parentLogId: parentLogId.present ? parentLogId.value : this.parentLogId,
+    repetitiveLogId: repetitiveLogId.present
+        ? repetitiveLogId.value
+        : this.repetitiveLogId,
+    installmentIndex: installmentIndex.present
+        ? installmentIndex.value
+        : this.installmentIndex,
     logTime: logTime ?? this.logTime,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -2440,6 +3356,11 @@ class Log extends DataClass implements Insertable<Log> {
     tag3: tag3.present ? tag3.value : this.tag3,
     tag4: tag4.present ? tag4.value : this.tag4,
     tag5: tag5.present ? tag5.value : this.tag5,
+    tag6: tag6.present ? tag6.value : this.tag6,
+    tag7: tag7.present ? tag7.value : this.tag7,
+    tag8: tag8.present ? tag8.value : this.tag8,
+    tag9: tag9.present ? tag9.value : this.tag9,
+    tag10: tag10.present ? tag10.value : this.tag10,
     name: name.present ? name.value : this.name,
     numeric1: numeric1.present ? numeric1.value : this.numeric1,
     unit1: unit1.present ? unit1.value : this.unit1,
@@ -2453,6 +3374,14 @@ class Log extends DataClass implements Insertable<Log> {
     unit5: unit5.present ? unit5.value : this.unit5,
     numeric6: numeric6.present ? numeric6.value : this.numeric6,
     unit6: unit6.present ? unit6.value : this.unit6,
+    numeric7: numeric7.present ? numeric7.value : this.numeric7,
+    unit7: unit7.present ? unit7.value : this.unit7,
+    numeric8: numeric8.present ? numeric8.value : this.numeric8,
+    unit8: unit8.present ? unit8.value : this.unit8,
+    numeric9: numeric9.present ? numeric9.value : this.numeric9,
+    unit9: unit9.present ? unit9.value : this.unit9,
+    numeric10: numeric10.present ? numeric10.value : this.numeric10,
+    unit10: unit10.present ? unit10.value : this.unit10,
     string1: string1.present ? string1.value : this.string1,
     string2: string2.present ? string2.value : this.string2,
     string3: string3.present ? string3.value : this.string3,
@@ -2467,6 +3396,12 @@ class Log extends DataClass implements Insertable<Log> {
       parentLogId: data.parentLogId.present
           ? data.parentLogId.value
           : this.parentLogId,
+      repetitiveLogId: data.repetitiveLogId.present
+          ? data.repetitiveLogId.value
+          : this.repetitiveLogId,
+      installmentIndex: data.installmentIndex.present
+          ? data.installmentIndex.value
+          : this.installmentIndex,
       logTime: data.logTime.present ? data.logTime.value : this.logTime,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -2475,6 +3410,11 @@ class Log extends DataClass implements Insertable<Log> {
       tag3: data.tag3.present ? data.tag3.value : this.tag3,
       tag4: data.tag4.present ? data.tag4.value : this.tag4,
       tag5: data.tag5.present ? data.tag5.value : this.tag5,
+      tag6: data.tag6.present ? data.tag6.value : this.tag6,
+      tag7: data.tag7.present ? data.tag7.value : this.tag7,
+      tag8: data.tag8.present ? data.tag8.value : this.tag8,
+      tag9: data.tag9.present ? data.tag9.value : this.tag9,
+      tag10: data.tag10.present ? data.tag10.value : this.tag10,
       name: data.name.present ? data.name.value : this.name,
       numeric1: data.numeric1.present ? data.numeric1.value : this.numeric1,
       unit1: data.unit1.present ? data.unit1.value : this.unit1,
@@ -2488,6 +3428,14 @@ class Log extends DataClass implements Insertable<Log> {
       unit5: data.unit5.present ? data.unit5.value : this.unit5,
       numeric6: data.numeric6.present ? data.numeric6.value : this.numeric6,
       unit6: data.unit6.present ? data.unit6.value : this.unit6,
+      numeric7: data.numeric7.present ? data.numeric7.value : this.numeric7,
+      unit7: data.unit7.present ? data.unit7.value : this.unit7,
+      numeric8: data.numeric8.present ? data.numeric8.value : this.numeric8,
+      unit8: data.unit8.present ? data.unit8.value : this.unit8,
+      numeric9: data.numeric9.present ? data.numeric9.value : this.numeric9,
+      unit9: data.unit9.present ? data.unit9.value : this.unit9,
+      numeric10: data.numeric10.present ? data.numeric10.value : this.numeric10,
+      unit10: data.unit10.present ? data.unit10.value : this.unit10,
       string1: data.string1.present ? data.string1.value : this.string1,
       string2: data.string2.present ? data.string2.value : this.string2,
       string3: data.string3.present ? data.string3.value : this.string3,
@@ -2503,6 +3451,8 @@ class Log extends DataClass implements Insertable<Log> {
           ..write('id: $id, ')
           ..write('templateId: $templateId, ')
           ..write('parentLogId: $parentLogId, ')
+          ..write('repetitiveLogId: $repetitiveLogId, ')
+          ..write('installmentIndex: $installmentIndex, ')
           ..write('logTime: $logTime, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -2511,6 +3461,11 @@ class Log extends DataClass implements Insertable<Log> {
           ..write('tag3: $tag3, ')
           ..write('tag4: $tag4, ')
           ..write('tag5: $tag5, ')
+          ..write('tag6: $tag6, ')
+          ..write('tag7: $tag7, ')
+          ..write('tag8: $tag8, ')
+          ..write('tag9: $tag9, ')
+          ..write('tag10: $tag10, ')
           ..write('name: $name, ')
           ..write('numeric1: $numeric1, ')
           ..write('unit1: $unit1, ')
@@ -2524,6 +3479,14 @@ class Log extends DataClass implements Insertable<Log> {
           ..write('unit5: $unit5, ')
           ..write('numeric6: $numeric6, ')
           ..write('unit6: $unit6, ')
+          ..write('numeric7: $numeric7, ')
+          ..write('unit7: $unit7, ')
+          ..write('numeric8: $numeric8, ')
+          ..write('unit8: $unit8, ')
+          ..write('numeric9: $numeric9, ')
+          ..write('unit9: $unit9, ')
+          ..write('numeric10: $numeric10, ')
+          ..write('unit10: $unit10, ')
           ..write('string1: $string1, ')
           ..write('string2: $string2, ')
           ..write('string3: $string3, ')
@@ -2537,6 +3500,8 @@ class Log extends DataClass implements Insertable<Log> {
     id,
     templateId,
     parentLogId,
+    repetitiveLogId,
+    installmentIndex,
     logTime,
     createdAt,
     updatedAt,
@@ -2545,6 +3510,11 @@ class Log extends DataClass implements Insertable<Log> {
     tag3,
     tag4,
     tag5,
+    tag6,
+    tag7,
+    tag8,
+    tag9,
+    tag10,
     name,
     numeric1,
     unit1,
@@ -2558,6 +3528,14 @@ class Log extends DataClass implements Insertable<Log> {
     unit5,
     numeric6,
     unit6,
+    numeric7,
+    unit7,
+    numeric8,
+    unit8,
+    numeric9,
+    unit9,
+    numeric10,
+    unit10,
     string1,
     string2,
     string3,
@@ -2570,6 +3548,8 @@ class Log extends DataClass implements Insertable<Log> {
           other.id == this.id &&
           other.templateId == this.templateId &&
           other.parentLogId == this.parentLogId &&
+          other.repetitiveLogId == this.repetitiveLogId &&
+          other.installmentIndex == this.installmentIndex &&
           other.logTime == this.logTime &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -2578,6 +3558,11 @@ class Log extends DataClass implements Insertable<Log> {
           other.tag3 == this.tag3 &&
           other.tag4 == this.tag4 &&
           other.tag5 == this.tag5 &&
+          other.tag6 == this.tag6 &&
+          other.tag7 == this.tag7 &&
+          other.tag8 == this.tag8 &&
+          other.tag9 == this.tag9 &&
+          other.tag10 == this.tag10 &&
           other.name == this.name &&
           other.numeric1 == this.numeric1 &&
           other.unit1 == this.unit1 &&
@@ -2591,6 +3576,14 @@ class Log extends DataClass implements Insertable<Log> {
           other.unit5 == this.unit5 &&
           other.numeric6 == this.numeric6 &&
           other.unit6 == this.unit6 &&
+          other.numeric7 == this.numeric7 &&
+          other.unit7 == this.unit7 &&
+          other.numeric8 == this.numeric8 &&
+          other.unit8 == this.unit8 &&
+          other.numeric9 == this.numeric9 &&
+          other.unit9 == this.unit9 &&
+          other.numeric10 == this.numeric10 &&
+          other.unit10 == this.unit10 &&
           other.string1 == this.string1 &&
           other.string2 == this.string2 &&
           other.string3 == this.string3 &&
@@ -2601,6 +3594,8 @@ class LogsCompanion extends UpdateCompanion<Log> {
   final Value<String> id;
   final Value<String> templateId;
   final Value<String?> parentLogId;
+  final Value<String?> repetitiveLogId;
+  final Value<int?> installmentIndex;
   final Value<DateTime> logTime;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -2609,6 +3604,11 @@ class LogsCompanion extends UpdateCompanion<Log> {
   final Value<String?> tag3;
   final Value<String?> tag4;
   final Value<String?> tag5;
+  final Value<String?> tag6;
+  final Value<String?> tag7;
+  final Value<String?> tag8;
+  final Value<String?> tag9;
+  final Value<String?> tag10;
   final Value<String?> name;
   final Value<double?> numeric1;
   final Value<String?> unit1;
@@ -2622,6 +3622,14 @@ class LogsCompanion extends UpdateCompanion<Log> {
   final Value<String?> unit5;
   final Value<double?> numeric6;
   final Value<String?> unit6;
+  final Value<double?> numeric7;
+  final Value<String?> unit7;
+  final Value<double?> numeric8;
+  final Value<String?> unit8;
+  final Value<double?> numeric9;
+  final Value<String?> unit9;
+  final Value<double?> numeric10;
+  final Value<String?> unit10;
   final Value<String?> string1;
   final Value<String?> string2;
   final Value<String?> string3;
@@ -2631,6 +3639,8 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.id = const Value.absent(),
     this.templateId = const Value.absent(),
     this.parentLogId = const Value.absent(),
+    this.repetitiveLogId = const Value.absent(),
+    this.installmentIndex = const Value.absent(),
     this.logTime = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2639,6 +3649,11 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.tag3 = const Value.absent(),
     this.tag4 = const Value.absent(),
     this.tag5 = const Value.absent(),
+    this.tag6 = const Value.absent(),
+    this.tag7 = const Value.absent(),
+    this.tag8 = const Value.absent(),
+    this.tag9 = const Value.absent(),
+    this.tag10 = const Value.absent(),
     this.name = const Value.absent(),
     this.numeric1 = const Value.absent(),
     this.unit1 = const Value.absent(),
@@ -2652,6 +3667,14 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.unit5 = const Value.absent(),
     this.numeric6 = const Value.absent(),
     this.unit6 = const Value.absent(),
+    this.numeric7 = const Value.absent(),
+    this.unit7 = const Value.absent(),
+    this.numeric8 = const Value.absent(),
+    this.unit8 = const Value.absent(),
+    this.numeric9 = const Value.absent(),
+    this.unit9 = const Value.absent(),
+    this.numeric10 = const Value.absent(),
+    this.unit10 = const Value.absent(),
     this.string1 = const Value.absent(),
     this.string2 = const Value.absent(),
     this.string3 = const Value.absent(),
@@ -2662,6 +3685,8 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.id = const Value.absent(),
     required String templateId,
     this.parentLogId = const Value.absent(),
+    this.repetitiveLogId = const Value.absent(),
+    this.installmentIndex = const Value.absent(),
     required DateTime logTime,
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2670,6 +3695,11 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.tag3 = const Value.absent(),
     this.tag4 = const Value.absent(),
     this.tag5 = const Value.absent(),
+    this.tag6 = const Value.absent(),
+    this.tag7 = const Value.absent(),
+    this.tag8 = const Value.absent(),
+    this.tag9 = const Value.absent(),
+    this.tag10 = const Value.absent(),
     this.name = const Value.absent(),
     this.numeric1 = const Value.absent(),
     this.unit1 = const Value.absent(),
@@ -2683,6 +3713,14 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.unit5 = const Value.absent(),
     this.numeric6 = const Value.absent(),
     this.unit6 = const Value.absent(),
+    this.numeric7 = const Value.absent(),
+    this.unit7 = const Value.absent(),
+    this.numeric8 = const Value.absent(),
+    this.unit8 = const Value.absent(),
+    this.numeric9 = const Value.absent(),
+    this.unit9 = const Value.absent(),
+    this.numeric10 = const Value.absent(),
+    this.unit10 = const Value.absent(),
     this.string1 = const Value.absent(),
     this.string2 = const Value.absent(),
     this.string3 = const Value.absent(),
@@ -2694,6 +3732,8 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Expression<String>? id,
     Expression<String>? templateId,
     Expression<String>? parentLogId,
+    Expression<String>? repetitiveLogId,
+    Expression<int>? installmentIndex,
     Expression<DateTime>? logTime,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -2702,6 +3742,11 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Expression<String>? tag3,
     Expression<String>? tag4,
     Expression<String>? tag5,
+    Expression<String>? tag6,
+    Expression<String>? tag7,
+    Expression<String>? tag8,
+    Expression<String>? tag9,
+    Expression<String>? tag10,
     Expression<String>? name,
     Expression<double>? numeric1,
     Expression<String>? unit1,
@@ -2715,6 +3760,14 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Expression<String>? unit5,
     Expression<double>? numeric6,
     Expression<String>? unit6,
+    Expression<double>? numeric7,
+    Expression<String>? unit7,
+    Expression<double>? numeric8,
+    Expression<String>? unit8,
+    Expression<double>? numeric9,
+    Expression<String>? unit9,
+    Expression<double>? numeric10,
+    Expression<String>? unit10,
     Expression<String>? string1,
     Expression<String>? string2,
     Expression<String>? string3,
@@ -2725,6 +3778,8 @@ class LogsCompanion extends UpdateCompanion<Log> {
       if (id != null) 'id': id,
       if (templateId != null) 'template_id': templateId,
       if (parentLogId != null) 'parent_log_id': parentLogId,
+      if (repetitiveLogId != null) 'repetitive_log_id': repetitiveLogId,
+      if (installmentIndex != null) 'installment_index': installmentIndex,
       if (logTime != null) 'log_time': logTime,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2733,6 +3788,11 @@ class LogsCompanion extends UpdateCompanion<Log> {
       if (tag3 != null) 'tag3': tag3,
       if (tag4 != null) 'tag4': tag4,
       if (tag5 != null) 'tag5': tag5,
+      if (tag6 != null) 'tag6': tag6,
+      if (tag7 != null) 'tag7': tag7,
+      if (tag8 != null) 'tag8': tag8,
+      if (tag9 != null) 'tag9': tag9,
+      if (tag10 != null) 'tag10': tag10,
       if (name != null) 'name': name,
       if (numeric1 != null) 'numeric1': numeric1,
       if (unit1 != null) 'unit1': unit1,
@@ -2746,6 +3806,14 @@ class LogsCompanion extends UpdateCompanion<Log> {
       if (unit5 != null) 'unit5': unit5,
       if (numeric6 != null) 'numeric6': numeric6,
       if (unit6 != null) 'unit6': unit6,
+      if (numeric7 != null) 'numeric7': numeric7,
+      if (unit7 != null) 'unit7': unit7,
+      if (numeric8 != null) 'numeric8': numeric8,
+      if (unit8 != null) 'unit8': unit8,
+      if (numeric9 != null) 'numeric9': numeric9,
+      if (unit9 != null) 'unit9': unit9,
+      if (numeric10 != null) 'numeric10': numeric10,
+      if (unit10 != null) 'unit10': unit10,
       if (string1 != null) 'string1': string1,
       if (string2 != null) 'string2': string2,
       if (string3 != null) 'string3': string3,
@@ -2758,6 +3826,8 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Value<String>? id,
     Value<String>? templateId,
     Value<String?>? parentLogId,
+    Value<String?>? repetitiveLogId,
+    Value<int?>? installmentIndex,
     Value<DateTime>? logTime,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -2766,6 +3836,11 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Value<String?>? tag3,
     Value<String?>? tag4,
     Value<String?>? tag5,
+    Value<String?>? tag6,
+    Value<String?>? tag7,
+    Value<String?>? tag8,
+    Value<String?>? tag9,
+    Value<String?>? tag10,
     Value<String?>? name,
     Value<double?>? numeric1,
     Value<String?>? unit1,
@@ -2779,6 +3854,14 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Value<String?>? unit5,
     Value<double?>? numeric6,
     Value<String?>? unit6,
+    Value<double?>? numeric7,
+    Value<String?>? unit7,
+    Value<double?>? numeric8,
+    Value<String?>? unit8,
+    Value<double?>? numeric9,
+    Value<String?>? unit9,
+    Value<double?>? numeric10,
+    Value<String?>? unit10,
     Value<String?>? string1,
     Value<String?>? string2,
     Value<String?>? string3,
@@ -2789,6 +3872,8 @@ class LogsCompanion extends UpdateCompanion<Log> {
       id: id ?? this.id,
       templateId: templateId ?? this.templateId,
       parentLogId: parentLogId ?? this.parentLogId,
+      repetitiveLogId: repetitiveLogId ?? this.repetitiveLogId,
+      installmentIndex: installmentIndex ?? this.installmentIndex,
       logTime: logTime ?? this.logTime,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2797,6 +3882,11 @@ class LogsCompanion extends UpdateCompanion<Log> {
       tag3: tag3 ?? this.tag3,
       tag4: tag4 ?? this.tag4,
       tag5: tag5 ?? this.tag5,
+      tag6: tag6 ?? this.tag6,
+      tag7: tag7 ?? this.tag7,
+      tag8: tag8 ?? this.tag8,
+      tag9: tag9 ?? this.tag9,
+      tag10: tag10 ?? this.tag10,
       name: name ?? this.name,
       numeric1: numeric1 ?? this.numeric1,
       unit1: unit1 ?? this.unit1,
@@ -2810,6 +3900,14 @@ class LogsCompanion extends UpdateCompanion<Log> {
       unit5: unit5 ?? this.unit5,
       numeric6: numeric6 ?? this.numeric6,
       unit6: unit6 ?? this.unit6,
+      numeric7: numeric7 ?? this.numeric7,
+      unit7: unit7 ?? this.unit7,
+      numeric8: numeric8 ?? this.numeric8,
+      unit8: unit8 ?? this.unit8,
+      numeric9: numeric9 ?? this.numeric9,
+      unit9: unit9 ?? this.unit9,
+      numeric10: numeric10 ?? this.numeric10,
+      unit10: unit10 ?? this.unit10,
       string1: string1 ?? this.string1,
       string2: string2 ?? this.string2,
       string3: string3 ?? this.string3,
@@ -2829,6 +3927,12 @@ class LogsCompanion extends UpdateCompanion<Log> {
     }
     if (parentLogId.present) {
       map['parent_log_id'] = Variable<String>(parentLogId.value);
+    }
+    if (repetitiveLogId.present) {
+      map['repetitive_log_id'] = Variable<String>(repetitiveLogId.value);
+    }
+    if (installmentIndex.present) {
+      map['installment_index'] = Variable<int>(installmentIndex.value);
     }
     if (logTime.present) {
       map['log_time'] = Variable<DateTime>(logTime.value);
@@ -2853,6 +3957,21 @@ class LogsCompanion extends UpdateCompanion<Log> {
     }
     if (tag5.present) {
       map['tag5'] = Variable<String>(tag5.value);
+    }
+    if (tag6.present) {
+      map['tag6'] = Variable<String>(tag6.value);
+    }
+    if (tag7.present) {
+      map['tag7'] = Variable<String>(tag7.value);
+    }
+    if (tag8.present) {
+      map['tag8'] = Variable<String>(tag8.value);
+    }
+    if (tag9.present) {
+      map['tag9'] = Variable<String>(tag9.value);
+    }
+    if (tag10.present) {
+      map['tag10'] = Variable<String>(tag10.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -2893,6 +4012,30 @@ class LogsCompanion extends UpdateCompanion<Log> {
     if (unit6.present) {
       map['unit6'] = Variable<String>(unit6.value);
     }
+    if (numeric7.present) {
+      map['numeric7'] = Variable<double>(numeric7.value);
+    }
+    if (unit7.present) {
+      map['unit7'] = Variable<String>(unit7.value);
+    }
+    if (numeric8.present) {
+      map['numeric8'] = Variable<double>(numeric8.value);
+    }
+    if (unit8.present) {
+      map['unit8'] = Variable<String>(unit8.value);
+    }
+    if (numeric9.present) {
+      map['numeric9'] = Variable<double>(numeric9.value);
+    }
+    if (unit9.present) {
+      map['unit9'] = Variable<String>(unit9.value);
+    }
+    if (numeric10.present) {
+      map['numeric10'] = Variable<double>(numeric10.value);
+    }
+    if (unit10.present) {
+      map['unit10'] = Variable<String>(unit10.value);
+    }
     if (string1.present) {
       map['string1'] = Variable<String>(string1.value);
     }
@@ -2917,6 +4060,8 @@ class LogsCompanion extends UpdateCompanion<Log> {
           ..write('id: $id, ')
           ..write('templateId: $templateId, ')
           ..write('parentLogId: $parentLogId, ')
+          ..write('repetitiveLogId: $repetitiveLogId, ')
+          ..write('installmentIndex: $installmentIndex, ')
           ..write('logTime: $logTime, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -2925,6 +4070,11 @@ class LogsCompanion extends UpdateCompanion<Log> {
           ..write('tag3: $tag3, ')
           ..write('tag4: $tag4, ')
           ..write('tag5: $tag5, ')
+          ..write('tag6: $tag6, ')
+          ..write('tag7: $tag7, ')
+          ..write('tag8: $tag8, ')
+          ..write('tag9: $tag9, ')
+          ..write('tag10: $tag10, ')
           ..write('name: $name, ')
           ..write('numeric1: $numeric1, ')
           ..write('unit1: $unit1, ')
@@ -2938,6 +4088,14 @@ class LogsCompanion extends UpdateCompanion<Log> {
           ..write('unit5: $unit5, ')
           ..write('numeric6: $numeric6, ')
           ..write('unit6: $unit6, ')
+          ..write('numeric7: $numeric7, ')
+          ..write('unit7: $unit7, ')
+          ..write('numeric8: $numeric8, ')
+          ..write('unit8: $unit8, ')
+          ..write('numeric9: $numeric9, ')
+          ..write('unit9: $unit9, ')
+          ..write('numeric10: $numeric10, ')
+          ..write('unit10: $unit10, ')
           ..write('string1: $string1, ')
           ..write('string2: $string2, ')
           ..write('string3: $string3, ')
@@ -3860,6 +5018,50 @@ class $RepetitiveLogsTable extends RepetitiveLogs
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _numeric7Meta = const VerificationMeta(
+    'numeric7',
+  );
+  @override
+  late final GeneratedColumn<double> numeric7 = GeneratedColumn<double>(
+    'numeric7',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric8Meta = const VerificationMeta(
+    'numeric8',
+  );
+  @override
+  late final GeneratedColumn<double> numeric8 = GeneratedColumn<double>(
+    'numeric8',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric9Meta = const VerificationMeta(
+    'numeric9',
+  );
+  @override
+  late final GeneratedColumn<double> numeric9 = GeneratedColumn<double>(
+    'numeric9',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric10Meta = const VerificationMeta(
+    'numeric10',
+  );
+  @override
+  late final GeneratedColumn<double> numeric10 = GeneratedColumn<double>(
+    'numeric10',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _string1Meta = const VerificationMeta(
     'string1',
   );
@@ -3938,6 +5140,51 @@ class $RepetitiveLogsTable extends RepetitiveLogs
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _tag6Meta = const VerificationMeta('tag6');
+  @override
+  late final GeneratedColumn<String> tag6 = GeneratedColumn<String>(
+    'tag6',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag7Meta = const VerificationMeta('tag7');
+  @override
+  late final GeneratedColumn<String> tag7 = GeneratedColumn<String>(
+    'tag7',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag8Meta = const VerificationMeta('tag8');
+  @override
+  late final GeneratedColumn<String> tag8 = GeneratedColumn<String>(
+    'tag8',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag9Meta = const VerificationMeta('tag9');
+  @override
+  late final GeneratedColumn<String> tag9 = GeneratedColumn<String>(
+    'tag9',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag10Meta = const VerificationMeta('tag10');
+  @override
+  late final GeneratedColumn<String> tag10 = GeneratedColumn<String>(
+    'tag10',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -3984,6 +5231,10 @@ class $RepetitiveLogsTable extends RepetitiveLogs
     numeric4,
     numeric5,
     numeric6,
+    numeric7,
+    numeric8,
+    numeric9,
+    numeric10,
     string1,
     string2,
     string3,
@@ -3992,6 +5243,11 @@ class $RepetitiveLogsTable extends RepetitiveLogs
     tag3,
     tag4,
     tag5,
+    tag6,
+    tag7,
+    tag8,
+    tag9,
+    tag10,
     createdAt,
     updatedAt,
   ];
@@ -4147,6 +5403,30 @@ class $RepetitiveLogsTable extends RepetitiveLogs
         numeric6.isAcceptableOrUnknown(data['numeric6']!, _numeric6Meta),
       );
     }
+    if (data.containsKey('numeric7')) {
+      context.handle(
+        _numeric7Meta,
+        numeric7.isAcceptableOrUnknown(data['numeric7']!, _numeric7Meta),
+      );
+    }
+    if (data.containsKey('numeric8')) {
+      context.handle(
+        _numeric8Meta,
+        numeric8.isAcceptableOrUnknown(data['numeric8']!, _numeric8Meta),
+      );
+    }
+    if (data.containsKey('numeric9')) {
+      context.handle(
+        _numeric9Meta,
+        numeric9.isAcceptableOrUnknown(data['numeric9']!, _numeric9Meta),
+      );
+    }
+    if (data.containsKey('numeric10')) {
+      context.handle(
+        _numeric10Meta,
+        numeric10.isAcceptableOrUnknown(data['numeric10']!, _numeric10Meta),
+      );
+    }
     if (data.containsKey('string1')) {
       context.handle(
         _string1Meta,
@@ -4193,6 +5473,36 @@ class $RepetitiveLogsTable extends RepetitiveLogs
       context.handle(
         _tag5Meta,
         tag5.isAcceptableOrUnknown(data['tag5']!, _tag5Meta),
+      );
+    }
+    if (data.containsKey('tag6')) {
+      context.handle(
+        _tag6Meta,
+        tag6.isAcceptableOrUnknown(data['tag6']!, _tag6Meta),
+      );
+    }
+    if (data.containsKey('tag7')) {
+      context.handle(
+        _tag7Meta,
+        tag7.isAcceptableOrUnknown(data['tag7']!, _tag7Meta),
+      );
+    }
+    if (data.containsKey('tag8')) {
+      context.handle(
+        _tag8Meta,
+        tag8.isAcceptableOrUnknown(data['tag8']!, _tag8Meta),
+      );
+    }
+    if (data.containsKey('tag9')) {
+      context.handle(
+        _tag9Meta,
+        tag9.isAcceptableOrUnknown(data['tag9']!, _tag9Meta),
+      );
+    }
+    if (data.containsKey('tag10')) {
+      context.handle(
+        _tag10Meta,
+        tag10.isAcceptableOrUnknown(data['tag10']!, _tag10Meta),
       );
     }
     if (data.containsKey('created_at')) {
@@ -4296,6 +5606,22 @@ class $RepetitiveLogsTable extends RepetitiveLogs
         DriftSqlType.double,
         data['${effectivePrefix}numeric6'],
       ),
+      numeric7: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric7'],
+      ),
+      numeric8: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric8'],
+      ),
+      numeric9: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric9'],
+      ),
+      numeric10: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric10'],
+      ),
       string1: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}string1'],
@@ -4327,6 +5653,26 @@ class $RepetitiveLogsTable extends RepetitiveLogs
       tag5: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}tag5'],
+      ),
+      tag6: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag6'],
+      ),
+      tag7: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag7'],
+      ),
+      tag8: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag8'],
+      ),
+      tag9: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag9'],
+      ),
+      tag10: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag10'],
       ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
@@ -4366,6 +5712,10 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
   final double? numeric4;
   final double? numeric5;
   final double? numeric6;
+  final double? numeric7;
+  final double? numeric8;
+  final double? numeric9;
+  final double? numeric10;
   final String? string1;
   final String? string2;
   final String? string3;
@@ -4374,6 +5724,11 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
   final String? tag3;
   final String? tag4;
   final String? tag5;
+  final String? tag6;
+  final String? tag7;
+  final String? tag8;
+  final String? tag9;
+  final String? tag10;
   final DateTime createdAt;
   final DateTime updatedAt;
   const RepetitiveLog({
@@ -4397,6 +5752,10 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
     this.numeric4,
     this.numeric5,
     this.numeric6,
+    this.numeric7,
+    this.numeric8,
+    this.numeric9,
+    this.numeric10,
     this.string1,
     this.string2,
     this.string3,
@@ -4405,6 +5764,11 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
     this.tag3,
     this.tag4,
     this.tag5,
+    this.tag6,
+    this.tag7,
+    this.tag8,
+    this.tag9,
+    this.tag10,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -4457,6 +5821,18 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
     if (!nullToAbsent || numeric6 != null) {
       map['numeric6'] = Variable<double>(numeric6);
     }
+    if (!nullToAbsent || numeric7 != null) {
+      map['numeric7'] = Variable<double>(numeric7);
+    }
+    if (!nullToAbsent || numeric8 != null) {
+      map['numeric8'] = Variable<double>(numeric8);
+    }
+    if (!nullToAbsent || numeric9 != null) {
+      map['numeric9'] = Variable<double>(numeric9);
+    }
+    if (!nullToAbsent || numeric10 != null) {
+      map['numeric10'] = Variable<double>(numeric10);
+    }
     if (!nullToAbsent || string1 != null) {
       map['string1'] = Variable<String>(string1);
     }
@@ -4480,6 +5856,21 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
     }
     if (!nullToAbsent || tag5 != null) {
       map['tag5'] = Variable<String>(tag5);
+    }
+    if (!nullToAbsent || tag6 != null) {
+      map['tag6'] = Variable<String>(tag6);
+    }
+    if (!nullToAbsent || tag7 != null) {
+      map['tag7'] = Variable<String>(tag7);
+    }
+    if (!nullToAbsent || tag8 != null) {
+      map['tag8'] = Variable<String>(tag8);
+    }
+    if (!nullToAbsent || tag9 != null) {
+      map['tag9'] = Variable<String>(tag9);
+    }
+    if (!nullToAbsent || tag10 != null) {
+      map['tag10'] = Variable<String>(tag10);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -4532,6 +5923,18 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
       numeric6: numeric6 == null && nullToAbsent
           ? const Value.absent()
           : Value(numeric6),
+      numeric7: numeric7 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric7),
+      numeric8: numeric8 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric8),
+      numeric9: numeric9 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric9),
+      numeric10: numeric10 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric10),
       string1: string1 == null && nullToAbsent
           ? const Value.absent()
           : Value(string1),
@@ -4546,6 +5949,13 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
       tag3: tag3 == null && nullToAbsent ? const Value.absent() : Value(tag3),
       tag4: tag4 == null && nullToAbsent ? const Value.absent() : Value(tag4),
       tag5: tag5 == null && nullToAbsent ? const Value.absent() : Value(tag5),
+      tag6: tag6 == null && nullToAbsent ? const Value.absent() : Value(tag6),
+      tag7: tag7 == null && nullToAbsent ? const Value.absent() : Value(tag7),
+      tag8: tag8 == null && nullToAbsent ? const Value.absent() : Value(tag8),
+      tag9: tag9 == null && nullToAbsent ? const Value.absent() : Value(tag9),
+      tag10: tag10 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tag10),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -4577,6 +5987,10 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
       numeric4: serializer.fromJson<double?>(json['numeric4']),
       numeric5: serializer.fromJson<double?>(json['numeric5']),
       numeric6: serializer.fromJson<double?>(json['numeric6']),
+      numeric7: serializer.fromJson<double?>(json['numeric7']),
+      numeric8: serializer.fromJson<double?>(json['numeric8']),
+      numeric9: serializer.fromJson<double?>(json['numeric9']),
+      numeric10: serializer.fromJson<double?>(json['numeric10']),
       string1: serializer.fromJson<String?>(json['string1']),
       string2: serializer.fromJson<String?>(json['string2']),
       string3: serializer.fromJson<String?>(json['string3']),
@@ -4585,6 +5999,11 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
       tag3: serializer.fromJson<String?>(json['tag3']),
       tag4: serializer.fromJson<String?>(json['tag4']),
       tag5: serializer.fromJson<String?>(json['tag5']),
+      tag6: serializer.fromJson<String?>(json['tag6']),
+      tag7: serializer.fromJson<String?>(json['tag7']),
+      tag8: serializer.fromJson<String?>(json['tag8']),
+      tag9: serializer.fromJson<String?>(json['tag9']),
+      tag10: serializer.fromJson<String?>(json['tag10']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -4613,6 +6032,10 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
       'numeric4': serializer.toJson<double?>(numeric4),
       'numeric5': serializer.toJson<double?>(numeric5),
       'numeric6': serializer.toJson<double?>(numeric6),
+      'numeric7': serializer.toJson<double?>(numeric7),
+      'numeric8': serializer.toJson<double?>(numeric8),
+      'numeric9': serializer.toJson<double?>(numeric9),
+      'numeric10': serializer.toJson<double?>(numeric10),
       'string1': serializer.toJson<String?>(string1),
       'string2': serializer.toJson<String?>(string2),
       'string3': serializer.toJson<String?>(string3),
@@ -4621,6 +6044,11 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
       'tag3': serializer.toJson<String?>(tag3),
       'tag4': serializer.toJson<String?>(tag4),
       'tag5': serializer.toJson<String?>(tag5),
+      'tag6': serializer.toJson<String?>(tag6),
+      'tag7': serializer.toJson<String?>(tag7),
+      'tag8': serializer.toJson<String?>(tag8),
+      'tag9': serializer.toJson<String?>(tag9),
+      'tag10': serializer.toJson<String?>(tag10),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -4647,6 +6075,10 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
     Value<double?> numeric4 = const Value.absent(),
     Value<double?> numeric5 = const Value.absent(),
     Value<double?> numeric6 = const Value.absent(),
+    Value<double?> numeric7 = const Value.absent(),
+    Value<double?> numeric8 = const Value.absent(),
+    Value<double?> numeric9 = const Value.absent(),
+    Value<double?> numeric10 = const Value.absent(),
     Value<String?> string1 = const Value.absent(),
     Value<String?> string2 = const Value.absent(),
     Value<String?> string3 = const Value.absent(),
@@ -4655,6 +6087,11 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
     Value<String?> tag3 = const Value.absent(),
     Value<String?> tag4 = const Value.absent(),
     Value<String?> tag5 = const Value.absent(),
+    Value<String?> tag6 = const Value.absent(),
+    Value<String?> tag7 = const Value.absent(),
+    Value<String?> tag8 = const Value.absent(),
+    Value<String?> tag9 = const Value.absent(),
+    Value<String?> tag10 = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => RepetitiveLog(
@@ -4680,6 +6117,10 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
     numeric4: numeric4.present ? numeric4.value : this.numeric4,
     numeric5: numeric5.present ? numeric5.value : this.numeric5,
     numeric6: numeric6.present ? numeric6.value : this.numeric6,
+    numeric7: numeric7.present ? numeric7.value : this.numeric7,
+    numeric8: numeric8.present ? numeric8.value : this.numeric8,
+    numeric9: numeric9.present ? numeric9.value : this.numeric9,
+    numeric10: numeric10.present ? numeric10.value : this.numeric10,
     string1: string1.present ? string1.value : this.string1,
     string2: string2.present ? string2.value : this.string2,
     string3: string3.present ? string3.value : this.string3,
@@ -4688,6 +6129,11 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
     tag3: tag3.present ? tag3.value : this.tag3,
     tag4: tag4.present ? tag4.value : this.tag4,
     tag5: tag5.present ? tag5.value : this.tag5,
+    tag6: tag6.present ? tag6.value : this.tag6,
+    tag7: tag7.present ? tag7.value : this.tag7,
+    tag8: tag8.present ? tag8.value : this.tag8,
+    tag9: tag9.present ? tag9.value : this.tag9,
+    tag10: tag10.present ? tag10.value : this.tag10,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -4727,6 +6173,10 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
       numeric4: data.numeric4.present ? data.numeric4.value : this.numeric4,
       numeric5: data.numeric5.present ? data.numeric5.value : this.numeric5,
       numeric6: data.numeric6.present ? data.numeric6.value : this.numeric6,
+      numeric7: data.numeric7.present ? data.numeric7.value : this.numeric7,
+      numeric8: data.numeric8.present ? data.numeric8.value : this.numeric8,
+      numeric9: data.numeric9.present ? data.numeric9.value : this.numeric9,
+      numeric10: data.numeric10.present ? data.numeric10.value : this.numeric10,
       string1: data.string1.present ? data.string1.value : this.string1,
       string2: data.string2.present ? data.string2.value : this.string2,
       string3: data.string3.present ? data.string3.value : this.string3,
@@ -4735,6 +6185,11 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
       tag3: data.tag3.present ? data.tag3.value : this.tag3,
       tag4: data.tag4.present ? data.tag4.value : this.tag4,
       tag5: data.tag5.present ? data.tag5.value : this.tag5,
+      tag6: data.tag6.present ? data.tag6.value : this.tag6,
+      tag7: data.tag7.present ? data.tag7.value : this.tag7,
+      tag8: data.tag8.present ? data.tag8.value : this.tag8,
+      tag9: data.tag9.present ? data.tag9.value : this.tag9,
+      tag10: data.tag10.present ? data.tag10.value : this.tag10,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -4763,6 +6218,10 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
           ..write('numeric4: $numeric4, ')
           ..write('numeric5: $numeric5, ')
           ..write('numeric6: $numeric6, ')
+          ..write('numeric7: $numeric7, ')
+          ..write('numeric8: $numeric8, ')
+          ..write('numeric9: $numeric9, ')
+          ..write('numeric10: $numeric10, ')
           ..write('string1: $string1, ')
           ..write('string2: $string2, ')
           ..write('string3: $string3, ')
@@ -4771,6 +6230,11 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
           ..write('tag3: $tag3, ')
           ..write('tag4: $tag4, ')
           ..write('tag5: $tag5, ')
+          ..write('tag6: $tag6, ')
+          ..write('tag7: $tag7, ')
+          ..write('tag8: $tag8, ')
+          ..write('tag9: $tag9, ')
+          ..write('tag10: $tag10, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -4799,6 +6263,10 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
     numeric4,
     numeric5,
     numeric6,
+    numeric7,
+    numeric8,
+    numeric9,
+    numeric10,
     string1,
     string2,
     string3,
@@ -4807,6 +6275,11 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
     tag3,
     tag4,
     tag5,
+    tag6,
+    tag7,
+    tag8,
+    tag9,
+    tag10,
     createdAt,
     updatedAt,
   ]);
@@ -4834,6 +6307,10 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
           other.numeric4 == this.numeric4 &&
           other.numeric5 == this.numeric5 &&
           other.numeric6 == this.numeric6 &&
+          other.numeric7 == this.numeric7 &&
+          other.numeric8 == this.numeric8 &&
+          other.numeric9 == this.numeric9 &&
+          other.numeric10 == this.numeric10 &&
           other.string1 == this.string1 &&
           other.string2 == this.string2 &&
           other.string3 == this.string3 &&
@@ -4842,6 +6319,11 @@ class RepetitiveLog extends DataClass implements Insertable<RepetitiveLog> {
           other.tag3 == this.tag3 &&
           other.tag4 == this.tag4 &&
           other.tag5 == this.tag5 &&
+          other.tag6 == this.tag6 &&
+          other.tag7 == this.tag7 &&
+          other.tag8 == this.tag8 &&
+          other.tag9 == this.tag9 &&
+          other.tag10 == this.tag10 &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -4867,6 +6349,10 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
   final Value<double?> numeric4;
   final Value<double?> numeric5;
   final Value<double?> numeric6;
+  final Value<double?> numeric7;
+  final Value<double?> numeric8;
+  final Value<double?> numeric9;
+  final Value<double?> numeric10;
   final Value<String?> string1;
   final Value<String?> string2;
   final Value<String?> string3;
@@ -4875,6 +6361,11 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
   final Value<String?> tag3;
   final Value<String?> tag4;
   final Value<String?> tag5;
+  final Value<String?> tag6;
+  final Value<String?> tag7;
+  final Value<String?> tag8;
+  final Value<String?> tag9;
+  final Value<String?> tag10;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -4899,6 +6390,10 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
     this.numeric4 = const Value.absent(),
     this.numeric5 = const Value.absent(),
     this.numeric6 = const Value.absent(),
+    this.numeric7 = const Value.absent(),
+    this.numeric8 = const Value.absent(),
+    this.numeric9 = const Value.absent(),
+    this.numeric10 = const Value.absent(),
     this.string1 = const Value.absent(),
     this.string2 = const Value.absent(),
     this.string3 = const Value.absent(),
@@ -4907,6 +6402,11 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
     this.tag3 = const Value.absent(),
     this.tag4 = const Value.absent(),
     this.tag5 = const Value.absent(),
+    this.tag6 = const Value.absent(),
+    this.tag7 = const Value.absent(),
+    this.tag8 = const Value.absent(),
+    this.tag9 = const Value.absent(),
+    this.tag10 = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -4932,6 +6432,10 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
     this.numeric4 = const Value.absent(),
     this.numeric5 = const Value.absent(),
     this.numeric6 = const Value.absent(),
+    this.numeric7 = const Value.absent(),
+    this.numeric8 = const Value.absent(),
+    this.numeric9 = const Value.absent(),
+    this.numeric10 = const Value.absent(),
     this.string1 = const Value.absent(),
     this.string2 = const Value.absent(),
     this.string3 = const Value.absent(),
@@ -4940,6 +6444,11 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
     this.tag3 = const Value.absent(),
     this.tag4 = const Value.absent(),
     this.tag5 = const Value.absent(),
+    this.tag6 = const Value.absent(),
+    this.tag7 = const Value.absent(),
+    this.tag8 = const Value.absent(),
+    this.tag9 = const Value.absent(),
+    this.tag10 = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -4968,6 +6477,10 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
     Expression<double>? numeric4,
     Expression<double>? numeric5,
     Expression<double>? numeric6,
+    Expression<double>? numeric7,
+    Expression<double>? numeric8,
+    Expression<double>? numeric9,
+    Expression<double>? numeric10,
     Expression<String>? string1,
     Expression<String>? string2,
     Expression<String>? string3,
@@ -4976,6 +6489,11 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
     Expression<String>? tag3,
     Expression<String>? tag4,
     Expression<String>? tag5,
+    Expression<String>? tag6,
+    Expression<String>? tag7,
+    Expression<String>? tag8,
+    Expression<String>? tag9,
+    Expression<String>? tag10,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -5001,6 +6519,10 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
       if (numeric4 != null) 'numeric4': numeric4,
       if (numeric5 != null) 'numeric5': numeric5,
       if (numeric6 != null) 'numeric6': numeric6,
+      if (numeric7 != null) 'numeric7': numeric7,
+      if (numeric8 != null) 'numeric8': numeric8,
+      if (numeric9 != null) 'numeric9': numeric9,
+      if (numeric10 != null) 'numeric10': numeric10,
       if (string1 != null) 'string1': string1,
       if (string2 != null) 'string2': string2,
       if (string3 != null) 'string3': string3,
@@ -5009,6 +6531,11 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
       if (tag3 != null) 'tag3': tag3,
       if (tag4 != null) 'tag4': tag4,
       if (tag5 != null) 'tag5': tag5,
+      if (tag6 != null) 'tag6': tag6,
+      if (tag7 != null) 'tag7': tag7,
+      if (tag8 != null) 'tag8': tag8,
+      if (tag9 != null) 'tag9': tag9,
+      if (tag10 != null) 'tag10': tag10,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -5036,6 +6563,10 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
     Value<double?>? numeric4,
     Value<double?>? numeric5,
     Value<double?>? numeric6,
+    Value<double?>? numeric7,
+    Value<double?>? numeric8,
+    Value<double?>? numeric9,
+    Value<double?>? numeric10,
     Value<String?>? string1,
     Value<String?>? string2,
     Value<String?>? string3,
@@ -5044,6 +6575,11 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
     Value<String?>? tag3,
     Value<String?>? tag4,
     Value<String?>? tag5,
+    Value<String?>? tag6,
+    Value<String?>? tag7,
+    Value<String?>? tag8,
+    Value<String?>? tag9,
+    Value<String?>? tag10,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -5069,6 +6605,10 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
       numeric4: numeric4 ?? this.numeric4,
       numeric5: numeric5 ?? this.numeric5,
       numeric6: numeric6 ?? this.numeric6,
+      numeric7: numeric7 ?? this.numeric7,
+      numeric8: numeric8 ?? this.numeric8,
+      numeric9: numeric9 ?? this.numeric9,
+      numeric10: numeric10 ?? this.numeric10,
       string1: string1 ?? this.string1,
       string2: string2 ?? this.string2,
       string3: string3 ?? this.string3,
@@ -5077,6 +6617,11 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
       tag3: tag3 ?? this.tag3,
       tag4: tag4 ?? this.tag4,
       tag5: tag5 ?? this.tag5,
+      tag6: tag6 ?? this.tag6,
+      tag7: tag7 ?? this.tag7,
+      tag8: tag8 ?? this.tag8,
+      tag9: tag9 ?? this.tag9,
+      tag10: tag10 ?? this.tag10,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -5146,6 +6691,18 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
     if (numeric6.present) {
       map['numeric6'] = Variable<double>(numeric6.value);
     }
+    if (numeric7.present) {
+      map['numeric7'] = Variable<double>(numeric7.value);
+    }
+    if (numeric8.present) {
+      map['numeric8'] = Variable<double>(numeric8.value);
+    }
+    if (numeric9.present) {
+      map['numeric9'] = Variable<double>(numeric9.value);
+    }
+    if (numeric10.present) {
+      map['numeric10'] = Variable<double>(numeric10.value);
+    }
     if (string1.present) {
       map['string1'] = Variable<String>(string1.value);
     }
@@ -5169,6 +6726,21 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
     }
     if (tag5.present) {
       map['tag5'] = Variable<String>(tag5.value);
+    }
+    if (tag6.present) {
+      map['tag6'] = Variable<String>(tag6.value);
+    }
+    if (tag7.present) {
+      map['tag7'] = Variable<String>(tag7.value);
+    }
+    if (tag8.present) {
+      map['tag8'] = Variable<String>(tag8.value);
+    }
+    if (tag9.present) {
+      map['tag9'] = Variable<String>(tag9.value);
+    }
+    if (tag10.present) {
+      map['tag10'] = Variable<String>(tag10.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -5205,6 +6777,10 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
           ..write('numeric4: $numeric4, ')
           ..write('numeric5: $numeric5, ')
           ..write('numeric6: $numeric6, ')
+          ..write('numeric7: $numeric7, ')
+          ..write('numeric8: $numeric8, ')
+          ..write('numeric9: $numeric9, ')
+          ..write('numeric10: $numeric10, ')
           ..write('string1: $string1, ')
           ..write('string2: $string2, ')
           ..write('string3: $string3, ')
@@ -5213,6 +6789,2208 @@ class RepetitiveLogsCompanion extends UpdateCompanion<RepetitiveLog> {
           ..write('tag3: $tag3, ')
           ..write('tag4: $tag4, ')
           ..write('tag5: $tag5, ')
+          ..write('tag6: $tag6, ')
+          ..write('tag7: $tag7, ')
+          ..write('tag8: $tag8, ')
+          ..write('tag9: $tag9, ')
+          ..write('tag10: $tag10, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ScheduledLogsTable extends ScheduledLogs
+    with TableInfo<$ScheduledLogsTable, ScheduledLog> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ScheduledLogsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => uuid.v4(),
+  );
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES templates (id)',
+    ),
+  );
+  static const VerificationMeta _repetitiveLogIdMeta = const VerificationMeta(
+    'repetitiveLogId',
+  );
+  @override
+  late final GeneratedColumn<String> repetitiveLogId = GeneratedColumn<String>(
+    'repetitive_log_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _parentLogIdMeta = const VerificationMeta(
+    'parentLogId',
+  );
+  @override
+  late final GeneratedColumn<String> parentLogId = GeneratedColumn<String>(
+    'parent_log_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _installmentIndexMeta = const VerificationMeta(
+    'installmentIndex',
+  );
+  @override
+  late final GeneratedColumn<int> installmentIndex = GeneratedColumn<int>(
+    'installment_index',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _scheduledDateMeta = const VerificationMeta(
+    'scheduledDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> scheduledDate =
+      GeneratedColumn<DateTime>(
+        'scheduled_date',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric1Meta = const VerificationMeta(
+    'numeric1',
+  );
+  @override
+  late final GeneratedColumn<double> numeric1 = GeneratedColumn<double>(
+    'numeric1',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit1Meta = const VerificationMeta('unit1');
+  @override
+  late final GeneratedColumn<String> unit1 = GeneratedColumn<String>(
+    'unit1',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric2Meta = const VerificationMeta(
+    'numeric2',
+  );
+  @override
+  late final GeneratedColumn<double> numeric2 = GeneratedColumn<double>(
+    'numeric2',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit2Meta = const VerificationMeta('unit2');
+  @override
+  late final GeneratedColumn<String> unit2 = GeneratedColumn<String>(
+    'unit2',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric3Meta = const VerificationMeta(
+    'numeric3',
+  );
+  @override
+  late final GeneratedColumn<double> numeric3 = GeneratedColumn<double>(
+    'numeric3',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit3Meta = const VerificationMeta('unit3');
+  @override
+  late final GeneratedColumn<String> unit3 = GeneratedColumn<String>(
+    'unit3',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric4Meta = const VerificationMeta(
+    'numeric4',
+  );
+  @override
+  late final GeneratedColumn<double> numeric4 = GeneratedColumn<double>(
+    'numeric4',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit4Meta = const VerificationMeta('unit4');
+  @override
+  late final GeneratedColumn<String> unit4 = GeneratedColumn<String>(
+    'unit4',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric5Meta = const VerificationMeta(
+    'numeric5',
+  );
+  @override
+  late final GeneratedColumn<double> numeric5 = GeneratedColumn<double>(
+    'numeric5',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit5Meta = const VerificationMeta('unit5');
+  @override
+  late final GeneratedColumn<String> unit5 = GeneratedColumn<String>(
+    'unit5',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric6Meta = const VerificationMeta(
+    'numeric6',
+  );
+  @override
+  late final GeneratedColumn<double> numeric6 = GeneratedColumn<double>(
+    'numeric6',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit6Meta = const VerificationMeta('unit6');
+  @override
+  late final GeneratedColumn<String> unit6 = GeneratedColumn<String>(
+    'unit6',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric7Meta = const VerificationMeta(
+    'numeric7',
+  );
+  @override
+  late final GeneratedColumn<double> numeric7 = GeneratedColumn<double>(
+    'numeric7',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit7Meta = const VerificationMeta('unit7');
+  @override
+  late final GeneratedColumn<String> unit7 = GeneratedColumn<String>(
+    'unit7',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric8Meta = const VerificationMeta(
+    'numeric8',
+  );
+  @override
+  late final GeneratedColumn<double> numeric8 = GeneratedColumn<double>(
+    'numeric8',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit8Meta = const VerificationMeta('unit8');
+  @override
+  late final GeneratedColumn<String> unit8 = GeneratedColumn<String>(
+    'unit8',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric9Meta = const VerificationMeta(
+    'numeric9',
+  );
+  @override
+  late final GeneratedColumn<double> numeric9 = GeneratedColumn<double>(
+    'numeric9',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit9Meta = const VerificationMeta('unit9');
+  @override
+  late final GeneratedColumn<String> unit9 = GeneratedColumn<String>(
+    'unit9',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _numeric10Meta = const VerificationMeta(
+    'numeric10',
+  );
+  @override
+  late final GeneratedColumn<double> numeric10 = GeneratedColumn<double>(
+    'numeric10',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unit10Meta = const VerificationMeta('unit10');
+  @override
+  late final GeneratedColumn<String> unit10 = GeneratedColumn<String>(
+    'unit10',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _string1Meta = const VerificationMeta(
+    'string1',
+  );
+  @override
+  late final GeneratedColumn<String> string1 = GeneratedColumn<String>(
+    'string1',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _string2Meta = const VerificationMeta(
+    'string2',
+  );
+  @override
+  late final GeneratedColumn<String> string2 = GeneratedColumn<String>(
+    'string2',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _string3Meta = const VerificationMeta(
+    'string3',
+  );
+  @override
+  late final GeneratedColumn<String> string3 = GeneratedColumn<String>(
+    'string3',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag1Meta = const VerificationMeta('tag1');
+  @override
+  late final GeneratedColumn<String> tag1 = GeneratedColumn<String>(
+    'tag1',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag2Meta = const VerificationMeta('tag2');
+  @override
+  late final GeneratedColumn<String> tag2 = GeneratedColumn<String>(
+    'tag2',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag3Meta = const VerificationMeta('tag3');
+  @override
+  late final GeneratedColumn<String> tag3 = GeneratedColumn<String>(
+    'tag3',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag4Meta = const VerificationMeta('tag4');
+  @override
+  late final GeneratedColumn<String> tag4 = GeneratedColumn<String>(
+    'tag4',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag5Meta = const VerificationMeta('tag5');
+  @override
+  late final GeneratedColumn<String> tag5 = GeneratedColumn<String>(
+    'tag5',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag6Meta = const VerificationMeta('tag6');
+  @override
+  late final GeneratedColumn<String> tag6 = GeneratedColumn<String>(
+    'tag6',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag7Meta = const VerificationMeta('tag7');
+  @override
+  late final GeneratedColumn<String> tag7 = GeneratedColumn<String>(
+    'tag7',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag8Meta = const VerificationMeta('tag8');
+  @override
+  late final GeneratedColumn<String> tag8 = GeneratedColumn<String>(
+    'tag8',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag9Meta = const VerificationMeta('tag9');
+  @override
+  late final GeneratedColumn<String> tag9 = GeneratedColumn<String>(
+    'tag9',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tag10Meta = const VerificationMeta('tag10');
+  @override
+  late final GeneratedColumn<String> tag10 = GeneratedColumn<String>(
+    'tag10',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _metadataJsonMeta = const VerificationMeta(
+    'metadataJson',
+  );
+  @override
+  late final GeneratedColumn<String> metadataJson = GeneratedColumn<String>(
+    'metadata_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    templateId,
+    repetitiveLogId,
+    parentLogId,
+    installmentIndex,
+    scheduledDate,
+    name,
+    numeric1,
+    unit1,
+    numeric2,
+    unit2,
+    numeric3,
+    unit3,
+    numeric4,
+    unit4,
+    numeric5,
+    unit5,
+    numeric6,
+    unit6,
+    numeric7,
+    unit7,
+    numeric8,
+    unit8,
+    numeric9,
+    unit9,
+    numeric10,
+    unit10,
+    string1,
+    string2,
+    string3,
+    tag1,
+    tag2,
+    tag3,
+    tag4,
+    tag5,
+    tag6,
+    tag7,
+    tag8,
+    tag9,
+    tag10,
+    metadataJson,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'scheduled_logs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ScheduledLog> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_templateIdMeta);
+    }
+    if (data.containsKey('repetitive_log_id')) {
+      context.handle(
+        _repetitiveLogIdMeta,
+        repetitiveLogId.isAcceptableOrUnknown(
+          data['repetitive_log_id']!,
+          _repetitiveLogIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('parent_log_id')) {
+      context.handle(
+        _parentLogIdMeta,
+        parentLogId.isAcceptableOrUnknown(
+          data['parent_log_id']!,
+          _parentLogIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('installment_index')) {
+      context.handle(
+        _installmentIndexMeta,
+        installmentIndex.isAcceptableOrUnknown(
+          data['installment_index']!,
+          _installmentIndexMeta,
+        ),
+      );
+    }
+    if (data.containsKey('scheduled_date')) {
+      context.handle(
+        _scheduledDateMeta,
+        scheduledDate.isAcceptableOrUnknown(
+          data['scheduled_date']!,
+          _scheduledDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_scheduledDateMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('numeric1')) {
+      context.handle(
+        _numeric1Meta,
+        numeric1.isAcceptableOrUnknown(data['numeric1']!, _numeric1Meta),
+      );
+    }
+    if (data.containsKey('unit1')) {
+      context.handle(
+        _unit1Meta,
+        unit1.isAcceptableOrUnknown(data['unit1']!, _unit1Meta),
+      );
+    }
+    if (data.containsKey('numeric2')) {
+      context.handle(
+        _numeric2Meta,
+        numeric2.isAcceptableOrUnknown(data['numeric2']!, _numeric2Meta),
+      );
+    }
+    if (data.containsKey('unit2')) {
+      context.handle(
+        _unit2Meta,
+        unit2.isAcceptableOrUnknown(data['unit2']!, _unit2Meta),
+      );
+    }
+    if (data.containsKey('numeric3')) {
+      context.handle(
+        _numeric3Meta,
+        numeric3.isAcceptableOrUnknown(data['numeric3']!, _numeric3Meta),
+      );
+    }
+    if (data.containsKey('unit3')) {
+      context.handle(
+        _unit3Meta,
+        unit3.isAcceptableOrUnknown(data['unit3']!, _unit3Meta),
+      );
+    }
+    if (data.containsKey('numeric4')) {
+      context.handle(
+        _numeric4Meta,
+        numeric4.isAcceptableOrUnknown(data['numeric4']!, _numeric4Meta),
+      );
+    }
+    if (data.containsKey('unit4')) {
+      context.handle(
+        _unit4Meta,
+        unit4.isAcceptableOrUnknown(data['unit4']!, _unit4Meta),
+      );
+    }
+    if (data.containsKey('numeric5')) {
+      context.handle(
+        _numeric5Meta,
+        numeric5.isAcceptableOrUnknown(data['numeric5']!, _numeric5Meta),
+      );
+    }
+    if (data.containsKey('unit5')) {
+      context.handle(
+        _unit5Meta,
+        unit5.isAcceptableOrUnknown(data['unit5']!, _unit5Meta),
+      );
+    }
+    if (data.containsKey('numeric6')) {
+      context.handle(
+        _numeric6Meta,
+        numeric6.isAcceptableOrUnknown(data['numeric6']!, _numeric6Meta),
+      );
+    }
+    if (data.containsKey('unit6')) {
+      context.handle(
+        _unit6Meta,
+        unit6.isAcceptableOrUnknown(data['unit6']!, _unit6Meta),
+      );
+    }
+    if (data.containsKey('numeric7')) {
+      context.handle(
+        _numeric7Meta,
+        numeric7.isAcceptableOrUnknown(data['numeric7']!, _numeric7Meta),
+      );
+    }
+    if (data.containsKey('unit7')) {
+      context.handle(
+        _unit7Meta,
+        unit7.isAcceptableOrUnknown(data['unit7']!, _unit7Meta),
+      );
+    }
+    if (data.containsKey('numeric8')) {
+      context.handle(
+        _numeric8Meta,
+        numeric8.isAcceptableOrUnknown(data['numeric8']!, _numeric8Meta),
+      );
+    }
+    if (data.containsKey('unit8')) {
+      context.handle(
+        _unit8Meta,
+        unit8.isAcceptableOrUnknown(data['unit8']!, _unit8Meta),
+      );
+    }
+    if (data.containsKey('numeric9')) {
+      context.handle(
+        _numeric9Meta,
+        numeric9.isAcceptableOrUnknown(data['numeric9']!, _numeric9Meta),
+      );
+    }
+    if (data.containsKey('unit9')) {
+      context.handle(
+        _unit9Meta,
+        unit9.isAcceptableOrUnknown(data['unit9']!, _unit9Meta),
+      );
+    }
+    if (data.containsKey('numeric10')) {
+      context.handle(
+        _numeric10Meta,
+        numeric10.isAcceptableOrUnknown(data['numeric10']!, _numeric10Meta),
+      );
+    }
+    if (data.containsKey('unit10')) {
+      context.handle(
+        _unit10Meta,
+        unit10.isAcceptableOrUnknown(data['unit10']!, _unit10Meta),
+      );
+    }
+    if (data.containsKey('string1')) {
+      context.handle(
+        _string1Meta,
+        string1.isAcceptableOrUnknown(data['string1']!, _string1Meta),
+      );
+    }
+    if (data.containsKey('string2')) {
+      context.handle(
+        _string2Meta,
+        string2.isAcceptableOrUnknown(data['string2']!, _string2Meta),
+      );
+    }
+    if (data.containsKey('string3')) {
+      context.handle(
+        _string3Meta,
+        string3.isAcceptableOrUnknown(data['string3']!, _string3Meta),
+      );
+    }
+    if (data.containsKey('tag1')) {
+      context.handle(
+        _tag1Meta,
+        tag1.isAcceptableOrUnknown(data['tag1']!, _tag1Meta),
+      );
+    }
+    if (data.containsKey('tag2')) {
+      context.handle(
+        _tag2Meta,
+        tag2.isAcceptableOrUnknown(data['tag2']!, _tag2Meta),
+      );
+    }
+    if (data.containsKey('tag3')) {
+      context.handle(
+        _tag3Meta,
+        tag3.isAcceptableOrUnknown(data['tag3']!, _tag3Meta),
+      );
+    }
+    if (data.containsKey('tag4')) {
+      context.handle(
+        _tag4Meta,
+        tag4.isAcceptableOrUnknown(data['tag4']!, _tag4Meta),
+      );
+    }
+    if (data.containsKey('tag5')) {
+      context.handle(
+        _tag5Meta,
+        tag5.isAcceptableOrUnknown(data['tag5']!, _tag5Meta),
+      );
+    }
+    if (data.containsKey('tag6')) {
+      context.handle(
+        _tag6Meta,
+        tag6.isAcceptableOrUnknown(data['tag6']!, _tag6Meta),
+      );
+    }
+    if (data.containsKey('tag7')) {
+      context.handle(
+        _tag7Meta,
+        tag7.isAcceptableOrUnknown(data['tag7']!, _tag7Meta),
+      );
+    }
+    if (data.containsKey('tag8')) {
+      context.handle(
+        _tag8Meta,
+        tag8.isAcceptableOrUnknown(data['tag8']!, _tag8Meta),
+      );
+    }
+    if (data.containsKey('tag9')) {
+      context.handle(
+        _tag9Meta,
+        tag9.isAcceptableOrUnknown(data['tag9']!, _tag9Meta),
+      );
+    }
+    if (data.containsKey('tag10')) {
+      context.handle(
+        _tag10Meta,
+        tag10.isAcceptableOrUnknown(data['tag10']!, _tag10Meta),
+      );
+    }
+    if (data.containsKey('metadata_json')) {
+      context.handle(
+        _metadataJsonMeta,
+        metadataJson.isAcceptableOrUnknown(
+          data['metadata_json']!,
+          _metadataJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ScheduledLog map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ScheduledLog(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      )!,
+      repetitiveLogId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}repetitive_log_id'],
+      ),
+      parentLogId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_log_id'],
+      ),
+      installmentIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}installment_index'],
+      ),
+      scheduledDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}scheduled_date'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+      numeric1: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric1'],
+      ),
+      unit1: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit1'],
+      ),
+      numeric2: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric2'],
+      ),
+      unit2: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit2'],
+      ),
+      numeric3: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric3'],
+      ),
+      unit3: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit3'],
+      ),
+      numeric4: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric4'],
+      ),
+      unit4: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit4'],
+      ),
+      numeric5: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric5'],
+      ),
+      unit5: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit5'],
+      ),
+      numeric6: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric6'],
+      ),
+      unit6: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit6'],
+      ),
+      numeric7: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric7'],
+      ),
+      unit7: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit7'],
+      ),
+      numeric8: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric8'],
+      ),
+      unit8: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit8'],
+      ),
+      numeric9: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric9'],
+      ),
+      unit9: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit9'],
+      ),
+      numeric10: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}numeric10'],
+      ),
+      unit10: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit10'],
+      ),
+      string1: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}string1'],
+      ),
+      string2: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}string2'],
+      ),
+      string3: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}string3'],
+      ),
+      tag1: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag1'],
+      ),
+      tag2: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag2'],
+      ),
+      tag3: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag3'],
+      ),
+      tag4: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag4'],
+      ),
+      tag5: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag5'],
+      ),
+      tag6: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag6'],
+      ),
+      tag7: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag7'],
+      ),
+      tag8: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag8'],
+      ),
+      tag9: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag9'],
+      ),
+      tag10: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag10'],
+      ),
+      metadataJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metadata_json'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ScheduledLogsTable createAlias(String alias) {
+    return $ScheduledLogsTable(attachedDatabase, alias);
+  }
+}
+
+class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
+  final String id;
+  final String templateId;
+  final String? repetitiveLogId;
+  final String? parentLogId;
+  final int? installmentIndex;
+  final DateTime scheduledDate;
+  final String? name;
+  final double? numeric1;
+  final String? unit1;
+  final double? numeric2;
+  final String? unit2;
+  final double? numeric3;
+  final String? unit3;
+  final double? numeric4;
+  final String? unit4;
+  final double? numeric5;
+  final String? unit5;
+  final double? numeric6;
+  final String? unit6;
+  final double? numeric7;
+  final String? unit7;
+  final double? numeric8;
+  final String? unit8;
+  final double? numeric9;
+  final String? unit9;
+  final double? numeric10;
+  final String? unit10;
+  final String? string1;
+  final String? string2;
+  final String? string3;
+  final String? tag1;
+  final String? tag2;
+  final String? tag3;
+  final String? tag4;
+  final String? tag5;
+  final String? tag6;
+  final String? tag7;
+  final String? tag8;
+  final String? tag9;
+  final String? tag10;
+  final String? metadataJson;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const ScheduledLog({
+    required this.id,
+    required this.templateId,
+    this.repetitiveLogId,
+    this.parentLogId,
+    this.installmentIndex,
+    required this.scheduledDate,
+    this.name,
+    this.numeric1,
+    this.unit1,
+    this.numeric2,
+    this.unit2,
+    this.numeric3,
+    this.unit3,
+    this.numeric4,
+    this.unit4,
+    this.numeric5,
+    this.unit5,
+    this.numeric6,
+    this.unit6,
+    this.numeric7,
+    this.unit7,
+    this.numeric8,
+    this.unit8,
+    this.numeric9,
+    this.unit9,
+    this.numeric10,
+    this.unit10,
+    this.string1,
+    this.string2,
+    this.string3,
+    this.tag1,
+    this.tag2,
+    this.tag3,
+    this.tag4,
+    this.tag5,
+    this.tag6,
+    this.tag7,
+    this.tag8,
+    this.tag9,
+    this.tag10,
+    this.metadataJson,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['template_id'] = Variable<String>(templateId);
+    if (!nullToAbsent || repetitiveLogId != null) {
+      map['repetitive_log_id'] = Variable<String>(repetitiveLogId);
+    }
+    if (!nullToAbsent || parentLogId != null) {
+      map['parent_log_id'] = Variable<String>(parentLogId);
+    }
+    if (!nullToAbsent || installmentIndex != null) {
+      map['installment_index'] = Variable<int>(installmentIndex);
+    }
+    map['scheduled_date'] = Variable<DateTime>(scheduledDate);
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
+    if (!nullToAbsent || numeric1 != null) {
+      map['numeric1'] = Variable<double>(numeric1);
+    }
+    if (!nullToAbsent || unit1 != null) {
+      map['unit1'] = Variable<String>(unit1);
+    }
+    if (!nullToAbsent || numeric2 != null) {
+      map['numeric2'] = Variable<double>(numeric2);
+    }
+    if (!nullToAbsent || unit2 != null) {
+      map['unit2'] = Variable<String>(unit2);
+    }
+    if (!nullToAbsent || numeric3 != null) {
+      map['numeric3'] = Variable<double>(numeric3);
+    }
+    if (!nullToAbsent || unit3 != null) {
+      map['unit3'] = Variable<String>(unit3);
+    }
+    if (!nullToAbsent || numeric4 != null) {
+      map['numeric4'] = Variable<double>(numeric4);
+    }
+    if (!nullToAbsent || unit4 != null) {
+      map['unit4'] = Variable<String>(unit4);
+    }
+    if (!nullToAbsent || numeric5 != null) {
+      map['numeric5'] = Variable<double>(numeric5);
+    }
+    if (!nullToAbsent || unit5 != null) {
+      map['unit5'] = Variable<String>(unit5);
+    }
+    if (!nullToAbsent || numeric6 != null) {
+      map['numeric6'] = Variable<double>(numeric6);
+    }
+    if (!nullToAbsent || unit6 != null) {
+      map['unit6'] = Variable<String>(unit6);
+    }
+    if (!nullToAbsent || numeric7 != null) {
+      map['numeric7'] = Variable<double>(numeric7);
+    }
+    if (!nullToAbsent || unit7 != null) {
+      map['unit7'] = Variable<String>(unit7);
+    }
+    if (!nullToAbsent || numeric8 != null) {
+      map['numeric8'] = Variable<double>(numeric8);
+    }
+    if (!nullToAbsent || unit8 != null) {
+      map['unit8'] = Variable<String>(unit8);
+    }
+    if (!nullToAbsent || numeric9 != null) {
+      map['numeric9'] = Variable<double>(numeric9);
+    }
+    if (!nullToAbsent || unit9 != null) {
+      map['unit9'] = Variable<String>(unit9);
+    }
+    if (!nullToAbsent || numeric10 != null) {
+      map['numeric10'] = Variable<double>(numeric10);
+    }
+    if (!nullToAbsent || unit10 != null) {
+      map['unit10'] = Variable<String>(unit10);
+    }
+    if (!nullToAbsent || string1 != null) {
+      map['string1'] = Variable<String>(string1);
+    }
+    if (!nullToAbsent || string2 != null) {
+      map['string2'] = Variable<String>(string2);
+    }
+    if (!nullToAbsent || string3 != null) {
+      map['string3'] = Variable<String>(string3);
+    }
+    if (!nullToAbsent || tag1 != null) {
+      map['tag1'] = Variable<String>(tag1);
+    }
+    if (!nullToAbsent || tag2 != null) {
+      map['tag2'] = Variable<String>(tag2);
+    }
+    if (!nullToAbsent || tag3 != null) {
+      map['tag3'] = Variable<String>(tag3);
+    }
+    if (!nullToAbsent || tag4 != null) {
+      map['tag4'] = Variable<String>(tag4);
+    }
+    if (!nullToAbsent || tag5 != null) {
+      map['tag5'] = Variable<String>(tag5);
+    }
+    if (!nullToAbsent || tag6 != null) {
+      map['tag6'] = Variable<String>(tag6);
+    }
+    if (!nullToAbsent || tag7 != null) {
+      map['tag7'] = Variable<String>(tag7);
+    }
+    if (!nullToAbsent || tag8 != null) {
+      map['tag8'] = Variable<String>(tag8);
+    }
+    if (!nullToAbsent || tag9 != null) {
+      map['tag9'] = Variable<String>(tag9);
+    }
+    if (!nullToAbsent || tag10 != null) {
+      map['tag10'] = Variable<String>(tag10);
+    }
+    if (!nullToAbsent || metadataJson != null) {
+      map['metadata_json'] = Variable<String>(metadataJson);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ScheduledLogsCompanion toCompanion(bool nullToAbsent) {
+    return ScheduledLogsCompanion(
+      id: Value(id),
+      templateId: Value(templateId),
+      repetitiveLogId: repetitiveLogId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repetitiveLogId),
+      parentLogId: parentLogId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentLogId),
+      installmentIndex: installmentIndex == null && nullToAbsent
+          ? const Value.absent()
+          : Value(installmentIndex),
+      scheduledDate: Value(scheduledDate),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      numeric1: numeric1 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric1),
+      unit1: unit1 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit1),
+      numeric2: numeric2 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric2),
+      unit2: unit2 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit2),
+      numeric3: numeric3 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric3),
+      unit3: unit3 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit3),
+      numeric4: numeric4 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric4),
+      unit4: unit4 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit4),
+      numeric5: numeric5 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric5),
+      unit5: unit5 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit5),
+      numeric6: numeric6 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric6),
+      unit6: unit6 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit6),
+      numeric7: numeric7 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric7),
+      unit7: unit7 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit7),
+      numeric8: numeric8 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric8),
+      unit8: unit8 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit8),
+      numeric9: numeric9 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric9),
+      unit9: unit9 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit9),
+      numeric10: numeric10 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numeric10),
+      unit10: unit10 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unit10),
+      string1: string1 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(string1),
+      string2: string2 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(string2),
+      string3: string3 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(string3),
+      tag1: tag1 == null && nullToAbsent ? const Value.absent() : Value(tag1),
+      tag2: tag2 == null && nullToAbsent ? const Value.absent() : Value(tag2),
+      tag3: tag3 == null && nullToAbsent ? const Value.absent() : Value(tag3),
+      tag4: tag4 == null && nullToAbsent ? const Value.absent() : Value(tag4),
+      tag5: tag5 == null && nullToAbsent ? const Value.absent() : Value(tag5),
+      tag6: tag6 == null && nullToAbsent ? const Value.absent() : Value(tag6),
+      tag7: tag7 == null && nullToAbsent ? const Value.absent() : Value(tag7),
+      tag8: tag8 == null && nullToAbsent ? const Value.absent() : Value(tag8),
+      tag9: tag9 == null && nullToAbsent ? const Value.absent() : Value(tag9),
+      tag10: tag10 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tag10),
+      metadataJson: metadataJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metadataJson),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ScheduledLog.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ScheduledLog(
+      id: serializer.fromJson<String>(json['id']),
+      templateId: serializer.fromJson<String>(json['templateId']),
+      repetitiveLogId: serializer.fromJson<String?>(json['repetitiveLogId']),
+      parentLogId: serializer.fromJson<String?>(json['parentLogId']),
+      installmentIndex: serializer.fromJson<int?>(json['installmentIndex']),
+      scheduledDate: serializer.fromJson<DateTime>(json['scheduledDate']),
+      name: serializer.fromJson<String?>(json['name']),
+      numeric1: serializer.fromJson<double?>(json['numeric1']),
+      unit1: serializer.fromJson<String?>(json['unit1']),
+      numeric2: serializer.fromJson<double?>(json['numeric2']),
+      unit2: serializer.fromJson<String?>(json['unit2']),
+      numeric3: serializer.fromJson<double?>(json['numeric3']),
+      unit3: serializer.fromJson<String?>(json['unit3']),
+      numeric4: serializer.fromJson<double?>(json['numeric4']),
+      unit4: serializer.fromJson<String?>(json['unit4']),
+      numeric5: serializer.fromJson<double?>(json['numeric5']),
+      unit5: serializer.fromJson<String?>(json['unit5']),
+      numeric6: serializer.fromJson<double?>(json['numeric6']),
+      unit6: serializer.fromJson<String?>(json['unit6']),
+      numeric7: serializer.fromJson<double?>(json['numeric7']),
+      unit7: serializer.fromJson<String?>(json['unit7']),
+      numeric8: serializer.fromJson<double?>(json['numeric8']),
+      unit8: serializer.fromJson<String?>(json['unit8']),
+      numeric9: serializer.fromJson<double?>(json['numeric9']),
+      unit9: serializer.fromJson<String?>(json['unit9']),
+      numeric10: serializer.fromJson<double?>(json['numeric10']),
+      unit10: serializer.fromJson<String?>(json['unit10']),
+      string1: serializer.fromJson<String?>(json['string1']),
+      string2: serializer.fromJson<String?>(json['string2']),
+      string3: serializer.fromJson<String?>(json['string3']),
+      tag1: serializer.fromJson<String?>(json['tag1']),
+      tag2: serializer.fromJson<String?>(json['tag2']),
+      tag3: serializer.fromJson<String?>(json['tag3']),
+      tag4: serializer.fromJson<String?>(json['tag4']),
+      tag5: serializer.fromJson<String?>(json['tag5']),
+      tag6: serializer.fromJson<String?>(json['tag6']),
+      tag7: serializer.fromJson<String?>(json['tag7']),
+      tag8: serializer.fromJson<String?>(json['tag8']),
+      tag9: serializer.fromJson<String?>(json['tag9']),
+      tag10: serializer.fromJson<String?>(json['tag10']),
+      metadataJson: serializer.fromJson<String?>(json['metadataJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'templateId': serializer.toJson<String>(templateId),
+      'repetitiveLogId': serializer.toJson<String?>(repetitiveLogId),
+      'parentLogId': serializer.toJson<String?>(parentLogId),
+      'installmentIndex': serializer.toJson<int?>(installmentIndex),
+      'scheduledDate': serializer.toJson<DateTime>(scheduledDate),
+      'name': serializer.toJson<String?>(name),
+      'numeric1': serializer.toJson<double?>(numeric1),
+      'unit1': serializer.toJson<String?>(unit1),
+      'numeric2': serializer.toJson<double?>(numeric2),
+      'unit2': serializer.toJson<String?>(unit2),
+      'numeric3': serializer.toJson<double?>(numeric3),
+      'unit3': serializer.toJson<String?>(unit3),
+      'numeric4': serializer.toJson<double?>(numeric4),
+      'unit4': serializer.toJson<String?>(unit4),
+      'numeric5': serializer.toJson<double?>(numeric5),
+      'unit5': serializer.toJson<String?>(unit5),
+      'numeric6': serializer.toJson<double?>(numeric6),
+      'unit6': serializer.toJson<String?>(unit6),
+      'numeric7': serializer.toJson<double?>(numeric7),
+      'unit7': serializer.toJson<String?>(unit7),
+      'numeric8': serializer.toJson<double?>(numeric8),
+      'unit8': serializer.toJson<String?>(unit8),
+      'numeric9': serializer.toJson<double?>(numeric9),
+      'unit9': serializer.toJson<String?>(unit9),
+      'numeric10': serializer.toJson<double?>(numeric10),
+      'unit10': serializer.toJson<String?>(unit10),
+      'string1': serializer.toJson<String?>(string1),
+      'string2': serializer.toJson<String?>(string2),
+      'string3': serializer.toJson<String?>(string3),
+      'tag1': serializer.toJson<String?>(tag1),
+      'tag2': serializer.toJson<String?>(tag2),
+      'tag3': serializer.toJson<String?>(tag3),
+      'tag4': serializer.toJson<String?>(tag4),
+      'tag5': serializer.toJson<String?>(tag5),
+      'tag6': serializer.toJson<String?>(tag6),
+      'tag7': serializer.toJson<String?>(tag7),
+      'tag8': serializer.toJson<String?>(tag8),
+      'tag9': serializer.toJson<String?>(tag9),
+      'tag10': serializer.toJson<String?>(tag10),
+      'metadataJson': serializer.toJson<String?>(metadataJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ScheduledLog copyWith({
+    String? id,
+    String? templateId,
+    Value<String?> repetitiveLogId = const Value.absent(),
+    Value<String?> parentLogId = const Value.absent(),
+    Value<int?> installmentIndex = const Value.absent(),
+    DateTime? scheduledDate,
+    Value<String?> name = const Value.absent(),
+    Value<double?> numeric1 = const Value.absent(),
+    Value<String?> unit1 = const Value.absent(),
+    Value<double?> numeric2 = const Value.absent(),
+    Value<String?> unit2 = const Value.absent(),
+    Value<double?> numeric3 = const Value.absent(),
+    Value<String?> unit3 = const Value.absent(),
+    Value<double?> numeric4 = const Value.absent(),
+    Value<String?> unit4 = const Value.absent(),
+    Value<double?> numeric5 = const Value.absent(),
+    Value<String?> unit5 = const Value.absent(),
+    Value<double?> numeric6 = const Value.absent(),
+    Value<String?> unit6 = const Value.absent(),
+    Value<double?> numeric7 = const Value.absent(),
+    Value<String?> unit7 = const Value.absent(),
+    Value<double?> numeric8 = const Value.absent(),
+    Value<String?> unit8 = const Value.absent(),
+    Value<double?> numeric9 = const Value.absent(),
+    Value<String?> unit9 = const Value.absent(),
+    Value<double?> numeric10 = const Value.absent(),
+    Value<String?> unit10 = const Value.absent(),
+    Value<String?> string1 = const Value.absent(),
+    Value<String?> string2 = const Value.absent(),
+    Value<String?> string3 = const Value.absent(),
+    Value<String?> tag1 = const Value.absent(),
+    Value<String?> tag2 = const Value.absent(),
+    Value<String?> tag3 = const Value.absent(),
+    Value<String?> tag4 = const Value.absent(),
+    Value<String?> tag5 = const Value.absent(),
+    Value<String?> tag6 = const Value.absent(),
+    Value<String?> tag7 = const Value.absent(),
+    Value<String?> tag8 = const Value.absent(),
+    Value<String?> tag9 = const Value.absent(),
+    Value<String?> tag10 = const Value.absent(),
+    Value<String?> metadataJson = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => ScheduledLog(
+    id: id ?? this.id,
+    templateId: templateId ?? this.templateId,
+    repetitiveLogId: repetitiveLogId.present
+        ? repetitiveLogId.value
+        : this.repetitiveLogId,
+    parentLogId: parentLogId.present ? parentLogId.value : this.parentLogId,
+    installmentIndex: installmentIndex.present
+        ? installmentIndex.value
+        : this.installmentIndex,
+    scheduledDate: scheduledDate ?? this.scheduledDate,
+    name: name.present ? name.value : this.name,
+    numeric1: numeric1.present ? numeric1.value : this.numeric1,
+    unit1: unit1.present ? unit1.value : this.unit1,
+    numeric2: numeric2.present ? numeric2.value : this.numeric2,
+    unit2: unit2.present ? unit2.value : this.unit2,
+    numeric3: numeric3.present ? numeric3.value : this.numeric3,
+    unit3: unit3.present ? unit3.value : this.unit3,
+    numeric4: numeric4.present ? numeric4.value : this.numeric4,
+    unit4: unit4.present ? unit4.value : this.unit4,
+    numeric5: numeric5.present ? numeric5.value : this.numeric5,
+    unit5: unit5.present ? unit5.value : this.unit5,
+    numeric6: numeric6.present ? numeric6.value : this.numeric6,
+    unit6: unit6.present ? unit6.value : this.unit6,
+    numeric7: numeric7.present ? numeric7.value : this.numeric7,
+    unit7: unit7.present ? unit7.value : this.unit7,
+    numeric8: numeric8.present ? numeric8.value : this.numeric8,
+    unit8: unit8.present ? unit8.value : this.unit8,
+    numeric9: numeric9.present ? numeric9.value : this.numeric9,
+    unit9: unit9.present ? unit9.value : this.unit9,
+    numeric10: numeric10.present ? numeric10.value : this.numeric10,
+    unit10: unit10.present ? unit10.value : this.unit10,
+    string1: string1.present ? string1.value : this.string1,
+    string2: string2.present ? string2.value : this.string2,
+    string3: string3.present ? string3.value : this.string3,
+    tag1: tag1.present ? tag1.value : this.tag1,
+    tag2: tag2.present ? tag2.value : this.tag2,
+    tag3: tag3.present ? tag3.value : this.tag3,
+    tag4: tag4.present ? tag4.value : this.tag4,
+    tag5: tag5.present ? tag5.value : this.tag5,
+    tag6: tag6.present ? tag6.value : this.tag6,
+    tag7: tag7.present ? tag7.value : this.tag7,
+    tag8: tag8.present ? tag8.value : this.tag8,
+    tag9: tag9.present ? tag9.value : this.tag9,
+    tag10: tag10.present ? tag10.value : this.tag10,
+    metadataJson: metadataJson.present ? metadataJson.value : this.metadataJson,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ScheduledLog copyWithCompanion(ScheduledLogsCompanion data) {
+    return ScheduledLog(
+      id: data.id.present ? data.id.value : this.id,
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+      repetitiveLogId: data.repetitiveLogId.present
+          ? data.repetitiveLogId.value
+          : this.repetitiveLogId,
+      parentLogId: data.parentLogId.present
+          ? data.parentLogId.value
+          : this.parentLogId,
+      installmentIndex: data.installmentIndex.present
+          ? data.installmentIndex.value
+          : this.installmentIndex,
+      scheduledDate: data.scheduledDate.present
+          ? data.scheduledDate.value
+          : this.scheduledDate,
+      name: data.name.present ? data.name.value : this.name,
+      numeric1: data.numeric1.present ? data.numeric1.value : this.numeric1,
+      unit1: data.unit1.present ? data.unit1.value : this.unit1,
+      numeric2: data.numeric2.present ? data.numeric2.value : this.numeric2,
+      unit2: data.unit2.present ? data.unit2.value : this.unit2,
+      numeric3: data.numeric3.present ? data.numeric3.value : this.numeric3,
+      unit3: data.unit3.present ? data.unit3.value : this.unit3,
+      numeric4: data.numeric4.present ? data.numeric4.value : this.numeric4,
+      unit4: data.unit4.present ? data.unit4.value : this.unit4,
+      numeric5: data.numeric5.present ? data.numeric5.value : this.numeric5,
+      unit5: data.unit5.present ? data.unit5.value : this.unit5,
+      numeric6: data.numeric6.present ? data.numeric6.value : this.numeric6,
+      unit6: data.unit6.present ? data.unit6.value : this.unit6,
+      numeric7: data.numeric7.present ? data.numeric7.value : this.numeric7,
+      unit7: data.unit7.present ? data.unit7.value : this.unit7,
+      numeric8: data.numeric8.present ? data.numeric8.value : this.numeric8,
+      unit8: data.unit8.present ? data.unit8.value : this.unit8,
+      numeric9: data.numeric9.present ? data.numeric9.value : this.numeric9,
+      unit9: data.unit9.present ? data.unit9.value : this.unit9,
+      numeric10: data.numeric10.present ? data.numeric10.value : this.numeric10,
+      unit10: data.unit10.present ? data.unit10.value : this.unit10,
+      string1: data.string1.present ? data.string1.value : this.string1,
+      string2: data.string2.present ? data.string2.value : this.string2,
+      string3: data.string3.present ? data.string3.value : this.string3,
+      tag1: data.tag1.present ? data.tag1.value : this.tag1,
+      tag2: data.tag2.present ? data.tag2.value : this.tag2,
+      tag3: data.tag3.present ? data.tag3.value : this.tag3,
+      tag4: data.tag4.present ? data.tag4.value : this.tag4,
+      tag5: data.tag5.present ? data.tag5.value : this.tag5,
+      tag6: data.tag6.present ? data.tag6.value : this.tag6,
+      tag7: data.tag7.present ? data.tag7.value : this.tag7,
+      tag8: data.tag8.present ? data.tag8.value : this.tag8,
+      tag9: data.tag9.present ? data.tag9.value : this.tag9,
+      tag10: data.tag10.present ? data.tag10.value : this.tag10,
+      metadataJson: data.metadataJson.present
+          ? data.metadataJson.value
+          : this.metadataJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScheduledLog(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('repetitiveLogId: $repetitiveLogId, ')
+          ..write('parentLogId: $parentLogId, ')
+          ..write('installmentIndex: $installmentIndex, ')
+          ..write('scheduledDate: $scheduledDate, ')
+          ..write('name: $name, ')
+          ..write('numeric1: $numeric1, ')
+          ..write('unit1: $unit1, ')
+          ..write('numeric2: $numeric2, ')
+          ..write('unit2: $unit2, ')
+          ..write('numeric3: $numeric3, ')
+          ..write('unit3: $unit3, ')
+          ..write('numeric4: $numeric4, ')
+          ..write('unit4: $unit4, ')
+          ..write('numeric5: $numeric5, ')
+          ..write('unit5: $unit5, ')
+          ..write('numeric6: $numeric6, ')
+          ..write('unit6: $unit6, ')
+          ..write('numeric7: $numeric7, ')
+          ..write('unit7: $unit7, ')
+          ..write('numeric8: $numeric8, ')
+          ..write('unit8: $unit8, ')
+          ..write('numeric9: $numeric9, ')
+          ..write('unit9: $unit9, ')
+          ..write('numeric10: $numeric10, ')
+          ..write('unit10: $unit10, ')
+          ..write('string1: $string1, ')
+          ..write('string2: $string2, ')
+          ..write('string3: $string3, ')
+          ..write('tag1: $tag1, ')
+          ..write('tag2: $tag2, ')
+          ..write('tag3: $tag3, ')
+          ..write('tag4: $tag4, ')
+          ..write('tag5: $tag5, ')
+          ..write('tag6: $tag6, ')
+          ..write('tag7: $tag7, ')
+          ..write('tag8: $tag8, ')
+          ..write('tag9: $tag9, ')
+          ..write('tag10: $tag10, ')
+          ..write('metadataJson: $metadataJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    templateId,
+    repetitiveLogId,
+    parentLogId,
+    installmentIndex,
+    scheduledDate,
+    name,
+    numeric1,
+    unit1,
+    numeric2,
+    unit2,
+    numeric3,
+    unit3,
+    numeric4,
+    unit4,
+    numeric5,
+    unit5,
+    numeric6,
+    unit6,
+    numeric7,
+    unit7,
+    numeric8,
+    unit8,
+    numeric9,
+    unit9,
+    numeric10,
+    unit10,
+    string1,
+    string2,
+    string3,
+    tag1,
+    tag2,
+    tag3,
+    tag4,
+    tag5,
+    tag6,
+    tag7,
+    tag8,
+    tag9,
+    tag10,
+    metadataJson,
+    createdAt,
+    updatedAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ScheduledLog &&
+          other.id == this.id &&
+          other.templateId == this.templateId &&
+          other.repetitiveLogId == this.repetitiveLogId &&
+          other.parentLogId == this.parentLogId &&
+          other.installmentIndex == this.installmentIndex &&
+          other.scheduledDate == this.scheduledDate &&
+          other.name == this.name &&
+          other.numeric1 == this.numeric1 &&
+          other.unit1 == this.unit1 &&
+          other.numeric2 == this.numeric2 &&
+          other.unit2 == this.unit2 &&
+          other.numeric3 == this.numeric3 &&
+          other.unit3 == this.unit3 &&
+          other.numeric4 == this.numeric4 &&
+          other.unit4 == this.unit4 &&
+          other.numeric5 == this.numeric5 &&
+          other.unit5 == this.unit5 &&
+          other.numeric6 == this.numeric6 &&
+          other.unit6 == this.unit6 &&
+          other.numeric7 == this.numeric7 &&
+          other.unit7 == this.unit7 &&
+          other.numeric8 == this.numeric8 &&
+          other.unit8 == this.unit8 &&
+          other.numeric9 == this.numeric9 &&
+          other.unit9 == this.unit9 &&
+          other.numeric10 == this.numeric10 &&
+          other.unit10 == this.unit10 &&
+          other.string1 == this.string1 &&
+          other.string2 == this.string2 &&
+          other.string3 == this.string3 &&
+          other.tag1 == this.tag1 &&
+          other.tag2 == this.tag2 &&
+          other.tag3 == this.tag3 &&
+          other.tag4 == this.tag4 &&
+          other.tag5 == this.tag5 &&
+          other.tag6 == this.tag6 &&
+          other.tag7 == this.tag7 &&
+          other.tag8 == this.tag8 &&
+          other.tag9 == this.tag9 &&
+          other.tag10 == this.tag10 &&
+          other.metadataJson == this.metadataJson &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
+  final Value<String> id;
+  final Value<String> templateId;
+  final Value<String?> repetitiveLogId;
+  final Value<String?> parentLogId;
+  final Value<int?> installmentIndex;
+  final Value<DateTime> scheduledDate;
+  final Value<String?> name;
+  final Value<double?> numeric1;
+  final Value<String?> unit1;
+  final Value<double?> numeric2;
+  final Value<String?> unit2;
+  final Value<double?> numeric3;
+  final Value<String?> unit3;
+  final Value<double?> numeric4;
+  final Value<String?> unit4;
+  final Value<double?> numeric5;
+  final Value<String?> unit5;
+  final Value<double?> numeric6;
+  final Value<String?> unit6;
+  final Value<double?> numeric7;
+  final Value<String?> unit7;
+  final Value<double?> numeric8;
+  final Value<String?> unit8;
+  final Value<double?> numeric9;
+  final Value<String?> unit9;
+  final Value<double?> numeric10;
+  final Value<String?> unit10;
+  final Value<String?> string1;
+  final Value<String?> string2;
+  final Value<String?> string3;
+  final Value<String?> tag1;
+  final Value<String?> tag2;
+  final Value<String?> tag3;
+  final Value<String?> tag4;
+  final Value<String?> tag5;
+  final Value<String?> tag6;
+  final Value<String?> tag7;
+  final Value<String?> tag8;
+  final Value<String?> tag9;
+  final Value<String?> tag10;
+  final Value<String?> metadataJson;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ScheduledLogsCompanion({
+    this.id = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.repetitiveLogId = const Value.absent(),
+    this.parentLogId = const Value.absent(),
+    this.installmentIndex = const Value.absent(),
+    this.scheduledDate = const Value.absent(),
+    this.name = const Value.absent(),
+    this.numeric1 = const Value.absent(),
+    this.unit1 = const Value.absent(),
+    this.numeric2 = const Value.absent(),
+    this.unit2 = const Value.absent(),
+    this.numeric3 = const Value.absent(),
+    this.unit3 = const Value.absent(),
+    this.numeric4 = const Value.absent(),
+    this.unit4 = const Value.absent(),
+    this.numeric5 = const Value.absent(),
+    this.unit5 = const Value.absent(),
+    this.numeric6 = const Value.absent(),
+    this.unit6 = const Value.absent(),
+    this.numeric7 = const Value.absent(),
+    this.unit7 = const Value.absent(),
+    this.numeric8 = const Value.absent(),
+    this.unit8 = const Value.absent(),
+    this.numeric9 = const Value.absent(),
+    this.unit9 = const Value.absent(),
+    this.numeric10 = const Value.absent(),
+    this.unit10 = const Value.absent(),
+    this.string1 = const Value.absent(),
+    this.string2 = const Value.absent(),
+    this.string3 = const Value.absent(),
+    this.tag1 = const Value.absent(),
+    this.tag2 = const Value.absent(),
+    this.tag3 = const Value.absent(),
+    this.tag4 = const Value.absent(),
+    this.tag5 = const Value.absent(),
+    this.tag6 = const Value.absent(),
+    this.tag7 = const Value.absent(),
+    this.tag8 = const Value.absent(),
+    this.tag9 = const Value.absent(),
+    this.tag10 = const Value.absent(),
+    this.metadataJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ScheduledLogsCompanion.insert({
+    this.id = const Value.absent(),
+    required String templateId,
+    this.repetitiveLogId = const Value.absent(),
+    this.parentLogId = const Value.absent(),
+    this.installmentIndex = const Value.absent(),
+    required DateTime scheduledDate,
+    this.name = const Value.absent(),
+    this.numeric1 = const Value.absent(),
+    this.unit1 = const Value.absent(),
+    this.numeric2 = const Value.absent(),
+    this.unit2 = const Value.absent(),
+    this.numeric3 = const Value.absent(),
+    this.unit3 = const Value.absent(),
+    this.numeric4 = const Value.absent(),
+    this.unit4 = const Value.absent(),
+    this.numeric5 = const Value.absent(),
+    this.unit5 = const Value.absent(),
+    this.numeric6 = const Value.absent(),
+    this.unit6 = const Value.absent(),
+    this.numeric7 = const Value.absent(),
+    this.unit7 = const Value.absent(),
+    this.numeric8 = const Value.absent(),
+    this.unit8 = const Value.absent(),
+    this.numeric9 = const Value.absent(),
+    this.unit9 = const Value.absent(),
+    this.numeric10 = const Value.absent(),
+    this.unit10 = const Value.absent(),
+    this.string1 = const Value.absent(),
+    this.string2 = const Value.absent(),
+    this.string3 = const Value.absent(),
+    this.tag1 = const Value.absent(),
+    this.tag2 = const Value.absent(),
+    this.tag3 = const Value.absent(),
+    this.tag4 = const Value.absent(),
+    this.tag5 = const Value.absent(),
+    this.tag6 = const Value.absent(),
+    this.tag7 = const Value.absent(),
+    this.tag8 = const Value.absent(),
+    this.tag9 = const Value.absent(),
+    this.tag10 = const Value.absent(),
+    this.metadataJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : templateId = Value(templateId),
+       scheduledDate = Value(scheduledDate);
+  static Insertable<ScheduledLog> custom({
+    Expression<String>? id,
+    Expression<String>? templateId,
+    Expression<String>? repetitiveLogId,
+    Expression<String>? parentLogId,
+    Expression<int>? installmentIndex,
+    Expression<DateTime>? scheduledDate,
+    Expression<String>? name,
+    Expression<double>? numeric1,
+    Expression<String>? unit1,
+    Expression<double>? numeric2,
+    Expression<String>? unit2,
+    Expression<double>? numeric3,
+    Expression<String>? unit3,
+    Expression<double>? numeric4,
+    Expression<String>? unit4,
+    Expression<double>? numeric5,
+    Expression<String>? unit5,
+    Expression<double>? numeric6,
+    Expression<String>? unit6,
+    Expression<double>? numeric7,
+    Expression<String>? unit7,
+    Expression<double>? numeric8,
+    Expression<String>? unit8,
+    Expression<double>? numeric9,
+    Expression<String>? unit9,
+    Expression<double>? numeric10,
+    Expression<String>? unit10,
+    Expression<String>? string1,
+    Expression<String>? string2,
+    Expression<String>? string3,
+    Expression<String>? tag1,
+    Expression<String>? tag2,
+    Expression<String>? tag3,
+    Expression<String>? tag4,
+    Expression<String>? tag5,
+    Expression<String>? tag6,
+    Expression<String>? tag7,
+    Expression<String>? tag8,
+    Expression<String>? tag9,
+    Expression<String>? tag10,
+    Expression<String>? metadataJson,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (templateId != null) 'template_id': templateId,
+      if (repetitiveLogId != null) 'repetitive_log_id': repetitiveLogId,
+      if (parentLogId != null) 'parent_log_id': parentLogId,
+      if (installmentIndex != null) 'installment_index': installmentIndex,
+      if (scheduledDate != null) 'scheduled_date': scheduledDate,
+      if (name != null) 'name': name,
+      if (numeric1 != null) 'numeric1': numeric1,
+      if (unit1 != null) 'unit1': unit1,
+      if (numeric2 != null) 'numeric2': numeric2,
+      if (unit2 != null) 'unit2': unit2,
+      if (numeric3 != null) 'numeric3': numeric3,
+      if (unit3 != null) 'unit3': unit3,
+      if (numeric4 != null) 'numeric4': numeric4,
+      if (unit4 != null) 'unit4': unit4,
+      if (numeric5 != null) 'numeric5': numeric5,
+      if (unit5 != null) 'unit5': unit5,
+      if (numeric6 != null) 'numeric6': numeric6,
+      if (unit6 != null) 'unit6': unit6,
+      if (numeric7 != null) 'numeric7': numeric7,
+      if (unit7 != null) 'unit7': unit7,
+      if (numeric8 != null) 'numeric8': numeric8,
+      if (unit8 != null) 'unit8': unit8,
+      if (numeric9 != null) 'numeric9': numeric9,
+      if (unit9 != null) 'unit9': unit9,
+      if (numeric10 != null) 'numeric10': numeric10,
+      if (unit10 != null) 'unit10': unit10,
+      if (string1 != null) 'string1': string1,
+      if (string2 != null) 'string2': string2,
+      if (string3 != null) 'string3': string3,
+      if (tag1 != null) 'tag1': tag1,
+      if (tag2 != null) 'tag2': tag2,
+      if (tag3 != null) 'tag3': tag3,
+      if (tag4 != null) 'tag4': tag4,
+      if (tag5 != null) 'tag5': tag5,
+      if (tag6 != null) 'tag6': tag6,
+      if (tag7 != null) 'tag7': tag7,
+      if (tag8 != null) 'tag8': tag8,
+      if (tag9 != null) 'tag9': tag9,
+      if (tag10 != null) 'tag10': tag10,
+      if (metadataJson != null) 'metadata_json': metadataJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ScheduledLogsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? templateId,
+    Value<String?>? repetitiveLogId,
+    Value<String?>? parentLogId,
+    Value<int?>? installmentIndex,
+    Value<DateTime>? scheduledDate,
+    Value<String?>? name,
+    Value<double?>? numeric1,
+    Value<String?>? unit1,
+    Value<double?>? numeric2,
+    Value<String?>? unit2,
+    Value<double?>? numeric3,
+    Value<String?>? unit3,
+    Value<double?>? numeric4,
+    Value<String?>? unit4,
+    Value<double?>? numeric5,
+    Value<String?>? unit5,
+    Value<double?>? numeric6,
+    Value<String?>? unit6,
+    Value<double?>? numeric7,
+    Value<String?>? unit7,
+    Value<double?>? numeric8,
+    Value<String?>? unit8,
+    Value<double?>? numeric9,
+    Value<String?>? unit9,
+    Value<double?>? numeric10,
+    Value<String?>? unit10,
+    Value<String?>? string1,
+    Value<String?>? string2,
+    Value<String?>? string3,
+    Value<String?>? tag1,
+    Value<String?>? tag2,
+    Value<String?>? tag3,
+    Value<String?>? tag4,
+    Value<String?>? tag5,
+    Value<String?>? tag6,
+    Value<String?>? tag7,
+    Value<String?>? tag8,
+    Value<String?>? tag9,
+    Value<String?>? tag10,
+    Value<String?>? metadataJson,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return ScheduledLogsCompanion(
+      id: id ?? this.id,
+      templateId: templateId ?? this.templateId,
+      repetitiveLogId: repetitiveLogId ?? this.repetitiveLogId,
+      parentLogId: parentLogId ?? this.parentLogId,
+      installmentIndex: installmentIndex ?? this.installmentIndex,
+      scheduledDate: scheduledDate ?? this.scheduledDate,
+      name: name ?? this.name,
+      numeric1: numeric1 ?? this.numeric1,
+      unit1: unit1 ?? this.unit1,
+      numeric2: numeric2 ?? this.numeric2,
+      unit2: unit2 ?? this.unit2,
+      numeric3: numeric3 ?? this.numeric3,
+      unit3: unit3 ?? this.unit3,
+      numeric4: numeric4 ?? this.numeric4,
+      unit4: unit4 ?? this.unit4,
+      numeric5: numeric5 ?? this.numeric5,
+      unit5: unit5 ?? this.unit5,
+      numeric6: numeric6 ?? this.numeric6,
+      unit6: unit6 ?? this.unit6,
+      numeric7: numeric7 ?? this.numeric7,
+      unit7: unit7 ?? this.unit7,
+      numeric8: numeric8 ?? this.numeric8,
+      unit8: unit8 ?? this.unit8,
+      numeric9: numeric9 ?? this.numeric9,
+      unit9: unit9 ?? this.unit9,
+      numeric10: numeric10 ?? this.numeric10,
+      unit10: unit10 ?? this.unit10,
+      string1: string1 ?? this.string1,
+      string2: string2 ?? this.string2,
+      string3: string3 ?? this.string3,
+      tag1: tag1 ?? this.tag1,
+      tag2: tag2 ?? this.tag2,
+      tag3: tag3 ?? this.tag3,
+      tag4: tag4 ?? this.tag4,
+      tag5: tag5 ?? this.tag5,
+      tag6: tag6 ?? this.tag6,
+      tag7: tag7 ?? this.tag7,
+      tag8: tag8 ?? this.tag8,
+      tag9: tag9 ?? this.tag9,
+      tag10: tag10 ?? this.tag10,
+      metadataJson: metadataJson ?? this.metadataJson,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (repetitiveLogId.present) {
+      map['repetitive_log_id'] = Variable<String>(repetitiveLogId.value);
+    }
+    if (parentLogId.present) {
+      map['parent_log_id'] = Variable<String>(parentLogId.value);
+    }
+    if (installmentIndex.present) {
+      map['installment_index'] = Variable<int>(installmentIndex.value);
+    }
+    if (scheduledDate.present) {
+      map['scheduled_date'] = Variable<DateTime>(scheduledDate.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (numeric1.present) {
+      map['numeric1'] = Variable<double>(numeric1.value);
+    }
+    if (unit1.present) {
+      map['unit1'] = Variable<String>(unit1.value);
+    }
+    if (numeric2.present) {
+      map['numeric2'] = Variable<double>(numeric2.value);
+    }
+    if (unit2.present) {
+      map['unit2'] = Variable<String>(unit2.value);
+    }
+    if (numeric3.present) {
+      map['numeric3'] = Variable<double>(numeric3.value);
+    }
+    if (unit3.present) {
+      map['unit3'] = Variable<String>(unit3.value);
+    }
+    if (numeric4.present) {
+      map['numeric4'] = Variable<double>(numeric4.value);
+    }
+    if (unit4.present) {
+      map['unit4'] = Variable<String>(unit4.value);
+    }
+    if (numeric5.present) {
+      map['numeric5'] = Variable<double>(numeric5.value);
+    }
+    if (unit5.present) {
+      map['unit5'] = Variable<String>(unit5.value);
+    }
+    if (numeric6.present) {
+      map['numeric6'] = Variable<double>(numeric6.value);
+    }
+    if (unit6.present) {
+      map['unit6'] = Variable<String>(unit6.value);
+    }
+    if (numeric7.present) {
+      map['numeric7'] = Variable<double>(numeric7.value);
+    }
+    if (unit7.present) {
+      map['unit7'] = Variable<String>(unit7.value);
+    }
+    if (numeric8.present) {
+      map['numeric8'] = Variable<double>(numeric8.value);
+    }
+    if (unit8.present) {
+      map['unit8'] = Variable<String>(unit8.value);
+    }
+    if (numeric9.present) {
+      map['numeric9'] = Variable<double>(numeric9.value);
+    }
+    if (unit9.present) {
+      map['unit9'] = Variable<String>(unit9.value);
+    }
+    if (numeric10.present) {
+      map['numeric10'] = Variable<double>(numeric10.value);
+    }
+    if (unit10.present) {
+      map['unit10'] = Variable<String>(unit10.value);
+    }
+    if (string1.present) {
+      map['string1'] = Variable<String>(string1.value);
+    }
+    if (string2.present) {
+      map['string2'] = Variable<String>(string2.value);
+    }
+    if (string3.present) {
+      map['string3'] = Variable<String>(string3.value);
+    }
+    if (tag1.present) {
+      map['tag1'] = Variable<String>(tag1.value);
+    }
+    if (tag2.present) {
+      map['tag2'] = Variable<String>(tag2.value);
+    }
+    if (tag3.present) {
+      map['tag3'] = Variable<String>(tag3.value);
+    }
+    if (tag4.present) {
+      map['tag4'] = Variable<String>(tag4.value);
+    }
+    if (tag5.present) {
+      map['tag5'] = Variable<String>(tag5.value);
+    }
+    if (tag6.present) {
+      map['tag6'] = Variable<String>(tag6.value);
+    }
+    if (tag7.present) {
+      map['tag7'] = Variable<String>(tag7.value);
+    }
+    if (tag8.present) {
+      map['tag8'] = Variable<String>(tag8.value);
+    }
+    if (tag9.present) {
+      map['tag9'] = Variable<String>(tag9.value);
+    }
+    if (tag10.present) {
+      map['tag10'] = Variable<String>(tag10.value);
+    }
+    if (metadataJson.present) {
+      map['metadata_json'] = Variable<String>(metadataJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScheduledLogsCompanion(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('repetitiveLogId: $repetitiveLogId, ')
+          ..write('parentLogId: $parentLogId, ')
+          ..write('installmentIndex: $installmentIndex, ')
+          ..write('scheduledDate: $scheduledDate, ')
+          ..write('name: $name, ')
+          ..write('numeric1: $numeric1, ')
+          ..write('unit1: $unit1, ')
+          ..write('numeric2: $numeric2, ')
+          ..write('unit2: $unit2, ')
+          ..write('numeric3: $numeric3, ')
+          ..write('unit3: $unit3, ')
+          ..write('numeric4: $numeric4, ')
+          ..write('unit4: $unit4, ')
+          ..write('numeric5: $numeric5, ')
+          ..write('unit5: $unit5, ')
+          ..write('numeric6: $numeric6, ')
+          ..write('unit6: $unit6, ')
+          ..write('numeric7: $numeric7, ')
+          ..write('unit7: $unit7, ')
+          ..write('numeric8: $numeric8, ')
+          ..write('unit8: $unit8, ')
+          ..write('numeric9: $numeric9, ')
+          ..write('unit9: $unit9, ')
+          ..write('numeric10: $numeric10, ')
+          ..write('unit10: $unit10, ')
+          ..write('string1: $string1, ')
+          ..write('string2: $string2, ')
+          ..write('string3: $string3, ')
+          ..write('tag1: $tag1, ')
+          ..write('tag2: $tag2, ')
+          ..write('tag3: $tag3, ')
+          ..write('tag4: $tag4, ')
+          ..write('tag5: $tag5, ')
+          ..write('tag6: $tag6, ')
+          ..write('tag7: $tag7, ')
+          ..write('tag8: $tag8, ')
+          ..write('tag9: $tag9, ')
+          ..write('tag10: $tag10, ')
+          ..write('metadataJson: $metadataJson, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -5229,6 +9007,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TagsTable tags = $TagsTable(this);
   late final $LogRelationsTable logRelations = $LogRelationsTable(this);
   late final $RepetitiveLogsTable repetitiveLogs = $RepetitiveLogsTable(this);
+  late final $ScheduledLogsTable scheduledLogs = $ScheduledLogsTable(this);
   late final Index idxTemplatesName = Index(
     'idx_templates_name',
     'CREATE INDEX idx_templates_name ON templates (name)',
@@ -5257,6 +9036,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_repetitive_logs_due',
     'CREATE INDEX idx_repetitive_logs_due ON repetitive_logs (next_due_date)',
   );
+  late final Index idxScheduledLogsTemplate = Index(
+    'idx_scheduled_logs_template',
+    'CREATE INDEX idx_scheduled_logs_template ON scheduled_logs (template_id)',
+  );
+  late final Index idxScheduledLogsDate = Index(
+    'idx_scheduled_logs_date',
+    'CREATE INDEX idx_scheduled_logs_date ON scheduled_logs (scheduled_date)',
+  );
+  late final Index idxScheduledLogsRepetitive = Index(
+    'idx_scheduled_logs_repetitive',
+    'CREATE INDEX idx_scheduled_logs_repetitive ON scheduled_logs (repetitive_log_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5267,6 +9058,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     tags,
     logRelations,
     repetitiveLogs,
+    scheduledLogs,
     idxTemplatesName,
     idxLogsTemplateId,
     idxLogsTime,
@@ -5274,6 +9066,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxLogRelationsChild,
     idxRepetitiveLogsTemplate,
     idxRepetitiveLogsDue,
+    idxScheduledLogsTemplate,
+    idxScheduledLogsDate,
+    idxScheduledLogsRepetitive,
   ];
 }
 
@@ -5292,12 +9087,20 @@ typedef $$TemplatesTableCreateCompanionBuilder = TemplatesCompanion Function({
   Value<String?> numeric4Label,
   Value<String?> numeric5Label,
   Value<String?> numeric6Label,
+  Value<String?> numeric7Label,
+  Value<String?> numeric8Label,
+  Value<String?> numeric9Label,
+  Value<String?> numeric10Label,
   Value<String?> unit1Label,
   Value<String?> unit2Label,
   Value<String?> unit3Label,
   Value<String?> unit4Label,
   Value<String?> unit5Label,
   Value<String?> unit6Label,
+  Value<String?> unit7Label,
+  Value<String?> unit8Label,
+  Value<String?> unit9Label,
+  Value<String?> unit10Label,
   Value<String?> string1Label,
   Value<String?> string2Label,
   Value<String?> string3Label,
@@ -5320,12 +9123,20 @@ typedef $$TemplatesTableUpdateCompanionBuilder = TemplatesCompanion Function({
   Value<String?> numeric4Label,
   Value<String?> numeric5Label,
   Value<String?> numeric6Label,
+  Value<String?> numeric7Label,
+  Value<String?> numeric8Label,
+  Value<String?> numeric9Label,
+  Value<String?> numeric10Label,
   Value<String?> unit1Label,
   Value<String?> unit2Label,
   Value<String?> unit3Label,
   Value<String?> unit4Label,
   Value<String?> unit5Label,
   Value<String?> unit6Label,
+  Value<String?> unit7Label,
+  Value<String?> unit8Label,
+  Value<String?> unit9Label,
+  Value<String?> unit10Label,
   Value<String?> string1Label,
   Value<String?> string2Label,
   Value<String?> string3Label,
@@ -5389,6 +9200,24 @@ final class $$TemplatesTableReferences
     ).filter((f) => f.templateId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_repetitiveLogsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ScheduledLogsTable, List<ScheduledLog>>
+  _scheduledLogsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.scheduledLogs,
+    aliasName: 'templates__id__scheduled_logs__template_id',
+  );
+
+  $$ScheduledLogsTableProcessedTableManager get scheduledLogsRefs {
+    final manager = $$ScheduledLogsTableTableManager(
+      $_db,
+      $_db.scheduledLogs,
+    ).filter((f) => f.templateId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_scheduledLogsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -5474,6 +9303,26 @@ class $$TemplatesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get numeric7Label => $composableBuilder(
+    column: $table.numeric7Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get numeric8Label => $composableBuilder(
+    column: $table.numeric8Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get numeric9Label => $composableBuilder(
+    column: $table.numeric9Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get numeric10Label => $composableBuilder(
+    column: $table.numeric10Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get unit1Label => $composableBuilder(
     column: $table.unit1Label,
     builder: (column) => ColumnFilters(column),
@@ -5501,6 +9350,26 @@ class $$TemplatesTableFilterComposer
 
   ColumnFilters<String> get unit6Label => $composableBuilder(
     column: $table.unit6Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit7Label => $composableBuilder(
+    column: $table.unit7Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit8Label => $composableBuilder(
+    column: $table.unit8Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit9Label => $composableBuilder(
+    column: $table.unit9Label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit10Label => $composableBuilder(
+    column: $table.unit10Label,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5603,6 +9472,31 @@ class $$TemplatesTableFilterComposer
     );
     return f(composer);
   }
+
+  Expression<bool> scheduledLogsRefs(
+    Expression<bool> Function($$ScheduledLogsTableFilterComposer f) f,
+  ) {
+    final $$ScheduledLogsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.scheduledLogs,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ScheduledLogsTableFilterComposer(
+            $db: $db,
+            $table: $db.scheduledLogs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TemplatesTableOrderingComposer
@@ -5684,6 +9578,26 @@ class $$TemplatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get numeric7Label => $composableBuilder(
+    column: $table.numeric7Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get numeric8Label => $composableBuilder(
+    column: $table.numeric8Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get numeric9Label => $composableBuilder(
+    column: $table.numeric9Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get numeric10Label => $composableBuilder(
+    column: $table.numeric10Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get unit1Label => $composableBuilder(
     column: $table.unit1Label,
     builder: (column) => ColumnOrderings(column),
@@ -5711,6 +9625,26 @@ class $$TemplatesTableOrderingComposer
 
   ColumnOrderings<String> get unit6Label => $composableBuilder(
     column: $table.unit6Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit7Label => $composableBuilder(
+    column: $table.unit7Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit8Label => $composableBuilder(
+    column: $table.unit8Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit9Label => $composableBuilder(
+    column: $table.unit9Label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit10Label => $composableBuilder(
+    column: $table.unit10Label,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -5811,6 +9745,26 @@ class $$TemplatesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get numeric7Label => $composableBuilder(
+    column: $table.numeric7Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get numeric8Label => $composableBuilder(
+    column: $table.numeric8Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get numeric9Label => $composableBuilder(
+    column: $table.numeric9Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get numeric10Label => $composableBuilder(
+    column: $table.numeric10Label,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get unit1Label => $composableBuilder(
     column: $table.unit1Label,
     builder: (column) => column,
@@ -5838,6 +9792,26 @@ class $$TemplatesTableAnnotationComposer
 
   GeneratedColumn<String> get unit6Label => $composableBuilder(
     column: $table.unit6Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit7Label => $composableBuilder(
+    column: $table.unit7Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit8Label => $composableBuilder(
+    column: $table.unit8Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit9Label => $composableBuilder(
+    column: $table.unit9Label,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit10Label => $composableBuilder(
+    column: $table.unit10Label,
     builder: (column) => column,
   );
 
@@ -5940,6 +9914,31 @@ class $$TemplatesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> scheduledLogsRefs<T extends Object>(
+    Expression<T> Function($$ScheduledLogsTableAnnotationComposer a) f,
+  ) {
+    final $$ScheduledLogsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.scheduledLogs,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ScheduledLogsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.scheduledLogs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TemplatesTableTableManager
@@ -5959,6 +9958,7 @@ class $$TemplatesTableTableManager
             bool logsRefs,
             bool tagsRefs,
             bool repetitiveLogsRefs,
+            bool scheduledLogsRefs,
           })
         > {
   $$TemplatesTableTableManager(_$AppDatabase db, $TemplatesTable table)
@@ -5988,12 +9988,20 @@ class $$TemplatesTableTableManager
                 Value<String?> numeric4Label = const Value.absent(),
                 Value<String?> numeric5Label = const Value.absent(),
                 Value<String?> numeric6Label = const Value.absent(),
+                Value<String?> numeric7Label = const Value.absent(),
+                Value<String?> numeric8Label = const Value.absent(),
+                Value<String?> numeric9Label = const Value.absent(),
+                Value<String?> numeric10Label = const Value.absent(),
                 Value<String?> unit1Label = const Value.absent(),
                 Value<String?> unit2Label = const Value.absent(),
                 Value<String?> unit3Label = const Value.absent(),
                 Value<String?> unit4Label = const Value.absent(),
                 Value<String?> unit5Label = const Value.absent(),
                 Value<String?> unit6Label = const Value.absent(),
+                Value<String?> unit7Label = const Value.absent(),
+                Value<String?> unit8Label = const Value.absent(),
+                Value<String?> unit9Label = const Value.absent(),
+                Value<String?> unit10Label = const Value.absent(),
                 Value<String?> string1Label = const Value.absent(),
                 Value<String?> string2Label = const Value.absent(),
                 Value<String?> string3Label = const Value.absent(),
@@ -6015,12 +10023,20 @@ class $$TemplatesTableTableManager
                 numeric4Label: numeric4Label,
                 numeric5Label: numeric5Label,
                 numeric6Label: numeric6Label,
+                numeric7Label: numeric7Label,
+                numeric8Label: numeric8Label,
+                numeric9Label: numeric9Label,
+                numeric10Label: numeric10Label,
                 unit1Label: unit1Label,
                 unit2Label: unit2Label,
                 unit3Label: unit3Label,
                 unit4Label: unit4Label,
                 unit5Label: unit5Label,
                 unit6Label: unit6Label,
+                unit7Label: unit7Label,
+                unit8Label: unit8Label,
+                unit9Label: unit9Label,
+                unit10Label: unit10Label,
                 string1Label: string1Label,
                 string2Label: string2Label,
                 string3Label: string3Label,
@@ -6044,12 +10060,20 @@ class $$TemplatesTableTableManager
                 Value<String?> numeric4Label = const Value.absent(),
                 Value<String?> numeric5Label = const Value.absent(),
                 Value<String?> numeric6Label = const Value.absent(),
+                Value<String?> numeric7Label = const Value.absent(),
+                Value<String?> numeric8Label = const Value.absent(),
+                Value<String?> numeric9Label = const Value.absent(),
+                Value<String?> numeric10Label = const Value.absent(),
                 Value<String?> unit1Label = const Value.absent(),
                 Value<String?> unit2Label = const Value.absent(),
                 Value<String?> unit3Label = const Value.absent(),
                 Value<String?> unit4Label = const Value.absent(),
                 Value<String?> unit5Label = const Value.absent(),
                 Value<String?> unit6Label = const Value.absent(),
+                Value<String?> unit7Label = const Value.absent(),
+                Value<String?> unit8Label = const Value.absent(),
+                Value<String?> unit9Label = const Value.absent(),
+                Value<String?> unit10Label = const Value.absent(),
                 Value<String?> string1Label = const Value.absent(),
                 Value<String?> string2Label = const Value.absent(),
                 Value<String?> string3Label = const Value.absent(),
@@ -6071,12 +10095,20 @@ class $$TemplatesTableTableManager
                 numeric4Label: numeric4Label,
                 numeric5Label: numeric5Label,
                 numeric6Label: numeric6Label,
+                numeric7Label: numeric7Label,
+                numeric8Label: numeric8Label,
+                numeric9Label: numeric9Label,
+                numeric10Label: numeric10Label,
                 unit1Label: unit1Label,
                 unit2Label: unit2Label,
                 unit3Label: unit3Label,
                 unit4Label: unit4Label,
                 unit5Label: unit5Label,
                 unit6Label: unit6Label,
+                unit7Label: unit7Label,
+                unit8Label: unit8Label,
+                unit9Label: unit9Label,
+                unit10Label: unit10Label,
                 string1Label: string1Label,
                 string2Label: string2Label,
                 string3Label: string3Label,
@@ -6097,6 +10129,7 @@ class $$TemplatesTableTableManager
                 logsRefs = false,
                 tagsRefs = false,
                 repetitiveLogsRefs = false,
+                scheduledLogsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -6104,6 +10137,7 @@ class $$TemplatesTableTableManager
                     if (logsRefs) db.logs,
                     if (tagsRefs) db.tags,
                     if (repetitiveLogsRefs) db.repetitiveLogs,
+                    if (scheduledLogsRefs) db.scheduledLogs,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -6171,6 +10205,27 @@ class $$TemplatesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (scheduledLogsRefs)
+                        await $_getPrefetchedData<
+                          Template,
+                          $TemplatesTable,
+                          ScheduledLog
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TemplatesTableReferences
+                              ._scheduledLogsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TemplatesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).scheduledLogsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.templateId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -6195,12 +10250,15 @@ typedef $$TemplatesTableProcessedTableManager =
         bool logsRefs,
         bool tagsRefs,
         bool repetitiveLogsRefs,
+        bool scheduledLogsRefs,
       })
     >;
 typedef $$LogsTableCreateCompanionBuilder = LogsCompanion Function({
   Value<String> id,
   required String templateId,
   Value<String?> parentLogId,
+  Value<String?> repetitiveLogId,
+  Value<int?> installmentIndex,
   required DateTime logTime,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -6209,6 +10267,11 @@ typedef $$LogsTableCreateCompanionBuilder = LogsCompanion Function({
   Value<String?> tag3,
   Value<String?> tag4,
   Value<String?> tag5,
+  Value<String?> tag6,
+  Value<String?> tag7,
+  Value<String?> tag8,
+  Value<String?> tag9,
+  Value<String?> tag10,
   Value<String?> name,
   Value<double?> numeric1,
   Value<String?> unit1,
@@ -6222,6 +10285,14 @@ typedef $$LogsTableCreateCompanionBuilder = LogsCompanion Function({
   Value<String?> unit5,
   Value<double?> numeric6,
   Value<String?> unit6,
+  Value<double?> numeric7,
+  Value<String?> unit7,
+  Value<double?> numeric8,
+  Value<String?> unit8,
+  Value<double?> numeric9,
+  Value<String?> unit9,
+  Value<double?> numeric10,
+  Value<String?> unit10,
   Value<String?> string1,
   Value<String?> string2,
   Value<String?> string3,
@@ -6232,6 +10303,8 @@ typedef $$LogsTableUpdateCompanionBuilder = LogsCompanion Function({
   Value<String> id,
   Value<String> templateId,
   Value<String?> parentLogId,
+  Value<String?> repetitiveLogId,
+  Value<int?> installmentIndex,
   Value<DateTime> logTime,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -6240,6 +10313,11 @@ typedef $$LogsTableUpdateCompanionBuilder = LogsCompanion Function({
   Value<String?> tag3,
   Value<String?> tag4,
   Value<String?> tag5,
+  Value<String?> tag6,
+  Value<String?> tag7,
+  Value<String?> tag8,
+  Value<String?> tag9,
+  Value<String?> tag10,
   Value<String?> name,
   Value<double?> numeric1,
   Value<String?> unit1,
@@ -6253,6 +10331,14 @@ typedef $$LogsTableUpdateCompanionBuilder = LogsCompanion Function({
   Value<String?> unit5,
   Value<double?> numeric6,
   Value<String?> unit6,
+  Value<double?> numeric7,
+  Value<String?> unit7,
+  Value<double?> numeric8,
+  Value<String?> unit8,
+  Value<double?> numeric9,
+  Value<String?> unit9,
+  Value<double?> numeric10,
+  Value<String?> unit10,
   Value<String?> string1,
   Value<String?> string2,
   Value<String?> string3,
@@ -6336,6 +10422,16 @@ class $$LogsTableFilterComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get repetitiveLogId => $composableBuilder(
+    column: $table.repetitiveLogId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get installmentIndex => $composableBuilder(
+    column: $table.installmentIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<DateTime> get logTime => $composableBuilder(
     column: $table.logTime,
     builder: (column) => ColumnFilters(column),
@@ -6373,6 +10469,31 @@ class $$LogsTableFilterComposer extends Composer<_$AppDatabase, $LogsTable> {
 
   ColumnFilters<String> get tag5 => $composableBuilder(
     column: $table.tag5,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag6 => $composableBuilder(
+    column: $table.tag6,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag7 => $composableBuilder(
+    column: $table.tag7,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag8 => $composableBuilder(
+    column: $table.tag8,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag9 => $composableBuilder(
+    column: $table.tag9,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag10 => $composableBuilder(
+    column: $table.tag10,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6438,6 +10559,46 @@ class $$LogsTableFilterComposer extends Composer<_$AppDatabase, $LogsTable> {
 
   ColumnFilters<String> get unit6 => $composableBuilder(
     column: $table.unit6,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric7 => $composableBuilder(
+    column: $table.numeric7,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit7 => $composableBuilder(
+    column: $table.unit7,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric8 => $composableBuilder(
+    column: $table.numeric8,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit8 => $composableBuilder(
+    column: $table.unit8,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric9 => $composableBuilder(
+    column: $table.numeric9,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit9 => $composableBuilder(
+    column: $table.unit9,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric10 => $composableBuilder(
+    column: $table.numeric10,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit10 => $composableBuilder(
+    column: $table.unit10,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6553,6 +10714,16 @@ class $$LogsTableOrderingComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get repetitiveLogId => $composableBuilder(
+    column: $table.repetitiveLogId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get installmentIndex => $composableBuilder(
+    column: $table.installmentIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get logTime => $composableBuilder(
     column: $table.logTime,
     builder: (column) => ColumnOrderings(column),
@@ -6590,6 +10761,31 @@ class $$LogsTableOrderingComposer extends Composer<_$AppDatabase, $LogsTable> {
 
   ColumnOrderings<String> get tag5 => $composableBuilder(
     column: $table.tag5,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag6 => $composableBuilder(
+    column: $table.tag6,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag7 => $composableBuilder(
+    column: $table.tag7,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag8 => $composableBuilder(
+    column: $table.tag8,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag9 => $composableBuilder(
+    column: $table.tag9,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag10 => $composableBuilder(
+    column: $table.tag10,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -6658,6 +10854,46 @@ class $$LogsTableOrderingComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get numeric7 => $composableBuilder(
+    column: $table.numeric7,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit7 => $composableBuilder(
+    column: $table.unit7,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric8 => $composableBuilder(
+    column: $table.numeric8,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit8 => $composableBuilder(
+    column: $table.unit8,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric9 => $composableBuilder(
+    column: $table.numeric9,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit9 => $composableBuilder(
+    column: $table.unit9,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric10 => $composableBuilder(
+    column: $table.numeric10,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit10 => $composableBuilder(
+    column: $table.unit10,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get string1 => $composableBuilder(
     column: $table.string1,
     builder: (column) => ColumnOrderings(column),
@@ -6719,6 +10955,16 @@ class $$LogsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get repetitiveLogId => $composableBuilder(
+    column: $table.repetitiveLogId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get installmentIndex => $composableBuilder(
+    column: $table.installmentIndex,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get logTime =>
       $composableBuilder(column: $table.logTime, builder: (column) => column);
 
@@ -6742,6 +10988,21 @@ class $$LogsTableAnnotationComposer
 
   GeneratedColumn<String> get tag5 =>
       $composableBuilder(column: $table.tag5, builder: (column) => column);
+
+  GeneratedColumn<String> get tag6 =>
+      $composableBuilder(column: $table.tag6, builder: (column) => column);
+
+  GeneratedColumn<String> get tag7 =>
+      $composableBuilder(column: $table.tag7, builder: (column) => column);
+
+  GeneratedColumn<String> get tag8 =>
+      $composableBuilder(column: $table.tag8, builder: (column) => column);
+
+  GeneratedColumn<String> get tag9 =>
+      $composableBuilder(column: $table.tag9, builder: (column) => column);
+
+  GeneratedColumn<String> get tag10 =>
+      $composableBuilder(column: $table.tag10, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
@@ -6781,6 +11042,30 @@ class $$LogsTableAnnotationComposer
 
   GeneratedColumn<String> get unit6 =>
       $composableBuilder(column: $table.unit6, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric7 =>
+      $composableBuilder(column: $table.numeric7, builder: (column) => column);
+
+  GeneratedColumn<String> get unit7 =>
+      $composableBuilder(column: $table.unit7, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric8 =>
+      $composableBuilder(column: $table.numeric8, builder: (column) => column);
+
+  GeneratedColumn<String> get unit8 =>
+      $composableBuilder(column: $table.unit8, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric9 =>
+      $composableBuilder(column: $table.numeric9, builder: (column) => column);
+
+  GeneratedColumn<String> get unit9 =>
+      $composableBuilder(column: $table.unit9, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric10 =>
+      $composableBuilder(column: $table.numeric10, builder: (column) => column);
+
+  GeneratedColumn<String> get unit10 =>
+      $composableBuilder(column: $table.unit10, builder: (column) => column);
 
   GeneratedColumn<String> get string1 =>
       $composableBuilder(column: $table.string1, builder: (column) => column);
@@ -6905,6 +11190,8 @@ class $$LogsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> templateId = const Value.absent(),
                 Value<String?> parentLogId = const Value.absent(),
+                Value<String?> repetitiveLogId = const Value.absent(),
+                Value<int?> installmentIndex = const Value.absent(),
                 Value<DateTime> logTime = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -6913,6 +11200,11 @@ class $$LogsTableTableManager
                 Value<String?> tag3 = const Value.absent(),
                 Value<String?> tag4 = const Value.absent(),
                 Value<String?> tag5 = const Value.absent(),
+                Value<String?> tag6 = const Value.absent(),
+                Value<String?> tag7 = const Value.absent(),
+                Value<String?> tag8 = const Value.absent(),
+                Value<String?> tag9 = const Value.absent(),
+                Value<String?> tag10 = const Value.absent(),
                 Value<String?> name = const Value.absent(),
                 Value<double?> numeric1 = const Value.absent(),
                 Value<String?> unit1 = const Value.absent(),
@@ -6926,6 +11218,14 @@ class $$LogsTableTableManager
                 Value<String?> unit5 = const Value.absent(),
                 Value<double?> numeric6 = const Value.absent(),
                 Value<String?> unit6 = const Value.absent(),
+                Value<double?> numeric7 = const Value.absent(),
+                Value<String?> unit7 = const Value.absent(),
+                Value<double?> numeric8 = const Value.absent(),
+                Value<String?> unit8 = const Value.absent(),
+                Value<double?> numeric9 = const Value.absent(),
+                Value<String?> unit9 = const Value.absent(),
+                Value<double?> numeric10 = const Value.absent(),
+                Value<String?> unit10 = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
                 Value<String?> string2 = const Value.absent(),
                 Value<String?> string3 = const Value.absent(),
@@ -6935,6 +11235,8 @@ class $$LogsTableTableManager
                 id: id,
                 templateId: templateId,
                 parentLogId: parentLogId,
+                repetitiveLogId: repetitiveLogId,
+                installmentIndex: installmentIndex,
                 logTime: logTime,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -6943,6 +11245,11 @@ class $$LogsTableTableManager
                 tag3: tag3,
                 tag4: tag4,
                 tag5: tag5,
+                tag6: tag6,
+                tag7: tag7,
+                tag8: tag8,
+                tag9: tag9,
+                tag10: tag10,
                 name: name,
                 numeric1: numeric1,
                 unit1: unit1,
@@ -6956,6 +11263,14 @@ class $$LogsTableTableManager
                 unit5: unit5,
                 numeric6: numeric6,
                 unit6: unit6,
+                numeric7: numeric7,
+                unit7: unit7,
+                numeric8: numeric8,
+                unit8: unit8,
+                numeric9: numeric9,
+                unit9: unit9,
+                numeric10: numeric10,
+                unit10: unit10,
                 string1: string1,
                 string2: string2,
                 string3: string3,
@@ -6967,6 +11282,8 @@ class $$LogsTableTableManager
                 Value<String> id = const Value.absent(),
                 required String templateId,
                 Value<String?> parentLogId = const Value.absent(),
+                Value<String?> repetitiveLogId = const Value.absent(),
+                Value<int?> installmentIndex = const Value.absent(),
                 required DateTime logTime,
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -6975,6 +11292,11 @@ class $$LogsTableTableManager
                 Value<String?> tag3 = const Value.absent(),
                 Value<String?> tag4 = const Value.absent(),
                 Value<String?> tag5 = const Value.absent(),
+                Value<String?> tag6 = const Value.absent(),
+                Value<String?> tag7 = const Value.absent(),
+                Value<String?> tag8 = const Value.absent(),
+                Value<String?> tag9 = const Value.absent(),
+                Value<String?> tag10 = const Value.absent(),
                 Value<String?> name = const Value.absent(),
                 Value<double?> numeric1 = const Value.absent(),
                 Value<String?> unit1 = const Value.absent(),
@@ -6988,6 +11310,14 @@ class $$LogsTableTableManager
                 Value<String?> unit5 = const Value.absent(),
                 Value<double?> numeric6 = const Value.absent(),
                 Value<String?> unit6 = const Value.absent(),
+                Value<double?> numeric7 = const Value.absent(),
+                Value<String?> unit7 = const Value.absent(),
+                Value<double?> numeric8 = const Value.absent(),
+                Value<String?> unit8 = const Value.absent(),
+                Value<double?> numeric9 = const Value.absent(),
+                Value<String?> unit9 = const Value.absent(),
+                Value<double?> numeric10 = const Value.absent(),
+                Value<String?> unit10 = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
                 Value<String?> string2 = const Value.absent(),
                 Value<String?> string3 = const Value.absent(),
@@ -6997,6 +11327,8 @@ class $$LogsTableTableManager
                 id: id,
                 templateId: templateId,
                 parentLogId: parentLogId,
+                repetitiveLogId: repetitiveLogId,
+                installmentIndex: installmentIndex,
                 logTime: logTime,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -7005,6 +11337,11 @@ class $$LogsTableTableManager
                 tag3: tag3,
                 tag4: tag4,
                 tag5: tag5,
+                tag6: tag6,
+                tag7: tag7,
+                tag8: tag8,
+                tag9: tag9,
+                tag10: tag10,
                 name: name,
                 numeric1: numeric1,
                 unit1: unit1,
@@ -7018,6 +11355,14 @@ class $$LogsTableTableManager
                 unit5: unit5,
                 numeric6: numeric6,
                 unit6: unit6,
+                numeric7: numeric7,
+                unit7: unit7,
+                numeric8: numeric8,
+                unit8: unit8,
+                numeric9: numeric9,
+                unit9: unit9,
+                numeric10: numeric10,
+                unit10: unit10,
                 string1: string1,
                 string2: string2,
                 string3: string3,
@@ -7848,6 +12193,10 @@ typedef $$RepetitiveLogsTableCreateCompanionBuilder =
       Value<double?> numeric4,
       Value<double?> numeric5,
       Value<double?> numeric6,
+      Value<double?> numeric7,
+      Value<double?> numeric8,
+      Value<double?> numeric9,
+      Value<double?> numeric10,
       Value<String?> string1,
       Value<String?> string2,
       Value<String?> string3,
@@ -7856,6 +12205,11 @@ typedef $$RepetitiveLogsTableCreateCompanionBuilder =
       Value<String?> tag3,
       Value<String?> tag4,
       Value<String?> tag5,
+      Value<String?> tag6,
+      Value<String?> tag7,
+      Value<String?> tag8,
+      Value<String?> tag9,
+      Value<String?> tag10,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<int> rowid,
@@ -7882,6 +12236,10 @@ typedef $$RepetitiveLogsTableUpdateCompanionBuilder =
       Value<double?> numeric4,
       Value<double?> numeric5,
       Value<double?> numeric6,
+      Value<double?> numeric7,
+      Value<double?> numeric8,
+      Value<double?> numeric9,
+      Value<double?> numeric10,
       Value<String?> string1,
       Value<String?> string2,
       Value<String?> string3,
@@ -7890,6 +12248,11 @@ typedef $$RepetitiveLogsTableUpdateCompanionBuilder =
       Value<String?> tag3,
       Value<String?> tag4,
       Value<String?> tag5,
+      Value<String?> tag6,
+      Value<String?> tag7,
+      Value<String?> tag8,
+      Value<String?> tag9,
+      Value<String?> tag10,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<int> rowid,
@@ -8025,6 +12388,26 @@ class $$RepetitiveLogsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<double> get numeric7 => $composableBuilder(
+    column: $table.numeric7,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric8 => $composableBuilder(
+    column: $table.numeric8,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric9 => $composableBuilder(
+    column: $table.numeric9,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric10 => $composableBuilder(
+    column: $table.numeric10,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get string1 => $composableBuilder(
     column: $table.string1,
     builder: (column) => ColumnFilters(column),
@@ -8062,6 +12445,31 @@ class $$RepetitiveLogsTableFilterComposer
 
   ColumnFilters<String> get tag5 => $composableBuilder(
     column: $table.tag5,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag6 => $composableBuilder(
+    column: $table.tag6,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag7 => $composableBuilder(
+    column: $table.tag7,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag8 => $composableBuilder(
+    column: $table.tag8,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag9 => $composableBuilder(
+    column: $table.tag9,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag10 => $composableBuilder(
+    column: $table.tag10,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8203,6 +12611,26 @@ class $$RepetitiveLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get numeric7 => $composableBuilder(
+    column: $table.numeric7,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric8 => $composableBuilder(
+    column: $table.numeric8,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric9 => $composableBuilder(
+    column: $table.numeric9,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric10 => $composableBuilder(
+    column: $table.numeric10,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get string1 => $composableBuilder(
     column: $table.string1,
     builder: (column) => ColumnOrderings(column),
@@ -8240,6 +12668,31 @@ class $$RepetitiveLogsTableOrderingComposer
 
   ColumnOrderings<String> get tag5 => $composableBuilder(
     column: $table.tag5,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag6 => $composableBuilder(
+    column: $table.tag6,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag7 => $composableBuilder(
+    column: $table.tag7,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag8 => $composableBuilder(
+    column: $table.tag8,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag9 => $composableBuilder(
+    column: $table.tag9,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag10 => $composableBuilder(
+    column: $table.tag10,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -8355,6 +12808,18 @@ class $$RepetitiveLogsTableAnnotationComposer
   GeneratedColumn<double> get numeric6 =>
       $composableBuilder(column: $table.numeric6, builder: (column) => column);
 
+  GeneratedColumn<double> get numeric7 =>
+      $composableBuilder(column: $table.numeric7, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric8 =>
+      $composableBuilder(column: $table.numeric8, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric9 =>
+      $composableBuilder(column: $table.numeric9, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric10 =>
+      $composableBuilder(column: $table.numeric10, builder: (column) => column);
+
   GeneratedColumn<String> get string1 =>
       $composableBuilder(column: $table.string1, builder: (column) => column);
 
@@ -8378,6 +12843,21 @@ class $$RepetitiveLogsTableAnnotationComposer
 
   GeneratedColumn<String> get tag5 =>
       $composableBuilder(column: $table.tag5, builder: (column) => column);
+
+  GeneratedColumn<String> get tag6 =>
+      $composableBuilder(column: $table.tag6, builder: (column) => column);
+
+  GeneratedColumn<String> get tag7 =>
+      $composableBuilder(column: $table.tag7, builder: (column) => column);
+
+  GeneratedColumn<String> get tag8 =>
+      $composableBuilder(column: $table.tag8, builder: (column) => column);
+
+  GeneratedColumn<String> get tag9 =>
+      $composableBuilder(column: $table.tag9, builder: (column) => column);
+
+  GeneratedColumn<String> get tag10 =>
+      $composableBuilder(column: $table.tag10, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -8459,6 +12939,10 @@ class $$RepetitiveLogsTableTableManager
                 Value<double?> numeric4 = const Value.absent(),
                 Value<double?> numeric5 = const Value.absent(),
                 Value<double?> numeric6 = const Value.absent(),
+                Value<double?> numeric7 = const Value.absent(),
+                Value<double?> numeric8 = const Value.absent(),
+                Value<double?> numeric9 = const Value.absent(),
+                Value<double?> numeric10 = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
                 Value<String?> string2 = const Value.absent(),
                 Value<String?> string3 = const Value.absent(),
@@ -8467,6 +12951,11 @@ class $$RepetitiveLogsTableTableManager
                 Value<String?> tag3 = const Value.absent(),
                 Value<String?> tag4 = const Value.absent(),
                 Value<String?> tag5 = const Value.absent(),
+                Value<String?> tag6 = const Value.absent(),
+                Value<String?> tag7 = const Value.absent(),
+                Value<String?> tag8 = const Value.absent(),
+                Value<String?> tag9 = const Value.absent(),
+                Value<String?> tag10 = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -8491,6 +12980,10 @@ class $$RepetitiveLogsTableTableManager
                 numeric4: numeric4,
                 numeric5: numeric5,
                 numeric6: numeric6,
+                numeric7: numeric7,
+                numeric8: numeric8,
+                numeric9: numeric9,
+                numeric10: numeric10,
                 string1: string1,
                 string2: string2,
                 string3: string3,
@@ -8499,6 +12992,11 @@ class $$RepetitiveLogsTableTableManager
                 tag3: tag3,
                 tag4: tag4,
                 tag5: tag5,
+                tag6: tag6,
+                tag7: tag7,
+                tag8: tag8,
+                tag9: tag9,
+                tag10: tag10,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -8525,6 +13023,10 @@ class $$RepetitiveLogsTableTableManager
                 Value<double?> numeric4 = const Value.absent(),
                 Value<double?> numeric5 = const Value.absent(),
                 Value<double?> numeric6 = const Value.absent(),
+                Value<double?> numeric7 = const Value.absent(),
+                Value<double?> numeric8 = const Value.absent(),
+                Value<double?> numeric9 = const Value.absent(),
+                Value<double?> numeric10 = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
                 Value<String?> string2 = const Value.absent(),
                 Value<String?> string3 = const Value.absent(),
@@ -8533,6 +13035,11 @@ class $$RepetitiveLogsTableTableManager
                 Value<String?> tag3 = const Value.absent(),
                 Value<String?> tag4 = const Value.absent(),
                 Value<String?> tag5 = const Value.absent(),
+                Value<String?> tag6 = const Value.absent(),
+                Value<String?> tag7 = const Value.absent(),
+                Value<String?> tag8 = const Value.absent(),
+                Value<String?> tag9 = const Value.absent(),
+                Value<String?> tag10 = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -8557,6 +13064,10 @@ class $$RepetitiveLogsTableTableManager
                 numeric4: numeric4,
                 numeric5: numeric5,
                 numeric6: numeric6,
+                numeric7: numeric7,
+                numeric8: numeric8,
+                numeric9: numeric9,
+                numeric10: numeric10,
                 string1: string1,
                 string2: string2,
                 string3: string3,
@@ -8565,6 +13076,11 @@ class $$RepetitiveLogsTableTableManager
                 tag3: tag3,
                 tag4: tag4,
                 tag5: tag5,
+                tag6: tag6,
+                tag7: tag7,
+                tag8: tag8,
+                tag9: tag9,
+                tag10: tag10,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -8634,6 +13150,1057 @@ typedef $$RepetitiveLogsTableProcessedTableManager =
       RepetitiveLog,
       PrefetchHooks Function({bool templateId})
     >;
+typedef $$ScheduledLogsTableCreateCompanionBuilder =
+    ScheduledLogsCompanion Function({
+      Value<String> id,
+      required String templateId,
+      Value<String?> repetitiveLogId,
+      Value<String?> parentLogId,
+      Value<int?> installmentIndex,
+      required DateTime scheduledDate,
+      Value<String?> name,
+      Value<double?> numeric1,
+      Value<String?> unit1,
+      Value<double?> numeric2,
+      Value<String?> unit2,
+      Value<double?> numeric3,
+      Value<String?> unit3,
+      Value<double?> numeric4,
+      Value<String?> unit4,
+      Value<double?> numeric5,
+      Value<String?> unit5,
+      Value<double?> numeric6,
+      Value<String?> unit6,
+      Value<double?> numeric7,
+      Value<String?> unit7,
+      Value<double?> numeric8,
+      Value<String?> unit8,
+      Value<double?> numeric9,
+      Value<String?> unit9,
+      Value<double?> numeric10,
+      Value<String?> unit10,
+      Value<String?> string1,
+      Value<String?> string2,
+      Value<String?> string3,
+      Value<String?> tag1,
+      Value<String?> tag2,
+      Value<String?> tag3,
+      Value<String?> tag4,
+      Value<String?> tag5,
+      Value<String?> tag6,
+      Value<String?> tag7,
+      Value<String?> tag8,
+      Value<String?> tag9,
+      Value<String?> tag10,
+      Value<String?> metadataJson,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+typedef $$ScheduledLogsTableUpdateCompanionBuilder =
+    ScheduledLogsCompanion Function({
+      Value<String> id,
+      Value<String> templateId,
+      Value<String?> repetitiveLogId,
+      Value<String?> parentLogId,
+      Value<int?> installmentIndex,
+      Value<DateTime> scheduledDate,
+      Value<String?> name,
+      Value<double?> numeric1,
+      Value<String?> unit1,
+      Value<double?> numeric2,
+      Value<String?> unit2,
+      Value<double?> numeric3,
+      Value<String?> unit3,
+      Value<double?> numeric4,
+      Value<String?> unit4,
+      Value<double?> numeric5,
+      Value<String?> unit5,
+      Value<double?> numeric6,
+      Value<String?> unit6,
+      Value<double?> numeric7,
+      Value<String?> unit7,
+      Value<double?> numeric8,
+      Value<String?> unit8,
+      Value<double?> numeric9,
+      Value<String?> unit9,
+      Value<double?> numeric10,
+      Value<String?> unit10,
+      Value<String?> string1,
+      Value<String?> string2,
+      Value<String?> string3,
+      Value<String?> tag1,
+      Value<String?> tag2,
+      Value<String?> tag3,
+      Value<String?> tag4,
+      Value<String?> tag5,
+      Value<String?> tag6,
+      Value<String?> tag7,
+      Value<String?> tag8,
+      Value<String?> tag9,
+      Value<String?> tag10,
+      Value<String?> metadataJson,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$ScheduledLogsTableReferences
+    extends BaseReferences<_$AppDatabase, $ScheduledLogsTable, ScheduledLog> {
+  $$ScheduledLogsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $TemplatesTable _templateIdTable(_$AppDatabase db) =>
+      db.templates.createAlias('scheduled_logs__template_id__templates__id');
+
+  $$TemplatesTableProcessedTableManager get templateId {
+    final $_column = $_itemColumn<String>('template_id')!;
+
+    final manager = $$TemplatesTableTableManager(
+      $_db,
+      $_db.templates,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_templateIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ScheduledLogsTableFilterComposer
+    extends Composer<_$AppDatabase, $ScheduledLogsTable> {
+  $$ScheduledLogsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get repetitiveLogId => $composableBuilder(
+    column: $table.repetitiveLogId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parentLogId => $composableBuilder(
+    column: $table.parentLogId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get installmentIndex => $composableBuilder(
+    column: $table.installmentIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get scheduledDate => $composableBuilder(
+    column: $table.scheduledDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric1 => $composableBuilder(
+    column: $table.numeric1,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit1 => $composableBuilder(
+    column: $table.unit1,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric2 => $composableBuilder(
+    column: $table.numeric2,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit2 => $composableBuilder(
+    column: $table.unit2,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric3 => $composableBuilder(
+    column: $table.numeric3,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit3 => $composableBuilder(
+    column: $table.unit3,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric4 => $composableBuilder(
+    column: $table.numeric4,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit4 => $composableBuilder(
+    column: $table.unit4,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric5 => $composableBuilder(
+    column: $table.numeric5,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit5 => $composableBuilder(
+    column: $table.unit5,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric6 => $composableBuilder(
+    column: $table.numeric6,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit6 => $composableBuilder(
+    column: $table.unit6,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric7 => $composableBuilder(
+    column: $table.numeric7,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit7 => $composableBuilder(
+    column: $table.unit7,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric8 => $composableBuilder(
+    column: $table.numeric8,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit8 => $composableBuilder(
+    column: $table.unit8,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric9 => $composableBuilder(
+    column: $table.numeric9,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit9 => $composableBuilder(
+    column: $table.unit9,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numeric10 => $composableBuilder(
+    column: $table.numeric10,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit10 => $composableBuilder(
+    column: $table.unit10,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get string1 => $composableBuilder(
+    column: $table.string1,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get string2 => $composableBuilder(
+    column: $table.string2,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get string3 => $composableBuilder(
+    column: $table.string3,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag1 => $composableBuilder(
+    column: $table.tag1,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag2 => $composableBuilder(
+    column: $table.tag2,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag3 => $composableBuilder(
+    column: $table.tag3,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag4 => $composableBuilder(
+    column: $table.tag4,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag5 => $composableBuilder(
+    column: $table.tag5,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag6 => $composableBuilder(
+    column: $table.tag6,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag7 => $composableBuilder(
+    column: $table.tag7,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag8 => $composableBuilder(
+    column: $table.tag8,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag9 => $composableBuilder(
+    column: $table.tag9,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag10 => $composableBuilder(
+    column: $table.tag10,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metadataJson => $composableBuilder(
+    column: $table.metadataJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$TemplatesTableFilterComposer get templateId {
+    final $$TemplatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.templates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplatesTableFilterComposer(
+            $db: $db,
+            $table: $db.templates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ScheduledLogsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ScheduledLogsTable> {
+  $$ScheduledLogsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get repetitiveLogId => $composableBuilder(
+    column: $table.repetitiveLogId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parentLogId => $composableBuilder(
+    column: $table.parentLogId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get installmentIndex => $composableBuilder(
+    column: $table.installmentIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get scheduledDate => $composableBuilder(
+    column: $table.scheduledDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric1 => $composableBuilder(
+    column: $table.numeric1,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit1 => $composableBuilder(
+    column: $table.unit1,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric2 => $composableBuilder(
+    column: $table.numeric2,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit2 => $composableBuilder(
+    column: $table.unit2,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric3 => $composableBuilder(
+    column: $table.numeric3,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit3 => $composableBuilder(
+    column: $table.unit3,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric4 => $composableBuilder(
+    column: $table.numeric4,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit4 => $composableBuilder(
+    column: $table.unit4,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric5 => $composableBuilder(
+    column: $table.numeric5,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit5 => $composableBuilder(
+    column: $table.unit5,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric6 => $composableBuilder(
+    column: $table.numeric6,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit6 => $composableBuilder(
+    column: $table.unit6,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric7 => $composableBuilder(
+    column: $table.numeric7,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit7 => $composableBuilder(
+    column: $table.unit7,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric8 => $composableBuilder(
+    column: $table.numeric8,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit8 => $composableBuilder(
+    column: $table.unit8,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric9 => $composableBuilder(
+    column: $table.numeric9,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit9 => $composableBuilder(
+    column: $table.unit9,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numeric10 => $composableBuilder(
+    column: $table.numeric10,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit10 => $composableBuilder(
+    column: $table.unit10,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get string1 => $composableBuilder(
+    column: $table.string1,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get string2 => $composableBuilder(
+    column: $table.string2,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get string3 => $composableBuilder(
+    column: $table.string3,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag1 => $composableBuilder(
+    column: $table.tag1,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag2 => $composableBuilder(
+    column: $table.tag2,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag3 => $composableBuilder(
+    column: $table.tag3,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag4 => $composableBuilder(
+    column: $table.tag4,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag5 => $composableBuilder(
+    column: $table.tag5,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag6 => $composableBuilder(
+    column: $table.tag6,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag7 => $composableBuilder(
+    column: $table.tag7,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag8 => $composableBuilder(
+    column: $table.tag8,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag9 => $composableBuilder(
+    column: $table.tag9,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag10 => $composableBuilder(
+    column: $table.tag10,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metadataJson => $composableBuilder(
+    column: $table.metadataJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$TemplatesTableOrderingComposer get templateId {
+    final $$TemplatesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.templates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplatesTableOrderingComposer(
+            $db: $db,
+            $table: $db.templates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ScheduledLogsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ScheduledLogsTable> {
+  $$ScheduledLogsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get repetitiveLogId => $composableBuilder(
+    column: $table.repetitiveLogId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get parentLogId => $composableBuilder(
+    column: $table.parentLogId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get installmentIndex => $composableBuilder(
+    column: $table.installmentIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get scheduledDate => $composableBuilder(
+    column: $table.scheduledDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric1 =>
+      $composableBuilder(column: $table.numeric1, builder: (column) => column);
+
+  GeneratedColumn<String> get unit1 =>
+      $composableBuilder(column: $table.unit1, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric2 =>
+      $composableBuilder(column: $table.numeric2, builder: (column) => column);
+
+  GeneratedColumn<String> get unit2 =>
+      $composableBuilder(column: $table.unit2, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric3 =>
+      $composableBuilder(column: $table.numeric3, builder: (column) => column);
+
+  GeneratedColumn<String> get unit3 =>
+      $composableBuilder(column: $table.unit3, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric4 =>
+      $composableBuilder(column: $table.numeric4, builder: (column) => column);
+
+  GeneratedColumn<String> get unit4 =>
+      $composableBuilder(column: $table.unit4, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric5 =>
+      $composableBuilder(column: $table.numeric5, builder: (column) => column);
+
+  GeneratedColumn<String> get unit5 =>
+      $composableBuilder(column: $table.unit5, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric6 =>
+      $composableBuilder(column: $table.numeric6, builder: (column) => column);
+
+  GeneratedColumn<String> get unit6 =>
+      $composableBuilder(column: $table.unit6, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric7 =>
+      $composableBuilder(column: $table.numeric7, builder: (column) => column);
+
+  GeneratedColumn<String> get unit7 =>
+      $composableBuilder(column: $table.unit7, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric8 =>
+      $composableBuilder(column: $table.numeric8, builder: (column) => column);
+
+  GeneratedColumn<String> get unit8 =>
+      $composableBuilder(column: $table.unit8, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric9 =>
+      $composableBuilder(column: $table.numeric9, builder: (column) => column);
+
+  GeneratedColumn<String> get unit9 =>
+      $composableBuilder(column: $table.unit9, builder: (column) => column);
+
+  GeneratedColumn<double> get numeric10 =>
+      $composableBuilder(column: $table.numeric10, builder: (column) => column);
+
+  GeneratedColumn<String> get unit10 =>
+      $composableBuilder(column: $table.unit10, builder: (column) => column);
+
+  GeneratedColumn<String> get string1 =>
+      $composableBuilder(column: $table.string1, builder: (column) => column);
+
+  GeneratedColumn<String> get string2 =>
+      $composableBuilder(column: $table.string2, builder: (column) => column);
+
+  GeneratedColumn<String> get string3 =>
+      $composableBuilder(column: $table.string3, builder: (column) => column);
+
+  GeneratedColumn<String> get tag1 =>
+      $composableBuilder(column: $table.tag1, builder: (column) => column);
+
+  GeneratedColumn<String> get tag2 =>
+      $composableBuilder(column: $table.tag2, builder: (column) => column);
+
+  GeneratedColumn<String> get tag3 =>
+      $composableBuilder(column: $table.tag3, builder: (column) => column);
+
+  GeneratedColumn<String> get tag4 =>
+      $composableBuilder(column: $table.tag4, builder: (column) => column);
+
+  GeneratedColumn<String> get tag5 =>
+      $composableBuilder(column: $table.tag5, builder: (column) => column);
+
+  GeneratedColumn<String> get tag6 =>
+      $composableBuilder(column: $table.tag6, builder: (column) => column);
+
+  GeneratedColumn<String> get tag7 =>
+      $composableBuilder(column: $table.tag7, builder: (column) => column);
+
+  GeneratedColumn<String> get tag8 =>
+      $composableBuilder(column: $table.tag8, builder: (column) => column);
+
+  GeneratedColumn<String> get tag9 =>
+      $composableBuilder(column: $table.tag9, builder: (column) => column);
+
+  GeneratedColumn<String> get tag10 =>
+      $composableBuilder(column: $table.tag10, builder: (column) => column);
+
+  GeneratedColumn<String> get metadataJson => $composableBuilder(
+    column: $table.metadataJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$TemplatesTableAnnotationComposer get templateId {
+    final $$TemplatesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.templates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplatesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.templates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ScheduledLogsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ScheduledLogsTable,
+          ScheduledLog,
+          $$ScheduledLogsTableFilterComposer,
+          $$ScheduledLogsTableOrderingComposer,
+          $$ScheduledLogsTableAnnotationComposer,
+          $$ScheduledLogsTableCreateCompanionBuilder,
+          $$ScheduledLogsTableUpdateCompanionBuilder,
+          (ScheduledLog, $$ScheduledLogsTableReferences),
+          ScheduledLog,
+          PrefetchHooks Function({bool templateId})
+        > {
+  $$ScheduledLogsTableTableManager(_$AppDatabase db, $ScheduledLogsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ScheduledLogsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ScheduledLogsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ScheduledLogsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> templateId = const Value.absent(),
+                Value<String?> repetitiveLogId = const Value.absent(),
+                Value<String?> parentLogId = const Value.absent(),
+                Value<int?> installmentIndex = const Value.absent(),
+                Value<DateTime> scheduledDate = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<double?> numeric1 = const Value.absent(),
+                Value<String?> unit1 = const Value.absent(),
+                Value<double?> numeric2 = const Value.absent(),
+                Value<String?> unit2 = const Value.absent(),
+                Value<double?> numeric3 = const Value.absent(),
+                Value<String?> unit3 = const Value.absent(),
+                Value<double?> numeric4 = const Value.absent(),
+                Value<String?> unit4 = const Value.absent(),
+                Value<double?> numeric5 = const Value.absent(),
+                Value<String?> unit5 = const Value.absent(),
+                Value<double?> numeric6 = const Value.absent(),
+                Value<String?> unit6 = const Value.absent(),
+                Value<double?> numeric7 = const Value.absent(),
+                Value<String?> unit7 = const Value.absent(),
+                Value<double?> numeric8 = const Value.absent(),
+                Value<String?> unit8 = const Value.absent(),
+                Value<double?> numeric9 = const Value.absent(),
+                Value<String?> unit9 = const Value.absent(),
+                Value<double?> numeric10 = const Value.absent(),
+                Value<String?> unit10 = const Value.absent(),
+                Value<String?> string1 = const Value.absent(),
+                Value<String?> string2 = const Value.absent(),
+                Value<String?> string3 = const Value.absent(),
+                Value<String?> tag1 = const Value.absent(),
+                Value<String?> tag2 = const Value.absent(),
+                Value<String?> tag3 = const Value.absent(),
+                Value<String?> tag4 = const Value.absent(),
+                Value<String?> tag5 = const Value.absent(),
+                Value<String?> tag6 = const Value.absent(),
+                Value<String?> tag7 = const Value.absent(),
+                Value<String?> tag8 = const Value.absent(),
+                Value<String?> tag9 = const Value.absent(),
+                Value<String?> tag10 = const Value.absent(),
+                Value<String?> metadataJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ScheduledLogsCompanion(
+                id: id,
+                templateId: templateId,
+                repetitiveLogId: repetitiveLogId,
+                parentLogId: parentLogId,
+                installmentIndex: installmentIndex,
+                scheduledDate: scheduledDate,
+                name: name,
+                numeric1: numeric1,
+                unit1: unit1,
+                numeric2: numeric2,
+                unit2: unit2,
+                numeric3: numeric3,
+                unit3: unit3,
+                numeric4: numeric4,
+                unit4: unit4,
+                numeric5: numeric5,
+                unit5: unit5,
+                numeric6: numeric6,
+                unit6: unit6,
+                numeric7: numeric7,
+                unit7: unit7,
+                numeric8: numeric8,
+                unit8: unit8,
+                numeric9: numeric9,
+                unit9: unit9,
+                numeric10: numeric10,
+                unit10: unit10,
+                string1: string1,
+                string2: string2,
+                string3: string3,
+                tag1: tag1,
+                tag2: tag2,
+                tag3: tag3,
+                tag4: tag4,
+                tag5: tag5,
+                tag6: tag6,
+                tag7: tag7,
+                tag8: tag8,
+                tag9: tag9,
+                tag10: tag10,
+                metadataJson: metadataJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                required String templateId,
+                Value<String?> repetitiveLogId = const Value.absent(),
+                Value<String?> parentLogId = const Value.absent(),
+                Value<int?> installmentIndex = const Value.absent(),
+                required DateTime scheduledDate,
+                Value<String?> name = const Value.absent(),
+                Value<double?> numeric1 = const Value.absent(),
+                Value<String?> unit1 = const Value.absent(),
+                Value<double?> numeric2 = const Value.absent(),
+                Value<String?> unit2 = const Value.absent(),
+                Value<double?> numeric3 = const Value.absent(),
+                Value<String?> unit3 = const Value.absent(),
+                Value<double?> numeric4 = const Value.absent(),
+                Value<String?> unit4 = const Value.absent(),
+                Value<double?> numeric5 = const Value.absent(),
+                Value<String?> unit5 = const Value.absent(),
+                Value<double?> numeric6 = const Value.absent(),
+                Value<String?> unit6 = const Value.absent(),
+                Value<double?> numeric7 = const Value.absent(),
+                Value<String?> unit7 = const Value.absent(),
+                Value<double?> numeric8 = const Value.absent(),
+                Value<String?> unit8 = const Value.absent(),
+                Value<double?> numeric9 = const Value.absent(),
+                Value<String?> unit9 = const Value.absent(),
+                Value<double?> numeric10 = const Value.absent(),
+                Value<String?> unit10 = const Value.absent(),
+                Value<String?> string1 = const Value.absent(),
+                Value<String?> string2 = const Value.absent(),
+                Value<String?> string3 = const Value.absent(),
+                Value<String?> tag1 = const Value.absent(),
+                Value<String?> tag2 = const Value.absent(),
+                Value<String?> tag3 = const Value.absent(),
+                Value<String?> tag4 = const Value.absent(),
+                Value<String?> tag5 = const Value.absent(),
+                Value<String?> tag6 = const Value.absent(),
+                Value<String?> tag7 = const Value.absent(),
+                Value<String?> tag8 = const Value.absent(),
+                Value<String?> tag9 = const Value.absent(),
+                Value<String?> tag10 = const Value.absent(),
+                Value<String?> metadataJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ScheduledLogsCompanion.insert(
+                id: id,
+                templateId: templateId,
+                repetitiveLogId: repetitiveLogId,
+                parentLogId: parentLogId,
+                installmentIndex: installmentIndex,
+                scheduledDate: scheduledDate,
+                name: name,
+                numeric1: numeric1,
+                unit1: unit1,
+                numeric2: numeric2,
+                unit2: unit2,
+                numeric3: numeric3,
+                unit3: unit3,
+                numeric4: numeric4,
+                unit4: unit4,
+                numeric5: numeric5,
+                unit5: unit5,
+                numeric6: numeric6,
+                unit6: unit6,
+                numeric7: numeric7,
+                unit7: unit7,
+                numeric8: numeric8,
+                unit8: unit8,
+                numeric9: numeric9,
+                unit9: unit9,
+                numeric10: numeric10,
+                unit10: unit10,
+                string1: string1,
+                string2: string2,
+                string3: string3,
+                tag1: tag1,
+                tag2: tag2,
+                tag3: tag3,
+                tag4: tag4,
+                tag5: tag5,
+                tag6: tag6,
+                tag7: tag7,
+                tag8: tag8,
+                tag9: tag9,
+                tag10: tag10,
+                metadataJson: metadataJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ScheduledLogsTable, ScheduledLog>(table),
+                  $$ScheduledLogsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({templateId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (templateId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.templateId,
+                        referencedTable: $$ScheduledLogsTableReferences
+                            ._templateIdTable(db),
+                        referencedColumn: $$ScheduledLogsTableReferences
+                            ._templateIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ScheduledLogsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ScheduledLogsTable,
+      ScheduledLog,
+      $$ScheduledLogsTableFilterComposer,
+      $$ScheduledLogsTableOrderingComposer,
+      $$ScheduledLogsTableAnnotationComposer,
+      $$ScheduledLogsTableCreateCompanionBuilder,
+      $$ScheduledLogsTableUpdateCompanionBuilder,
+      (ScheduledLog, $$ScheduledLogsTableReferences),
+      ScheduledLog,
+      PrefetchHooks Function({bool templateId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8646,4 +14213,6 @@ class $AppDatabaseManager {
       $$LogRelationsTableTableManager(_db, _db.logRelations);
   $$RepetitiveLogsTableTableManager get repetitiveLogs =>
       $$RepetitiveLogsTableTableManager(_db, _db.repetitiveLogs);
+  $$ScheduledLogsTableTableManager get scheduledLogs =>
+      $$ScheduledLogsTableTableManager(_db, _db.scheduledLogs);
 }

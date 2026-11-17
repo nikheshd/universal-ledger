@@ -282,7 +282,18 @@ class LogCard extends StatelessWidget {
     }
 
     // Extract tags from log
-    final rawTags = [log.tag1, log.tag2, log.tag3, log.tag4, log.tag5]
+    final rawTags = [
+      log.tag1,
+      log.tag2,
+      log.tag3,
+      log.tag4,
+      log.tag5,
+      log.tag6,
+      log.tag7,
+      log.tag8,
+      log.tag9,
+      log.tag10,
+    ]
         .where((t) => t != null && t.trim().isNotEmpty && !isNoTag(t))
         .cast<String>()
         .toList();
@@ -415,7 +426,7 @@ class LogCard extends StatelessWidget {
     Widget buildGroupBadge() {
       if (childCount <= 0) return const SizedBox.shrink();
       return Container(
-        margin: const EdgeInsets.only(left: 4.0),
+        margin: const EdgeInsets.only(right: 4.0),
         padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1.0),
         decoration: BoxDecoration(
           color: colorScheme.secondaryContainer.withValues(alpha: 0.8),
@@ -530,7 +541,6 @@ class LogCard extends StatelessWidget {
                             autoCrawl: true,
                           ),
                         ),
-                        if (childCount > 0) buildGroupBadge(),
                         if (formattedValue.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Expanded(
@@ -552,7 +562,7 @@ class LogCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        if (effectiveTags.isNotEmpty)
+                        if (effectiveTags.isNotEmpty || childCount > 0)
                           Expanded(
                             child: ScrollConfiguration(
                               behavior: ScrollConfiguration.of(context).copyWith(
@@ -567,7 +577,13 @@ class LogCard extends StatelessWidget {
                                 scrollDirection: Axis.horizontal,
                                 physics: const BouncingScrollPhysics(),
                                 child: Row(
-                                  children: effectiveTags.map((t) {
+                                  children: [
+                                    if (!effectiveTags.any((t) {
+                                      final l = t.trim().toLowerCase();
+                                      return l == '⤓' || l == 'imported' || l == 'file_download_outlined' || l.contains('imported') || l.contains('⤓');
+                                    }) && childCount > 0)
+                                      buildGroupBadge(),
+                                    ...effectiveTags.map((t) {
                                     final lTag = t.trim().toLowerCase();
                                     final isImportedTag = lTag == '⤓' ||
                                         lTag == 'imported' ||
@@ -583,18 +599,25 @@ class LogCard extends StatelessWidget {
                                         lTag.contains('🔁');
 
                                     if (isImportedTag) {
-                                      return Container(
-                                        margin: const EdgeInsets.only(right: 4.0),
-                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-                                        decoration: BoxDecoration(
-                                          color: accentColor.withValues(alpha: 0.15),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Icon(
-                                          Icons.file_download_outlined,
-                                          size: 11,
-                                          color: accentColor,
-                                        ),
+                                      return Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            margin: const EdgeInsets.only(right: 4.0),
+                                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                                            decoration: BoxDecoration(
+                                              color: accentColor.withValues(alpha: 0.15),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Icon(
+                                              Icons.file_download_outlined,
+                                              size: 11,
+                                              color: accentColor,
+                                            ),
+                                          ),
+                                          if (childCount > 0)
+                                            buildGroupBadge(),
+                                        ],
                                       );
                                     }
 
@@ -632,11 +655,12 @@ class LogCard extends StatelessWidget {
                                         autoCrawl: false,
                                       ),
                                     );
-                                  }).toList(),
-                                ),
+                                  }),
+                                ],
                               ),
                             ),
-                          )
+                          ),
+                        )
                         else
                           const Spacer(),
                         const SizedBox(width: 8),

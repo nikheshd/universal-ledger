@@ -71,23 +71,53 @@ class MyApp extends StatelessWidget {
       ),
       GoRoute(
         path: '/template-detail',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
+          Widget child;
           if (state.extra is TemplateDetailArgs) {
             final args = state.extra as TemplateDetailArgs;
-            return TemplateDetailScreen(
+            child = TemplateDetailScreen(
               template: args.template,
               isPreview: args.isPreview,
               previewTags: args.previewTags,
             );
           } else if (state.extra is Template) {
-            return TemplateDetailScreen(template: state.extra as Template);
+            child = TemplateDetailScreen(template: state.extra as Template);
+          } else {
+            throw ArgumentError('Invalid extra for /template-detail: ${state.extra}');
           }
-          throw ArgumentError('Invalid extra for /template-detail: ${state.extra}');
+
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: child,
+            transitionDuration: const Duration(milliseconds: 380),
+            reverseTransitionDuration: const Duration(milliseconds: 320),
+            transitionsBuilder: (context, animation, secondaryAnimation, child) {
+              final curved = CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+                reverseCurve: Curves.easeInCubic,
+              );
+              return FadeTransition(
+                opacity: curved,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+                  child: child,
+                ),
+              );
+            },
+          );
         },
       ),
       GoRoute(
         path: '/logs',
         builder: (context, state) {
+          if (state.extra is Map<String, dynamic>) {
+            final extra = state.extra as Map<String, dynamic>;
+            return LogsScreen(
+              initialTemplateId: extra['templateId'] as String?,
+              initialMultiSelect: extra['initialMultiSelect'] as bool? ?? false,
+            );
+          }
           final templateId = state.extra as String?;
           return LogsScreen(initialTemplateId: templateId);
         },

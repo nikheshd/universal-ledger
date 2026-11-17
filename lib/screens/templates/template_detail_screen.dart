@@ -20,7 +20,6 @@ import '../logs/quick_log_bottom_sheet.dart';
 import '../tags/tag_manager_modal.dart';
 import '../../widgets/edit_tag_modal.dart';
 import 'create_template_screen.dart';
-import 'export_logs_modal.dart';
 import 'import_logs_modal.dart';
 import '../../models/default_templates.dart';
 
@@ -134,9 +133,12 @@ class TemplateDetailScreen extends StatelessWidget {
   }
 
   /// Navigates to the full logs list filtered by this category.
-  void _viewAllLogs(BuildContext context, Template currentTemplate) {
+  void _viewAllLogs(BuildContext context, Template currentTemplate, {bool initialMultiSelect = false}) {
     if (GoRouter.maybeOf(context) != null) {
-      context.push('/logs', extra: currentTemplate.id);
+      context.push('/logs', extra: {
+        'templateId': currentTemplate.id,
+        'initialMultiSelect': initialMultiSelect,
+      });
     } else {
       final logsBloc = context.read<LogsBloc>();
       final templatesBloc = context.read<TemplatesBloc>();
@@ -149,7 +151,10 @@ class TemplateDetailScreen extends StatelessWidget {
               BlocProvider<TemplatesBloc>.value(value: templatesBloc),
               if (tagsBloc != null) BlocProvider<TagsBloc>.value(value: tagsBloc),
             ],
-            child: LogsScreen(initialTemplateId: currentTemplate.id),
+            child: LogsScreen(
+              initialTemplateId: currentTemplate.id,
+              initialMultiSelect: initialMultiSelect,
+            ),
           ),
         ),
       );
@@ -204,7 +209,7 @@ class TemplateDetailScreen extends StatelessWidget {
                           } else if (val == 'import') {
                             ImportLogsModal.show(context, template: currentTemplate);
                           } else if (val == 'export') {
-                            ExportLogsModal.show(context, template: currentTemplate);
+                            _viewAllLogs(context, currentTemplate, initialMultiSelect: true);
                           }
                         },
                         itemBuilder: (context) => [
@@ -485,7 +490,7 @@ class TemplateDetailScreen extends StatelessWidget {
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
-              onTap: () => ExportLogsModal.show(context, template: currentTemplate),
+              onTap: () => _viewAllLogs(context, currentTemplate, initialMultiSelect: true),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
                 child: Row(

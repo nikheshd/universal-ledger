@@ -23,6 +23,8 @@ class SaveLogRequested extends LogsEvent {
   final DateTime logTime;
   final String? name;
   final String? parentLogId;
+  final String? repetitiveLogId;
+  final int? installmentIndex;
   
   // Generic numeric fields mapped by the template's UI config
   final double? numeric1;
@@ -32,6 +34,10 @@ class SaveLogRequested extends LogsEvent {
   final double? numeric5;
   /// Dedicated count for grouped logs or 6th numeric
   final double? numeric6;
+  final double? numeric7;
+  final double? numeric8;
+  final double? numeric9;
+  final double? numeric10;
   
   // Generic string fields
   final String? string1;
@@ -44,6 +50,11 @@ class SaveLogRequested extends LogsEvent {
   final String? tag3;
   final String? tag4;
   final String? tag5;
+  final String? tag6;
+  final String? tag7;
+  final String? tag8;
+  final String? tag9;
+  final String? tag10;
 
   final String? metadataJson;
 
@@ -55,12 +66,18 @@ class SaveLogRequested extends LogsEvent {
     required this.logTime,
     this.name,
     this.parentLogId,
+    this.repetitiveLogId,
+    this.installmentIndex,
     this.numeric1,
     this.numeric2,
     this.numeric3,
     this.numeric4,
     this.numeric5,
     this.numeric6,
+    this.numeric7,
+    this.numeric8,
+    this.numeric9,
+    this.numeric10,
     this.string1,
     this.string2,
     this.string3,
@@ -69,6 +86,11 @@ class SaveLogRequested extends LogsEvent {
     this.tag3,
     this.tag4,
     this.tag5,
+    this.tag6,
+    this.tag7,
+    this.tag8,
+    this.tag9,
+    this.tag10,
     this.metadataJson,
     this.initialChildLogIds,
   });
@@ -114,14 +136,20 @@ class UpdateLogRequested extends LogsEvent {
 
   /// Optional parent session log ID for grouped categories.
   final String? parentLogId;
+  final String? repetitiveLogId;
+  final int? installmentIndex;
 
-  /// Generic numeric values 1..6 mapped by the category's UI configuration.
+  /// Generic numeric values 1..10 mapped by the category's UI configuration.
   final double? numeric1;
   final double? numeric2;
   final double? numeric3;
   final double? numeric4;
   final double? numeric5;
   final double? numeric6;
+  final double? numeric7;
+  final double? numeric8;
+  final double? numeric9;
+  final double? numeric10;
 
   /// Generic string values 1..3 (e.g. custom notes, comments, mood).
   final String? string1;
@@ -134,6 +162,11 @@ class UpdateLogRequested extends LogsEvent {
   final String? tag3;
   final String? tag4;
   final String? tag5;
+  final String? tag6;
+  final String? tag7;
+  final String? tag8;
+  final String? tag9;
+  final String? tag10;
 
   /// Optional JSON metadata for future extensibility.
   final String? metadataJson;
@@ -145,12 +178,18 @@ class UpdateLogRequested extends LogsEvent {
     required this.logTime,
     this.name,
     this.parentLogId,
+    this.repetitiveLogId,
+    this.installmentIndex,
     this.numeric1,
     this.numeric2,
     this.numeric3,
     this.numeric4,
     this.numeric5,
     this.numeric6,
+    this.numeric7,
+    this.numeric8,
+    this.numeric9,
+    this.numeric10,
     this.string1,
     this.string2,
     this.string3,
@@ -159,6 +198,11 @@ class UpdateLogRequested extends LogsEvent {
     this.tag3,
     this.tag4,
     this.tag5,
+    this.tag6,
+    this.tag7,
+    this.tag8,
+    this.tag9,
+    this.tag10,
     this.metadataJson,
   });
 
@@ -272,4 +316,176 @@ class BatchImportLogsRequested extends LogsEvent {
 
   @override
   List<Object?> get props => [templateId, candidates, newTags];
+}
+
+/// Dispatched to confirm a scheduled log, moving it into the central ledger with current timestamp.
+class ConfirmScheduledLogRequested extends LogsEvent {
+  final String scheduledLogId;
+
+  const ConfirmScheduledLogRequested(this.scheduledLogId);
+
+  @override
+  List<Object?> get props => [scheduledLogId];
+}
+
+/// Dispatched to delete a scheduled log.
+class DeleteScheduledLogRequested extends LogsEvent {
+  final String scheduledLogId;
+
+  const DeleteScheduledLogRequested(this.scheduledLogId);
+
+  @override
+  List<Object?> get props => [scheduledLogId];
+}
+
+/// Dispatched to atomically save a parent log along with its staged in-memory child drafts.
+class SaveLogWithStagedChildrenRequested extends LogsEvent {
+  final SaveLogRequested parentLog;
+  final List<SaveLogRequested> stagedChildren;
+
+  const SaveLogWithStagedChildrenRequested({
+    required this.parentLog,
+    this.stagedChildren = const [],
+  });
+
+  @override
+  List<Object?> get props => [parentLog, stagedChildren];
+}
+
+/// Dispatched to create a standalone scheduled log.
+class SaveScheduledLogRequested extends LogsEvent {
+  final String templateId;
+  final DateTime scheduledDate;
+  final String? name;
+  final String? repetitiveLogId;
+  final int? installmentIndex;
+  final double? numeric1;
+  final double? numeric2;
+  final double? numeric3;
+  final double? numeric4;
+  final double? numeric5;
+  final double? numeric6;
+  final double? numeric7;
+  final double? numeric8;
+  final double? numeric9;
+  final double? numeric10;
+  final String? string1;
+  final String? string2;
+  final String? string3;
+  final String? tag1;
+  final String? tag2;
+  final String? tag3;
+  final String? tag4;
+  final String? tag5;
+  final String? tag6;
+  final String? tag7;
+  final String? tag8;
+  final String? tag9;
+  final String? tag10;
+  final String? metadataJson;
+
+  const SaveScheduledLogRequested({
+    required this.templateId,
+    required this.scheduledDate,
+    this.name,
+    this.repetitiveLogId,
+    this.installmentIndex,
+    this.numeric1,
+    this.numeric2,
+    this.numeric3,
+    this.numeric4,
+    this.numeric5,
+    this.numeric6,
+    this.numeric7,
+    this.numeric8,
+    this.numeric9,
+    this.numeric10,
+    this.string1,
+    this.string2,
+    this.string3,
+    this.tag1,
+    this.tag2,
+    this.tag3,
+    this.tag4,
+    this.tag5,
+    this.tag6,
+    this.tag7,
+    this.tag8,
+    this.tag9,
+    this.tag10,
+    this.metadataJson,
+  });
+
+  @override
+  List<Object?> get props => [templateId, scheduledDate, name, repetitiveLogId, installmentIndex];
+}
+
+/// Dispatched to update a scheduled log.
+class UpdateScheduledLogRequested extends LogsEvent {
+  final String id;
+  final String templateId;
+  final DateTime scheduledDate;
+  final String? name;
+  final String? repetitiveLogId;
+  final int? installmentIndex;
+  final double? numeric1;
+  final double? numeric2;
+  final double? numeric3;
+  final double? numeric4;
+  final double? numeric5;
+  final double? numeric6;
+  final double? numeric7;
+  final double? numeric8;
+  final double? numeric9;
+  final double? numeric10;
+  final String? string1;
+  final String? string2;
+  final String? string3;
+  final String? tag1;
+  final String? tag2;
+  final String? tag3;
+  final String? tag4;
+  final String? tag5;
+  final String? tag6;
+  final String? tag7;
+  final String? tag8;
+  final String? tag9;
+  final String? tag10;
+  final String? metadataJson;
+
+  const UpdateScheduledLogRequested({
+    required this.id,
+    required this.templateId,
+    required this.scheduledDate,
+    this.name,
+    this.repetitiveLogId,
+    this.installmentIndex,
+    this.numeric1,
+    this.numeric2,
+    this.numeric3,
+    this.numeric4,
+    this.numeric5,
+    this.numeric6,
+    this.numeric7,
+    this.numeric8,
+    this.numeric9,
+    this.numeric10,
+    this.string1,
+    this.string2,
+    this.string3,
+    this.tag1,
+    this.tag2,
+    this.tag3,
+    this.tag4,
+    this.tag5,
+    this.tag6,
+    this.tag7,
+    this.tag8,
+    this.tag9,
+    this.tag10,
+    this.metadataJson,
+  });
+
+  @override
+  List<Object?> get props => [id, templateId, scheduledDate, name, repetitiveLogId, installmentIndex];
 }

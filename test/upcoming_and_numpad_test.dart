@@ -207,24 +207,22 @@ void main() {
       updatedAt: pastDate,
     );
 
-    final upcomingFutureLog = Log(
+    final upcomingScheduledLog = ScheduledLog(
       id: 'plan-upcoming-1',
       templateId: 'tpl-bills',
       name: 'Internet Bill Upcoming',
       numeric1: 60.0,
-      metadataJson: '{"isPlanned": true}',
-      logTime: tomorrow,
+      scheduledDate: tomorrow,
       createdAt: now,
       updatedAt: now,
     );
 
-    final dueTodayPlannedLog = Log(
+    final dueTodayScheduledLog = ScheduledLog(
       id: 'plan-due-1',
       templateId: 'tpl-bills',
       name: 'Water Bill Due Today',
       numeric1: 30.0,
-      metadataJson: '{"isPlanned": true}',
-      logTime: now,
+      scheduledDate: now,
       createdAt: now,
       updatedAt: now,
     );
@@ -260,7 +258,8 @@ void main() {
       fakeLogsBloc = FakeLogsBloc(
         state: LogsState(
           status: LogsStatus.success,
-          logs: [completedLog, upcomingFutureLog],
+          logs: [completedLog],
+          scheduledLogs: [upcomingScheduledLog],
         ),
       );
 
@@ -404,18 +403,19 @@ void main() {
       expect(find.byKey(const Key('upcoming_view_more_button')), findsNothing);
     });
 
-    testWidgets('Due planned log stacks under Due Today with confirm and discard buttons', (tester) async {
+    testWidgets('Due scheduled log stacks under Due Today with confirm button', (tester) async {
       fakeLogsBloc = FakeLogsBloc(
         state: LogsState(
           status: LogsStatus.success,
-          logs: [completedLog, dueTodayPlannedLog],
+          logs: [completedLog],
+          scheduledLogs: [dueTodayScheduledLog],
         ),
       );
 
       await tester.pumpWidget(buildApp(const LogsScreen()));
       await tester.pumpAndSettle();
 
-      // "Due Today" header should be displayed for the due planned log
+      // "Due Today" header should be displayed for the due scheduled log
       expect(find.text('Due Today'), findsAtLeastNWidgets(1));
       expect(find.text('Water Bill Due Today'), findsOneWidget);
 
@@ -423,14 +423,13 @@ void main() {
       expect(find.byKey(const Key('confirm_due_log_plan-due-1')), findsOneWidget);
       expect(find.byKey(const Key('discard_due_log_plan-due-1')), findsNothing);
 
-      // Tap confirm button -> dispatches UpdateLogRequested with isPlanned: false
+      // Tap confirm button -> dispatches ConfirmScheduledLogRequested
       await tester.tap(find.byKey(const Key('confirm_due_log_plan-due-1')));
       await tester.pumpAndSettle();
 
-      expect(fakeLogsBloc.allEvents.whereType<UpdateLogRequested>(), isNotEmpty);
-      final updateEvent = fakeLogsBloc.allEvents.whereType<UpdateLogRequested>().first;
-      expect(updateEvent.id, equals('plan-due-1'));
-      expect(updateEvent.metadataJson, contains('"isPlanned":false'));
+      expect(fakeLogsBloc.allEvents.whereType<ConfirmScheduledLogRequested>(), isNotEmpty);
+      final confirmEvent = fakeLogsBloc.allEvents.whereType<ConfirmScheduledLogRequested>().first;
+      expect(confirmEvent.scheduledLogId, equals('plan-due-1'));
     });
   });
 

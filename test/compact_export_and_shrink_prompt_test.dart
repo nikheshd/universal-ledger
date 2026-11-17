@@ -221,9 +221,9 @@ void main() {
       expect(reconstructed.tags, equals(['Imported', 'Completed', 'Favourite', 'Adventure', 'Shooter']));
     });
 
-    test('parseCompressedFormat caps at 5 tags total with Imported first and preserves up to 4 custom tags', () {
+    test('parseCompressedFormat caps at 10 tags total with Imported first and preserves up to 9 custom tags', () {
       const rawInput = '''
-2026-08-09|007 First Light|15|Completed,Favourite,Adventure,Shooter,Action
+2026-08-09|007 First Light|15|T1,T2,T3,T4,T5,T6,T7,T8,T9,T10,T11
 ''';
 
       final result = CompactImportExportService.parseCompressedFormat(
@@ -232,13 +232,13 @@ void main() {
       );
 
       expect(result.isValid, isTrue);
-      expect(result.stagedLogs[0].tags, equals(['Imported', 'Completed', 'Favourite', 'Adventure', 'Shooter']));
+      expect(result.stagedLogs[0].tags.length, equals(10));
+      expect(result.stagedLogs[0].tags[0], equals('Imported'));
+      expect(result.stagedLogs[0].tags.sublist(1), equals(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9']));
       final log = result.stagedLogs[0].toLog('t-finance');
       expect(log.tag1, equals('Imported'));
-      expect(log.tag2, equals('Completed'));
-      expect(log.tag3, equals('Favourite'));
-      expect(log.tag4, equals('Adventure'));
-      expect(log.tag5, equals('Shooter'));
+      expect(log.tag2, equals('T1'));
+      expect(log.tag10, equals('T9'));
     });
 
     test('parseCompressedFormat creates new clean tag and extracts icon when an unknown tag has a leading emoji', () {

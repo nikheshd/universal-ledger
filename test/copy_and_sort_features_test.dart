@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -386,27 +385,28 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final now = DateTime.now();
-      final dueRep = RepetitiveLog(
-        id: 'rep-due-test',
+      final dueScheduled = ScheduledLog(
+        id: 'sched-due-test',
         templateId: 'tpl-expenses',
         name: 'Daily Standup',
-        frequency: 'daily',
-        startDate: now.subtract(const Duration(days: 1)),
-        completedCount: 0,
-        totalCount: 10,
-        nextDueDate: now,
+        scheduledDate: now,
         numeric1: 10.0,
         tag1: 'Repetitive',
-        isActive: true,
+        repetitiveLogId: 'rep-due-test',
+        installmentIndex: 1,
         createdAt: now.subtract(const Duration(days: 1)),
         updatedAt: now.subtract(const Duration(days: 1)),
       );
 
-      final fakeLogsBloc = FakeLogsBloc(state: const LogsState(status: LogsStatus.success));
+      final fakeLogsBloc = FakeLogsBloc(
+        state: LogsState(
+          status: LogsStatus.success,
+          scheduledLogs: [dueScheduled],
+        ),
+      );
       final fakeRepBloc = FakeRepetitiveLogsBloc(
-        state: RepetitiveLogsState(
+        state: const RepetitiveLogsState(
           status: RepetitiveLogsStatus.success,
-          repetitiveLogs: [dueRep],
         ),
       );
 
@@ -433,20 +433,24 @@ void main() {
       expect(checkIcon, findsWidgets);
     });
 
-    testWidgets('Tapping tick on due planned log logs with DateTime.now() not past scheduled time', (tester) async {
+    testWidgets('Tapping tick on due scheduled log dispatches ConfirmScheduledLogRequested', (tester) async {
       final scheduledPastTime = DateTime(2026, 11, 15, 9, 30);
-      final duePlannedLog = Log(
-        id: 'due-planned-1',
+      final dueScheduledLog = ScheduledLog(
+        id: 'due-sched-1',
         templateId: 'tpl-expenses',
         name: 'Morning Coffee',
         numeric1: 4.5,
-        logTime: scheduledPastTime,
-        metadataJson: jsonEncode({'isPlanned': true, 'plannedFor': scheduledPastTime.toIso8601String()}),
+        scheduledDate: scheduledPastTime,
         createdAt: DateTime(2026, 11, 15, 9, 0),
         updatedAt: DateTime(2026, 11, 15, 9, 0),
       );
 
-      final fakeLogsBloc = FakeLogsBloc(state: LogsState(logs: [duePlannedLog]));
+      final fakeLogsBloc = FakeLogsBloc(
+        state: LogsState(
+          status: LogsStatus.success,
+          scheduledLogs: [dueScheduledLog],
+        ),
+      );
 
       await tester.pumpWidget(
         MultiBlocProvider(
@@ -466,18 +470,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final confirmBtn = find.byKey(const Key('confirm_due_log_due-planned-1'));
+      final confirmBtn = find.byKey(const Key('confirm_due_log_due-sched-1'));
       expect(confirmBtn, findsOneWidget);
 
-      final beforeTap = DateTime.now();
       await tester.tap(confirmBtn);
       await tester.pumpAndSettle();
-      final afterTap = DateTime.now();
 
-      final updateEvent = fakeLogsBloc.allEvents.whereType<UpdateLogRequested>().first;
-      expect(updateEvent.logTime.isAfter(beforeTap.subtract(const Duration(seconds: 1))), isTrue);
-      expect(updateEvent.logTime.isBefore(afterTap.add(const Duration(seconds: 1))), isTrue);
-      expect(updateEvent.logTime != scheduledPastTime, isTrue);
+      final confirmEvent = fakeLogsBloc.allEvents.whereType<ConfirmScheduledLogRequested>().first;
+      expect(confirmEvent.scheduledLogId, equals('due-sched-1'));
     });
   });
 

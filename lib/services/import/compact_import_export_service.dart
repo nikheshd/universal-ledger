@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../../database/database.dart';
 import '../../utils/formula_evaluator.dart';
 import 'log_import_models.dart';
@@ -37,9 +38,28 @@ class CompactImportExportService {
     // 3. Entries (sorted chronologically)
     final sortedLogs = List<Log>.from(logs)..sort((a, b) => a.logTime.compareTo(b.logTime));
 
+    final logsById = {for (final l in sortedLogs) l.id: l};
+    final childrenByParentId = <String, List<Log>>{};
+    final topLevelLogs = <Log>[];
+
     for (final log in sortedLogs) {
+      if (log.parentLogId != null && logsById.containsKey(log.parentLogId)) {
+        (childrenByParentId[log.parentLogId!] ??= []).add(log);
+      } else {
+        topLevelLogs.add(log);
+      }
+    }
+
+    for (final log in topLevelLogs) {
       final line = formatSingleLogLine(log: log, template: template);
       buffer.writeln(line);
+      final children = childrenByParentId[log.id];
+      if (children != null) {
+        for (final child in children) {
+          final childLine = formatSingleLogLine(log: child, template: template);
+          buffer.writeln('  -> $childLine');
+        }
+      }
     }
 
     return buffer.toString().trim();
@@ -57,7 +77,7 @@ class CompactImportExportService {
 
     final nameStr = log.name?.trim() ?? '';
 
-    // Active numeric columns based on template configuration
+    // Active numeric columns based on template configuration (up to 10)
     final numCols = <String>[];
     numCols.add(log.numeric1 != null ? _formatNumber(log.numeric1!) : '');
     if (_hasField(template.numeric2Label)) numCols.add(log.numeric2 != null ? _formatNumber(log.numeric2!) : '');
@@ -65,9 +85,24 @@ class CompactImportExportService {
     if (_hasField(template.numeric4Label)) numCols.add(log.numeric4 != null ? _formatNumber(log.numeric4!) : '');
     if (_hasField(template.numeric5Label)) numCols.add(log.numeric5 != null ? _formatNumber(log.numeric5!) : '');
     if (_hasField(template.numeric6Label)) numCols.add(log.numeric6 != null ? _formatNumber(log.numeric6!) : '');
+    if (_hasField(template.numeric7Label)) numCols.add(log.numeric7 != null ? _formatNumber(log.numeric7!) : '');
+    if (_hasField(template.numeric8Label)) numCols.add(log.numeric8 != null ? _formatNumber(log.numeric8!) : '');
+    if (_hasField(template.numeric9Label)) numCols.add(log.numeric9 != null ? _formatNumber(log.numeric9!) : '');
+    if (_hasField(template.numeric10Label)) numCols.add(log.numeric10 != null ? _formatNumber(log.numeric10!) : '');
 
-    // Tags (excluding system tags)
-    final tags = [log.tag1, log.tag2, log.tag3, log.tag4, log.tag5]
+    // Tags (excluding system tags, up to 10)
+    final tags = [
+      log.tag1,
+      log.tag2,
+      log.tag3,
+      log.tag4,
+      log.tag5,
+      log.tag6,
+      log.tag7,
+      log.tag8,
+      log.tag9,
+      log.tag10,
+    ]
         .where((t) => t != null && t.trim().isNotEmpty)
         .map((t) => t!.trim())
         .where((t) {
@@ -98,7 +133,8 @@ class CompactImportExportService {
       parts.removeLast();
     }
 
-    return parts.join('|');
+    final baseLine = parts.join('|');
+    return '$baseLine #id:${log.id}';
   }
 
   /// Splits raw input into individual logical lines, even if newlines were collapsed
@@ -123,11 +159,17 @@ class CompactImportExportService {
       (m) => '\n${m[1]}',
     );
 
-    // 3. Ensure newlines before log entries starting with YYYY-MM-DD or YYYY/MM/DD
-    // followed by optional time and a pipe delimiter
+    // 3. Ensure newlines before nested child arrow indicators (-> or ↳) when on the same line
     text = text.replaceAllMapped(
-      RegExp(r'\s+(\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:\s+\d{1,2}:\d{1,2}(?::\d{1,2})?)?\s*\|)'),
-      (m) => '\n${m[1]}',
+      RegExp(r'([^\n\r])\s*(->|↳)\s*'),
+      (m) => '${m[1]}\n${m[2]} ',
+    );
+
+    // 4. Ensure newlines before log entries starting with YYYY-MM-DD or YYYY/MM/DD
+    // followed by optional time and a pipe delimiter (do not split if preceded by child arrow -> or ↳)
+    text = text.replaceAllMapped(
+      RegExp(r'([^\n\r>↳\s])\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:\s+\d{1,2}:\d{1,2}(?::\d{1,2})?)?\s*\|)'),
+      (m) => '${m[1]}\n${m[2]}',
     );
 
     return text
@@ -143,6 +185,7 @@ class CompactImportExportService {
     required Template template,
     List<Tag> categoryTags = const [],
     List<Tag> globalTags = const [],
+    List<Log> existingLogs = const [],
   }) {
     final fatalErrors = <String>[];
     final warnings = <String>[];
@@ -156,6 +199,8 @@ class CompactImportExportService {
         fatalErrors: ['Input data is empty. Please paste your logs data.'],
       );
     }
+
+    final existingLogsMap = {for (final l in existingLogs) l.id: l};
 
     String? payloadCategory;
     bool categoryMismatch = false;
@@ -171,7 +216,7 @@ class CompactImportExportService {
     }
     final stagedNewTagNames = <String>{};
 
-    // Number of configured numeric fields on template (minimum 1)
+    // Number of configured numeric fields on template (minimum 1, up to 10)
     final activeNumericCount = [
       template.numeric1Label,
       template.numeric2Label,
@@ -179,15 +224,20 @@ class CompactImportExportService {
       template.numeric4Label,
       template.numeric5Label,
       template.numeric6Label,
+      template.numeric7Label,
+      template.numeric8Label,
+      template.numeric9Label,
+      template.numeric10Label,
     ].where((l) => l != null && l.trim().isNotEmpty).length;
     final expectedNumericCols = activeNumericCount > 0 ? activeNumericCount : 1;
 
     final formulas = FormulaEvaluator.parseFormulasFromConfig(template.fieldsConfigJson);
 
     int entryIndex = 0;
+    LogImportCandidate? lastTopLevelCandidate;
 
     for (int i = 0; i < lines.length; i++) {
-      final line = lines[i].trim();
+      var line = lines[i].trim();
       if (line.isEmpty || line.startsWith('```')) continue;
 
       // Handle comments & header
@@ -237,6 +287,23 @@ class CompactImportExportService {
 
       // Parse log entry line
       entryIndex++;
+
+      bool isChildEntry = false;
+      if (line.startsWith('->') || line.startsWith('↳')) {
+        isChildEntry = true;
+        line = line.replaceFirst(RegExp(r'^(->|↳)\s*'), '').trim();
+      }
+
+      String? parsedLogId;
+      final idMatch = RegExp(r'#id:([a-zA-Z0-9_\-]+)').firstMatch(line);
+      if (idMatch != null) {
+        parsedLogId = idMatch.group(1);
+        line = line.replaceFirst(idMatch.group(0)!, '').trim();
+        if (line.endsWith('|')) {
+          line = line.substring(0, line.length - 1).trim();
+        }
+      }
+
       final separator = line.contains('|') ? '|' : (line.contains('\t') ? '\t' : ',');
       final rawTokens = line.split(separator).map((s) => s.trim()).toList();
 
@@ -338,29 +405,65 @@ class CompactImportExportService {
           if (existingTagsMap.containsKey(lt)) {
             final matched = existingTagsMap[lt]!;
             final targetName = _extractTagEmojiAndName(matched.name).cleanName;
-            if (entryTags.length < 5 && !entryTags.contains(targetName)) {
+            if (entryTags.length < 10 && !entryTags.contains(targetName)) {
               entryTags.add(targetName);
             }
           } else if (stagedNewTagNames.contains(lt)) {
-            if (entryTags.length < 5 && !entryTags.contains(cleanTagName)) {
+            if (entryTags.length < 10 && !entryTags.contains(cleanTagName)) {
               entryTags.add(cleanTagName);
             }
           } else {
             stagedNewTagNames.add(lt);
             newTagsToCreate.add(LogImportTag(name: cleanTagName, icon: extracted.emoji));
             existingTagsMap[lt] = Tag(id: '', templateId: template.id, name: cleanTagName, icon: extracted.emoji);
-            if (entryTags.length < 5 && !entryTags.contains(cleanTagName)) {
+            if (entryTags.length < 10 && !entryTags.contains(cleanTagName)) {
               entryTags.add(cleanTagName);
             }
           }
         }
       }
 
-      // Ensure 'Imported' system tag is present and placed first (max 5 tags per schema)
+      if (parsedLogId != null && existingLogsMap.containsKey(parsedLogId)) {
+        final existingDbLog = existingLogsMap[parsedLogId]!;
+        if (name == null || name.isEmpty) {
+          name = existingDbLog.name;
+        }
+        for (int n = 1; n <= expectedNumericCols; n++) {
+          if (n == 6 && !_hasField(template.numeric6Label)) continue;
+          if (!numericValues.containsKey(n)) {
+            final val = _getExistingNumeric(existingDbLog, n);
+            if (val != null) {
+              numericValues[n] = val;
+            }
+          }
+        }
+        if (tagsStr == null) {
+          final existingLogTags = [
+            existingDbLog.tag1,
+            existingDbLog.tag2,
+            existingDbLog.tag3,
+            existingDbLog.tag4,
+            existingDbLog.tag5,
+            existingDbLog.tag6,
+            existingDbLog.tag7,
+            existingDbLog.tag8,
+            existingDbLog.tag9,
+            existingDbLog.tag10,
+          ].where((t) => t != null && t.trim().isNotEmpty && t.trim().toLowerCase() != 'imported').cast<String>().toList();
+          for (final t in existingLogTags) {
+            if (!entryTags.contains(t) && entryTags.length < 9) {
+              entryTags.add(t);
+            }
+          }
+        }
+        notes ??= existingDbLog.string1;
+      }
+
+      // Ensure 'Imported' system tag is present and placed first (max 10 tags per schema)
       final otherTags = entryTags.where((t) => t.toLowerCase() != 'imported').toList();
       final List<String> finalTags;
-      if (otherTags.length > 4) {
-        finalTags = ['Imported', ...otherTags.take(4)];
+      if (otherTags.length > 9) {
+        finalTags = ['Imported', ...otherTags.take(9)];
       } else {
         finalTags = ['Imported', ...otherTags];
       }
@@ -389,11 +492,107 @@ class CompactImportExportService {
         numeric4: numericValues[4],
         numeric5: numericValues[5],
         numeric6: numericValues[6],
+        numeric7: numericValues[7],
+        numeric8: numericValues[8],
+        numeric9: numericValues[9],
+        numeric10: numericValues[10],
         notes: notes,
         tags: finalTags,
+        existingLogId: parsedLogId,
+        isChild: isChildEntry,
+        parentCandidateId: isChildEntry ? lastTopLevelCandidate?.id : null,
       );
 
+      if (!isChildEntry) {
+        lastTopLevelCandidate = candidate;
+      }
+
       stagedLogs.add(candidate);
+    }
+
+    // Post-process parent candidates: set numeric6 (child count) and compute category aggregations
+    final childCandidatesByParent = <String, List<LogImportCandidate>>{};
+    for (final c in stagedLogs) {
+      if (c.parentCandidateId != null) {
+        (childCandidatesByParent[c.parentCandidateId!] ??= []).add(c);
+      }
+    }
+
+    if (childCandidatesByParent.isNotEmpty) {
+      Map<String, dynamic> aggregations = {};
+      final configJson = template.fieldsConfigJson;
+      if (configJson != null && configJson.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(configJson) as Map<String, dynamic>;
+          if (decoded.containsKey('aggregations') && decoded['aggregations'] is Map) {
+            aggregations = Map<String, dynamic>.from(decoded['aggregations'] as Map);
+          }
+        } catch (_) {}
+      }
+
+      for (int i = 0; i < stagedLogs.length; i++) {
+        final parent = stagedLogs[i];
+        final children = childCandidatesByParent[parent.id];
+        if (children != null && children.isNotEmpty) {
+          final childCount = children.length.toDouble();
+
+          double? aggregateField(int index, List<double?> values) {
+            final valid = values.whereType<double>().toList();
+            if (valid.isEmpty) return null;
+            final aggRule = (aggregations['numeric$index'] ?? 'SUM').toString().toUpperCase();
+            switch (aggRule) {
+              case 'AVG':
+                return valid.reduce((a, b) => a + b) / valid.length;
+              case 'MIN':
+                return valid.reduce((a, b) => a < b ? a : b);
+              case 'MAX':
+                return valid.reduce((a, b) => a > b ? a : b);
+              case 'COUNT':
+                return valid.length.toDouble();
+              case 'LAST':
+                return valid.last;
+              case 'SUM':
+              default:
+                return valid.reduce((a, b) => a + b);
+            }
+          }
+
+          double? num1 = parent.numeric1;
+          double? num2 = parent.numeric2;
+          double? num3 = parent.numeric3;
+          double? num4 = parent.numeric4;
+          double? num5 = parent.numeric5;
+          double? num7 = parent.numeric7;
+          double? num8 = parent.numeric8;
+          double? num9 = parent.numeric9;
+          double? num10 = parent.numeric10;
+
+          if (aggregations.isNotEmpty) {
+            num1 = aggregateField(1, children.map((c) => c.numeric1).toList()) ?? num1;
+            num2 = aggregateField(2, children.map((c) => c.numeric2).toList()) ?? num2;
+            num3 = aggregateField(3, children.map((c) => c.numeric3).toList()) ?? num3;
+            num4 = aggregateField(4, children.map((c) => c.numeric4).toList()) ?? num4;
+            num5 = aggregateField(5, children.map((c) => c.numeric5).toList()) ?? num5;
+            num7 = aggregateField(7, children.map((c) => c.numeric7).toList()) ?? num7;
+            num8 = aggregateField(8, children.map((c) => c.numeric8).toList()) ?? num8;
+            num9 = aggregateField(9, children.map((c) => c.numeric9).toList()) ?? num9;
+            num10 = aggregateField(10, children.map((c) => c.numeric10).toList()) ?? num10;
+          }
+
+          stagedLogs[i] = parent.copyWith(
+            numeric1: num1,
+            numeric2: num2,
+            numeric3: num3,
+            numeric4: num4,
+            numeric5: num5,
+            numeric6: childCount,
+            numeric7: num7,
+            numeric8: num8,
+            numeric9: num9,
+            numeric10: num10,
+          );
+        }
+      }
     }
 
     if (stagedLogs.isEmpty && fatalErrors.isEmpty) {
@@ -409,6 +608,33 @@ class CompactImportExportService {
       categoryNameMismatch: categoryMismatch,
       payloadCategoryName: payloadCategory,
     );
+  }
+
+  static double? _getExistingNumeric(Log log, int index) {
+    switch (index) {
+      case 1:
+        return log.numeric1;
+      case 2:
+        return log.numeric2;
+      case 3:
+        return log.numeric3;
+      case 4:
+        return log.numeric4;
+      case 5:
+        return log.numeric5;
+      case 6:
+        return log.numeric6;
+      case 7:
+        return log.numeric7;
+      case 8:
+        return log.numeric8;
+      case 9:
+        return log.numeric9;
+      case 10:
+        return log.numeric10;
+      default:
+        return null;
+    }
   }
 
   static bool _hasField(String? label) => label != null && label.trim().isNotEmpty;

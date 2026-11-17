@@ -165,21 +165,15 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   final _nameController = TextEditingController();
   final _descController = TextEditingController();
 
-  final List<TextEditingController> _numLabelControllers = [
-    TextEditingController(),
-    TextEditingController(),
-    TextEditingController(),
-    TextEditingController(),
-    TextEditingController(),
-  ];
+  final List<TextEditingController> _numLabelControllers = List.generate(
+    10,
+    (_) => TextEditingController(),
+  );
 
-  final List<TextEditingController> _unitLabelControllers = [
-    TextEditingController(),
-    TextEditingController(),
-    TextEditingController(),
-    TextEditingController(),
-    TextEditingController(),
-  ];
+  final List<TextEditingController> _unitLabelControllers = List.generate(
+    10,
+    (_) => TextEditingController(),
+  );
   bool _showAdvanced = false;
   String _templateType = 'standard';
   bool _allowsSelfGrouping = false;
@@ -306,6 +300,11 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       if (t.numeric3Label != null) { _activeNumerics = 3; _numLabelControllers[2].text = t.numeric3Label!; _unitLabelControllers[2].text = t.unit3Label ?? ''; }
       if (t.numeric4Label != null) { _activeNumerics = 4; _numLabelControllers[3].text = t.numeric4Label!; _unitLabelControllers[3].text = t.unit4Label ?? ''; }
       if (t.numeric5Label != null) { _activeNumerics = 5; _numLabelControllers[4].text = t.numeric5Label!; _unitLabelControllers[4].text = t.unit5Label ?? ''; }
+      if (t.numeric6Label != null) { _activeNumerics = 6; _numLabelControllers[5].text = t.numeric6Label!; _unitLabelControllers[5].text = t.unit6Label ?? ''; }
+      if (t.numeric7Label != null) { _activeNumerics = 7; _numLabelControllers[6].text = t.numeric7Label!; _unitLabelControllers[6].text = t.unit7Label ?? ''; }
+      if (t.numeric8Label != null) { _activeNumerics = 8; _numLabelControllers[7].text = t.numeric8Label!; _unitLabelControllers[7].text = t.unit8Label ?? ''; }
+      if (t.numeric9Label != null) { _activeNumerics = 9; _numLabelControllers[8].text = t.numeric9Label!; _unitLabelControllers[8].text = t.unit9Label ?? ''; }
+      if (t.numeric10Label != null) { _activeNumerics = 10; _numLabelControllers[9].text = t.numeric10Label!; _unitLabelControllers[9].text = t.unit10Label ?? ''; }
 
       _numFormulas = FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson);
       _numAggregations = FormulaEvaluator.parseAggregationsFromConfig(t.fieldsConfigJson);
@@ -517,6 +516,11 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
             numeric3Label: getNum(2), unit3Label: getUnit(2),
             numeric4Label: getNum(3), unit4Label: getUnit(3),
             numeric5Label: getNum(4), unit5Label: getUnit(4),
+            numeric6Label: getNum(5), unit6Label: getUnit(5),
+            numeric7Label: getNum(6), unit7Label: getUnit(6),
+            numeric8Label: getNum(7), unit8Label: getUnit(7),
+            numeric9Label: getNum(8), unit9Label: getUnit(8),
+            numeric10Label: getNum(9), unit10Label: getUnit(9),
             displayFormat: savedFormat.isEmpty ? null : savedFormat,
             fieldsConfigJson: savedFieldsConfig,
             isPinnedToDashboard: false,
@@ -535,6 +539,11 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
             numeric3Label: getNum(2), unit3Label: getUnit(2),
             numeric4Label: getNum(3), unit4Label: getUnit(3),
             numeric5Label: getNum(4), unit5Label: getUnit(4),
+            numeric6Label: getNum(5), unit6Label: getUnit(5),
+            numeric7Label: getNum(6), unit7Label: getUnit(6),
+            numeric8Label: getNum(7), unit8Label: getUnit(7),
+            numeric9Label: getNum(8), unit9Label: getUnit(8),
+            numeric10Label: getNum(9), unit10Label: getUnit(9),
             displayFormat: savedFormat.isEmpty ? null : savedFormat,
             fieldsConfigJson: savedFieldsConfig,
             isPinnedToDashboard: widget.existingTemplate!.isPinnedToDashboard,
@@ -666,6 +675,11 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         numeric3Label: getNum(2), unit3Label: getUnit(2),
         numeric4Label: getNum(3), unit4Label: getUnit(3),
         numeric5Label: getNum(4), unit5Label: getUnit(4),
+        numeric6Label: getNum(5), unit6Label: getUnit(5),
+        numeric7Label: getNum(6), unit7Label: getUnit(6),
+        numeric8Label: getNum(7), unit8Label: getUnit(7),
+        numeric9Label: getNum(8), unit9Label: getUnit(8),
+        numeric10Label: getNum(9), unit10Label: getUnit(9),
         displayFormat: savedFormat.isEmpty ? null : savedFormat,
         fieldsConfigJson: clonedFieldsConfig,
         isPinnedToDashboard: false,
@@ -852,7 +866,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                   ],
 
                   // Add Numeric Button
-                  if (_activeNumerics < 5)
+                  if (_activeNumerics < 10)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
@@ -1814,7 +1828,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
 
     const sepChar = '•';
 
-    for (int i = 0; i < _activeNumerics && i < 5; i++) {
+    for (int i = 0; i < _activeNumerics && i < 10; i++) {
       if (i > 0) {
         tokens.add(FormatToken(
           id: 'sep_auto_$i',
