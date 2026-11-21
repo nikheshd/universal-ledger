@@ -13,6 +13,7 @@ Welcome to the project documentation! To keep things organized, our rules and ph
 - [📝 phase-2-plan.md](./docs/phase-2-plan.md): Progress tracker and checklist for Phase 2 (Cool & Usable UI).
 - [📥 import-logs-design-doc.md](./docs/import-logs-design-doc.md): System architecture and design specification for AI-assisted category log import.
 - [📝 phase-3-import-plan.md](./docs/phase-3-import-plan.md): Implementation checklist and progress tracker for Phase 3 (Import Engine).
+- [📝 phase_4_plan.md](./docs/phase_4_plan.md): Implementation plan and specifications for Phase 4 (Settings, Google Sync & Interactive Home Hub).
 
 ## Getting Started
 

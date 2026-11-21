@@ -192,8 +192,8 @@ void main() {
     });
   });
 
-  group('CreateTemplateScreen Aggregation Logic in Advanced Options', () {
-    testWidgets('Aggregation chip is removed from numeric row and present inside Advanced Options', (tester) async {
+  group('CreateTemplateScreen Aggregation Logic in Modal and Card', () {
+    testWidgets('Aggregation chip is configured via field modal and displayed on field card', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -204,43 +204,32 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify that numeric row does NOT contain the old "Agg: SUM" chip
-      expect(find.text('Agg: SUM'), findsNothing);
+      // Advanced options toggle is removed
+      expect(find.text('Show Advanced Options'), findsNothing);
 
-      // Advanced options should be closed initially
-      expect(find.text('Child Log Aggregations'), findsNothing);
+      // Verify the field card for Weight is present
+      expect(find.text('Weight'), findsWidgets);
 
-      // Tap "Show Advanced Options"
-      await tester.tap(find.text('Show Advanced Options'));
+      // Tap on Weight field card to open the modal
+      await tester.tap(find.text('Weight').first);
       await tester.pumpAndSettle();
 
-      // Child Log Aggregations section must now be visible with clean dropdown chip
-      expect(find.text('Child Log Aggregations'), findsOneWidget);
-      expect(find.text('SUM'), findsWidgets);
-      // Aggregations must show #1, #2 instead of num1, num2
-      expect(find.text('#1'), findsOneWidget);
-      expect(find.text('num1'), findsNothing);
+      // Child Log Aggregation must now be visible in the modal with compact dropdown
+      expect(find.text('Child Log Aggregation'), findsOneWidget);
+      expect(find.byKey(const Key('child_log_aggregation_dropdown')), findsOneWidget);
 
-      // Tap on SUM aggregation dropdown
-      await tester.tap(find.text('SUM').first);
+      // Select AVG aggregation from dropdown
+      await tester.tap(find.byKey(const Key('child_log_aggregation_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AVG').last);
       await tester.pumpAndSettle();
 
-      // Dropdown items must be present
-      expect(find.text('SUM (Total)'), findsOneWidget);
-      expect(find.text('AVG (Average)'), findsOneWidget);
-      expect(find.text('MAX (Highest)'), findsOneWidget);
-      expect(find.text('MIN (Lowest)'), findsOneWidget);
-      expect(find.text('COUNT (Items)'), findsOneWidget);
-      expect(find.text('LAST (Most Recent)'), findsOneWidget);
-
-      // Dismiss menu
-      await tester.tapAt(const Offset(10, 10));
+      // Tap Done
+      await tester.tap(find.byKey(const Key('save_numeric_modal_button')));
       await tester.pumpAndSettle();
 
-      // Verify Child Log Aggregations is placed at the end of advanced options (below Log Display Format)
-      final displayFormatTop = tester.getTopLeft(find.text('Log Display Format')).dy;
-      final aggregationTop = tester.getTopLeft(find.text('Child Log Aggregations')).dy;
-      expect(displayFormatTop < aggregationTop, isTrue);
+      // Field card now displays the AVG badge
+      expect(find.text('AVG'), findsWidgets);
     });
   });
 

@@ -140,7 +140,7 @@ void main() {
       await tester.tap(saveBtn);
       await tester.pumpAndSettle();
 
-      expect(find.text('Category "New Gym" created'), findsOneWidget);
+      expect(find.text('Category created'), findsOneWidget);
     });
 
     testWidgets('Adding a new log displays modern floating confirmation toast with value and category', (tester) async {
@@ -193,7 +193,7 @@ void main() {
       await tester.tap(confirmBtn);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Logged 5 pts for Testing'), findsOneWidget);
+      expect(find.text('1 log created'), findsOneWidget);
     });
   });
 

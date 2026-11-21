@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "392990192143-dgv1sf4ivn9fda3450hgvcan0r55litc.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vidha",
+            "certificate_hash": "b7c88e564b5359151008027f603932a5fb3179f0"
+          }
+        },
+        {
           "client_id": "392990192143-sm1jn93dcf5ul4t2hutqs66ptb4la69l.apps.googleusercontent.com",
           "client_type": 3
         }

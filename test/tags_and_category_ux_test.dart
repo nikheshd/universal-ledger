@@ -9,8 +9,7 @@ import 'package:universal_ledger/blocs/tags/tags_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_state.dart';
 import 'package:universal_ledger/database/database.dart';
-import 'package:universal_ledger/screens/logs/log_card.dart';
-import 'package:universal_ledger/screens/logs/log_filter_bottom_sheet.dart';
+import 'package:universal_ledger/screens/logs/logs_screen.dart';
 import 'package:universal_ledger/screens/logs/quick_log_bottom_sheet.dart';
 import 'package:universal_ledger/screens/tags/tag_manager_modal.dart';
 import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
@@ -20,6 +19,7 @@ import 'package:universal_ledger/utils/display_format_helper.dart';
 import 'package:universal_ledger/services/category_order_service.dart';
 import 'package:universal_ledger/widgets/edit_tag_modal.dart';
 import 'package:universal_ledger/widgets/icon_picker_modal.dart';
+import 'package:universal_ledger/widgets/tag_box.dart';
 
 class FakeTemplatesBloc extends Fake implements TemplatesBloc {
   @override
@@ -265,15 +265,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Find the tag chip
-      final chipFinder = find.byType(InputChip);
-      expect(chipFinder, findsOneWidget);
-      final InputChip chip = tester.widget(chipFinder);
-      expect(chip.visualDensity, equals(VisualDensity.compact));
-      expect(chip.materialTapTargetSize, equals(MaterialTapTargetSize.shrinkWrap));
+      // Find the tag box
+      final tagFinder = find.byType(TagBox);
+      expect(tagFinder, findsOneWidget);
 
-      // Tap on the chip -> opens EditTagModal
-      await tester.tap(chipFinder);
+      // Tap on the tag -> opens EditTagModal
+      await tester.tap(tagFinder);
       await tester.pumpAndSettle();
 
       expect(find.byType(EditTagModal), findsOneWidget);
@@ -392,6 +389,41 @@ void main() {
       expect(find.text('Categories'), findsOneWidget);
       expect(find.byKey(const Key('reorder_categories_button')), findsOneWidget);
     });
+
+    testWidgets('TemplatesScreen category card has dedicated logs shortcut button navigating to category logs', (tester) async {
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [sampleTemplate]));
+      final logsBloc = FakeLogsBloc(const LogsState());
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: const TemplatesScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify Category Card displays category logs shortcut icon button
+      final logsShortcutKey = Key('category_logs_button_${sampleTemplate.id}');
+      expect(find.byKey(logsShortcutKey), findsOneWidget);
+      expect(find.byIcon(Icons.history_rounded), findsOneWidget);
+
+      // Verify Quick Log button is also present
+      expect(find.byKey(Key('category_quick_log_button_${sampleTemplate.id}')), findsOneWidget);
+
+      // Tap logs shortcut button -> pushes LogsScreen with initialTemplateId
+      await tester.tap(find.byKey(logsShortcutKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LogsScreen), findsOneWidget);
+    });
   });
 
   group('Tag Icon Selection & TagManagerModal Tests', () {
@@ -411,6 +443,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Tap Add New Tag button to open new tag sheet
+      await tester.tap(find.byKey(const Key('add_new_tag_button')));
+      await tester.pumpAndSettle();
+
       // Tap emoji selector box
       await tester.tap(find.text('🏷️'));
       await tester.pumpAndSettle();
@@ -418,10 +454,8 @@ void main() {
       // Shared IconPickerModal opens with title 'Select Tag Icon'
       expect(find.byType(IconPickerModal), findsOneWidget);
       expect(find.text('Select Tag Icon'), findsOneWidget);
-      expect(find.text('Type or paste a single emoji...'), findsOneWidget);
-      expect(find.text('Fitness & Health'), findsOneWidget);
-      expect(find.text('Food & Nutrition'), findsOneWidget);
-      expect(find.text('Productivity & Work'), findsOneWidget);
+      expect(find.text('+ Add emoji'), findsOneWidget);
+      expect(find.text('Search icons & emojis...'), findsOneWidget);
 
       // Selecting an emoji in IconPickerModal sets it and closes the modal
       final pickerEmoji = find.descendant(
@@ -491,28 +525,45 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // "Your Tags" should be displayed with "Cardio" (from other category)
-      expect(find.text('Your Tags'), findsOneWidget);
+      // "Tags from Other Categories" should be displayed with "Cardio" (from other category)
+      expect(find.textContaining('Tags from Other Categories'), findsOneWidget);
       expect(find.text('Cardio'), findsOneWidget);
 
-      // Current category tag "Strength" is under "Active Tags for this Category"
-      expect(find.text('Active Tags for this Category'), findsOneWidget);
+      // Current category tag "Strength" is under "Category Tags"
+      expect(find.textContaining('Category Tags'), findsOneWidget);
       expect(find.text('Strength'), findsOneWidget);
 
-      final textField = find.byType(TextField);
+      // Search filters tags in real time
+      final searchField = find.byType(TextField);
+      await tester.enterText(searchField, 'Strength');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TagBox, 'Strength'), findsOneWidget);
+      expect(find.text('Cardio'), findsNothing);
 
-      // Type "Strength" (which already exists in this category)
-      await tester.enterText(textField, 'Strength');
+      await tester.enterText(searchField, '');
       await tester.pumpAndSettle();
 
-      expect(find.text('Tag "Strength" is already added to this category.'), findsOneWidget);
+      // Open Add New Tag bottom sheet
+      await tester.tap(find.byKey(const Key('add_new_tag_button')));
+      await tester.pumpAndSettle();
 
-      // Type "Cardio" (exists in another category)
-      await tester.enterText(textField, 'Cardio');
+      final newTagNameField = find.widgetWithText(TextField, 'New tag name...');
+
+      // Type "Strength" (which already exists in this category) and tap Add Tag
+      await tester.enterText(newTagNameField, 'Strength');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Add Tag'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tag "Strength" already exists.'), findsOneWidget);
+
+      // Type "Cardio" (exists in another category) and tap Add Tag
+      await tester.enterText(newTagNameField, 'Cardio');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Add Tag'));
       await tester.pumpAndSettle();
 
       expect(find.text('Tag "Cardio" already exists.'), findsOneWidget);
-      expect(find.text('Select Tag'), findsOneWidget);
     });
   });
 
@@ -782,7 +833,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Should show maximum 10 tags warning
-      expect(find.text('Maximum 10 tags per log entry.'), findsOneWidget);
+      expect(find.text('Maximum 10 tags allowed'), findsOneWidget);
 
       await database.close();
     });
@@ -939,6 +990,7 @@ void main() {
         icon: '🏷️',
         colorSeed: 0xFF4CAF50,
         isPinnedToDashboard: false,
+        numeric1Label: 'Amount',
       );
 
       final templatesBloc = FakeTemplatesBloc(TemplatesState(templates: [tpl]));

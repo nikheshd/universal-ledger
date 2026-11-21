@@ -63,6 +63,10 @@ class FakeRepetitiveLogsBloc extends Fake implements RepetitiveLogsBloc {
 }
 
 void main() {
+  setUp(() {
+    LogsScreen.resetSessionFilters();
+  });
+
   final testTemplate = Template(
     id: 'tpl-expenses',
     name: 'Expenses',
@@ -297,23 +301,24 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      final now = DateTime.now();
       final logLow = Log(
         id: 'log-low',
         templateId: 'tpl-expenses',
         name: 'Coffee',
         numeric1: 5.0,
-        logTime: DateTime(2026, 11, 15, 10, 0),
-        createdAt: DateTime(2026, 11, 15, 10, 0),
-        updatedAt: DateTime(2026, 11, 15, 10, 0),
+        logTime: now.subtract(const Duration(days: 1)),
+        createdAt: now.subtract(const Duration(days: 1)),
+        updatedAt: now.subtract(const Duration(days: 1)),
       );
       final logHigh = Log(
         id: 'log-high',
         templateId: 'tpl-expenses',
         name: 'Groceries',
         numeric1: 150.0,
-        logTime: DateTime(2026, 11, 14, 10, 0),
-        createdAt: DateTime(2026, 11, 14, 10, 0),
-        updatedAt: DateTime(2026, 11, 14, 10, 0),
+        logTime: now.subtract(const Duration(days: 2)),
+        createdAt: now.subtract(const Duration(days: 2)),
+        updatedAt: now.subtract(const Duration(days: 2)),
       );
 
       final fakeLogsBloc = FakeLogsBloc(

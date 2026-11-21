@@ -14,16 +14,21 @@ class LogImportTag {
   /// Optional color seed for theme tinting.
   final int? colorSeed;
 
+  /// Optional template/category identifier this tag belongs to.
+  final String? templateId;
+
   const LogImportTag({
     required this.name,
     this.icon,
     this.colorSeed,
+    this.templateId,
   });
 
   Map<String, dynamic> toJson() => {
     'name': name,
     if (icon != null) 'icon': icon,
     if (colorSeed != null) 'colorSeed': colorSeed,
+    if (templateId != null) 'templateId': templateId,
   };
 
   factory LogImportTag.fromJson(Map<String, dynamic> json) {
@@ -31,6 +36,7 @@ class LogImportTag {
       name: (json['name'] ?? '').toString().trim(),
       icon: json['icon']?.toString().trim(),
       colorSeed: json['colorSeed'] is int ? json['colorSeed'] as int : null,
+      templateId: json['templateId']?.toString().trim(),
     );
   }
 
@@ -39,13 +45,14 @@ class LogImportTag {
       identical(this, other) ||
       other is LogImportTag &&
           runtimeType == other.runtimeType &&
-          name.trim().toLowerCase() == other.name.trim().toLowerCase();
+          name.trim().toLowerCase() == other.name.trim().toLowerCase() &&
+          templateId == other.templateId;
 
   @override
-  int get hashCode => name.trim().toLowerCase().hashCode;
+  int get hashCode => Object.hash(name.trim().toLowerCase(), templateId);
 
   @override
-  String toString() => 'LogImportTag($name, icon: $icon)';
+  String toString() => 'LogImportTag($name, icon: $icon, templateId: $templateId)';
 }
 
 /// Represents an in-memory candidate log parsed from imported data,
@@ -53,6 +60,12 @@ class LogImportTag {
 class LogImportCandidate {
   /// Unique temporary client-side identifier for UI list keys and editing.
   final String id;
+
+  /// Category / template identifier this log belongs to.
+  final String? templateId;
+
+  /// Category name this log belongs to.
+  final String? categoryName;
 
   /// Optional specific entry title or note (e.g. "Bench Press", "Olive Garden").
   final String? name;
@@ -93,8 +106,13 @@ class LogImportCandidate {
   /// Temporary ID of the parent candidate log if this entry is a child.
   final String? parentCandidateId;
 
+  /// Cached child count for parent logs.
+  final int? childCount;
+
   LogImportCandidate({
     String? id,
+    this.templateId,
+    this.categoryName,
     this.name,
     required this.logTime,
     this.numeric1,
@@ -114,17 +132,20 @@ class LogImportCandidate {
     this.existingLogId,
     this.isChild = false,
     this.parentCandidateId,
+    this.childCount,
   }) : id = id ?? _uuid.v4();
 
   /// Converts this candidate log into a Drift [Log] database row companion or entity.
-  Log toLog(String templateId) {
+  Log toLog(String fallbackTemplateId) {
     return Log(
       id: existingLogId ?? id,
-      templateId: templateId,
+      templateId: templateId ?? fallbackTemplateId,
       logTime: logTime,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       name: name,
+      parentLogId: (isChild && parentCandidateId != null) ? parentCandidateId : null,
+      childCount: childCount,
       numeric1: numeric1,
       numeric2: numeric2,
       numeric3: numeric3,
@@ -171,6 +192,7 @@ class LogImportCandidate {
 
     return LogImportCandidate(
       id: log.id,
+      templateId: log.templateId,
       existingLogId: log.id,
       name: log.name,
       logTime: log.logTime,
@@ -188,11 +210,17 @@ class LogImportCandidate {
       string2: log.string2,
       string3: log.string3,
       tags: t,
+      childCount: log.childCount,
+      isChild: log.parentLogId != null,
+      parentCandidateId: log.parentLogId,
     );
   }
 
   /// Returns a copy of this candidate with modified fields.
   LogImportCandidate copyWith({
+    String? id,
+    String? templateId,
+    String? categoryName,
     String? name,
     DateTime? logTime,
     double? numeric1,
@@ -212,9 +240,12 @@ class LogImportCandidate {
     String? existingLogId,
     bool? isChild,
     String? parentCandidateId,
+    int? childCount,
   }) {
     return LogImportCandidate(
-      id: id,
+      id: id ?? this.id,
+      templateId: templateId ?? this.templateId,
+      categoryName: categoryName ?? this.categoryName,
       name: name ?? this.name,
       logTime: logTime ?? this.logTime,
       numeric1: numeric1 ?? this.numeric1,
@@ -234,6 +265,7 @@ class LogImportCandidate {
       existingLogId: existingLogId ?? this.existingLogId,
       isChild: isChild ?? this.isChild,
       parentCandidateId: parentCandidateId ?? this.parentCandidateId,
+      childCount: childCount ?? this.childCount,
     );
   }
 }
@@ -276,6 +308,9 @@ class LogImportValidationResult {
   /// The category name present in the payload, if any.
   final String? payloadCategoryName;
 
+  /// Unique category names/IDs detected in the imported data.
+  final List<String> detectedCategories;
+
   const LogImportValidationResult({
     required this.isValid,
     this.fatalErrors = const [],
@@ -284,6 +319,7 @@ class LogImportValidationResult {
     this.newTagsToCreate = const [],
     this.categoryNameMismatch = false,
     this.payloadCategoryName,
+    this.detectedCategories = const [],
   });
 }
 

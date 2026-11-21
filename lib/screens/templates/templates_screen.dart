@@ -12,7 +12,7 @@ import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/card_expansion_page_route.dart';
 import '../../widgets/app_notification.dart';
-import '../logs/log_card.dart';
+import '../logs/logs_screen.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import 'create_template_screen.dart';
 import 'template_detail_screen.dart';
@@ -96,6 +96,14 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
             )
           else ...[
             IconButton(
+              key: const Key('add_category_button'),
+              icon: const Icon(Icons.add),
+              tooltip: 'Add Category',
+              onPressed: () {
+                _showAddCategoryOptions(context);
+              },
+            ),
+            IconButton(
               key: const Key('reorder_categories_button'),
               icon: const Icon(Icons.swap_vert),
               tooltip: 'Rearrange categories',
@@ -103,14 +111,6 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 setState(() {
                   _isReorderMode = true;
                 });
-              },
-            ),
-            IconButton(
-              key: const Key('add_category_button'),
-              icon: const Icon(Icons.add),
-              tooltip: 'Add Category',
-              onPressed: () {
-                _showAddCategoryOptions(context);
               },
             ),
           ],
@@ -185,9 +185,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 
     AppNotification.show(
       context,
-      count == 1
-          ? 'Added ${selectedPresets.first.name} category'
-          : 'Added $count categories',
+      count == 1 ? '1 category created' : '$count categories created',
     );
   }
 
@@ -275,6 +273,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      enableDrag: false,
       useSafeArea: true,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -282,80 +281,95 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
         ),
       ),
       builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Add Category',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Add Category',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.of(sheetCtx).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Choose a starter category or build a custom one:',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              ...DefaultTemplatePreset.presets.map((preset) {
-                final accentColor = Color(preset.colorSeed);
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Center(
-                      child: Text(preset.icon, style: const TextStyle(fontSize: 20)),
-                    ),
+                const SizedBox(height: 4),
+                Text(
+                  'Choose a starter category or build a custom one:',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
                   ),
-                  title: Text(preset.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(preset.description, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                  onTap: () {
-                    Navigator.of(sheetCtx).pop();
-                    _openPresetInCreate(context, preset);
-                  },
-                );
-              }),
-              const Divider(height: 24),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.add, color: colorScheme.primary),
                 ),
-                title: const Text('Custom Category', style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: const Text('Start from scratch with custom fields and units'),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  _openCustomCategory(context);
-                },
-              ),
-            ],
+                const SizedBox(height: 14),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ListTile(
+                          key: const Key('custom_category_option_tile'),
+                          contentPadding: EdgeInsets.zero,
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: colorScheme.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(Icons.add, color: colorScheme.primary),
+                          ),
+                          title: const Text('Custom Category', style: TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: const Text('Start from scratch with custom fields and units'),
+                          trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+                          onTap: () {
+                            Navigator.of(sheetCtx).pop();
+                            _openCustomCategory(context);
+                          },
+                        ),
+                        const Divider(height: 24),
+                        ...DefaultTemplatePreset.presets.map((preset) {
+                          final accentColor = Color(preset.colorSeed);
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: accentColor.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Center(
+                                child: Text(preset.icon, style: const TextStyle(fontSize: 20)),
+                              ),
+                            ),
+                            title: Text(preset.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text(preset.description, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+                            onTap: () {
+                              Navigator.of(sheetCtx).pop();
+                              _openPresetInCreate(context, preset);
+                            },
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -418,6 +432,22 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const Key('create_custom_category_button'),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Create Custom Category'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 14.0),
+                ),
+              ),
+              onPressed: () => _openCustomCategory(context),
+            ),
+          ),
           const SizedBox(height: 20),
           Text(
             'Starter Categories',
@@ -433,7 +463,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 10.0),
               child: Card(
-                key: Key('starter_category_card_${preset.id}'),
+                key: Key('starter_category_card_${preset.name.toLowerCase()}'),
                 elevation: 0,
                 color: isSelected
                     ? accentColor.withValues(alpha: 0.12)
@@ -493,7 +523,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                         const SizedBox(width: 8),
                         isSelected
                             ? FilledButton.icon(
-                                key: Key('add_preset_button_${preset.id}'),
+                                key: Key('add_preset_button_${preset.name.toLowerCase()}'),
                                 icon: const Icon(Icons.check, size: 16),
                                 label: const Text('Added', style: TextStyle(fontWeight: FontWeight.bold)),
                                 style: FilledButton.styleFrom(
@@ -505,7 +535,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                                 onPressed: () => _togglePresetSelection(preset.id),
                               )
                             : FilledButton.tonal(
-                                key: Key('add_preset_button_${preset.id}'),
+                                key: Key('add_preset_button_${preset.name.toLowerCase()}'),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: accentColor.withValues(alpha: 0.15),
                                   foregroundColor: accentColor,
@@ -522,21 +552,6 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
               ),
             );
           }),
-          const SizedBox(height: 12),
-          Center(
-            child: OutlinedButton.icon(
-              key: const Key('create_custom_category_button'),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Create Custom Category'),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 14.0),
-                ),
-              ),
-              onPressed: () => _openCustomCategory(context),
-            ),
-          ),
           const SizedBox(height: 24),
         ],
       ),
@@ -645,6 +660,33 @@ class _TemplateCard extends StatelessWidget {
     this.reorderIndex,
   });
 
+  void _openCategoryLogs(BuildContext context, Template template) {
+    if (GoRouter.maybeOf(context) != null) {
+      context.push('/logs', extra: {'templateId': template.id});
+    } else {
+      final logsBloc = context.read<LogsBloc>();
+      final templatesBloc = context.read<TemplatesBloc>();
+      TagsBloc? tagsBloc;
+      try {
+        tagsBloc = context.read<TagsBloc>();
+      } catch (_) {}
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => MultiBlocProvider(
+            providers: [
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              if (tagsBloc != null) BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: LogsScreen(
+              initialTemplateId: template.id,
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -726,7 +768,7 @@ class _TemplateCard extends StatelessWidget {
                 ),
               ),
 
-              // Right: Quick Action OR Reorder Drag Handle
+              // Right: Logs Shortcut & Quick Action OR Reorder Drag Handle
               if (isReorderMode && reorderIndex != null)
                 ReorderableDragStartListener(
                   index: reorderIndex!,
@@ -741,21 +783,47 @@ class _TemplateCard extends StatelessWidget {
                   ),
                 )
               else
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(radiusSmall),
-                  ),
-                  child: IconButton(
-                    color: iconColor,
-                    icon: const Icon(Icons.add, size: 24),
-                    tooltip: 'Quick log',
-                    onPressed: () {
-                      QuickLogBottomSheet.show(context, template: template);
-                    },
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Shortcut to Category Logs
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: iconColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(radiusSmall),
+                      ),
+                      child: IconButton(
+                        key: Key('category_logs_button_${template.id}'),
+                        color: iconColor,
+                        icon: const Icon(Icons.history_rounded, size: 20),
+                        tooltip: 'Category logs',
+                        padding: EdgeInsets.zero,
+                        onPressed: () => _openCategoryLogs(context, template),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    // Quick Log
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: iconColor.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(radiusSmall),
+                      ),
+                      child: IconButton(
+                        key: Key('category_quick_log_button_${template.id}'),
+                        color: iconColor,
+                        icon: const Icon(Icons.add, size: 22),
+                        tooltip: 'Quick log',
+                        padding: EdgeInsets.zero,
+                        onPressed: () {
+                          QuickLogBottomSheet.show(context, template: template);
+                        },
+                      ),
+                    ),
+                  ],
                 ),
             ],
           ),

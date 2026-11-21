@@ -1,11 +1,14 @@
 import 'dart:io';
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import 'database/database.dart';
 import 'models/default_templates.dart';
+import 'blocs/preferences/preferences_bloc.dart';
 import 'blocs/templates/templates_bloc.dart';
 import 'blocs/logs/logs_bloc.dart';
 import 'blocs/templates/templates_event.dart';
@@ -13,7 +16,15 @@ import 'blocs/logs/logs_event.dart';
 import 'blocs/tags/tags_bloc.dart';
 import 'blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import 'blocs/repetitive_logs/repetitive_logs_event.dart';
+import 'blocs/settings/settings_bloc.dart';
+import 'blocs/auth/auth_bloc.dart';
+import 'blocs/auth/auth_event.dart';
+import 'blocs/cloud_backup/cloud_backup_bloc.dart';
+import 'services/auth/auth_service.dart';
+import 'services/backup/google_drive_backup_service.dart';
+import 'services/category_order_service.dart';
 import 'screens/main_navigation_screen.dart';
+import 'widgets/app_notification.dart';
 import 'screens/templates/create_template_screen.dart';
 import 'screens/templates/template_detail_screen.dart';
 import 'screens/logs/logs_screen.dart';
@@ -40,18 +51,40 @@ void main() async {
     });
   }
 
+  // Initialize Firebase (runs on Android/iOS where google-services.json is configured)
+  if (!Platform.isWindows && !Platform.isLinux) {
+    try {
+      await Firebase.initializeApp();
+    } catch (e) {
+      debugPrint('Firebase initialization failed: $e');
+    }
+  }
+
   // Initialize the database singleton
   final database = AppDatabase();
+
+  // Load custom category order cache
+  await CategoryOrderService.loadOrder();
 
   runApp(MyApp(database: database));
 }
 
 class MyApp extends StatelessWidget {
   final AppDatabase database;
+  final AuthService? authService;
+  final GoogleDriveBackupService? driveBackupService;
   
-  MyApp({super.key, required this.database});
+  MyApp({
+    super.key,
+    required this.database,
+    this.authService,
+    this.driveBackupService,
+  });
 
   late final GoRouter _router = GoRouter(
+    observers: [
+      ToastDismissNavigatorObserver(),
+    ],
     routes: [
       GoRoute(
         path: '/',
@@ -142,10 +175,16 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedAuthService = authService ?? GoogleAuthService();
+    final resolvedDriveService = driveBackupService ?? GoogleDriveBackupService(authService: resolvedAuthService);
+
     return RepositoryProvider<AppDatabase>.value(
       value: database,
       child: MultiBlocProvider(
         providers: [
+          BlocProvider<PreferencesBloc>(
+            create: (context) => PreferencesBloc()..add(const LoadPreferencesRequested()),
+          ),
           BlocProvider<TemplatesBloc>(
             create: (context) => TemplatesBloc(database: database)..add(LoadTemplatesRequested()),
           ),
@@ -162,11 +201,67 @@ class MyApp extends StatelessWidget {
               repetitiveLogsBloc: context.read<RepetitiveLogsBloc>(),
             )..add(const LoadTagsRequested()),
           ),
+          BlocProvider<SettingsBloc>(
+            create: (context) => SettingsBloc(
+              database: database,
+              templatesBloc: context.read<TemplatesBloc>(),
+              logsBloc: context.read<LogsBloc>(),
+              tagsBloc: context.read<TagsBloc>(),
+              repetitiveLogsBloc: context.read<RepetitiveLogsBloc>(),
+              preferencesBloc: context.read<PreferencesBloc>(),
+            )..add(const LoadSettingsRequested()),
+          ),
+          BlocProvider<AuthBloc>(
+            create: (context) => AuthBloc(
+              authService: resolvedAuthService,
+            )..add(const AuthCheckRequested()),
+          ),
+          BlocProvider<CloudBackupBloc>(
+            create: (context) {
+              return CloudBackupBloc(
+                driveBackupService: resolvedDriveService,
+                database: database,
+                templatesBloc: context.read<TemplatesBloc>(),
+                logsBloc: context.read<LogsBloc>(),
+                tagsBloc: context.read<TagsBloc>(),
+                repetitiveLogsBloc: context.read<RepetitiveLogsBloc>(),
+                preferencesBloc: context.read<PreferencesBloc>(),
+                settingsBloc: context.read<SettingsBloc>(),
+                authBloc: context.read<AuthBloc>(),
+              );
+            },
+          ),
         ],
-        child: MaterialApp.router(
-          title: 'Vidha',
-          theme: AppTheme.darkTheme,
-          routerConfig: _router,
+        child: BlocBuilder<PreferencesBloc, PreferencesState>(
+          builder: (context, prefState) {
+            return DynamicColorBuilder(
+              builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
+                final effectiveLight = prefState.useMaterialYou ? lightDynamic : null;
+                final effectiveDark = prefState.useMaterialYou ? darkDynamic : null;
+                final seed = prefState.accentPreset.primarySeed;
+
+                return MaterialApp.router(
+                  title: 'Vidha',
+                  themeMode: prefState.themeMode,
+                  theme: AppTheme.buildTheme(
+                    brightness: Brightness.light,
+                    dynamicColorScheme: effectiveLight,
+                    seedColor: seed,
+                  ),
+                  darkTheme: AppTheme.buildTheme(
+                    brightness: Brightness.dark,
+                    dynamicColorScheme: effectiveDark,
+                    seedColor: seed,
+                  ),
+                  scaffoldMessengerKey: AppNotification.messengerKey,
+                  routerConfig: _router,
+                  builder: (context, child) => GlobalToastDismissWrapper(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                );
+              },
+            );
+          },
         ),
       ),
     );

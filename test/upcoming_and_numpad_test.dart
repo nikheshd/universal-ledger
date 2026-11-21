@@ -532,7 +532,7 @@ void main() {
       expect(find.byKey(const Key('numpad_tick_button')), findsNothing);
     });
 
-    testWidgets('Android back press closes numpad without closing the bottom sheet', (tester) async {
+    testWidgets('Back press triggers discard when clean, dismissing the bottom sheet', (tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -547,13 +547,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('numpad_tick_button')), findsOneWidget);
 
-      // System back press
+      // System back press triggers discard (dismisses sheet when clean)
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      // Numpad is dismissed, but bottom sheet remains open!
-      expect(find.byKey(const Key('numpad_tick_button')), findsNothing);
-      expect(find.text('Dining'), findsOneWidget);
+      expect(find.text('Dining'), findsNothing);
     });
   });
 }

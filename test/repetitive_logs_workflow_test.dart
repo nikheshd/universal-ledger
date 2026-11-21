@@ -307,7 +307,7 @@ void main() {
       expect(event.totalCount, 12);
     });
 
-    testWidgets('Monthly repetition has numbers 1-28 without prefixes and Yearly has Month and Date dropdowns', (tester) async {
+    testWidgets('Monthly repetition has numbers 1-28 calendar popup and Yearly has Month and Date popup', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -324,9 +324,25 @@ void main() {
       await tester.tap(find.text('Repetitive Log').first);
       await tester.pumpAndSettle();
 
-      // Default is Monthly: verifies monthly day picker contains only number format, no "Day 1 of month"
-      expect(find.textContaining('Day 1 of month'), findsNothing);
+      // Default is Monthly: verifies frequency dropdown and schedule selector in same row
       expect(find.byKey(const ValueKey('freq_RepetitionFrequency.monthly')), findsOneWidget);
+      expect(find.byKey(const Key('repetitive_schedule_selector_button')), findsOneWidget);
+
+      // Tap schedule selector to open 1-28 calendar grid dialog
+      await tester.tap(find.byKey(const Key('repetitive_schedule_selector_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Repeat on Day of Month'), findsOneWidget);
+      expect(find.byKey(const Key('repetitive_dom_1')), findsOneWidget);
+      expect(find.byKey(const Key('repetitive_dom_28')), findsOneWidget);
+
+      // Select day 15
+      await tester.tap(find.byKey(const Key('repetitive_dom_15')));
+      await tester.pumpAndSettle();
+
+      // Dialog dismissed and day 15 is selected
+      expect(find.text('Repeat on Day of Month'), findsNothing);
+      expect(find.text('15th'), findsOneWidget);
 
       // Switch Frequency to Yearly via dropdown
       await tester.tap(find.byKey(const ValueKey('freq_RepetitionFrequency.monthly')));
@@ -334,9 +350,15 @@ void main() {
       await tester.tap(find.text('Yearly').last);
       await tester.pumpAndSettle();
 
-      // Yearly displays Month dropdown and Date dropdown
-      expect(find.text('Repeat on:'), findsOneWidget);
+      // Yearly displays schedule selector in same row, tap to open yearly picker
+      expect(find.byKey(const Key('repetitive_schedule_selector_button')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('repetitive_schedule_selector_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Repeat Every Year On'), findsOneWidget);
       expect(find.text('November'), findsWidgets); // current month
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('Upcoming log can be edited and dispatches UpdateRepetitiveLogRequested', (tester) async {

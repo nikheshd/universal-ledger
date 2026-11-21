@@ -57,6 +57,7 @@ class SaveLogRequested extends LogsEvent {
   final String? tag10;
 
   final String? metadataJson;
+  final int? childCount;
 
   /// Optional list of child log IDs to attach to this parent immediately upon creation.
   final List<String>? initialChildLogIds;
@@ -92,6 +93,7 @@ class SaveLogRequested extends LogsEvent {
     this.tag9,
     this.tag10,
     this.metadataJson,
+    this.childCount,
     this.initialChildLogIds,
   });
 
@@ -170,6 +172,7 @@ class UpdateLogRequested extends LogsEvent {
 
   /// Optional JSON metadata for future extensibility.
   final String? metadataJson;
+  final int? childCount;
 
   /// Creates an [UpdateLogRequested] event with modified log values.
   const UpdateLogRequested({
@@ -204,6 +207,7 @@ class UpdateLogRequested extends LogsEvent {
     this.tag9,
     this.tag10,
     this.metadataJson,
+    this.childCount,
   });
 
   @override
@@ -357,6 +361,7 @@ class SaveScheduledLogRequested extends LogsEvent {
   final String templateId;
   final DateTime scheduledDate;
   final String? name;
+  final String? parentLogId;
   final String? repetitiveLogId;
   final int? installmentIndex;
   final double? numeric1;
@@ -383,11 +388,13 @@ class SaveScheduledLogRequested extends LogsEvent {
   final String? tag9;
   final String? tag10;
   final String? metadataJson;
+  final int? childCount;
 
   const SaveScheduledLogRequested({
     required this.templateId,
     required this.scheduledDate,
     this.name,
+    this.parentLogId,
     this.repetitiveLogId,
     this.installmentIndex,
     this.numeric1,
@@ -414,6 +421,7 @@ class SaveScheduledLogRequested extends LogsEvent {
     this.tag9,
     this.tag10,
     this.metadataJson,
+    this.childCount,
   });
 
   @override
@@ -426,6 +434,7 @@ class UpdateScheduledLogRequested extends LogsEvent {
   final String templateId;
   final DateTime scheduledDate;
   final String? name;
+  final String? parentLogId;
   final String? repetitiveLogId;
   final int? installmentIndex;
   final double? numeric1;
@@ -452,12 +461,14 @@ class UpdateScheduledLogRequested extends LogsEvent {
   final String? tag9;
   final String? tag10;
   final String? metadataJson;
+  final int? childCount;
 
   const UpdateScheduledLogRequested({
     required this.id,
     required this.templateId,
     required this.scheduledDate,
     this.name,
+    this.parentLogId,
     this.repetitiveLogId,
     this.installmentIndex,
     this.numeric1,
@@ -484,6 +495,7 @@ class UpdateScheduledLogRequested extends LogsEvent {
     this.tag9,
     this.tag10,
     this.metadataJson,
+    this.childCount,
   });
 
   @override

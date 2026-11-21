@@ -166,8 +166,8 @@ void main() {
       expect(find.text('Pizza Dinner'), findsNothing);
       expect(find.text('Bench Press'), findsNothing);
 
-      // Clear search via clear icon
-      await tester.tap(find.byIcon(Icons.clear));
+      // Clear and close search via close search button
+      await tester.tap(find.byTooltip('Close search'));
       await tester.pumpAndSettle();
 
       expect(find.text('Burger Joint'), findsOneWidget);

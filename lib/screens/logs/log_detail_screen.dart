@@ -13,6 +13,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/card_expansion_page_route.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
+import '../../widgets/app_notification.dart';
 import '../templates/template_detail_screen.dart';
 import 'edit_log_bottom_sheet.dart';
 import 'log_card.dart';
@@ -81,9 +82,7 @@ class LogDetailScreen extends StatelessWidget {
               if (Navigator.of(context).canPop()) {
                 Navigator.of(context).pop();
               }
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Log entry deleted')),
-              );
+              AppNotification.show(context, 'Log deleted');
             },
             child: const Text('Delete'),
           ),
@@ -336,25 +335,33 @@ class LogDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Main Display Value
-          Text(
-            formattedValue,
-            style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-          ),
-
-          // Optional Log Name
-          if (currentLog.name != null && currentLog.name!.trim().isNotEmpty) ...[
-            const SizedBox(height: 6),
-            CrawlerText(
-              text: currentLog.name!,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
+          // Main Display Value (if numerics exist)
+          if (formattedValue.isNotEmpty) ...[
+            Text(
+              formattedValue,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
               ),
-              autoCrawl: true,
+            ),
+            if (currentLog.name != null && currentLog.name!.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              CrawlerText(
+                text: currentLog.name!,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+                autoCrawl: true,
+              ),
+            ],
+          ] else if (currentLog.name != null && currentLog.name!.trim().isNotEmpty) ...[
+            Text(
+              currentLog.name!,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
             ),
           ],
 

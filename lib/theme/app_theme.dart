@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/slide_page_route.dart';
 
 class AppStyles extends ThemeExtension<AppStyles> {
   final double radiusSmall;
@@ -68,20 +69,47 @@ class AppStyles extends ThemeExtension<AppStyles> {
 }
 
 class AppTheme {
-  static ThemeData get darkTheme {
-    final colorScheme = ColorScheme.fromSeed(
-      brightness: Brightness.dark,
-      seedColor: const Color(0xFFB39DDB), // Muted purple accent
-      surface: const Color(0xFF1C1920), // Slightly lighter surface for blocks
-    );
+  /// Default dark theme for tests and initial bootstrap before preferences load.
+  static ThemeData get darkTheme => buildTheme(brightness: Brightness.dark);
+
+  /// Default light theme.
+  static ThemeData get lightTheme => buildTheme(brightness: Brightness.light);
+
+  /// Dynamically builds a Material 3 [ThemeData] respecting [brightness],
+  /// [dynamicColorScheme] (if supplied by Material You / dynamic_color),
+  /// or custom [seedColor] (from selected [AccentPreset]).
+  static ThemeData buildTheme({
+    required Brightness brightness,
+    ColorScheme? dynamicColorScheme,
+    Color? seedColor,
+  }) {
+    final bool isDark = brightness == Brightness.dark;
+
+    final effectiveSeed =
+        seedColor ?? (isDark ? const Color(0xFFB39DDB) : const Color(0xFF7E57C2));
+
+    final colorScheme = dynamicColorScheme ??
+        ColorScheme.fromSeed(
+          brightness: brightness,
+          seedColor: effectiveSeed,
+          surface: isDark ? const Color(0xFF1C1920) : const Color(0xFFFBF8FD),
+        );
+
+    final scaffoldBackground =
+        isDark ? const Color(0xFF110E15) : const Color(0xFFF6F3F9);
 
     const styles = AppStyles();
 
     return ThemeData(
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF110E15), // Deep dark background
+      brightness: brightness,
+      scaffoldBackgroundColor: scaffoldBackground,
       colorScheme: colorScheme,
       extensions: const [styles],
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
@@ -100,10 +128,17 @@ class AppTheme {
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(styles.radiusLarge)),
+          ),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colorScheme.surfaceContainerHighest,
-        hintStyle: TextStyle(color: colorScheme.onSurface.withValues(alpha: 0.3)),
+        hintStyle: TextStyle(color: colorScheme.onSurface.withValues(alpha: 0.35)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(styles.radiusSmall)),
           borderSide: BorderSide.none,
@@ -116,7 +151,10 @@ class AppTheme {
           borderRadius: BorderRadius.all(Radius.circular(styles.radiusSmall)),
           borderSide: BorderSide.none,
         ),
-        contentPadding: EdgeInsets.symmetric(horizontal: styles.spacingMedium, vertical: styles.spacingSmall),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: styles.spacingMedium,
+          vertical: styles.spacingSmall,
+        ),
       ),
       switchTheme: SwitchThemeData(
         trackColor: WidgetStateProperty.resolveWith((states) {
@@ -162,6 +200,15 @@ class AppTheme {
           color: colorScheme.onSurfaceVariant,
           fontSize: 14,
         ),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: SlidePageTransitionsBuilder(),
+          TargetPlatform.iOS: SlidePageTransitionsBuilder(),
+          TargetPlatform.windows: SlidePageTransitionsBuilder(),
+          TargetPlatform.linux: SlidePageTransitionsBuilder(),
+          TargetPlatform.macOS: SlidePageTransitionsBuilder(),
+        },
       ),
       useMaterial3: true,
     );

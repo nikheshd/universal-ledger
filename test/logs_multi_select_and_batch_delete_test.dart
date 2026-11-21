@@ -136,11 +136,14 @@ void main() {
 
       // Multi-select mode is now active
       expect(find.text('0 selected'), findsOneWidget);
-      expect(find.byTooltip('Actions'), findsOneWidget);
+      expect(find.byKey(const Key('multi_select_exit_button')), findsOneWidget);
+      expect(find.byKey(const Key('multi_select_all_toggle_button')), findsOneWidget);
+      expect(find.byKey(const Key('multi_select_delete_button')), findsOneWidget);
+      expect(find.byKey(const Key('multi_select_export_button')), findsOneWidget);
       expect(find.byType(Checkbox), findsNWidgets(3));
 
       // Close button exits multi-select mode
-      await tester.tap(find.byTooltip('Exit selection'));
+      await tester.tap(find.byKey(const Key('multi_select_exit_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('0 selected'), findsNothing);
@@ -157,6 +160,28 @@ void main() {
 
       expect(find.text('1 selected'), findsOneWidget);
       expect(find.byType(Checkbox), findsNWidgets(3));
+    });
+
+    testWidgets('Tapping Select All square button toggles all logs selected and deselected', (tester) async {
+      await tester.pumpWidget(buildTestLogsScreen());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Select multiple logs'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('0 selected'), findsOneWidget);
+
+      // Tap select all square button
+      await tester.tap(find.byKey(const Key('multi_select_all_toggle_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('3 selected'), findsOneWidget);
+
+      // Tap again to deselect all
+      await tester.tap(find.byKey(const Key('multi_select_all_toggle_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('0 selected'), findsOneWidget);
     });
 
     testWidgets('"Delete all logs" button shows confirmation and deletes all currently filtered logs', (tester) async {
@@ -184,12 +209,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('0 selected'), findsOneWidget);
-      expect(find.byTooltip('Actions'), findsOneWidget);
+      expect(find.byKey(const Key('multi_select_delete_button')), findsOneWidget);
 
-      // Open 3-dots actions menu and select Delete all
-      await tester.tap(find.byTooltip('Actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete all'));
+      // Tap bottom Delete button when 0 selected to delete all filtered logs
+      await tester.tap(find.byKey(const Key('multi_select_delete_button')));
       await tester.pumpAndSettle();
 
       // Dialog is open confirming deletion of all 2 filtered logs
@@ -207,10 +230,8 @@ void main() {
 
       expect(find.text('Delete All 2 Logs?'), findsNothing);
 
-      // Open 3-dots actions menu again and confirm delete all
-      await tester.tap(find.byTooltip('Actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete all'));
+      // Tap Delete button again and confirm delete all
+      await tester.tap(find.byKey(const Key('multi_select_delete_button')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.widgetWithText(FilledButton, 'Delete All'));
@@ -240,10 +261,8 @@ void main() {
 
       expect(find.text('3 selected'), findsOneWidget);
 
-      // Open 3-dots actions menu and tap Delete
-      await tester.tap(find.byTooltip('Actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      // Tap bottom Delete button
+      await tester.tap(find.byKey(const Key('multi_select_delete_button')));
       await tester.pumpAndSettle();
 
       // Dialog is open with category breakdown
@@ -261,10 +280,8 @@ void main() {
       expect(find.text('Delete 3 Logs?'), findsNothing);
       expect(find.text('3 selected'), findsOneWidget);
 
-      // Tap delete again from actions menu and confirm
-      await tester.tap(find.byTooltip('Actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      // Tap delete again from bottom bar and confirm
+      await tester.tap(find.byKey(const Key('multi_select_delete_button')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));

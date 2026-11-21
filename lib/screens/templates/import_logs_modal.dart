@@ -19,13 +19,13 @@ import 'import_preview_screen.dart';
 /// Modal bottom sheet allowing users to copy category-specific AI conversion prompts
 /// and paste structured JSON outputs for validation and staging.
 class ImportLogsModal extends StatefulWidget {
-  final Template template;
+  final Template? template;
   final String? initialFilePath;
   final Future<String?> Function()? filePickerOverride;
 
   const ImportLogsModal({
     super.key,
-    required this.template,
+    this.template,
     this.initialFilePath,
     this.filePickerOverride,
   });
@@ -33,7 +33,7 @@ class ImportLogsModal extends StatefulWidget {
   /// Displays the [ImportLogsModal] bottom sheet with required BLoC dependencies.
   static Future<bool?> show(
     BuildContext context, {
-    required Template template,
+    Template? template,
     String? initialFilePath,
     Future<String?> Function()? filePickerOverride,
   }) {
@@ -48,6 +48,7 @@ class ImportLogsModal extends StatefulWidget {
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      enableDrag: false,
       useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
@@ -88,7 +89,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
 
   static const defaultCashewPath = r'C:\Users\user\Downloads\Mobile Devices\cashew-db-v48-Pixel112026-11-14-11-49-46-250Z.sql';
 
-  bool get _isFinance => widget.template.name.trim().toLowerCase() == 'finance';
+  bool get _isFinance => widget.template?.name.trim().toLowerCase() == 'finance';
 
   @override
   void initState() {
@@ -100,7 +101,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
   @override
   void didUpdateWidget(ImportLogsModal oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final oldIsFinance = oldWidget.template.name.trim().toLowerCase() == 'finance';
+    final oldIsFinance = oldWidget.template?.name.trim().toLowerCase() == 'finance';
     if (oldIsFinance != _isFinance) {
       _tabController.dispose();
       _tabController = TabController(length: _isFinance ? 2 : 1, vsync: this);
@@ -199,13 +200,24 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
       _validationErrors = [];
     });
 
+    final cashewTemplate = widget.template ??
+        const Template(
+          id: 'finance',
+          name: 'Finance',
+          templateType: 'standard',
+          allowsSelfGrouping: false,
+          isPinnedToDashboard: false,
+          numeric1Label: 'Amount',
+          unit1Label: '₹',
+        );
+
     final tagsState = context.read<TagsBloc>().state;
-    final categoryTags = tagsState.tagsForTemplate(widget.template.id);
+    final categoryTags = tagsState.tagsForTemplate(cashewTemplate.id);
     final globalTags = tagsState.tags;
 
     final result = CashewImportService.importFromSqliteFile(
       filePath: path,
-      template: widget.template,
+      template: cashewTemplate,
       categoryTags: categoryTags,
       globalTags: globalTags,
     );
@@ -242,7 +254,16 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
             BlocProvider<TagsBloc>.value(value: tagsBloc),
           ],
           child: ImportPreviewScreen(
-            template: widget.template,
+            template: widget.template ??
+                const Template(
+                  id: 'finance',
+                  name: 'Finance',
+                  templateType: 'standard',
+                  allowsSelfGrouping: false,
+                  isPinnedToDashboard: false,
+                  numeric1Label: 'Amount',
+                  unit1Label: '₹',
+                ),
             validationResult: result,
           ),
         ),
@@ -264,14 +285,14 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
       });
       AppNotification.show(context, 'Pasted from clipboard');
     } else {
-      AppNotification.show(context, 'Clipboard is empty or does not contain plain text.');
+      AppNotification.show(context, 'Clipboard empty');
     }
   }
 
   void _copyPrompt(String promptText) {
     Clipboard.setData(ClipboardData(text: promptText));
     HapticFeedback.lightImpact();
-    AppNotification.show(context, 'AI prompt copied to clipboard');
+    AppNotification.show(context, 'Prompt copied');
   }
 
   Future<void> _validateAndPreview() async {
@@ -297,16 +318,32 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
     });
 
     final tagsState = context.read<TagsBloc>().state;
-    final categoryTags = tagsState.tagsForTemplate(widget.template.id);
+    final categoryTags = widget.template != null ? tagsState.tagsForTemplate(widget.template!.id) : <Tag>[];
     final globalTags = tagsState.tags;
     final existingLogs = context.read<LogsBloc>().state.logs;
+    TemplatesBloc? templatesBloc;
+    try {
+      templatesBloc = context.read<TemplatesBloc>();
+    } catch (_) {}
+    final availableTemplates = templatesBloc?.state.templates ?? <Template>[];
+    final resolvedTemplate = widget.template ??
+        (availableTemplates.isNotEmpty
+            ? availableTemplates.first
+            : const Template(
+                id: 'all',
+                name: 'All Categories',
+                templateType: 'standard',
+                allowsSelfGrouping: false,
+                isPinnedToDashboard: false,
+              ));
 
     final result = LogImportValidator.validate(
       rawJson: rawText,
-      template: widget.template,
+      template: resolvedTemplate,
       categoryTags: categoryTags,
       globalTags: globalTags,
       existingLogs: existingLogs,
+      availableTemplates: availableTemplates,
     );
 
     setState(() {
@@ -328,14 +365,14 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
       return;
     }
 
-    // Check for category name mismatch warning
-    if (result.categoryNameMismatch) {
+    // Check for category name mismatch warning only if single category was detected and it mismatches
+    if (widget.template != null && result.categoryNameMismatch && result.detectedCategories.length <= 1) {
       final shouldProceed = await showDialog<bool>(
         context: context,
         builder: (dialogCtx) => AlertDialog(
           title: const Text('Category Mismatch'),
           content: Text(
-            'The data indicates category "${result.payloadCategoryName}", but you are importing into "${widget.template.name}".\n\nDo you want to proceed anyway?',
+            'The data indicates category "${result.payloadCategoryName}", but you are importing into "${widget.template!.name}".\n\nDo you want to proceed anyway?',
           ),
           actions: [
             TextButton(
@@ -365,9 +402,10 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
           providers: [
             BlocProvider<LogsBloc>.value(value: logsBloc),
             BlocProvider<TagsBloc>.value(value: tagsBloc),
+            if (templatesBloc != null) BlocProvider<TemplatesBloc>.value(value: templatesBloc),
           ],
           child: ImportPreviewScreen(
-            template: widget.template,
+            template: resolvedTemplate,
             validationResult: result,
           ),
         ),
@@ -385,19 +423,31 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final styles = theme.extension<AppStyles>();
-    final accentColor = widget.template.colorSeed != null
-        ? Color(widget.template.colorSeed!)
+    final isAll = widget.template == null;
+    final accentColor = widget.template?.colorSeed != null
+        ? Color(widget.template!.colorSeed!)
         : colorScheme.primary;
 
     final tagsState = context.watch<TagsBloc>().state;
-    final categoryTags = tagsState.tagsForTemplate(widget.template.id);
+    final categoryTags = widget.template != null ? tagsState.tagsForTemplate(widget.template!.id) : <Tag>[];
     final globalTags = tagsState.tags;
 
-    final generatedPrompt = CategoryImportPromptHelper.generatePrompt(
-      template: widget.template,
-      categoryTags: categoryTags,
-      globalTags: globalTags,
-    );
+    TemplatesBloc? templatesBloc;
+    try {
+      templatesBloc = context.watch<TemplatesBloc>();
+    } catch (_) {}
+    final availableTemplates = templatesBloc?.state.templates ?? <Template>[];
+
+    final generatedPrompt = isAll
+        ? CategoryImportPromptHelper.generateMultiCategoryPrompt(
+            templates: availableTemplates,
+            allTags: globalTags,
+          )
+        : CategoryImportPromptHelper.generatePrompt(
+            template: widget.template!,
+            categoryTags: categoryTags,
+            globalTags: globalTags,
+          );
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -416,7 +466,9 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
                 color: accentColor.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(widget.template.icon ?? '📁', style: const TextStyle(fontSize: 18)),
+              child: isAll
+                  ? Icon(Icons.apps_rounded, size: 20, color: accentColor)
+                  : Text(widget.template!.icon ?? '📁', style: const TextStyle(fontSize: 18)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -428,7 +480,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    widget.template.name,
+                    isAll ? 'All Categories' : widget.template!.name,
                     style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ],
@@ -999,7 +1051,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
                       fontSize: 12,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Paste logs data here...\n\n# Universal Ledger: ${widget.template.name}\n2026-11-15 | Title | 45.5 | Tag1 | Notes',
+                      hintText: 'Paste logs data here...\n\n# Universal Ledger: ${widget.template?.name ?? 'Category'}\n2026-11-15 | Title | 45.5 | Tag1 | Notes',
                       hintStyle: TextStyle(
                         color: colorScheme.outline.withValues(alpha: 0.5),
                         fontFamily: 'monospace',

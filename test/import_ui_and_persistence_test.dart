@@ -141,13 +141,10 @@ void main() {
 
       // Navigated to LogsScreen in multi-select mode with category selected
       expect(find.byType(LogsScreen), findsOneWidget);
-      expect(find.byTooltip('Actions'), findsOneWidget);
-
-      // Tap Actions menu -> shows Export
-      await tester.tap(find.byTooltip('Actions'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Export'), findsOneWidget);
+      expect(find.byKey(const Key('multi_select_export_button')), findsOneWidget);
+      expect(find.byKey(const Key('multi_select_delete_button')), findsOneWidget);
+      expect(find.byKey(const Key('multi_select_all_toggle_button')), findsOneWidget);
+      expect(find.byKey(const Key('multi_select_exit_button')), findsOneWidget);
     });
 
     testWidgets('Validating invalid data displays error messages in ImportLogsModal', (tester) async {

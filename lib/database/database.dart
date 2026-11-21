@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import '../utils/formula_evaluator.dart';
 import '../utils/repetition_calculator.dart';
 
 part 'database.g.dart';
@@ -134,7 +135,7 @@ class Logs extends Table {
   TextColumn get unit4 => text().nullable()();
   RealColumn get numeric5 => real().nullable()();
   TextColumn get unit5 => text().nullable()();
-  /// Holds child log count for grouped parent logs, or custom 6th numeric.
+  /// Holds custom 6th numeric.
   RealColumn get numeric6 => real().nullable()();
   TextColumn get unit6 => text().nullable()();
   RealColumn get numeric7 => real().nullable()();
@@ -145,6 +146,9 @@ class Logs extends Table {
   TextColumn get unit9 => text().nullable()();
   RealColumn get numeric10 => real().nullable()();
   TextColumn get unit10 => text().nullable()();
+
+  /// Cached count of child sub-logs attached to this parent entry.
+  IntColumn get childCount => integer().nullable()();
 
   TextColumn get string1 => text().nullable()();
   TextColumn get string2 => text().nullable()();
@@ -270,6 +274,9 @@ class ScheduledLogs extends Table {
   RealColumn get numeric10 => real().nullable()();
   TextColumn get unit10 => text().nullable()();
 
+  /// Cached count of child sub-logs attached to this scheduled parent entry.
+  IntColumn get childCount => integer().nullable()();
+
   TextColumn get string1 => text().nullable()();
   TextColumn get string2 => text().nullable()();
   TextColumn get string3 => text().nullable()();
@@ -326,7 +333,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Executes only when the app is installed for the very first time.
   @override
@@ -423,8 +430,62 @@ class AppDatabase extends _$AppDatabase {
             await customStatement("UPDATE templates SET display_format = REPLACE(display_format, ' . ', ' • ') WHERE id = 'nutrition' OR display_format LIKE '% . %';");
           } catch (_) {}
         }
+        if (from < 8) {
+          await addColumnSafely(logs, logs.childCount);
+          await addColumnSafely(scheduledLogs, scheduledLogs.childCount);
+
+          // 1. Precise sync: set child_count for parent logs with existing relations
+          try {
+            await customStatement('''
+              UPDATE logs
+              SET child_count = (
+                SELECT COUNT(*) FROM log_relations WHERE log_relations.parent_log_id = logs.id
+              )
+              WHERE id IN (SELECT parent_log_id FROM log_relations);
+            ''');
+          } catch (_) {}
+
+          // 2. Clear child_count for logs NOT in log_relations
+          try {
+            await customStatement('''
+              UPDATE logs
+              SET child_count = NULL
+              WHERE child_count > 0 AND id NOT IN (SELECT parent_log_id FROM log_relations);
+            ''');
+          } catch (_) {}
+
+          // 3. Clear existing numeric6 values where it was only holding child_count
+          try {
+            await customStatement('''
+              UPDATE logs
+              SET numeric6 = NULL
+              WHERE template_id IN (
+                SELECT id FROM templates WHERE numeric6_label IS NULL OR TRIM(numeric6_label) = ''
+              ) AND numeric6 IS NOT NULL;
+            ''');
+            await customStatement('''
+              UPDATE logs
+              SET numeric6 = NULL
+              WHERE id IN (SELECT parent_log_id FROM log_relations)
+                AND (
+                  template_id IN (
+                    SELECT id FROM templates WHERE numeric6_label IS NULL OR TRIM(numeric6_label) = ''
+                  )
+                  OR numeric6 = child_count
+                );
+            ''');
+          } catch (_) {}
+        }
       },
       beforeOpen: (details) async {
+        // Runtime safeguard: ensure child_count column exists on logs and scheduled_logs
+        try {
+          await customStatement('ALTER TABLE logs ADD COLUMN child_count INTEGER;');
+        } catch (_) {}
+        try {
+          await customStatement('ALTER TABLE scheduled_logs ADD COLUMN child_count INTEGER;');
+        } catch (_) {}
+
         // Automatically normalize imported and repetitive tags across historical records
         try {
           await customStatement("UPDATE tags SET icon = 'file_download_outlined' WHERE LOWER(name) = 'imported' AND (icon IS NULL OR icon = '⤓' OR icon = '📥');");
@@ -519,6 +580,362 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Permanently removes all records (logs, repetitive schedules, scheduled logs) belonging to [templateId],
+  /// while detaching any child logs belonging to other categories so they remain safe as standalone logs.
+  Future<void> clearTemplateRecords(String templateId) async {
+    await transaction(() async {
+      final catLogs = await (select(logs)..where((l) => l.templateId.equals(templateId))).get();
+      final catLogIds = catLogs.map((l) => l.id).toList();
+      if (catLogIds.isNotEmpty) {
+        await (update(logs)..where((l) => l.parentLogId.isIn(catLogIds) & l.templateId.equals(templateId).not()))
+            .write(const LogsCompanion(parentLogId: Value(null)));
+        await (update(scheduledLogs)..where((s) => s.parentLogId.isIn(catLogIds) & s.templateId.equals(templateId).not()))
+            .write(const ScheduledLogsCompanion(parentLogId: Value(null)));
+        await (delete(logRelations)..where((r) => r.parentLogId.isIn(catLogIds) | r.childLogId.isIn(catLogIds))).go();
+      }
+      await (delete(scheduledLogs)..where((s) => s.templateId.equals(templateId))).go();
+      await (delete(repetitiveLogs)..where((r) => r.templateId.equals(templateId))).go();
+      await (delete(logs)..where((l) => l.templateId.equals(templateId))).go();
+    });
+  }
+
+  /// Remaps numeric columns on all records belonging to [templateId] according to [slotOriginalIndices].
+  ///
+  /// For index `i` (0-based) corresponding to slot `i + 1`:
+  /// - If `slotOriginalIndices[i]` is not null, slot `i + 1` receives data from that original 1-based numeric column.
+  /// - If null (newly added field) or out of bounds (deleted field), slot `i + 1` is set to null.
+  Future<void> remapTemplateNumerics({
+    required String templateId,
+    required List<int?> slotOriginalIndices,
+  }) async {
+    await transaction(() async {
+      // 1. Remap logs
+      final catLogs = await (select(logs)..where((l) => l.templateId.equals(templateId))).get();
+      for (final log in catLogs) {
+        double? getVal(int k) {
+          switch (k) {
+            case 1: return log.numeric1;
+            case 2: return log.numeric2;
+            case 3: return log.numeric3;
+            case 4: return log.numeric4;
+            case 5: return log.numeric5;
+            case 6: return log.numeric6;
+            case 7: return log.numeric7;
+            case 8: return log.numeric8;
+            case 9: return log.numeric9;
+            case 10: return log.numeric10;
+            default: return null;
+          }
+        }
+        String? getUnit(int k) {
+          switch (k) {
+            case 1: return log.unit1;
+            case 2: return log.unit2;
+            case 3: return log.unit3;
+            case 4: return log.unit4;
+            case 5: return log.unit5;
+            case 6: return log.unit6;
+            case 7: return log.unit7;
+            case 8: return log.unit8;
+            case 9: return log.unit9;
+            case 10: return log.unit10;
+            default: return null;
+          }
+        }
+
+        final newValues = <int, double?>{};
+        final newUnits = <int, String?>{};
+        for (int slot = 1; slot <= 10; slot++) {
+          if (slot <= slotOriginalIndices.length && slotOriginalIndices[slot - 1] != null) {
+            final orig = slotOriginalIndices[slot - 1]!;
+            newValues[slot] = getVal(orig);
+            newUnits[slot] = getUnit(orig);
+          } else {
+            newValues[slot] = null;
+            newUnits[slot] = null;
+          }
+        }
+
+        await (update(logs)..where((l) => l.id.equals(log.id))).write(
+          LogsCompanion(
+            numeric1: Value(newValues[1]),
+            unit1: Value(newUnits[1]),
+            numeric2: Value(newValues[2]),
+            unit2: Value(newUnits[2]),
+            numeric3: Value(newValues[3]),
+            unit3: Value(newUnits[3]),
+            numeric4: Value(newValues[4]),
+            unit4: Value(newUnits[4]),
+            numeric5: Value(newValues[5]),
+            unit5: Value(newUnits[5]),
+            numeric6: Value(newValues[6]),
+            unit6: Value(newUnits[6]),
+            numeric7: Value(newValues[7]),
+            unit7: Value(newUnits[7]),
+            numeric8: Value(newValues[8]),
+            unit8: Value(newUnits[8]),
+            numeric9: Value(newValues[9]),
+            unit9: Value(newUnits[9]),
+            numeric10: Value(newValues[10]),
+            unit10: Value(newUnits[10]),
+          ),
+        );
+      }
+
+      // 2. Remap repetitiveLogs
+      final catRepLogs = await (select(repetitiveLogs)..where((r) => r.templateId.equals(templateId))).get();
+      for (final rep in catRepLogs) {
+        double? getVal(int k) {
+          switch (k) {
+            case 1: return rep.numeric1;
+            case 2: return rep.numeric2;
+            case 3: return rep.numeric3;
+            case 4: return rep.numeric4;
+            case 5: return rep.numeric5;
+            case 6: return rep.numeric6;
+            case 7: return rep.numeric7;
+            case 8: return rep.numeric8;
+            case 9: return rep.numeric9;
+            case 10: return rep.numeric10;
+            default: return null;
+          }
+        }
+
+        final newValues = <int, double?>{};
+        for (int slot = 1; slot <= 10; slot++) {
+          if (slot <= slotOriginalIndices.length && slotOriginalIndices[slot - 1] != null) {
+            final orig = slotOriginalIndices[slot - 1]!;
+            newValues[slot] = getVal(orig);
+          } else {
+            newValues[slot] = null;
+          }
+        }
+
+        await (update(repetitiveLogs)..where((r) => r.id.equals(rep.id))).write(
+          RepetitiveLogsCompanion(
+            numeric1: Value(newValues[1]),
+            numeric2: Value(newValues[2]),
+            numeric3: Value(newValues[3]),
+            numeric4: Value(newValues[4]),
+            numeric5: Value(newValues[5]),
+            numeric6: Value(newValues[6]),
+            numeric7: Value(newValues[7]),
+            numeric8: Value(newValues[8]),
+            numeric9: Value(newValues[9]),
+            numeric10: Value(newValues[10]),
+          ),
+        );
+      }
+
+      // 3. Remap scheduledLogs
+      final catSchedLogs = await (select(scheduledLogs)..where((s) => s.templateId.equals(templateId))).get();
+      for (final sched in catSchedLogs) {
+        double? getVal(int k) {
+          switch (k) {
+            case 1: return sched.numeric1;
+            case 2: return sched.numeric2;
+            case 3: return sched.numeric3;
+            case 4: return sched.numeric4;
+            case 5: return sched.numeric5;
+            case 6: return sched.numeric6;
+            case 7: return sched.numeric7;
+            case 8: return sched.numeric8;
+            case 9: return sched.numeric9;
+            case 10: return sched.numeric10;
+            default: return null;
+          }
+        }
+        String? getUnit(int k) {
+          switch (k) {
+            case 1: return sched.unit1;
+            case 2: return sched.unit2;
+            case 3: return sched.unit3;
+            case 4: return sched.unit4;
+            case 5: return sched.unit5;
+            case 6: return sched.unit6;
+            case 7: return sched.unit7;
+            case 8: return sched.unit8;
+            case 9: return sched.unit9;
+            case 10: return sched.unit10;
+            default: return null;
+          }
+        }
+
+        final newValues = <int, double?>{};
+        final newUnits = <int, String?>{};
+        for (int slot = 1; slot <= 10; slot++) {
+          if (slot <= slotOriginalIndices.length && slotOriginalIndices[slot - 1] != null) {
+            final orig = slotOriginalIndices[slot - 1]!;
+            newValues[slot] = getVal(orig);
+            newUnits[slot] = getUnit(orig);
+          } else {
+            newValues[slot] = null;
+            newUnits[slot] = null;
+          }
+        }
+
+        await (update(scheduledLogs)..where((s) => s.id.equals(sched.id))).write(
+          ScheduledLogsCompanion(
+            numeric1: Value(newValues[1]),
+            unit1: Value(newUnits[1]),
+            numeric2: Value(newValues[2]),
+            unit2: Value(newUnits[2]),
+            numeric3: Value(newValues[3]),
+            unit3: Value(newUnits[3]),
+            numeric4: Value(newValues[4]),
+            unit4: Value(newUnits[4]),
+            numeric5: Value(newValues[5]),
+            unit5: Value(newUnits[5]),
+            numeric6: Value(newValues[6]),
+            unit6: Value(newUnits[6]),
+            numeric7: Value(newValues[7]),
+            unit7: Value(newUnits[7]),
+            numeric8: Value(newValues[8]),
+            unit8: Value(newUnits[8]),
+            numeric9: Value(newValues[9]),
+            unit9: Value(newUnits[9]),
+            numeric10: Value(newValues[10]),
+            unit10: Value(newUnits[10]),
+          ),
+        );
+      }
+    });
+  }
+
+  /// For all existing logs (and scheduled logs) of [templateId], evaluates any configured [formulas]
+  /// and updates the corresponding numeric columns with the mathematical calculation results.
+  Future<void> populateFormulasForTemplateLogs({
+    required String templateId,
+    required Map<int, String> formulas,
+    required Map<int, String> fieldLabels,
+  }) async {
+    if (formulas.isEmpty) return;
+
+    // 1. Populate standard logs
+    final existingLogs = await (select(logs)..where((l) => l.templateId.equals(templateId))).get();
+    for (final log in existingLogs) {
+      final currentValues = <int, double?>{
+        1: log.numeric1,
+        2: log.numeric2,
+        3: log.numeric3,
+        4: log.numeric4,
+        5: log.numeric5,
+        6: log.numeric6,
+        7: log.numeric7,
+        8: log.numeric8,
+        9: log.numeric9,
+        10: log.numeric10,
+      };
+
+      final updatedValues = <int, double?>{};
+      for (final entry in formulas.entries) {
+        final slot = entry.key;
+        final formula = entry.value;
+        if (formula.trim().isNotEmpty) {
+          final val = FormulaEvaluator.evaluate(
+            formula: formula,
+            numericValues: currentValues,
+            fieldLabels: fieldLabels,
+          );
+          currentValues[slot] = val;
+          updatedValues[slot] = val;
+        }
+      }
+
+      if (updatedValues.isNotEmpty) {
+        await (update(logs)..where((l) => l.id.equals(log.id))).write(
+          LogsCompanion(
+            numeric1: updatedValues.containsKey(1) ? Value(updatedValues[1]) : const Value.absent(),
+            numeric2: updatedValues.containsKey(2) ? Value(updatedValues[2]) : const Value.absent(),
+            numeric3: updatedValues.containsKey(3) ? Value(updatedValues[3]) : const Value.absent(),
+            numeric4: updatedValues.containsKey(4) ? Value(updatedValues[4]) : const Value.absent(),
+            numeric5: updatedValues.containsKey(5) ? Value(updatedValues[5]) : const Value.absent(),
+            numeric6: updatedValues.containsKey(6) ? Value(updatedValues[6]) : const Value.absent(),
+            numeric7: updatedValues.containsKey(7) ? Value(updatedValues[7]) : const Value.absent(),
+            numeric8: updatedValues.containsKey(8) ? Value(updatedValues[8]) : const Value.absent(),
+            numeric9: updatedValues.containsKey(9) ? Value(updatedValues[9]) : const Value.absent(),
+            numeric10: updatedValues.containsKey(10) ? Value(updatedValues[10]) : const Value.absent(),
+          ),
+        );
+      }
+    }
+
+    // 2. Populate scheduled logs
+    final existingSched = await (select(scheduledLogs)..where((s) => s.templateId.equals(templateId))).get();
+    for (final sched in existingSched) {
+      final currentValues = <int, double?>{
+        1: sched.numeric1,
+        2: sched.numeric2,
+        3: sched.numeric3,
+        4: sched.numeric4,
+        5: sched.numeric5,
+        6: sched.numeric6,
+        7: sched.numeric7,
+        8: sched.numeric8,
+        9: sched.numeric9,
+        10: sched.numeric10,
+      };
+
+      final updatedValues = <int, double?>{};
+      for (final entry in formulas.entries) {
+        final slot = entry.key;
+        final formula = entry.value;
+        if (formula.trim().isNotEmpty) {
+          final val = FormulaEvaluator.evaluate(
+            formula: formula,
+            numericValues: currentValues,
+            fieldLabels: fieldLabels,
+          );
+          currentValues[slot] = val;
+          updatedValues[slot] = val;
+        }
+      }
+
+      if (updatedValues.isNotEmpty) {
+        await (update(scheduledLogs)..where((s) => s.id.equals(sched.id))).write(
+          ScheduledLogsCompanion(
+            numeric1: updatedValues.containsKey(1) ? Value(updatedValues[1]) : const Value.absent(),
+            numeric2: updatedValues.containsKey(2) ? Value(updatedValues[2]) : const Value.absent(),
+            numeric3: updatedValues.containsKey(3) ? Value(updatedValues[3]) : const Value.absent(),
+            numeric4: updatedValues.containsKey(4) ? Value(updatedValues[4]) : const Value.absent(),
+            numeric5: updatedValues.containsKey(5) ? Value(updatedValues[5]) : const Value.absent(),
+            numeric6: updatedValues.containsKey(6) ? Value(updatedValues[6]) : const Value.absent(),
+            numeric7: updatedValues.containsKey(7) ? Value(updatedValues[7]) : const Value.absent(),
+            numeric8: updatedValues.containsKey(8) ? Value(updatedValues[8]) : const Value.absent(),
+            numeric9: updatedValues.containsKey(9) ? Value(updatedValues[9]) : const Value.absent(),
+            numeric10: updatedValues.containsKey(10) ? Value(updatedValues[10]) : const Value.absent(),
+          ),
+        );
+      }
+    }
+  }
+
+  /// Deletes only the specific records that conflict with deleted category fields,
+  /// detaching any external child logs so they remain intact.
+  Future<void> deleteSpecificTemplateRecords({
+    required Set<String> logIds,
+    required Set<String> repetitiveLogIds,
+    required Set<String> scheduledLogIds,
+  }) async {
+    await transaction(() async {
+      if (logIds.isNotEmpty) {
+        // Detach any child logs
+        await (update(logs)..where((l) => l.parentLogId.isIn(logIds) & l.id.isIn(logIds).not()))
+            .write(const LogsCompanion(parentLogId: Value(null)));
+        await (update(scheduledLogs)..where((s) => s.parentLogId.isIn(logIds) & s.id.isIn(scheduledLogIds).not()))
+            .write(const ScheduledLogsCompanion(parentLogId: Value(null)));
+        await (delete(logRelations)..where((r) => r.parentLogId.isIn(logIds) | r.childLogId.isIn(logIds))).go();
+        await (delete(logs)..where((l) => l.id.isIn(logIds))).go();
+      }
+      if (repetitiveLogIds.isNotEmpty) {
+        await (delete(repetitiveLogs)..where((r) => r.id.isIn(repetitiveLogIds))).go();
+      }
+      if (scheduledLogIds.isNotEmpty) {
+        await (delete(scheduledLogs)..where((s) => s.id.isIn(scheduledLogIds))).go();
+      }
+    });
+  }
+
   Future<void> _seedInitialData() async {
     // For new users, do not auto-seed any categories.
     // The user will be shown default starter categories to select from.
@@ -581,6 +998,57 @@ class AppDatabase extends _$AppDatabase {
     await recalculateParentGroup(parentLogId);
   }
 
+  /// Returns child logs attached to parent logs of [parentTemplateId]
+  /// whose category is NOT in [allowedTemplateIds].
+  Future<List<Log>> getDisallowedChildLogs(
+    String parentTemplateId,
+    List<String> allowedTemplateIds,
+  ) async {
+    final parentLogs = await (select(logs)..where((l) => l.templateId.equals(parentTemplateId))).get();
+    if (parentLogs.isEmpty) return [];
+    final parentIds = parentLogs.map((p) => p.id).toList();
+
+    final relations = await (select(logRelations)..where((r) => r.parentLogId.isIn(parentIds))).get();
+    final childIds = relations.map((r) => r.childLogId).toSet();
+
+    final directChildren = await (select(logs)..where((l) => l.parentLogId.isIn(parentIds))).get();
+    for (final c in directChildren) {
+      childIds.add(c.id);
+    }
+
+    if (childIds.isEmpty) return [];
+
+    final allChildren = await (select(logs)..where((l) => l.id.isIn(childIds.toList()))).get();
+    final allowedSet = allowedTemplateIds.toSet();
+    return allChildren.where((child) => !allowedSet.contains(child.templateId)).toList();
+  }
+
+  /// Detaches specific child logs by removing relations and clearing their parentLogId,
+  /// safely converting them to standalone logs without losing data.
+  Future<void> detachSpecificChildLogs(List<String> childLogIds) async {
+    if (childLogIds.isEmpty) return;
+
+    final relations = await (select(logRelations)..where((r) => r.childLogId.isIn(childLogIds))).get();
+    final affectedParentIds = relations.map((r) => r.parentLogId).toSet();
+
+    final directParents = await (select(logs)..where((l) => l.id.isIn(childLogIds) & l.parentLogId.isNotNull())).get();
+    for (final dp in directParents) {
+      if (dp.parentLogId != null) {
+        affectedParentIds.add(dp.parentLogId!);
+      }
+    }
+
+    await (delete(logRelations)..where((r) => r.childLogId.isIn(childLogIds))).go();
+
+    await (update(logs)..where((l) => l.id.isIn(childLogIds))).write(
+      const LogsCompanion(parentLogId: Value(null)),
+    );
+
+    for (final parentId in affectedParentIds) {
+      await recalculateParentGroup(parentId);
+    }
+  }
+
   /// Detaches a child log from a specific parent log and recalculates the parent's aggregations and count.
   Future<void> detachChildLog({
     required String parentLogId,
@@ -595,10 +1063,76 @@ class AppDatabase extends _$AppDatabase {
     await recalculateParentGroup(parentLogId);
   }
 
+  /// Ensures that the active SQLite database schema has all latest columns and migrations applied.
+  /// Critical when a database snapshot has been restored from an older backup.
+  Future<void> ensureLatestSchema() async {
+    try {
+      await customStatement('ALTER TABLE logs ADD COLUMN child_count INTEGER;');
+    } catch (_) {}
+    try {
+      await customStatement('ALTER TABLE scheduled_logs ADD COLUMN child_count INTEGER;');
+    } catch (_) {}
+    try {
+      await customStatement('''
+        UPDATE logs
+        SET child_count = (
+          SELECT COUNT(*) FROM log_relations WHERE log_relations.parent_log_id = logs.id
+        )
+        WHERE id IN (SELECT parent_log_id FROM log_relations);
+      ''');
+    } catch (_) {}
+    try {
+      await customStatement('''
+        UPDATE logs
+        SET child_count = NULL
+        WHERE child_count > 0 AND id NOT IN (SELECT parent_log_id FROM log_relations);
+      ''');
+    } catch (_) {}
+    try {
+      await customStatement('''
+        UPDATE logs
+        SET numeric6 = NULL
+        WHERE template_id IN (
+          SELECT id FROM templates WHERE numeric6_label IS NULL OR TRIM(numeric6_label) = ''
+        ) AND numeric6 IS NOT NULL;
+      ''');
+      await customStatement('''
+        UPDATE logs
+        SET numeric6 = NULL
+        WHERE id IN (SELECT parent_log_id FROM log_relations)
+          AND (
+            template_id IN (
+              SELECT id FROM templates WHERE numeric6_label IS NULL OR TRIM(numeric6_label) = ''
+            )
+            OR numeric6 = child_count
+          );
+      ''');
+    } catch (_) {}
+    try {
+      await customStatement('PRAGMA user_version = 8;');
+    } catch (_) {}
+  }
+
+  /// Ensures that the denormalised `parentLogId` column on `Logs` is consistent with `LogRelations`.
+  Future<void> syncParentChildLogRelations() async {
+    await customStatement('''
+      UPDATE logs 
+      SET parent_log_id = (
+        SELECT parent_log_id FROM log_relations WHERE child_log_id = logs.id LIMIT 1
+      )
+      WHERE parent_log_id IS NULL AND id IN (SELECT child_log_id FROM log_relations);
+    ''');
+    await customStatement('''
+      UPDATE logs
+      SET parent_log_id = NULL
+      WHERE parent_log_id IS NOT NULL AND id NOT IN (SELECT child_log_id FROM log_relations);
+    ''');
+  }
+
   /// Recalculates parent log numerics based on child logs:
   /// - Self-grouping (child template matches parent): applies configured aggregation (SUM, AVG, MIN, MAX, COUNT, LAST).
   /// - Mixed-groups: leaves parent numerics independent.
-  /// - Updates numeric6 to reflect total child log count.
+  /// - Updates childCount to reflect total child log count.
   Future<void> recalculateParentGroup(String parentLogId) async {
     final parent = await (select(logs)..where((l) => l.id.equals(parentLogId))).getSingleOrNull();
     if (parent == null) return;
@@ -607,11 +1141,13 @@ class AppDatabase extends _$AppDatabase {
     final relations = await (select(logRelations)..where((r) => r.parentLogId.equals(parentLogId))).get();
 
     if (relations.isEmpty) {
-      await (update(logs)..where((l) => l.id.equals(parentLogId))).write(
-        const LogsCompanion(
-          numeric6: Value(0.0),
-        ),
-      );
+      if (parent.childCount != null && parent.childCount! > 0) {
+        await (update(logs)..where((l) => l.id.equals(parentLogId))).write(
+          const LogsCompanion(
+            childCount: Value(0),
+          ),
+        );
+      }
       return;
     }
 
@@ -621,13 +1157,13 @@ class AppDatabase extends _$AppDatabase {
           ..orderBy([(l) => OrderingTerm(expression: l.logTime, mode: OrderingMode.asc)]))
         .get();
 
-    final childCount = childLogs.length.toDouble();
+    final childCount = childLogs.length;
     final sameCategoryChildren = childLogs.where((c) => c.templateId == parent.templateId).toList();
 
     if (sameCategoryChildren.isEmpty) {
       await (update(logs)..where((l) => l.id.equals(parentLogId))).write(
         LogsCompanion(
-          numeric6: Value(childCount),
+          childCount: Value(childCount),
         ),
       );
       return;
@@ -670,6 +1206,7 @@ class AppDatabase extends _$AppDatabase {
     final num3 = aggregateField(3, sameCategoryChildren.map((c) => c.numeric3).toList());
     final num4 = aggregateField(4, sameCategoryChildren.map((c) => c.numeric4).toList());
     final num5 = aggregateField(5, sameCategoryChildren.map((c) => c.numeric5).toList());
+    final num6 = aggregateField(6, sameCategoryChildren.map((c) => c.numeric6).toList());
     final num7 = aggregateField(7, sameCategoryChildren.map((c) => c.numeric7).toList());
     final num8 = aggregateField(8, sameCategoryChildren.map((c) => c.numeric8).toList());
     final num9 = aggregateField(9, sameCategoryChildren.map((c) => c.numeric9).toList());
@@ -677,12 +1214,13 @@ class AppDatabase extends _$AppDatabase {
 
     await (update(logs)..where((l) => l.id.equals(parentLogId))).write(
       LogsCompanion(
+        childCount: Value(childCount),
         numeric1: Value(num1),
         numeric2: Value(num2),
         numeric3: Value(num3),
         numeric4: Value(num4),
         numeric5: Value(num5),
-        numeric6: Value(childCount),
+        numeric6: Value(num6),
         numeric7: Value(num7),
         numeric8: Value(num8),
         numeric9: Value(num9),
@@ -787,6 +1325,7 @@ class AppDatabase extends _$AppDatabase {
           parentLogId: Value(s.parentLogId),
           repetitiveLogId: Value(s.repetitiveLogId),
           installmentIndex: Value(s.installmentIndex),
+          childCount: Value(s.childCount),
           logTime: now,
           name: Value(s.name),
           numeric1: Value(s.numeric1),

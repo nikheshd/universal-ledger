@@ -4,35 +4,45 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/tags/tags_bloc.dart';
+import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../services/import/compact_import_export_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_notification.dart';
 
 /// Modal bottom sheet allowing users to preview and export category logs
 /// in an ultra-compact, token-efficient delimited format without JSON boilerplate.
 class ExportLogsModal extends StatefulWidget {
-  final Template template;
+  final Template? template;
+  final List<Template>? templates;
   final List<Log>? customLogs;
 
   const ExportLogsModal({
     super.key,
-    required this.template,
+    this.template,
+    this.templates,
     this.customLogs,
   });
 
   /// Displays the [ExportLogsModal] bottom sheet with required BLoC dependencies.
   static Future<void> show(
     BuildContext context, {
-    required Template template,
+    Template? template,
+    List<Template>? templates,
     List<Log>? customLogs,
   }) {
     final styles = Theme.of(context).extension<AppStyles>();
     final logsBloc = context.read<LogsBloc>();
     final tagsBloc = context.read<TagsBloc>();
+    TemplatesBloc? templatesBloc;
+    try {
+      templatesBloc = context.read<TemplatesBloc>();
+    } catch (_) {}
 
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      enableDrag: false,
       useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
@@ -44,11 +54,13 @@ class ExportLogsModal extends StatefulWidget {
         providers: [
           BlocProvider<LogsBloc>.value(value: logsBloc),
           BlocProvider<TagsBloc>.value(value: tagsBloc),
+          if (templatesBloc != null) BlocProvider<TemplatesBloc>.value(value: templatesBloc),
         ],
         child: FractionallySizedBox(
           heightFactor: 0.88,
           child: ExportLogsModal(
             template: template,
+            templates: templates,
             customLogs: customLogs,
           ),
         ),
@@ -74,33 +86,40 @@ class _ExportLogsModalState extends State<ExportLogsModal> {
     final List<Log> categoryLogs;
     if (widget.customLogs != null) {
       categoryLogs = widget.customLogs!;
-    } else {
+    } else if (widget.template != null) {
       final logsState = context.read<LogsBloc>().state;
       final allLogs = logsState.logs;
-      categoryLogs = allLogs.where((l) => l.templateId == widget.template.id).toList();
+      categoryLogs = allLogs.where((l) => l.templateId == widget.template!.id).toList();
+    } else {
+      final logsState = context.read<LogsBloc>().state;
+      categoryLogs = logsState.logs;
     }
 
     final tagsState = context.read<TagsBloc>().state;
-    final categoryTags = tagsState.tagsForTemplate(widget.template.id);
+    final allTemplates = context.read<TemplatesBloc?>()?.state.templates ?? <Template>[];
+    final templatesList = <Template>[];
+    if (widget.templates != null && widget.templates!.isNotEmpty) {
+      templatesList.addAll(widget.templates!);
+    } else if (widget.template != null) {
+      templatesList.add(widget.template!);
+    } else {
+      templatesList.addAll(allTemplates);
+    }
 
     _logCount = categoryLogs.length;
     _exportedData = CompactImportExportService.exportLogsToCompressedString(
       template: widget.template,
+      templates: templatesList,
       logs: categoryLogs,
-      categoryTags: categoryTags,
+      categoryTags: widget.template != null ? tagsState.tagsForTemplate(widget.template!.id) : const [],
+      allTags: tagsState.tags,
     );
   }
 
   void _copyToClipboard() {
     Clipboard.setData(ClipboardData(text: _exportedData));
     HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Copied $_logCount logs in compressed format to clipboard!'),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    AppNotification.show(context, '$_logCount logs copied');
   }
 
   @override
@@ -108,9 +127,17 @@ class _ExportLogsModalState extends State<ExportLogsModal> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final styles = theme.extension<AppStyles>();
-    final accentColor = widget.template.colorSeed != null
-        ? Color(widget.template.colorSeed!)
+    final accentColor = widget.template?.colorSeed != null
+        ? Color(widget.template!.colorSeed!)
         : colorScheme.primary;
+
+    final isMulti = (widget.templates != null && widget.templates!.length > 1);
+    final subtitleText = isMulti
+        ? '${widget.templates!.length} categories'
+        : (widget.template?.name ?? (widget.templates?.isNotEmpty == true ? widget.templates!.first.name : 'Ledger'));
+    final iconText = isMulti
+        ? '📁'
+        : (widget.template?.icon ?? (widget.templates?.isNotEmpty == true ? widget.templates!.first.icon : '📁') ?? '📁');
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -129,7 +156,7 @@ class _ExportLogsModalState extends State<ExportLogsModal> {
                 color: accentColor.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(widget.template.icon ?? '📁', style: const TextStyle(fontSize: 18)),
+              child: Text(iconText, style: const TextStyle(fontSize: 18)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -141,7 +168,7 @@ class _ExportLogsModalState extends State<ExportLogsModal> {
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    widget.template.name,
+                    subtitleText,
                     style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ],

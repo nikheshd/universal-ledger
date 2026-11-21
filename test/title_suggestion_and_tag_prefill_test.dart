@@ -284,4 +284,46 @@ void main() {
     expect(find.byKey(const Key('title_suggestions_list')), findsNothing);
     expect(find.byKey(const Key('title_suggestion_Dinner')), findsNothing);
   });
+
+  testWidgets('Suggestion record has copy button which applies copy log flow', (tester) async {
+    final previousLogs = [
+      Log(
+        id: 'l1',
+        templateId: 't-finance',
+        name: 'Dinner',
+        tag1: 'Food',
+        numeric1: 450.0,
+        string1: 'Family dinner',
+        logTime: DateTime(2026, 11, 15, 20, 0),
+        createdAt: DateTime(2026, 11, 15, 20, 0),
+        updatedAt: DateTime(2026, 11, 15, 20, 0),
+      ),
+    ];
+
+    await tester.pumpWidget(createTestWidget(
+      template: testTemplate,
+      logs: previousLogs,
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Sheet'));
+    await tester.pumpAndSettle();
+
+    final titleField = find.byType(TextField).first;
+    await tester.tap(titleField);
+    await tester.enterText(titleField, 'Din');
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('title_suggestion_Dinner')), findsOneWidget);
+    expect(find.byKey(const Key('copy_suggestion_Dinner')), findsOneWidget);
+
+    // Tap the copy button on the suggestion
+    await tester.tap(find.byKey(const Key('copy_suggestion_Dinner')));
+    await tester.pumpAndSettle();
+
+    // Verify fields were copied
+    expect(find.text('450'), findsOneWidget);
+    expect(find.text('Family dinner'), findsOneWidget);
+    expect(find.text('Food'), findsOneWidget);
+  });
 }

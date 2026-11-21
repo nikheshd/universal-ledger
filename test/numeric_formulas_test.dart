@@ -75,32 +75,34 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add numeric field 1: Weight (kg)
-      await tester.tap(find.text('Add Numeric Field'));
+      await tester.tap(find.byKey(const Key('add_numeric_field_button')));
       await tester.pumpAndSettle();
-      final num1Label = find.widgetWithText(TextField, 'Numeric 1 Label');
-      await tester.enterText(num1Label, 'Weight');
-      final unit1 = find.widgetWithText(TextField, 'Unit').first;
-      await tester.enterText(unit1, 'kg');
+      await tester.enterText(find.widgetWithText(TextField, 'Numeric 1 Label'), 'Weight');
+      await tester.enterText(find.widgetWithText(TextField, 'Unit').first, 'kg');
+      await tester.tap(find.byKey(const Key('save_numeric_modal_button')));
       await tester.pumpAndSettle();
 
       // Add numeric field 2: Reps
-      await tester.tap(find.text('Add Numeric Field'));
+      await tester.tap(find.byKey(const Key('add_numeric_field_button')));
       await tester.pumpAndSettle();
-      final num2Label = find.widgetWithText(TextField, 'Numeric 2 Label');
-      await tester.enterText(num2Label, 'Reps');
+      await tester.enterText(find.widgetWithText(TextField, 'Numeric 2 Label'), 'Reps');
+      await tester.tap(find.byKey(const Key('save_numeric_modal_button')));
       await tester.pumpAndSettle();
 
       // Add numeric field 3: Volume
-      await tester.tap(find.text('Add Numeric Field'));
+      await tester.tap(find.byKey(const Key('add_numeric_field_button')));
       await tester.pumpAndSettle();
-      final num3Label = find.widgetWithText(TextField, 'Numeric 3 Label');
-      await tester.enterText(num3Label, 'Volume');
+      await tester.enterText(find.widgetWithText(TextField, 'Numeric 3 Label'), 'Volume');
       await tester.pumpAndSettle();
 
-      // For Numeric 3, tap "Add fx"
-      final formulaButtons = find.widgetWithText(ActionChip, 'Add fx');
-      expect(formulaButtons, findsWidgets);
-      await tester.tap(formulaButtons.at(2)); // 3rd numeric field's formula button
+      // Toggle "Editable Field" to false so calculation function appears
+      await tester.tap(find.widgetWithText(SwitchListTile, 'Editable Field'));
+      await tester.pumpAndSettle();
+
+      // In the modal, tap "Add Function / Formula"
+      final addFormulaBtn = find.widgetWithText(OutlinedButton, 'Add Function / Formula');
+      expect(addFormulaBtn, findsOneWidget);
+      await tester.tap(addFormulaBtn);
       await tester.pumpAndSettle();
 
       // Formula editor bottom sheet appears
@@ -132,8 +134,13 @@ void main() {
       await tester.tap(saveFormulaBtn);
       await tester.pumpAndSettle();
 
-      // Now on the main form, verify the formula chip shows 'fx = Weight * Reps'
-      expect(find.text('fx = Weight * Reps'), findsOneWidget);
+      // Now back in the field modal, save the field
+      await tester.tap(find.byKey(const Key('save_numeric_modal_button')));
+      await tester.pumpAndSettle();
+
+      // Now on the main form, verify the formula badge shows '= Weight * Reps' and 'fx'
+      expect(find.text('= Weight * Reps'), findsOneWidget);
+      expect(find.text('fx'), findsWidgets);
 
       // Tap "Save Category"
       final saveBtn = find.widgetWithText(ElevatedButton, 'Save Category');

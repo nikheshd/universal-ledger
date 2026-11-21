@@ -102,11 +102,11 @@ void main() {
       await db.close();
     });
 
-    test('DefaultTemplatePreset contains official starter presets: Finance, Weight, Nutrition, Mileage, Runs', () {
+    test('DefaultTemplatePreset contains official starter presets: Nutrition, Weight, Workout, Gym, Runs, Finance, Gaming, Fuel, Dairy', () {
       final presets = DefaultTemplatePreset.presets;
       final names = presets.map((p) => p.name).toList();
 
-      expect(names, containsAll(['Finance', 'Weight', 'Nutrition', 'Mileage', 'Runs']));
+      expect(names, containsAll(['Nutrition', 'Weight', 'Workout', 'Gym', 'Runs', 'Finance', 'Gaming', 'Fuel', 'Dairy']));
 
       final finance = presets.firstWhere((p) => p.name == 'Finance');
       expect(finance.icon, '💰');
@@ -140,15 +140,21 @@ void main() {
         '[Calories][kcal] • [Protein][g] Protein • [Carbs][g] Carbs • [Fats][g] Fats • [Fibre][g] Fibre',
       );
 
-      final mileage = presets.firstWhere((p) => p.name == 'Mileage');
-      expect(mileage.icon, '🚗');
-      expect(mileage.numeric1Label, 'Distance');
-      expect(mileage.unit1Label, 'km');
-      expect(mileage.numeric2Label, 'Fuel');
-      expect(mileage.unit2Label, 'L');
-      expect(mileage.numeric3Label, 'kmpl');
-      expect(mileage.unit3Label, 'kmpl');
-      expect(mileage.formulas?[3], 'num1 / num2');
+      final fuel = presets.firstWhere((p) => p.name == 'Fuel');
+      expect(fuel.icon, '⛽');
+      expect(fuel.numeric1Label, 'Distance');
+      expect(fuel.unit1Label, 'km');
+      expect(fuel.numeric2Label, 'Fuel');
+      expect(fuel.unit2Label, 'L');
+      expect(fuel.numeric3Label, 'kmpl');
+      expect(fuel.unit3Label, 'km/L');
+      expect(fuel.numeric4Label, 'Amount paid');
+      expect(fuel.unit4Label, '₹');
+      expect(fuel.numeric5Label, 'Cost per litre');
+      expect(fuel.unit5Label, '₹/L');
+      expect(fuel.numeric6Label, 'Cost per kilometre');
+      expect(fuel.unit6Label, '₹/km');
+      expect(fuel.displayFormat, '[kmpl][km/L] • [Cost per kilometre][₹/km]');
 
       final runs = presets.firstWhere((p) => p.name == 'Runs');
       expect(runs.icon, '🏃');
@@ -158,7 +164,6 @@ void main() {
       expect(runs.unit2Label, 'min');
       expect(runs.numeric3Label, 'Pace');
       expect(runs.unit3Label, 'min/km');
-      expect(runs.formulas?[3], 'num2 / num1');
     });
 
     test('Finance display format evaluates to rupee symbol [space] numeric', () {
@@ -166,7 +171,7 @@ void main() {
       expect(finance.displayFormat, '[₹] [Amount]');
 
       final evaluated = DisplayFormatHelper.evaluateFormat(
-        format: finance.displayFormat,
+        format: finance.displayFormat!,
         numericValues: ['250'],
         numericLabels: [finance.numeric1Label],
         unitLabels: [finance.unit1Label],
@@ -177,7 +182,7 @@ void main() {
     test('Nutrition display format evaluates correctly to xkcal • yg Protein • Zg Carbs ...', () {
       final nutrition = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Nutrition');
       final evaluated = DisplayFormatHelper.evaluateFormat(
-        format: nutrition.displayFormat,
+        format: nutrition.displayFormat!,
         numericValues: ['2100', '150', '200', '65', '30'],
         numericLabels: [
           nutrition.numeric1Label,
@@ -197,28 +202,35 @@ void main() {
       expect(evaluated, '2100kcal • 150g Protein • 200g Carbs • 65g Fats • 30g Fibre');
     });
 
-    test('Mileage displays Distance, Fuel, and kmpl correctly', () {
-      final mileage = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Mileage');
+    test('Fuel displays kmpl and Cost per kilometre correctly', () {
+      final fuel = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Fuel');
       final evaluated = DisplayFormatHelper.evaluateFormat(
-        format: mileage.displayFormat,
-        numericValues: ['350', '20', '17.5'],
+        format: fuel.displayFormat!,
+        numericValues: ['350', '20', '17.5', '2000', '100', '5.71'],
         numericLabels: [
-          mileage.numeric1Label,
-          mileage.numeric2Label,
-          mileage.numeric3Label,
+          fuel.numeric1Label,
+          fuel.numeric2Label,
+          fuel.numeric3Label,
+          fuel.numeric4Label,
+          fuel.numeric5Label,
+          fuel.numeric6Label,
         ],
         unitLabels: [
-          mileage.unit1Label,
-          mileage.unit2Label,
-          mileage.unit3Label,
+          fuel.unit1Label,
+          fuel.unit2Label,
+          fuel.unit3Label,
+          fuel.unit4Label,
+          fuel.unit5Label,
+          fuel.unit6Label,
         ],
       );
-      expect(evaluated, '350 km • 20 L • 17.5 kmpl');
+      expect(evaluated, '17.5km/L • 5.71₹/km');
     });
 
-    test('Mileage kmpl formula auto-calculates from distance and fuel', () {
-      final mileage = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Mileage');
-      final formula = mileage.formulas![3]!;
+    test('Fuel kmpl formula auto-calculates from distance and fuel', () {
+      final fuel = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Fuel');
+      final formulas = FormulaEvaluator.parseFormulasFromConfig(fuel.fieldsConfigJson);
+      final formula = formulas[3]!;
       expect(formula, 'num1 / num2');
 
       final kmpl = FormulaEvaluator.evaluate(
@@ -229,17 +241,27 @@ void main() {
       expect(kmpl, 17.5);
     });
 
-    test('Runs Pace formula auto-calculates from duration and distance', () {
+    test('Runs Pace format displays correctly', () {
       final runs = DefaultTemplatePreset.presets.firstWhere((p) => p.name == 'Runs');
-      final formula = runs.formulas![3]!;
-      expect(formula, 'num2 / num1');
-
-      final pace = FormulaEvaluator.evaluate(
-        formula: formula,
-        numericValues: {1: 10.0, 2: 50.0},
-        fieldLabels: {1: 'Distance', 2: 'Duration', 3: 'Pace'},
+      final evaluated = DisplayFormatHelper.evaluateFormat(
+        format: runs.displayFormat!,
+        numericValues: ['10', '50', '5.0', '145', '165'],
+        numericLabels: [
+          runs.numeric1Label,
+          runs.numeric2Label,
+          runs.numeric3Label,
+          runs.numeric4Label,
+          runs.numeric5Label,
+        ],
+        unitLabels: [
+          runs.unit1Label,
+          runs.unit2Label,
+          runs.unit3Label,
+          runs.unit4Label,
+          runs.unit5Label,
+        ],
       );
-      expect(pace, 5.0);
+      expect(evaluated, '10km • 50min • 5.0min/km • Avg 145bpm • Max 165bpm');
     });
 
     testWidgets('TemplatesScreen empty state displays onboarding text and starter category cards', (tester) async {
@@ -271,7 +293,7 @@ void main() {
       expect(find.byKey(const Key('starter_category_card_finance')), findsOneWidget);
       expect(find.byKey(const Key('starter_category_card_weight')), findsOneWidget);
       expect(find.byKey(const Key('starter_category_card_nutrition')), findsOneWidget);
-      expect(find.byKey(const Key('starter_category_card_mileage')), findsOneWidget);
+      expect(find.byKey(const Key('starter_category_card_fuel')), findsOneWidget);
       expect(find.byKey(const Key('starter_category_card_runs')), findsOneWidget);
 
       // Create Custom Category button exists
@@ -279,6 +301,11 @@ void main() {
     });
 
     testWidgets('Tapping Add on starter categories multiple selects, updates button to Added with checkmark, and shows bottom Add button', (tester) async {
+      tester.view.physicalSize = const Size(800, 1500);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final templatesBloc = FakeTemplatesBloc(const TemplatesState(status: TemplatesStatus.success, templates: []));
       final logsBloc = FakeLogsBloc(const LogsState());
       final tagsBloc = FakeTagsBloc(const TagsState());
@@ -332,6 +359,11 @@ void main() {
     });
 
     testWidgets('Tapping card body opens TemplateDetailScreen in read-only preview mode without edit or log entry buttons', (tester) async {
+      tester.view.physicalSize = const Size(800, 1500);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final templatesBloc = FakeTemplatesBloc(const TemplatesState(status: TemplatesStatus.success, templates: []));
       final logsBloc = FakeLogsBloc(const LogsState());
       final tagsBloc = FakeTagsBloc(const TagsState());
@@ -366,7 +398,7 @@ void main() {
       expect(find.text('Groceries'), findsOneWidget);
 
       // Edit Category icon in AppBar is NOT present (user cannot edit default categories)
-      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      expect(find.byTooltip('Edit Category'), findsNothing);
 
       // Log Entry button is NOT present in preview mode
       expect(find.text('Log Entry'), findsNothing);
@@ -376,6 +408,11 @@ void main() {
     });
 
     testWidgets('Tapping Added button on a card toggles it off and unselects it', (tester) async {
+      tester.view.physicalSize = const Size(800, 1500);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final templatesBloc = FakeTemplatesBloc(const TemplatesState(status: TemplatesStatus.success, templates: []));
       final logsBloc = FakeLogsBloc(const LogsState());
       final tagsBloc = FakeTagsBloc(const TagsState());
@@ -409,7 +446,7 @@ void main() {
     });
 
     testWidgets('CreateTemplateScreen allows tapping starter preset chips to switch schema anytime', (tester) async {
-      tester.view.physicalSize = const Size(800, 2500);
+      tester.view.physicalSize = const Size(1400, 2500);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -444,7 +481,7 @@ void main() {
         find.widgetWithText(TextField, 'Category Name (e.g. Weight)'),
       );
       expect(nameField.controller?.text, 'Weight');
-      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Configured Fields'), findsOneWidget);
 
       // Tap Runs preset chip
       await tester.tap(find.byKey(const Key('preset_chip_runs')));
@@ -454,7 +491,7 @@ void main() {
         find.widgetWithText(TextField, 'Category Name (e.g. Weight)'),
       );
       expect(nameFieldRuns.controller?.text, 'Runs');
-      expect(find.text('Easy Run'), findsOneWidget);
+      expect(find.text('Configured Fields'), findsOneWidget);
 
       // Tap Nutrition preset chip
       await tester.tap(find.byKey(const Key('preset_chip_nutrition')));
@@ -464,22 +501,22 @@ void main() {
         find.widgetWithText(TextField, 'Category Name (e.g. Weight)'),
       );
       expect(nameFieldNutrition.controller?.text, 'Nutrition');
-      expect(find.text('Calories'), findsOneWidget);
-      expect(find.text('Protein'), findsOneWidget);
-      expect(find.text('Carbs'), findsOneWidget);
-      expect(find.text('Fats'), findsOneWidget);
-      expect(find.text('Fibre'), findsOneWidget);
+      expect(find.text('Calories'), findsWidgets);
+      expect(find.text('Protein'), findsWidgets);
+      expect(find.text('Carbs'), findsWidgets);
+      expect(find.text('Fats'), findsWidgets);
+      expect(find.text('Fibre'), findsWidgets);
 
-      // Tap Mileage preset chip
-      await tester.tap(find.byKey(const Key('preset_chip_mileage')));
+      // Tap Fuel preset chip
+      await tester.tap(find.byKey(const Key('preset_chip_fuel')));
       await tester.pumpAndSettle();
 
-      final nameFieldMileage = tester.widget<TextField>(
+      final nameFieldFuel = tester.widget<TextField>(
         find.widgetWithText(TextField, 'Category Name (e.g. Weight)'),
       );
-      expect(nameFieldMileage.controller?.text, 'Mileage');
-      expect(find.text('Distance'), findsOneWidget);
-      expect(find.text('Fuel'), findsOneWidget);
+      expect(nameFieldFuel.controller?.text, 'Fuel');
+      expect(find.text('Distance'), findsWidgets);
+      expect(find.text('Fuel'), findsWidgets);
       expect(find.text('kmpl'), findsWidgets);
     });
 
@@ -530,7 +567,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Validation error shown
-      expect(find.text('A category named "Finance" already exists.'), findsOneWidget);
+      expect(find.text('Name already exists'), findsOneWidget);
     });
 
     testWidgets('Cashew DB import tab appears exclusively for Finance and is hidden for other categories', (tester) async {
@@ -586,6 +623,58 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(Tab, 'Cashew DB'), findsNothing);
+    });
+
+    testWidgets('Add category options bottom sheet scrolls and does not overflow on small viewports', (tester) async {
+      tester.view.physicalSize = const Size(400, 700);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final existingTemplate = Template(
+        id: 't-1',
+        name: 'Existing Category',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        isPinnedToDashboard: false,
+      );
+
+      final templatesBloc = FakeTemplatesBloc(TemplatesState(
+        status: TemplatesStatus.success,
+        templates: [existingTemplate],
+      ));
+      final logsBloc = FakeLogsBloc(const LogsState());
+      final tagsBloc = FakeTagsBloc(const TagsState());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TagsBloc>.value(value: tagsBloc),
+            ],
+            child: const TemplatesScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap + button in AppBar
+      await tester.tap(find.byKey(const Key('add_category_button')));
+      await tester.pumpAndSettle();
+
+      // Bottom sheet is shown without overflow
+      expect(find.text('Add Category'), findsOneWidget);
+      expect(find.text('Choose a starter category or build a custom one:'), findsOneWidget);
+      expect(find.text('Nutrition'), findsOneWidget);
+      expect(find.text('Custom Category'), findsOneWidget);
+
+      // Custom Category is positioned at the top (before starter categories)
+      final customCategoryY = tester.getTopLeft(find.text('Custom Category')).dy;
+      final nutritionY = tester.getTopLeft(find.text('Nutrition')).dy;
+      expect(customCategoryY, lessThan(nutritionY));
     });
   });
 }

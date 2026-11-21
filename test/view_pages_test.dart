@@ -274,10 +274,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Dialog appears
-      expect(find.text('Delete Category?'), findsOneWidget);
+      expect(find.text('Delete "Gym"?'), findsOneWidget);
 
       // Confirm delete
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete Category'));
       await tester.pumpAndSettle();
 
       // Verify event dispatched

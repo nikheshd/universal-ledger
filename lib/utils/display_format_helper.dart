@@ -87,11 +87,7 @@ class DisplayFormatHelper {
       return parts.join(' • ');
     }
 
-    if (log.name != null && log.name!.trim().isNotEmpty) {
-      return log.name!.trim();
-    }
-
-    return 'Logged';
+    return '';
   }
 
   /// Evaluates a format pattern with provided numeric values, field labels, and unit labels.

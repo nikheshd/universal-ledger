@@ -1,0 +1,441 @@
+import 'dart:async';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../database/database.dart';
+import '../../models/drive_backup_file.dart';
+import '../../services/backup/google_drive_backup_service.dart';
+import '../../services/backup/local_backup_service.dart';
+import '../../services/preferences/preferences_service.dart';
+import '../auth/auth_bloc.dart';
+import '../auth/auth_state.dart';
+import '../logs/logs_bloc.dart';
+import '../logs/logs_event.dart';
+import '../preferences/preferences_bloc.dart';
+import '../repetitive_logs/repetitive_logs_bloc.dart';
+import '../repetitive_logs/repetitive_logs_event.dart';
+import '../settings/settings_bloc.dart';
+import '../tags/tags_bloc.dart';
+import '../templates/templates_bloc.dart';
+import '../templates/templates_event.dart';
+import 'cloud_backup_event.dart';
+import 'cloud_backup_state.dart';
+
+export 'cloud_backup_event.dart';
+export 'cloud_backup_state.dart';
+
+class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
+  final GoogleDriveBackupService driveBackupService;
+  final AppDatabase database;
+  final TemplatesBloc? templatesBloc;
+  final LogsBloc? logsBloc;
+  final TagsBloc? tagsBloc;
+  final RepetitiveLogsBloc? repetitiveLogsBloc;
+  final PreferencesBloc? preferencesBloc;
+  final SettingsBloc? settingsBloc;
+  final AuthBloc? authBloc;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _lastAutoRestoredBackupId;
+
+  CloudBackupBloc({
+    required this.driveBackupService,
+    required this.database,
+    this.templatesBloc,
+    this.logsBloc,
+    this.tagsBloc,
+    this.repetitiveLogsBloc,
+    this.preferencesBloc,
+    this.settingsBloc,
+    this.authBloc,
+  }) : super(const CloudBackupInitial()) {
+    on<LoadCloudBackupsRequested>(_onLoadCloudBackupsRequested);
+    on<UploadCloudBackupRequested>(_onUploadCloudBackupRequested);
+    on<RestoreCloudBackupRequested>(_onRestoreCloudBackupRequested);
+    on<DeleteCloudBackupRequested>(_onDeleteCloudBackupRequested);
+    on<CheckAutoBackupRequested>(_onCheckAutoBackupRequested);
+    on<CheckAutoRestoreAfterLoginRequested>(_onCheckAutoRestoreAfterLoginRequested);
+    on<UpdateAutoBackupSettingsRequested>(_onUpdateAutoBackupSettingsRequested);
+
+    if (authBloc != null) {
+      if (authBloc!.state is Authenticated) {
+        add(const CheckAutoRestoreAfterLoginRequested());
+      }
+      _authSubscription = authBloc!.stream.listen((authState) {
+        if (authState is Authenticated) {
+          add(const CheckAutoRestoreAfterLoginRequested());
+        }
+      });
+    }
+  }
+
+  @override
+  Future<void> close() {
+    _authSubscription?.cancel();
+    return super.close();
+  }
+
+  List<DriveBackupFile> _currentBackups() {
+    final s = state;
+    if (s is CloudBackupLoaded) return s.backups;
+    if (s is CloudBackupError) return s.cachedBackups;
+    return [];
+  }
+
+  DateTime? _latestBackupTime(List<DriveBackupFile> backups) {
+    if (backups.isEmpty) return null;
+    return backups.first.createdAt;
+  }
+
+  Future<void> _onLoadCloudBackupsRequested(
+    LoadCloudBackupsRequested event,
+    Emitter<CloudBackupState> emit,
+  ) async {
+    emit(
+      CloudBackupLoading(
+        operation: 'Checking Google Drive backups...',
+        autoBackupEnabled: state.autoBackupEnabled,
+        autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+        maxCloudBackups: state.maxCloudBackups,
+      ),
+    );
+    try {
+      final backups = await driveBackupService.listBackups();
+      final enabled = await PreferencesService.getAutoBackupEnabled();
+      final freq = await PreferencesService.getAutoBackupFrequencyDays();
+      final maxB = await PreferencesService.getMaxCloudBackups();
+
+      emit(
+        CloudBackupLoaded(
+          backups: backups,
+          lastBackupTime: _latestBackupTime(backups),
+          autoBackupEnabled: enabled,
+          autoBackupFrequencyDays: freq,
+          maxCloudBackups: maxB,
+        ),
+      );
+    } catch (e) {
+      emit(
+        CloudBackupError(
+          message: 'Failed to query Google Drive: $e',
+          cachedBackups: _currentBackups(),
+          autoBackupEnabled: state.autoBackupEnabled,
+          autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+          maxCloudBackups: state.maxCloudBackups,
+        ),
+      );
+    }
+  }
+
+  Future<void> _onUploadCloudBackupRequested(
+    UploadCloudBackupRequested event,
+    Emitter<CloudBackupState> emit,
+  ) async {
+    final previousBackups = _currentBackups();
+    emit(
+      CloudBackupLoading(
+        operation: 'Uploading backup to Google Drive...',
+        autoBackupEnabled: state.autoBackupEnabled,
+        autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+        maxCloudBackups: state.maxCloudBackups,
+      ),
+    );
+    try {
+      final newBackup = await driveBackupService.uploadBackup(db: database);
+
+      // Auto-prune older backups beyond max limit
+      final maxBackups = await PreferencesService.getMaxCloudBackups();
+      await driveBackupService.pruneBackups(maxBackupsToKeep: maxBackups);
+      await PreferencesService.setLastAutoBackupTime(DateTime.now());
+
+      final updatedBackups = await driveBackupService.listBackups();
+      final enabled = await PreferencesService.getAutoBackupEnabled();
+      final freq = await PreferencesService.getAutoBackupFrequencyDays();
+
+      emit(
+        CloudBackupLoaded(
+          backups: updatedBackups,
+          lastBackupTime: newBackup.createdAt,
+          successMessage: 'Backup uploaded to cloud',
+          autoBackupEnabled: enabled,
+          autoBackupFrequencyDays: freq,
+          maxCloudBackups: maxBackups,
+        ),
+      );
+    } catch (e) {
+      emit(
+        CloudBackupError(
+          message: 'Cloud backup upload failed: $e',
+          cachedBackups: previousBackups,
+          autoBackupEnabled: state.autoBackupEnabled,
+          autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+          maxCloudBackups: state.maxCloudBackups,
+        ),
+      );
+    }
+  }
+
+  Future<void> _onRestoreCloudBackupRequested(
+    RestoreCloudBackupRequested event,
+    Emitter<CloudBackupState> emit,
+  ) async {
+    final currentBackups = _currentBackups();
+    emit(
+      CloudBackupLoading(
+        operation: 'Restoring backup "${event.backup.name}"...',
+        autoBackupEnabled: state.autoBackupEnabled,
+        autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+        maxCloudBackups: state.maxCloudBackups,
+      ),
+    );
+    try {
+      final result = await driveBackupService.restoreBackup(
+        fileId: event.backup.id,
+        db: database,
+      );
+
+      if (result.isSuccess) {
+        // Refresh local blocs so UI is updated across the app immediately
+        templatesBloc?.add(LoadTemplatesRequested());
+        logsBloc?.add(const LoadLogsRequested());
+        tagsBloc?.add(const LoadTagsRequested());
+        repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
+        preferencesBloc?.add(const LoadPreferencesRequested());
+        settingsBloc?.add(const LoadSettingsRequested());
+
+        final enabled = await PreferencesService.getAutoBackupEnabled();
+        final freq = await PreferencesService.getAutoBackupFrequencyDays();
+        final maxB = await PreferencesService.getMaxCloudBackups();
+
+        emit(
+          CloudBackupLoaded(
+            backups: currentBackups,
+            lastBackupTime: _latestBackupTime(currentBackups),
+            successMessage: 'Backup restored',
+            restoreResult: result,
+            autoBackupEnabled: enabled,
+            autoBackupFrequencyDays: freq,
+            maxCloudBackups: maxB,
+          ),
+        );
+      } else {
+        emit(
+          CloudBackupError(
+            message: result.errorMessage ?? 'Restore failed.',
+            cachedBackups: currentBackups,
+            autoBackupEnabled: state.autoBackupEnabled,
+            autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+            maxCloudBackups: state.maxCloudBackups,
+          ),
+        );
+      }
+    } catch (e) {
+      emit(
+        CloudBackupError(
+          message: 'Failed to restore cloud backup: $e',
+          cachedBackups: currentBackups,
+          autoBackupEnabled: state.autoBackupEnabled,
+          autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+          maxCloudBackups: state.maxCloudBackups,
+        ),
+      );
+    }
+  }
+
+  Future<void> _onDeleteCloudBackupRequested(
+    DeleteCloudBackupRequested event,
+    Emitter<CloudBackupState> emit,
+  ) async {
+    final currentBackups = _currentBackups();
+    emit(
+      CloudBackupLoading(
+        operation: 'Deleting cloud backup...',
+        autoBackupEnabled: state.autoBackupEnabled,
+        autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+        maxCloudBackups: state.maxCloudBackups,
+      ),
+    );
+    try {
+      await driveBackupService.deleteBackup(fileId: event.fileId);
+      final updated = currentBackups.where((b) => b.id != event.fileId).toList();
+      final enabled = await PreferencesService.getAutoBackupEnabled();
+      final freq = await PreferencesService.getAutoBackupFrequencyDays();
+      final maxB = await PreferencesService.getMaxCloudBackups();
+
+      emit(
+        CloudBackupLoaded(
+          backups: updated,
+          lastBackupTime: _latestBackupTime(updated),
+          successMessage: 'Backup deleted',
+          autoBackupEnabled: enabled,
+          autoBackupFrequencyDays: freq,
+          maxCloudBackups: maxB,
+        ),
+      );
+    } catch (e) {
+      emit(
+        CloudBackupError(
+          message: 'Failed to delete cloud backup: $e',
+          cachedBackups: currentBackups,
+          autoBackupEnabled: state.autoBackupEnabled,
+          autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+          maxCloudBackups: state.maxCloudBackups,
+        ),
+      );
+    }
+  }
+
+  Future<void> _onCheckAutoBackupRequested(
+    CheckAutoBackupRequested event,
+    Emitter<CloudBackupState> emit,
+  ) async {
+    try {
+      final user = driveBackupService.authService.currentUser;
+      if (user == null) return;
+
+      final enabled = await PreferencesService.getAutoBackupEnabled();
+      if (!enabled) return;
+
+      final freq = await PreferencesService.getAutoBackupFrequencyDays();
+      final lastTime = await PreferencesService.getLastAutoBackupTime();
+      final now = DateTime.now();
+
+      final bool isDue = lastTime == null || now.difference(lastTime).inDays >= freq;
+      if (!isDue) return;
+
+      // Execute auto backup silently
+      final newBackup = await driveBackupService.uploadBackup(db: database);
+      final maxBackups = await PreferencesService.getMaxCloudBackups();
+      await driveBackupService.pruneBackups(maxBackupsToKeep: maxBackups);
+      await PreferencesService.setLastAutoBackupTime(now);
+
+      final updatedBackups = await driveBackupService.listBackups();
+      emit(
+        CloudBackupLoaded(
+          backups: updatedBackups,
+          lastBackupTime: newBackup.createdAt,
+          successMessage: 'Cloud backup synced',
+          autoBackupEnabled: enabled,
+          autoBackupFrequencyDays: freq,
+          maxCloudBackups: maxBackups,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _onCheckAutoRestoreAfterLoginRequested(
+    CheckAutoRestoreAfterLoginRequested event,
+    Emitter<CloudBackupState> emit,
+  ) async {
+    try {
+      // 1. Inspect local database
+      final stats = await LocalBackupService.getDatabaseStats(database);
+      final bool isLocalEmpty = (stats.logCount == 0 && stats.repetitiveLogCount == 0);
+
+      // 2. Fetch cloud backups
+      final backups = await driveBackupService.listBackups();
+      final enabled = await PreferencesService.getAutoBackupEnabled();
+      final freq = await PreferencesService.getAutoBackupFrequencyDays();
+      final maxB = await PreferencesService.getMaxCloudBackups();
+
+      // 3. If local database has no data and cloud backups exist, auto restore from latest!
+      if (isLocalEmpty && backups.isNotEmpty) {
+        final latestBackup = backups.first;
+        if (_lastAutoRestoredBackupId != latestBackup.id) {
+          _lastAutoRestoredBackupId = latestBackup.id;
+
+          emit(
+            CloudBackupLoading(
+              operation: 'Restoring latest cloud backup...',
+              autoBackupEnabled: enabled,
+              autoBackupFrequencyDays: freq,
+              maxCloudBackups: maxB,
+            ),
+          );
+
+          final result = await driveBackupService.restoreBackup(
+            fileId: latestBackup.id,
+            db: database,
+          );
+
+          if (result.isSuccess) {
+            templatesBloc?.add(LoadTemplatesRequested());
+            logsBloc?.add(const LoadLogsRequested());
+            tagsBloc?.add(const LoadTagsRequested());
+            repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
+            preferencesBloc?.add(const LoadPreferencesRequested());
+            settingsBloc?.add(const LoadSettingsRequested());
+
+            emit(
+              CloudBackupLoaded(
+                backups: backups,
+                lastBackupTime: latestBackup.createdAt,
+                successMessage: 'Restored from cloud backup',
+                restoreResult: result,
+                autoBackupEnabled: enabled,
+                autoBackupFrequencyDays: freq,
+                maxCloudBackups: maxB,
+              ),
+            );
+            return;
+          }
+        }
+      }
+
+      // If local data exists or cloud is empty, simply load backups
+      emit(
+        CloudBackupLoaded(
+          backups: backups,
+          lastBackupTime: _latestBackupTime(backups),
+          autoBackupEnabled: enabled,
+          autoBackupFrequencyDays: freq,
+          maxCloudBackups: maxB,
+        ),
+      );
+
+      // Check if auto backup is due
+      add(const CheckAutoBackupRequested());
+    } catch (e) {
+      emit(
+        CloudBackupError(
+          message: 'Failed to sync with cloud: $e',
+          cachedBackups: _currentBackups(),
+          autoBackupEnabled: state.autoBackupEnabled,
+          autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+          maxCloudBackups: state.maxCloudBackups,
+        ),
+      );
+    }
+  }
+
+  Future<void> _onUpdateAutoBackupSettingsRequested(
+    UpdateAutoBackupSettingsRequested event,
+    Emitter<CloudBackupState> emit,
+  ) async {
+    if (event.enabled != null) {
+      await PreferencesService.setAutoBackupEnabled(event.enabled!);
+    }
+    if (event.frequencyDays != null) {
+      await PreferencesService.setAutoBackupFrequencyDays(event.frequencyDays!);
+    }
+    if (event.maxBackups != null) {
+      await PreferencesService.setMaxCloudBackups(event.maxBackups!);
+      try {
+        await driveBackupService.pruneBackups(maxBackupsToKeep: event.maxBackups!);
+      } catch (_) {}
+    }
+
+    final backups = await driveBackupService.listBackups();
+    final enabled = await PreferencesService.getAutoBackupEnabled();
+    final freq = await PreferencesService.getAutoBackupFrequencyDays();
+    final maxB = await PreferencesService.getMaxCloudBackups();
+
+    emit(
+      CloudBackupLoaded(
+        backups: backups,
+        lastBackupTime: _latestBackupTime(backups),
+        autoBackupEnabled: enabled,
+        autoBackupFrequencyDays: freq,
+        maxCloudBackups: maxB,
+      ),
+    );
+  }
+}

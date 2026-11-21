@@ -1,0 +1,1778 @@
+import 'dart:async';
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../blocs/auth/auth_bloc.dart';
+import '../../blocs/auth/auth_event.dart';
+import '../../blocs/auth/auth_state.dart';
+import '../../blocs/cloud_backup/cloud_backup_bloc.dart';
+import '../../blocs/logs/logs_bloc.dart';
+import '../../blocs/logs/logs_event.dart';
+import '../../blocs/logs/logs_state.dart';
+import '../../blocs/preferences/preferences_bloc.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
+import '../../blocs/repetitive_logs/repetitive_logs_state.dart';
+import '../../blocs/templates/templates_bloc.dart';
+import '../../blocs/templates/templates_event.dart';
+import '../../blocs/templates/templates_state.dart';
+import '../../database/database.dart';
+import '../../models/app_preferences.dart';
+import '../../services/category_order_service.dart';
+import '../../services/home_layout_service.dart';
+import '../../services/overview_config_service.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/greeting_helper.dart';
+import '../../utils/heatmap_calculator.dart';
+import '../../widgets/app_notification.dart';
+import '../logs/quick_log_bottom_sheet.dart';
+import '../templates/import_logs_modal.dart';
+import 'activity_hub_widget.dart';
+import 'calendar_card.dart';
+import 'day_inspection_sheet.dart';
+import 'overview_card.dart';
+
+/// The Home Screen serves as Vidha's daily hub and front door.
+///
+/// Features:
+/// - 2-row greeting and date with auto and manual marquee scrolling for greetings.
+/// - Category filter chips displaying each category's distinct accent color.
+/// - Inline Edit Mode (entered via Edit button or long-pressing any section) with
+///   drag-to-reorder, remove (✕) badge, and bottom (+ Add) button.
+/// - Separated Overview dashboard (Daily default, custom numeric aggregations, no top tags).
+/// - Separated Activity Calendar with subtle today border, separate Today button, and week view.
+class HomeScreen extends StatefulWidget {
+  final DateTime? testTime;
+  final int? greetingSeed;
+  final ValueChanged<int>? onNavigateToTab;
+
+  const HomeScreen({
+    super.key,
+    this.testTime,
+    this.greetingSeed,
+    this.onNavigateToTab,
+  });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  String? _selectedTemplateId; // null represents "All Categories"
+  bool _isEditMode = false;
+  bool _interactiveSignInInitiated = false;
+  late int _greetingSeed;
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _greetingSeed = widget.greetingSeed ?? (DateTime.now().millisecondsSinceEpoch % 100000);
+    CategoryOrderService.loadOrder().then((_) {
+      if (mounted) setState(() {});
+    });
+    HomeLayoutService.loadLayout().then((_) {
+      if (mounted) setState(() {});
+    });
+    OverviewConfigService.loadConfig().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _refreshHome() {
+    HapticFeedback.lightImpact();
+    setState(() {
+      _greetingSeed = DateTime.now().millisecondsSinceEpoch % 100000;
+    });
+    CategoryOrderService.loadOrder().then((_) {
+      if (mounted) setState(() {});
+    });
+    HomeLayoutService.loadLayout().then((_) {
+      if (mounted) setState(() {});
+    });
+    OverviewConfigService.loadConfig().then((_) {
+      if (mounted) setState(() {});
+    });
+    try {
+      context.read<LogsBloc>().add(const LoadLogsRequested());
+    } catch (_) {}
+    try {
+      context.read<TemplatesBloc>().add(LoadTemplatesRequested());
+    } catch (_) {}
+  }
+
+  void _handleQuickLog({
+    required BuildContext context,
+    required List<Template> templates,
+    Template? selectedTemplate,
+  }) {
+    if (selectedTemplate != null) {
+      QuickLogBottomSheet.show(context, template: selectedTemplate);
+      return;
+    }
+    if (templates.isEmpty) {
+      widget.onNavigateToTab?.call(1);
+      return;
+    }
+    if (templates.length == 1) {
+      QuickLogBottomSheet.show(context, template: templates.first);
+      return;
+    }
+    _showCategoryPickerForQuickLog(context, templates);
+  }
+
+  void _showCategoryPickerForQuickLog(BuildContext context, List<Template> templates) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (pickerCtx) {
+        final theme = Theme.of(pickerCtx);
+        final colorScheme = theme.colorScheme;
+        final textTheme = theme.textTheme;
+
+        final sorted = CategoryOrderService.sortTemplates(
+          templates: templates,
+          getId: (t) => t.id,
+        );
+
+        return Material(
+          color: colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Select Category for Quick Log',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(pickerCtx).size.height * 0.45,
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: sorted.length,
+                      separatorBuilder: (context, index) => const Divider(height: 1),
+                      itemBuilder: (_, index) {
+                        final template = sorted[index];
+                        final catColor = template.colorSeed != null
+                            ? Color(template.colorSeed!)
+                            : colorScheme.primary;
+
+                        return ListTile(
+                          key: Key('quick_log_cat_option_${template.id}'),
+                          leading: CircleAvatar(
+                            backgroundColor: catColor.withValues(alpha: 0.2),
+                            child: template.icon != null
+                                ? Text(template.icon!, style: const TextStyle(fontSize: 16))
+                                : Icon(
+                                    Icons.category_rounded,
+                                    color: catColor,
+                                    size: 20,
+                                  ),
+                          ),
+                          title: Text(
+                            template.name,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          onTap: () {
+                            Navigator.of(pickerCtx).pop();
+                            QuickLogBottomSheet.show(context, template: template);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _enterEditMode() {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _isEditMode = true;
+    });
+  }
+
+  void _exitEditMode() {
+    setState(() {
+      _isEditMode = false;
+    });
+  }
+
+  void _removeSection(String sectionId) {
+    final current = List<HomeSectionConfig>.from(HomeLayoutService.layoutNotifier.value);
+    final idx = current.indexWhere((s) => s.id == sectionId);
+    if (idx != -1) {
+      current[idx] = current[idx].copyWith(isVisible: false);
+      HomeLayoutService.saveLayout(current);
+    }
+  }
+
+  void _reorderSections(int oldIndex, int newIndex) {
+    final allSections = List<HomeSectionConfig>.from(HomeLayoutService.layoutNotifier.value);
+    final visible = allSections.where((s) => s.isVisible).toList();
+    final moved = visible.removeAt(oldIndex);
+    visible.insert(newIndex, moved);
+
+    // Reconstruct list keeping hidden sections intact
+    final hidden = allSections.where((s) => !s.isVisible).toList();
+    final updated = [...visible, ...hidden];
+    HomeLayoutService.saveLayout(updated);
+  }
+
+  void _showAddSectionSheet(BuildContext context) {
+    final allSections = HomeLayoutService.layoutNotifier.value;
+    final hiddenSections = allSections.where((s) => !s.isVisible).toList();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final colorScheme = theme.colorScheme;
+        final textTheme = theme.textTheme;
+
+        return Material(
+          color: colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Add Cards',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tap to restore removed cards or add spacing to your home screen',
+                    style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 12),
+                  // Spacing Card option (can add any number of spacing cards)
+                  ListTile(
+                    key: const Key('add_card_spacing'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      backgroundColor: colorScheme.secondaryContainer,
+                      child: Icon(Icons.space_bar_rounded, color: colorScheme.onSecondaryContainer, size: 20),
+                    ),
+                    title: const Text('Spacing Card', style: TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('Add adjustable vertical space between cards', style: textTheme.bodySmall),
+                    trailing: FilledButton.tonalIcon(
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Add'),
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        await HomeLayoutService.addSpacingSection();
+                        if (mounted) {
+                          setState(() {});
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (_scrollController.hasClients) {
+                              _scrollController.animateTo(
+                                _scrollController.position.maxScrollExtent,
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeOut,
+                              );
+                            }
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  if (hiddenSections.isNotEmpty) const Divider(height: 16),
+                  if (hiddenSections.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: Text(
+                          'All default cards are currently active.',
+                          style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                    )
+                  else
+                    for (final section in hiddenSections) ...[
+                      Builder(builder: (context) {
+                        final def = HomeLayoutService.getDefinition(section.id);
+                        if (def == null) return const SizedBox.shrink();
+
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            backgroundColor: colorScheme.primaryContainer,
+                            child: Icon(def.icon, color: colorScheme.onPrimaryContainer, size: 20),
+                          ),
+                          title: Text(def.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text(def.description, style: textTheme.bodySmall),
+                          trailing: FilledButton.tonalIcon(
+                            icon: const Icon(Icons.add_rounded, size: 16),
+                            label: const Text('Add'),
+                            onPressed: () {
+                              final current = List<HomeSectionConfig>.from(HomeLayoutService.layoutNotifier.value);
+                              final idx = current.indexWhere((s) => s.id == section.id);
+                              if (idx != -1) {
+                                final restored = current.removeAt(idx).copyWith(
+                                  isVisible: true,
+                                  resetHeight: true,
+                                );
+                                current.add(restored);
+                                HomeLayoutService.saveLayout(current);
+                              }
+                              Navigator.of(ctx).pop();
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (_scrollController.hasClients) {
+                                  _scrollController.animateTo(
+                                    _scrollController.position.maxScrollExtent,
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.easeOut,
+                                  );
+                                }
+                              });
+                            },
+                          ),
+                        );
+                      }),
+                    ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _wrapSectionWithDimensions({
+    required Widget child,
+    required HomeSectionConfig section,
+    required double maxWidth,
+  }) {
+    if (section.customHeight != null && section.isResizable) {
+      return SizedBox(
+        width: maxWidth,
+        height: section.customHeight,
+        child: child,
+      );
+    }
+    return SizedBox(width: maxWidth, child: child);
+  }
+
+  Widget _buildQuickActionsRow({
+    required BuildContext context,
+    required ColorScheme colorScheme,
+    required List<Template> templates,
+    required Template? selectedTemplate,
+  }) {
+    final categoryAccent = selectedTemplate?.colorSeed != null
+        ? Color(selectedTemplate!.colorSeed!)
+        : null;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2.0),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              key: const Key('home_import_button'),
+              icon: Icon(
+                Icons.file_download_outlined,
+                size: 18,
+                color: categoryAccent,
+              ),
+              label: Text(
+                'Import',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: categoryAccent,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                side: BorderSide(
+                  color: categoryAccent != null
+                      ? categoryAccent.withValues(alpha: 0.8)
+                      : colorScheme.outlineVariant.withValues(alpha: 0.6),
+                  width: categoryAccent != null ? 1.5 : 1.0,
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                backgroundColor: categoryAccent != null
+                    ? categoryAccent.withValues(alpha: 0.08)
+                    : Colors.transparent,
+              ),
+              onPressed: () {
+                ImportLogsModal.show(
+                  context,
+                  template: selectedTemplate,
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton.icon(
+              key: const Key('home_quick_log_button'),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text(
+                'Quick Log',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                backgroundColor: categoryAccent,
+                foregroundColor: categoryAccent != null
+                    ? (ThemeData.estimateBrightnessForColor(categoryAccent) == Brightness.dark
+                        ? Colors.white
+                        : Colors.black)
+                    : null,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                _handleQuickLog(
+                  context: context,
+                  templates: templates,
+                  selectedTemplate: selectedTemplate,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final styles = theme.extension<AppStyles>() ?? const AppStyles();
+
+    final now = widget.testTime ?? DateTime.now();
+    final greeting = GreetingHelper.getGreeting(time: now, seed: widget.greetingSeed ?? _greetingSeed);
+    final dateStr = GreetingHelper.formatDateHeader(now);
+
+    PreferencesState? preferencesState;
+    try {
+      preferencesState = context.watch<PreferencesBloc>().state;
+    } catch (_) {}
+    final firstDayOfWeek = preferencesState?.firstDayOfWeek ?? FirstDayOfWeek.monday;
+    final autoScrollHorizontalLists = preferencesState?.autoScrollHorizontalLists ?? true;
+
+    RepetitiveLogsState? repState;
+    try {
+      repState = context.watch<RepetitiveLogsBloc>().state;
+    } catch (_) {}
+    final activeRepetitiveLogs = repState?.activeRepetitiveLogs ?? const [];
+
+    AuthBloc? authBloc;
+    try {
+      authBloc = context.watch<AuthBloc>();
+    } catch (_) {}
+    final isSignedIn = authBloc?.state is Authenticated;
+    final isSigningIn = authBloc?.state is AuthLoading;
+
+    CloudBackupBloc? cloudBloc;
+    try {
+      cloudBloc = context.watch<CloudBackupBloc>();
+    } catch (_) {}
+    final isBackingUp = cloudBloc?.state is CloudBackupLoading;
+    final isLoading = isBackingUp || isSigningIn;
+
+    Widget body = Scaffold(
+      body: SafeArea(
+        child: Stack(
+          children: [
+            ValueListenableBuilder<List<HomeSectionConfig>>(
+              valueListenable: HomeLayoutService.layoutNotifier,
+              builder: (context, sections, _) {
+                final visibleSections = sections.where((s) => s.isVisible).toList();
+                final isCategoryBarVisible = visibleSections.any((s) => s.id == HomeSectionIds.categoryFilter);
+                final effectiveSelectedTemplateId = isCategoryBarVisible ? _selectedTemplateId : null;
+
+                return BlocBuilder<TemplatesBloc, TemplatesState>(
+                  builder: (context, templatesState) {
+                    final templates = CategoryOrderService.sortTemplates(
+                      templates: templatesState.templates,
+                      getId: (t) => t.id,
+                    );
+                    final templateMap = {for (final t in templates) t.id: t};
+                    final selectedTemplate = effectiveSelectedTemplateId != null
+                        ? templateMap[effectiveSelectedTemplateId]
+                        : null;
+
+                    // Apply category accent color to dashboard cards when a category is selected
+                    ThemeData dashboardTheme = theme;
+                    if (selectedTemplate != null && selectedTemplate.colorSeed != null) {
+                      final categoryColor = Color(selectedTemplate.colorSeed!);
+                      dashboardTheme = theme.copyWith(
+                        colorScheme: ColorScheme.fromSeed(
+                          seedColor: categoryColor,
+                          brightness: theme.brightness,
+                        ),
+                      );
+                    }
+
+                    return BlocBuilder<LogsBloc, LogsState>(
+                      builder: (context, logsState) {
+                        final allLogs = logsState.logs;
+
+                        // Project virtual repetitive log upcoming installments for the heatmap
+                        List<ScheduledLog> allCalendarScheduled = logsState.scheduledLogs;
+                        if (activeRepetitiveLogs.isNotEmpty) {
+                          final projected = HeatmapCalculator.projectUpcomingRepetitiveInstallments(
+                            repetitiveLogs: activeRepetitiveLogs,
+                            startDate: now.subtract(const Duration(days: 30)),
+                            endDate: now.add(const Duration(days: 90)),
+                            existingScheduledLogs: logsState.scheduledLogs,
+                            templateId: effectiveSelectedTemplateId,
+                          );
+                          allCalendarScheduled = [
+                            ...logsState.scheduledLogs,
+                            ...projected,
+                          ];
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 1. Pinned App Header Row (stays fixed at top while scrolling)
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: styles.spacingMedium,
+                                vertical: styles.spacingSmall,
+                              ),
+                              child: SizedBox(
+                                height: 48.0,
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 38,
+                                      height: 38,
+                                      child: Image.asset(
+                                        'assets/logo/logo_transparent.png',
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (context, error, stackTrace) => Icon(
+                                          Icons.auto_stories_rounded,
+                                          size: 30,
+                                          color: colorScheme.primary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'Vidha',
+                                      style: textTheme.headlineSmall?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.5,
+                                        color: colorScheme.onSurface,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    // In edit mode: Reset and Done buttons
+                                    if (_isEditMode) ...[
+                                      OutlinedButton.icon(
+                                        key: const Key('home_edit_reset_button'),
+                                        icon: const Icon(Icons.restore_rounded, size: 16),
+                                        label: const Text('Reset'),
+                                        style: OutlinedButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        ),
+                                        onPressed: () async {
+                                          HapticFeedback.lightImpact();
+                                          await HomeLayoutService.resetToDefault();
+                                          if (!mounted) return;
+                                          setState(() {});
+                                          if (!context.mounted) return;
+                                          AppNotification.show(context, 'Layout reset to default');
+                                        },
+                                      ),
+                                      const SizedBox(width: 8),
+                                      FilledButton.icon(
+                                        key: const Key('home_edit_done_button'),
+                                        icon: const Icon(Icons.check_rounded, size: 16),
+                                        label: const Text('Done'),
+                                        style: FilledButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                        ),
+                                        onPressed: _exitEditMode,
+                                      ),
+                                    ] else ...[
+                                      IconButton(
+                                        key: const Key('home_cloud_sync_button'),
+                                        icon: isLoading
+                                            ? SizedBox(
+                                                width: 18,
+                                                height: 18,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: colorScheme.primary,
+                                                ),
+                                              )
+                                            : Icon(
+                                                Icons.cloud_sync_outlined,
+                                                color: isSignedIn
+                                                    ? colorScheme.primary
+                                                    : colorScheme.onSurfaceVariant,
+                                              ),
+                                        tooltip: isSignedIn
+                                            ? (isBackingUp ? 'Backing up...' : 'Backup to Cloud')
+                                            : (isSigningIn ? 'Signing in with Google...' : 'Sign in with Google to sync'),
+                                        onPressed: !isLoading
+                                            ? () {
+                                                HapticFeedback.lightImpact();
+                                                final currentAuthBloc = context.read<AuthBloc>();
+                                                if (currentAuthBloc.state is! Authenticated) {
+                                                  _interactiveSignInInitiated = true;
+                                                  currentAuthBloc.add(const AuthSignInRequested());
+                                                } else {
+                                                  try {
+                                                    final currentCloudBloc = context.read<CloudBackupBloc>();
+                                                    currentCloudBloc.add(
+                                                      const UploadCloudBackupRequested(),
+                                                    );
+                                                  } catch (_) {}
+                                                }
+                                              }
+                                            : null,
+                                      ),
+                                      IconButton(
+                                        key: const Key('home_customize_button'),
+                                        icon: const Icon(Icons.edit_outlined),
+                                        tooltip: 'Edit Home',
+                                        onPressed: _enterEditMode,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+
+                            // Spacing between header bar and scrollable content
+                            const SizedBox(height: 8),
+
+                            // 2. Scrollable Body
+                            Expanded(
+                              child: RefreshIndicator(
+                                onRefresh: () async => _refreshHome(),
+                                child: ListView(
+                                  controller: _scrollController,
+                                  padding: EdgeInsets.fromLTRB(
+                                    styles.spacingMedium,
+                                    0,
+                                    styles.spacingMedium,
+                                    _isEditMode ? 96.0 : styles.spacingLarge,
+                                  ),
+                                  children: [
+                                    // Sections based on HomeLayoutService
+                                    LayoutBuilder(
+                                      builder: (context, constraints) {
+                                  if (_isEditMode) {
+                                    return ReorderableListView.builder(
+                                      shrinkWrap: true,
+                                      physics: const NeverScrollableScrollPhysics(),
+                                      itemCount: visibleSections.length,
+                                      onReorderItem: _reorderSections,
+                                      buildDefaultDragHandles: false,
+                                      itemBuilder: (context, index) {
+                                        final section = visibleSections[index];
+
+                                        return Container(
+                                          key: ValueKey(section.id),
+                                          margin: const EdgeInsets.only(bottom: 16),
+                                          child: _ResizableEditCard(
+                                            key: Key('resizable_card_${section.id}'),
+                                            index: index,
+                                            section: section,
+                                            onRemove: () => _removeSection(section.id),
+                                            onUpdateHeight: (newHeight) {
+                                              HomeLayoutService.updateSectionHeight(section.id, newHeight);
+                                            },
+                                            child: _buildSectionWidget(
+                                              section: section,
+                                              context: context,
+                                              styles: styles,
+                                              colorScheme: colorScheme,
+                                              textTheme: textTheme,
+                                              dashboardTheme: dashboardTheme,
+                                              greeting: greeting,
+                                              dateStr: dateStr,
+                                              templates: templates,
+                                              templateMap: templateMap,
+                                              selectedTemplate: selectedTemplate,
+                                              effectiveSelectedTemplateId: effectiveSelectedTemplateId,
+                                              allLogs: allLogs,
+                                              scheduledLogs: allCalendarScheduled,
+                                              now: now,
+                                              firstDayOfWeek: firstDayOfWeek,
+                                              autoScrollHorizontalLists: autoScrollHorizontalLists,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    );
+                                  }
+
+                                  // Normal Mode: Single card per row across the screen
+                                  return Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      for (final section in visibleSections)
+                                        Padding(
+                                          key: ValueKey(section.id),
+                                          padding: const EdgeInsets.only(bottom: 16),
+                                          child: GestureDetector(
+                                            onLongPress: _enterEditMode,
+                                            child: _wrapSectionWithDimensions(
+                                              section: section,
+                                              maxWidth: constraints.maxWidth,
+                                              child: _buildSectionWidget(
+                                                section: section,
+                                                context: context,
+                                                styles: styles,
+                                                colorScheme: colorScheme,
+                                                textTheme: textTheme,
+                                                dashboardTheme: dashboardTheme,
+                                                greeting: greeting,
+                                                dateStr: dateStr,
+                                                templates: templates,
+                                                templateMap: templateMap,
+                                                selectedTemplate: selectedTemplate,
+                                                effectiveSelectedTemplateId: effectiveSelectedTemplateId,
+                                                allLogs: allLogs,
+                                                scheduledLogs: allCalendarScheduled,
+                                                now: now,
+                                                firstDayOfWeek: firstDayOfWeek,
+                                                autoScrollHorizontalLists: autoScrollHorizontalLists,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  );
+                                },
+                              ),
+
+                                    const SizedBox(height: 24),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+
+            // Top layer persistent "Add Card" button in edit mode, unaffected by scrolling
+            if (_isEditMode)
+              Positioned(
+                bottom: 24,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: FloatingActionButton.extended(
+                    key: const Key('home_add_section_button'),
+                    heroTag: 'home_add_card_fab',
+                    elevation: 4,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Add Card', key: Key('home_add_card_button')),
+                    onPressed: () => _showAddSectionSheet(context),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (cloudBloc != null) {
+      body = BlocListener<CloudBackupBloc, CloudBackupState>(
+        listener: (context, backupState) {
+          if (backupState is CloudBackupLoaded && backupState.successMessage != null) {
+            AppNotification.show(context, backupState.successMessage!);
+          } else if (backupState is CloudBackupError) {
+            AppNotification.show(context, backupState.message);
+          }
+        },
+        child: body,
+      );
+    }
+
+    if (authBloc != null) {
+      body = BlocListener<AuthBloc, AuthState>(
+        listener: (context, authState) {
+          if (authState is Authenticated) {
+            if (_interactiveSignInInitiated) {
+              _interactiveSignInInitiated = false;
+              AppNotification.show(context, 'Signed in as ${authState.user.email}');
+            }
+          } else if (authState is Unauthenticated && authState.errorMessage != null) {
+            _interactiveSignInInitiated = false;
+            AppNotification.show(context, authState.errorMessage!);
+          }
+        },
+        child: body,
+      );
+    }
+
+    return body;
+  }
+
+  Widget _buildSectionWidget({
+    required HomeSectionConfig section,
+    required BuildContext context,
+    required AppStyles styles,
+    required ColorScheme colorScheme,
+    required TextTheme textTheme,
+    required ThemeData dashboardTheme,
+    required String greeting,
+    required String dateStr,
+    required List<Template> templates,
+    required Map<String, Template> templateMap,
+    required Template? selectedTemplate,
+    required String? effectiveSelectedTemplateId,
+    required List<Log> allLogs,
+    required List<ScheduledLog> scheduledLogs,
+    required DateTime now,
+    required FirstDayOfWeek firstDayOfWeek,
+    required bool autoScrollHorizontalLists,
+  }) {
+    final sectionId = section.id;
+
+    if (sectionId.startsWith('spacing')) {
+      final height = section.customHeight ?? 40.0;
+      if (!_isEditMode) {
+        return SizedBox(height: height);
+      }
+      return Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+          borderRadius: BorderRadius.circular(styles.radiusMedium),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.space_bar_rounded, size: 16, color: colorScheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Text(
+                'Spacing (${height.toInt()} dp)',
+                style: textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    switch (sectionId) {
+      case HomeSectionIds.greeting:
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Row 1: Greetings with auto and manual horizontal marquee scroll
+              _SingleRowGreetingWidget(
+                greeting: greeting,
+                colorScheme: colorScheme,
+                textTheme: textTheme,
+                autoScroll: autoScrollHorizontalLists,
+              ),
+              const SizedBox(height: 4),
+              // Row 2: Date text with standard bodyMedium size
+              Text(
+                dateStr,
+                key: const Key('home_date_text'),
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        );
+
+      case HomeSectionIds.categoryFilter:
+        return _CategoryFilterBar(
+          templates: templates,
+          selectedTemplateId: _selectedTemplateId,
+          onSelectCategory: (catId) {
+            setState(() {
+              _selectedTemplateId = catId;
+            });
+          },
+          styles: styles,
+          colorScheme: colorScheme,
+          autoScroll: autoScrollHorizontalLists && _selectedTemplateId == null,
+        );
+
+      case HomeSectionIds.quickActions:
+        return _buildQuickActionsRow(
+          context: context,
+          colorScheme: colorScheme,
+          templates: templates,
+          selectedTemplate: selectedTemplate,
+        );
+
+      case HomeSectionIds.overview:
+        return Theme(
+          data: dashboardTheme,
+          child: HomeOverviewCard(
+            logs: allLogs,
+            templates: templates,
+            templateMap: templateMap,
+            selectedTemplateId: effectiveSelectedTemplateId,
+            firstDayOfWeek: firstDayOfWeek,
+            todayOverride: now,
+            isEditMode: _isEditMode,
+            onOpenInLogs: () {
+              widget.onNavigateToTab?.call(2);
+            },
+          ),
+        );
+
+      case HomeSectionIds.calendar:
+        return Theme(
+          data: dashboardTheme,
+          child: HomeCalendarCard(
+            logs: allLogs,
+            scheduledLogs: scheduledLogs,
+            templates: templates,
+            templateMap: templateMap,
+            selectedTemplateId: effectiveSelectedTemplateId,
+            firstDayOfWeek: firstDayOfWeek,
+            todayOverride: now,
+            isEditMode: _isEditMode,
+            onDayOrHourTapped: (date, hour) {
+              DayInspectionSheet.show(
+                context,
+                date: date,
+                selectedHour: hour,
+                allLogs: effectiveSelectedTemplateId != null
+                    ? allLogs.where((l) => l.templateId == effectiveSelectedTemplateId).toList()
+                    : allLogs,
+                scheduledLogs: scheduledLogs,
+                templateMap: templateMap,
+                templates: templates,
+                initialSelectedCategoryId: effectiveSelectedTemplateId,
+                onOpenInLogs: () {
+                  widget.onNavigateToTab?.call(2);
+                },
+              );
+            },
+          ),
+        );
+
+      case HomeSectionIds.activityHub:
+      default:
+        return Theme(
+          data: dashboardTheme,
+          child: ActivityHubWidget(
+            logs: allLogs,
+            scheduledLogs: scheduledLogs,
+            templates: templates,
+            templateMap: templateMap,
+            selectedTemplateId: effectiveSelectedTemplateId,
+            firstDayOfWeek: firstDayOfWeek,
+            todayOverride: now,
+            onQuickLog: () {
+              _handleQuickLog(
+                context: context,
+                templates: templates,
+                selectedTemplate: selectedTemplate,
+              );
+            },
+            onImport: () {
+              ImportLogsModal.show(
+                context,
+                template: selectedTemplate,
+              );
+            },
+            onOpenInLogs: () {
+              widget.onNavigateToTab?.call(2);
+            },
+            onDayOrHourTapped: (date, hour) {
+              DayInspectionSheet.show(
+                context,
+                date: date,
+                selectedHour: hour,
+                allLogs: effectiveSelectedTemplateId != null
+                    ? allLogs.where((l) => l.templateId == effectiveSelectedTemplateId).toList()
+                    : allLogs,
+                scheduledLogs: scheduledLogs,
+                templateMap: templateMap,
+                templates: templates,
+                initialSelectedCategoryId: effectiveSelectedTemplateId,
+                onOpenInLogs: () {
+                  widget.onNavigateToTab?.call(2);
+                },
+              );
+            },
+          ),
+        );
+    }
+  }
+}
+
+/// Frosted glass circular bubble button with light blur for home widget editing.
+class _FrostedBubbleButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  const _FrostedBubbleButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return ClipOval(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Material(
+          color: colorScheme.surface.withValues(alpha: 0.75),
+          shape: CircleBorder(
+            side: BorderSide(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+              width: 1,
+            ),
+          ),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: Tooltip(
+              message: tooltip,
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: Center(
+                  child: Icon(
+                    icon,
+                    size: 18,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+
+/// Widget container for home screen edit mode:
+/// - Light blur underneath (sigmaX: 3.5, sigmaY: 3.5) so real card content can still be guessed
+/// - Non-interactable (IgnorePointer)
+/// - Inside border without layout padding shift
+/// - Top-left frosted bubble button for reorder drag
+/// - Top-right frosted bubble button for remove (✕)
+/// - Bottom-right corner thicker handle for vertical height drag resizing (if card isResizable)
+/// - No card jiggle animation
+class _ResizableEditCard extends StatefulWidget {
+  final Widget child;
+  final int index;
+  final HomeSectionConfig section;
+  final VoidCallback onRemove;
+  final ValueChanged<double> onUpdateHeight;
+
+  const _ResizableEditCard({
+    super.key,
+    required this.child,
+    required this.index,
+    required this.section,
+    required this.onRemove,
+    required this.onUpdateHeight,
+  });
+
+  @override
+  State<_ResizableEditCard> createState() => _ResizableEditCardState();
+}
+
+class _ResizableEditCardState extends State<_ResizableEditCard> {
+  double? _dragHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final styles = theme.extension<AppStyles>() ?? const AppStyles();
+
+    final isResizable = widget.section.isResizable;
+    final minH = widget.section.minHeight ?? 24.0;
+    final maxH = widget.section.maxHeight ?? 650.0;
+    final currentHeight = _dragHeight ?? widget.section.customHeight;
+    final isSmallCard = (currentHeight != null && currentHeight < 56.0) ||
+        widget.section.id == HomeSectionIds.categoryFilter;
+
+    Widget content = widget.child;
+    if (currentHeight != null && isResizable) {
+      content = SizedBox(
+        height: currentHeight,
+        width: double.infinity,
+        child: content,
+      );
+    } else if (widget.section.id == HomeSectionIds.categoryFilter) {
+      content = SizedBox(
+        height: 52.0,
+        width: double.infinity,
+        child: Center(child: content),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(styles.radiusMedium),
+      clipBehavior: Clip.hardEdge,
+      child: Stack(
+        clipBehavior: Clip.hardEdge,
+        children: [
+          // 1. Blurred Card Content underneath (just enough blur to guess real content, non-interactable)
+          IgnorePointer(
+            ignoring: true,
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 3.5, sigmaY: 3.5),
+              child: content,
+            ),
+          ),
+
+          // 2. Visible border placed towards inside (no exterior margin/padding shift)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(styles.radiusMedium),
+                  border: Border.all(
+                    color: colorScheme.primary,
+                    width: 2.0,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // 3. Compact overlay for small cards (e.g. spacing card or compact category list)
+          // to prevent any overflow outside the card boundaries
+          if (isSmallCard)
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    ReorderableDragStartListener(
+                      index: widget.index,
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surface.withValues(alpha: 0.9),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.drag_indicator_rounded,
+                          size: 16,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surface.withValues(alpha: 0.9),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: Text(
+                              widget.section.title,
+                              style: textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSurface,
+                                fontSize: 11,
+                              ),
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      key: Key('remove_section_${widget.section.id}'),
+                      customBorder: const CircleBorder(),
+                      onTap: widget.onRemove,
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surface.withValues(alpha: 0.9),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else ...[
+            // Normal card overlay:
+            // Top-left Bubble Button: Hold to Drag
+            Positioned(
+              top: 8,
+              left: 8,
+              child: ReorderableDragStartListener(
+                index: widget.index,
+                child: const _FrostedBubbleButton(
+                  icon: Icons.drag_indicator_rounded,
+                  tooltip: 'Hold to drag',
+                ),
+              ),
+            ),
+
+            // Top-center: Scrollable card title badge (not blurred, inside card)
+            Positioned(
+              top: 8,
+              left: 52,
+              right: 52,
+              child: Center(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surface.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.15),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      widget.section.title,
+                      style: textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurface,
+                      ),
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Top-right Bubble Button: Remove (✕)
+            Positioned(
+              top: 8,
+              right: 8,
+              child: _FrostedBubbleButton(
+                key: Key('remove_section_${widget.section.id}'),
+                icon: Icons.close_rounded,
+                tooltip: 'Remove',
+                onPressed: widget.onRemove,
+              ),
+            ),
+          ],
+
+          // Middle Top and Bottom Resize Handles (thick rounded bars, no arrows)
+          if (isResizable) ...[
+            // Middle-Top Resize Handle
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: GestureDetector(
+                  key: Key('resize_handle_top_${widget.section.id}'),
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragUpdate: (details) {
+                    final baseHeight = _dragHeight ?? widget.section.customHeight ?? minH;
+                    final updatedHeight = (baseHeight - details.delta.dy).clamp(minH, maxH);
+                    setState(() {
+                      _dragHeight = updatedHeight;
+                    });
+                    widget.onUpdateHeight(updatedHeight);
+                  },
+                  onVerticalDragEnd: (_) {
+                    if (_dragHeight != null) {
+                      HomeLayoutService.updateSectionHeight(widget.section.id, _dragHeight!);
+                    }
+                  },
+                  child: Container(
+                    width: 56,
+                    height: 14,
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 44,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Middle-Bottom Resize Handle
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: GestureDetector(
+                  key: Key('resize_handle_${widget.section.id}'),
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragUpdate: (details) {
+                    final baseHeight = _dragHeight ?? widget.section.customHeight ?? minH;
+                    final updatedHeight = (baseHeight + details.delta.dy).clamp(minH, maxH);
+                    setState(() {
+                      _dragHeight = updatedHeight;
+                    });
+                    widget.onUpdateHeight(updatedHeight);
+                  },
+                  onVerticalDragEnd: (_) {
+                    if (_dragHeight != null) {
+                      HomeLayoutService.updateSectionHeight(widget.section.id, _dragHeight!);
+                    }
+                  },
+                  child: Container(
+                    width: 56,
+                    height: 14,
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 44,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Dynamic greeting widget with marquee auto-scrolling and manual touch scrolling.
+class _SingleRowGreetingWidget extends StatefulWidget {
+  final String greeting;
+  final ColorScheme colorScheme;
+  final TextTheme textTheme;
+  final bool autoScroll;
+
+  const _SingleRowGreetingWidget({
+    required this.greeting,
+    required this.colorScheme,
+    required this.textTheme,
+    required this.autoScroll,
+  });
+
+  @override
+  State<_SingleRowGreetingWidget> createState() => _SingleRowGreetingWidgetState();
+}
+
+class _SingleRowGreetingWidgetState extends State<_SingleRowGreetingWidget> {
+  final ScrollController _scrollController = ScrollController();
+  Timer? _scrollTimer;
+  Timer? _pauseTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoScroll) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _startAutoScroll();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _SingleRowGreetingWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.autoScroll != oldWidget.autoScroll) {
+      if (widget.autoScroll) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _startAutoScroll();
+        });
+      } else {
+        _scrollTimer?.cancel();
+        _pauseTimer?.cancel();
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(0);
+        }
+      }
+    } else if (widget.greeting != oldWidget.greeting && widget.autoScroll) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _startAutoScroll();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollTimer?.cancel();
+    _pauseTimer?.cancel();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _startAutoScroll() {
+    if (!widget.autoScroll) return;
+    _scrollTimer?.cancel();
+    if (!mounted || !_scrollController.hasClients) return;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    if (maxScroll <= 0) return;
+
+    _scrollTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted || !_scrollController.hasClients || !widget.autoScroll) return;
+      final max = _scrollController.position.maxScrollExtent;
+      if (max <= 0) return;
+
+      _scrollController.animateTo(
+        max,
+        duration: Duration(milliseconds: (max * 35).toInt().clamp(1000, 10000)),
+        curve: Curves.linear,
+      ).then((_) {
+        if (!mounted || !_scrollController.hasClients || !widget.autoScroll) return;
+        _scrollTimer = Timer(const Duration(milliseconds: 1500), () {
+          if (!mounted || !_scrollController.hasClients || !widget.autoScroll) return;
+          _scrollController.animateTo(
+            0,
+            duration: Duration(milliseconds: (max * 35).toInt().clamp(1000, 10000)),
+            curve: Curves.linear,
+          ).then((_) {
+            if (mounted && widget.autoScroll) {
+              _startAutoScroll();
+            }
+          });
+        });
+      });
+    });
+  }
+
+  void _onUserInteraction() {
+    if (!widget.autoScroll) return;
+    _scrollTimer?.cancel();
+    _pauseTimer?.cancel();
+    _pauseTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && widget.autoScroll) {
+        _startAutoScroll();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification is ScrollStartNotification && notification.dragDetails != null) {
+          _onUserInteraction();
+        }
+        return false;
+      },
+      child: SingleChildScrollView(
+        key: const Key('home_greeting_scroll_view'),
+        controller: _scrollController,
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Text(
+          widget.greeting,
+          key: const Key('home_greeting_text'),
+          style: widget.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: widget.colorScheme.onSurface,
+            height: 1.2,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Category filter bar where each category displays its own category accent color.
+class _CategoryFilterBar extends StatefulWidget {
+  final List<Template> templates;
+  final String? selectedTemplateId;
+  final ValueChanged<String?> onSelectCategory;
+  final AppStyles styles;
+  final ColorScheme colorScheme;
+  final bool autoScroll;
+
+  const _CategoryFilterBar({
+    required this.templates,
+    required this.selectedTemplateId,
+    required this.onSelectCategory,
+    required this.styles,
+    required this.colorScheme,
+    required this.autoScroll,
+  });
+
+  @override
+  State<_CategoryFilterBar> createState() => _CategoryFilterBarState();
+}
+
+class _CategoryFilterBarState extends State<_CategoryFilterBar> {
+  final ScrollController _scrollController = ScrollController();
+  Timer? _scrollTimer;
+  Timer? _pauseTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoScroll) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _startAutoScroll();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _CategoryFilterBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.autoScroll != oldWidget.autoScroll) {
+      if (widget.autoScroll) {
+        _startAutoScroll();
+      } else {
+        _scrollTimer?.cancel();
+        _pauseTimer?.cancel();
+        if (_scrollController.hasClients) {
+          // Stop auto-scroll right where it is without jumping back to start
+          _scrollController.jumpTo(_scrollController.offset);
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollTimer?.cancel();
+    _pauseTimer?.cancel();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _startAutoScroll() {
+    if (!widget.autoScroll) return;
+    _scrollTimer?.cancel();
+    if (!mounted || !_scrollController.hasClients) return;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    if (maxScroll <= 0) return;
+
+    _scrollTimer = Timer(const Duration(milliseconds: 2000), () {
+      if (!mounted || !_scrollController.hasClients || !widget.autoScroll) return;
+      final max = _scrollController.position.maxScrollExtent;
+      if (max <= 0) return;
+
+      _scrollController.animateTo(
+        max,
+        duration: Duration(milliseconds: (max * 30).toInt().clamp(1000, 8000)),
+        curve: Curves.linear,
+      ).then((_) {
+        if (!mounted || !_scrollController.hasClients || !widget.autoScroll) return;
+        _scrollTimer = Timer(const Duration(milliseconds: 2000), () {
+          if (!mounted || !_scrollController.hasClients || !widget.autoScroll) return;
+          _scrollController.animateTo(
+            0,
+            duration: Duration(milliseconds: (max * 30).toInt().clamp(1000, 8000)),
+            curve: Curves.linear,
+          ).then((_) {
+            if (mounted && widget.autoScroll) {
+              _startAutoScroll();
+            }
+          });
+        });
+      });
+    });
+  }
+
+  void _onUserInteraction() {
+    if (!widget.autoScroll) return;
+    _scrollTimer?.cancel();
+    _pauseTimer?.cancel();
+    _pauseTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && widget.autoScroll) {
+        _startAutoScroll();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification is ScrollStartNotification && notification.dragDetails != null) {
+          _onUserInteraction();
+        }
+        return false;
+      },
+      child: SizedBox(
+        height: 38,
+        child: ListView(
+          controller: _scrollController,
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          children: [
+            // "All" chip
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: FilterChip(
+                key: const Key('home_category_chip_all'),
+                selected: widget.selectedTemplateId == null,
+                avatar: Icon(
+                  Icons.apps_rounded,
+                  size: 16,
+                  color: widget.selectedTemplateId == null ? widget.colorScheme.onPrimary : widget.colorScheme.onSurfaceVariant,
+                ),
+                label: const Text('All'),
+                labelStyle: TextStyle(
+                  fontWeight: widget.selectedTemplateId == null ? FontWeight.bold : FontWeight.w500,
+                  color: widget.selectedTemplateId == null ? widget.colorScheme.onPrimary : widget.colorScheme.onSurface,
+                  fontSize: 13,
+                ),
+                selectedColor: widget.colorScheme.primary,
+                backgroundColor: widget.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                showCheckmark: false,
+                side: BorderSide(
+                  color: widget.selectedTemplateId == null
+                      ? Colors.transparent
+                      : widget.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(widget.styles.radiusSmall)),
+                onSelected: (_) => widget.onSelectCategory(null),
+              ),
+            ),
+
+            // Category chips with each category's distinct accent colour
+            for (final template in widget.templates) ...[
+              Builder(builder: (context) {
+                final chipColor = template.colorSeed != null
+                    ? Color(template.colorSeed!)
+                    : widget.colorScheme.primary;
+                final isSelected = widget.selectedTemplateId == template.id;
+
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8.0),
+                  child: FilterChip(
+                    key: Key('home_category_chip_${template.id}'),
+                    selected: isSelected,
+                    avatar: template.icon != null
+                        ? Text(template.icon!, style: const TextStyle(fontSize: 14))
+                        : null,
+                    label: Text(template.name),
+                    labelStyle: TextStyle(
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: isSelected ? Colors.white : widget.colorScheme.onSurface,
+                      fontSize: 13,
+                    ),
+                    selectedColor: chipColor,
+                    backgroundColor: chipColor.withValues(alpha: 0.12),
+                    showCheckmark: false,
+                    side: BorderSide(
+                      color: isSelected ? chipColor : chipColor.withValues(alpha: 0.4),
+                      width: isSelected ? 1.5 : 1.0,
+                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(widget.styles.radiusSmall)),
+                    onSelected: (_) {
+                      if (widget.selectedTemplateId == template.id) {
+                        widget.onSelectCategory(null);
+                      } else {
+                        widget.onSelectCategory(template.id);
+                      }
+                    },
+                  ),
+                );
+              }),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

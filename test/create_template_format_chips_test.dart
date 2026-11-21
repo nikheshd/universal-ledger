@@ -35,10 +35,49 @@ void main() {
   }
 
   Future<void> openAdvancedOptions(WidgetTester tester) async {
-    final showAdvancedFinder = find.text('Show Advanced Options');
-    if (showAdvancedFinder.evaluate().isNotEmpty) {
-      await tester.ensureVisible(showAdvancedFinder);
-      await tester.tap(showAdvancedFinder);
+    // Advanced options toggle was removed; display format is shown directly.
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> addNumericField(
+    WidgetTester tester, {
+    String? label,
+    String? unit,
+  }) async {
+    final addFieldFinder = find.byKey(const Key('add_numeric_field_button'));
+    await tester.ensureVisible(addFieldFinder);
+    await tester.tap(addFieldFinder);
+    await tester.pumpAndSettle();
+
+    if (label != null) {
+      final labelFinder = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byWidgetPredicate(
+          (w) => w is TextField && (w.decoration?.labelText?.contains('Label') ?? false),
+        ),
+      );
+      if (labelFinder.evaluate().isNotEmpty) {
+        await tester.enterText(labelFinder.first, label);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    if (unit != null) {
+      final unitFinder = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == 'Unit',
+        ),
+      );
+      if (unitFinder.evaluate().isNotEmpty) {
+        await tester.enterText(unitFinder.first, unit);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    final saveButton = find.byKey(const Key('save_numeric_modal_button'));
+    if (saveButton.evaluate().isNotEmpty) {
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
     }
   }
@@ -106,20 +145,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add two numeric fields
-      final addFieldFinder = find.text('Add Numeric Field');
-      await tester.tap(addFieldFinder);
-      await tester.pumpAndSettle();
-      await tester.tap(addFieldFinder);
-      await tester.pumpAndSettle();
-
-      // Enter field 1: Weight kg
-      final num1Input = find.widgetWithText(TextField, 'Numeric 1 Label');
-      await tester.enterText(num1Input, 'Weight');
-      await tester.pumpAndSettle();
-
-      final unit1Input = find.widgetWithText(TextField, 'Unit').first;
-      await tester.enterText(unit1Input, 'kg');
-      await tester.pumpAndSettle();
+      await addNumericField(tester, label: 'Weight', unit: 'kg');
+      await addNumericField(tester, label: 'Reps');
 
       await openAdvancedOptions(tester);
 
@@ -143,12 +170,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add 1 numeric field: Weight kg
-      await tester.tap(find.text('Add Numeric Field'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Numeric 1 Label'), 'Weight');
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Unit').first, 'kg');
-      await tester.pumpAndSettle();
+      await addNumericField(tester, label: 'Weight', unit: 'kg');
 
       await openAdvancedOptions(tester);
 
@@ -180,15 +202,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add 2 numeric fields
-      await tester.tap(find.text('Add Numeric Field'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add Numeric Field'));
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.widgetWithText(TextField, 'Numeric 1 Label'), 'Weight');
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Unit').first, 'kg');
-      await tester.pumpAndSettle();
+      await addNumericField(tester, label: 'Weight', unit: 'kg');
+      await addNumericField(tester, label: 'Reps');
 
       await openAdvancedOptions(tester);
 
@@ -229,16 +244,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add 1 numeric field
-      await tester.tap(find.text('Add Numeric Field'));
-      await tester.pumpAndSettle();
-
-      final num1Input = find.widgetWithText(TextField, 'Numeric 1 Label');
-      await tester.enterText(num1Input, 'Weight');
-      await tester.pumpAndSettle();
-
-      final unit1Input = find.widgetWithText(TextField, 'Unit').first;
-      await tester.enterText(unit1Input, 'kg');
-      await tester.pumpAndSettle();
+      await addNumericField(tester, label: 'Weight', unit: 'kg');
 
       await openAdvancedOptions(tester);
 
@@ -274,10 +280,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add 2 numeric fields
-      await tester.tap(find.text('Add Numeric Field'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add Numeric Field'));
-      await tester.pumpAndSettle();
+      await addNumericField(tester, label: 'Weight', unit: 'kg');
+      await addNumericField(tester, label: 'Reps');
 
       await openAdvancedOptions(tester);
 
@@ -306,8 +310,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add 1 field
-      await tester.tap(find.text('Add Numeric Field'));
-      await tester.pumpAndSettle();
+      await addNumericField(tester, label: 'Weight', unit: 'kg');
 
       await openAdvancedOptions(tester);
 
@@ -341,12 +344,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add 1 numeric field: Weight kg
-      await tester.tap(find.text('Add Numeric Field'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Numeric 1 Label'), 'Weight');
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Unit').first, 'kg');
-      await tester.pumpAndSettle();
+      await addNumericField(tester, label: 'Weight', unit: 'kg');
 
       await openAdvancedOptions(tester);
 

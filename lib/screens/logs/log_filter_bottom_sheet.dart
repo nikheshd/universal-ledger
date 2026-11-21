@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../database/database.dart';
+import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
 
 /// Supported fields for sorting logs.
@@ -35,6 +36,9 @@ class LogFilterCriteria {
   /// Sort direction (default is [LogSortOrder.desc]).
   final LogSortOrder sortOrder;
 
+  /// Whether to hide child logs that are already part of a parent log in the same category.
+  final bool conciseLogs;
+
   /// Creates a [LogFilterCriteria] configuration.
   const LogFilterCriteria({
     this.selectedCategoryIds = const {},
@@ -42,6 +46,7 @@ class LogFilterCriteria {
     this.dateRange,
     this.sortField = LogSortField.logTime,
     this.sortOrder = LogSortOrder.desc,
+    this.conciseLogs = false,
   });
 
   /// Whether a custom (non-default) sort is applied.
@@ -49,7 +54,11 @@ class LogFilterCriteria {
 
   /// Whether any filter is actively applied.
   bool get isActive =>
-      selectedCategoryIds.isNotEmpty || selectedTags.isNotEmpty || dateRange != null || isCustomSort;
+      selectedCategoryIds.isNotEmpty ||
+      selectedTags.isNotEmpty ||
+      dateRange != null ||
+      isCustomSort ||
+      conciseLogs;
 
   /// Total count of active filter dimensions.
   int get activeCount {
@@ -58,6 +67,7 @@ class LogFilterCriteria {
     count += selectedTags.length;
     if (dateRange != null) count += 1;
     if (isCustomSort) count += 1;
+    if (conciseLogs) count += 1;
     return count;
   }
 
@@ -68,6 +78,7 @@ class LogFilterCriteria {
     DateTimeRange? Function()? dateRange,
     LogSortField? sortField,
     LogSortOrder? sortOrder,
+    bool? conciseLogs,
   }) {
     return LogFilterCriteria(
       selectedCategoryIds: selectedCategoryIds ?? this.selectedCategoryIds,
@@ -75,6 +86,7 @@ class LogFilterCriteria {
       dateRange: dateRange != null ? dateRange() : this.dateRange,
       sortField: sortField ?? this.sortField,
       sortOrder: sortOrder ?? this.sortOrder,
+      conciseLogs: conciseLogs ?? this.conciseLogs,
     );
   }
 }
@@ -117,6 +129,8 @@ class LogFilterBottomSheet extends StatefulWidget {
     return showModalBottomSheet<LogFilterCriteria>(
       context: context,
       isScrollControlled: true,
+      enableDrag: false,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => LogFilterBottomSheet(
         initialCriteria: initialCriteria,
@@ -136,6 +150,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
   DateTimeRange? _selectedDateRange;
   late LogSortField _selectedSortField;
   late LogSortOrder _selectedSortOrder;
+  late bool _conciseLogs;
 
   @override
   void initState() {
@@ -145,6 +160,10 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
     _selectedDateRange = widget.initialCriteria.dateRange;
     _selectedSortField = widget.initialCriteria.sortField;
     _selectedSortOrder = widget.initialCriteria.sortOrder;
+    _conciseLogs = widget.initialCriteria.conciseLogs;
+    CategoryOrderService.loadOrder().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _resetAll() {
@@ -154,6 +173,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
       _selectedDateRange = null;
       _selectedSortField = LogSortField.logTime;
       _selectedSortOrder = LogSortOrder.desc;
+      _conciseLogs = false;
     });
   }
 
@@ -165,6 +185,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
       dateRange: _selectedDateRange,
       sortField: isSingleCat ? _selectedSortField : LogSortField.logTime,
       sortOrder: isSingleCat ? _selectedSortOrder : LogSortOrder.desc,
+      conciseLogs: _conciseLogs,
     );
     Navigator.of(context).pop(criteria);
   }
@@ -297,6 +318,11 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
       }
     }
 
+    final orderedTemplates = CategoryOrderService.sortTemplates(
+      templates: widget.templates,
+      getId: (t) => t.id,
+    );
+
     final Template? singleSelectedTemplate = _selectedCategoryIds.length == 1
         ? widget.templates.where((t) => t.id == _selectedCategoryIds.first).firstOrNull
         : null;
@@ -333,19 +359,6 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Compact Drag handle
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: 10, bottom: 4),
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-
             // Top Header: Title, Reset All, Close
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
@@ -543,11 +556,11 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: widget.templates.map((tpl) {
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: orderedTemplates.map((tpl) {
                         final isSelected = _selectedCategoryIds.contains(tpl.id);
                         final accentColor = tpl.colorSeed != null
                             ? Color(tpl.colorSeed!)
@@ -769,6 +782,39 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                           );
                         }),
                       ],
+                    ),
+
+                    const SizedBox(height: 14),
+                    const Divider(height: 1),
+                    const SizedBox(height: 8),
+
+                    // SECTION: CONCISE LOGS
+                    Material(
+                      color: Colors.transparent,
+                      child: SwitchListTile.adaptive(
+                        key: const Key('concise_logs_switch_tile'),
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: Icon(Icons.compress_rounded, size: 18, color: colorScheme.primary),
+                        title: Text(
+                          'Concise Logs',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Hide child logs attached to a parent in the same category',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: 11,
+                          ),
+                        ),
+                        value: _conciseLogs,
+                        onChanged: (val) => setState(() => _conciseLogs = val),
+                      ),
                     ),
 
                     if (singleSelectedTemplate != null) ...[

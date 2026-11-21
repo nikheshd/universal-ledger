@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import '../models/automation_rule.dart';
 
 /// Token types recognized by [_tokenize] during arithmetic formula expression parsing.
 enum _TokenType {
@@ -84,14 +85,22 @@ class FormulaEvaluator {
 
     // Build case-insensitive variable lookup dictionary
     final vars = <String, double?>{};
-    for (int i = 1; i <= 5; i++) {
+    for (int i = 1; i <= 10; i++) {
       final val = numericValues[i];
       vars['num$i'] = val;
       vars['numeric$i'] = val;
+      vars['p$i'] = val;
+      vars['parent$i'] = val;
+      vars['parentnum$i'] = val;
+      vars['parentnumeric$i'] = val;
       if (fieldLabels != null && fieldLabels.containsKey(i)) {
         final label = fieldLabels[i]?.trim();
         if (label != null && label.isNotEmpty) {
-          vars[label.toLowerCase()] = val;
+          final lower = label.toLowerCase();
+          vars[lower] = val;
+          vars['parent $lower'] = val;
+          vars['parent.$lower'] = val;
+          vars['p.$lower'] = val;
         }
       }
     }
@@ -127,11 +136,19 @@ class FormulaEvaluator {
     }
   }
 
+  /// Tokenizes a formula string into a list of individual string tokens (numbers, operators, identifiers).
+  static List<String> tokenizeFormula(String formula) {
+    if (formula.trim().isEmpty) return [];
+    final regExp = RegExp(r'(\d+\.?\d*|\.\d+)|([+\-*/×÷−^()])|(\[[^\]]+\])|([a-zA-Z0-9_]+)');
+    return regExp.allMatches(formula).map((m) => m.group(0)!).toList();
+  }
+
   /// Validates a formula string.
   ///
-  /// Checks syntax, parentheses matching, and circular dependencies if [targetIndex] is provided.
+  /// Checks syntax, parentheses matching, circular dependencies, and that only editable
+  /// fields ([availableIndices]) are referenced if provided.
   /// Optional [fieldLabels] allows validating field label identifiers against the formula.
-  /// Returns `` `null` `` if valid, or a descriptive user error string if invalid.
+  /// Returns `null` if valid, or a descriptive user error string if invalid.
   static String? validateFormula({
     required String formula,
     int? targetIndex,
@@ -158,15 +175,48 @@ class FormulaEvaluator {
       }
     }
 
+    // Verify all referenced variables exist in availableIndices if provided
+    if (availableIndices != null) {
+      final usedVars = extractVariables(trimmed);
+      for (final v in usedVars) {
+        int? resolvedIndex;
+        for (int i = 1; i <= 10; i++) {
+          if (v == 'num$i' || v == 'numeric$i' || v == 'p$i' || v == 'parent$i' || v == 'parentnum$i' || v == 'parentnumeric$i') {
+            resolvedIndex = i;
+            break;
+          }
+          final label = fieldLabels?[i]?.trim().toLowerCase();
+          if (label != null && label.isNotEmpty && (v == label || v == 'parent $label' || v == 'parent.$label' || v == 'p.$label')) {
+            resolvedIndex = i;
+            break;
+          }
+        }
+        if (resolvedIndex != null && !availableIndices.contains(resolvedIndex)) {
+          final displayName = (fieldLabels != null && fieldLabels.containsKey(resolvedIndex) && fieldLabels[resolvedIndex]!.trim().isNotEmpty)
+              ? fieldLabels[resolvedIndex]!.trim()
+              : 'Numeric $resolvedIndex';
+          return 'Field "$displayName" is not editable. Calculation functions can only be derived from editable fields.';
+        }
+      }
+    }
+
     // Try parsing with mock values
     final mockVars = <String, double?>{};
-    for (int i = 1; i <= 5; i++) {
+    for (int i = 1; i <= 10; i++) {
       mockVars['num$i'] = 10.0;
       mockVars['numeric$i'] = 10.0;
+      mockVars['p$i'] = 10.0;
+      mockVars['parent$i'] = 10.0;
+      mockVars['parentnum$i'] = 10.0;
+      mockVars['parentnumeric$i'] = 10.0;
       if (fieldLabels != null && fieldLabels.containsKey(i)) {
         final label = fieldLabels[i]?.trim();
         if (label != null && label.isNotEmpty) {
-          mockVars[label.toLowerCase()] = 10.0;
+          final lower = label.toLowerCase();
+          mockVars[lower] = 10.0;
+          mockVars['parent $lower'] = 10.0;
+          mockVars['parent.$lower'] = 10.0;
+          mockVars['p.$lower'] = 10.0;
         }
       }
     }
@@ -189,17 +239,19 @@ class FormulaEvaluator {
   }
 
   /// Formats a [formula] string for user display by replacing generic identifiers
-  /// (`num1`..`num4`, `numeric1`..`numeric4`) with user-defined field labels if available.
+  /// (`num1`..`num10`, `numeric1`..`numeric10`) with user-defined field labels if available.
   static String formatFormulaForDisplay(String formula, Map<int, String>? fieldLabels) {
     if (formula.trim().isEmpty) return '';
     if (fieldLabels == null || fieldLabels.isEmpty) return formula;
 
     String result = formula;
-    for (int i = 1; i <= 5; i++) {
+    for (int i = 1; i <= 10; i++) {
       final label = fieldLabels[i]?.trim();
       if (label != null && label.isNotEmpty) {
         result = result.replaceAll(RegExp('\\bnum$i\\b', caseSensitive: false), label);
         result = result.replaceAll(RegExp('\\bnumeric$i\\b', caseSensitive: false), label);
+        result = result.replaceAll(RegExp('\\bp$i\\b', caseSensitive: false), label);
+        result = result.replaceAll(RegExp('\\bparent$i\\b', caseSensitive: false), label);
       }
     }
     return result;
@@ -207,7 +259,7 @@ class FormulaEvaluator {
 
   /// Parses all numeric formulas stored in [fieldsConfigJson].
   ///
-  /// Returns a map of numeric index (1..5) to formula string.
+  /// Returns a map of numeric index (1..10) to formula string.
   /// For example: `{3: "num2 + num1", 4: "(num2*num1)/100"}`.
   static Map<int, String> parseFormulasFromConfig(String? fieldsConfigJson) {
     if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) {
@@ -219,7 +271,7 @@ class FormulaEvaluator {
       if (decoded is! Map<String, dynamic>) return {};
 
       final result = <int, String>{};
-      for (int i = 1; i <= 5; i++) {
+      for (int i = 1; i <= 10; i++) {
         final key = 'numeric${i}Formula';
         final val = decoded[key];
         if (val is String && val.trim().isNotEmpty) {
@@ -249,7 +301,7 @@ class FormulaEvaluator {
       } catch (_) {}
     }
 
-    for (int i = 1; i <= 5; i++) {
+    for (int i = 1; i <= 10; i++) {
       final key = 'numeric${i}Formula';
       final formula = formulas[i]?.trim();
       if (formula != null && formula.isNotEmpty) {
@@ -264,7 +316,7 @@ class FormulaEvaluator {
   }
 
   /// Parses self-grouping aggregation configurations from [fieldsConfigJson].
-  /// Returns a map of numeric index (1..5) to aggregation rule string (e.g. `{1: 'SUM', 2: 'AVG'}`).
+  /// Returns a map of numeric index (1..10) to aggregation rule string (e.g. `{1: 'SUM', 2: 'AVG'}`).
   static Map<int, String> parseAggregationsFromConfig(String? fieldsConfigJson) {
     if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) return {};
     try {
@@ -273,7 +325,7 @@ class FormulaEvaluator {
       final raw = decoded['aggregations'];
       if (raw is! Map) return {};
       final result = <int, String>{};
-      for (int i = 1; i <= 5; i++) {
+      for (int i = 1; i <= 10; i++) {
         final val = raw['numeric$i'];
         if (val is String && val.trim().isNotEmpty) {
           result[i] = val.trim().toUpperCase();
@@ -301,7 +353,7 @@ class FormulaEvaluator {
     }
 
     final aggMap = <String, String>{};
-    for (int i = 1; i <= 5; i++) {
+    for (int i = 1; i <= 10; i++) {
       final agg = aggregations[i]?.trim();
       if (agg != null && agg.isNotEmpty) {
         aggMap['numeric$i'] = agg.toUpperCase();
@@ -311,6 +363,202 @@ class FormulaEvaluator {
       map['aggregations'] = aggMap;
     } else {
       map.remove('aggregations');
+    }
+
+    if (map.isEmpty) return null;
+    return jsonEncode(map);
+  }
+
+  /// Parses editable status configuration for numeric fields from [fieldsConfigJson].
+  /// Returns a map of numeric index (1..10) to bool (e.g. `{1: true, 2: false}`).
+  /// If not explicitly specified, fields are considered editable by default.
+  static Map<int, bool> parseEditableFromConfig(String? fieldsConfigJson) {
+    if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) return {};
+    try {
+      final decoded = jsonDecode(fieldsConfigJson);
+      if (decoded is! Map<String, dynamic>) return {};
+      final raw = decoded['editable'];
+      if (raw is! Map) return {};
+      final result = <int, bool>{};
+      for (int i = 1; i <= 10; i++) {
+        final val = raw['numeric$i'];
+        if (val is bool) {
+          result[i] = val;
+        }
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Encodes editable status configuration for numeric fields into JSON string for [fieldsConfigJson].
+  static String? encodeEditableToConfig({
+    required Map<int, bool?> editable,
+    String? existingJson,
+  }) {
+    Map<String, dynamic> map = {};
+    if (existingJson != null && existingJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(existingJson);
+        if (decoded is Map<String, dynamic>) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
+    final editMap = <String, bool>{};
+    for (int i = 1; i <= 10; i++) {
+      final val = editable[i];
+      if (val != null) {
+        editMap['numeric$i'] = val;
+      }
+    }
+    if (editMap.isNotEmpty) {
+      map['editable'] = editMap;
+    } else {
+      map.remove('editable');
+    }
+
+    if (map.isEmpty) return null;
+    return jsonEncode(map);
+  }
+
+  /// Parses all automation rules stored in [fieldsConfigJson].
+  static List<AutomationRule> parseAutomationsFromConfig(String? fieldsConfigJson) {
+    if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) return [];
+    try {
+      final decoded = jsonDecode(fieldsConfigJson);
+      if (decoded is! Map<String, dynamic>) return [];
+      final list = decoded['automations'];
+      if (list is! List) return [];
+      return list
+          .whereType<Map<String, dynamic>>()
+          .map((item) => AutomationRule.fromJson(item))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Encodes [automations] rules list into JSON string for [fieldsConfigJson].
+  static String? encodeAutomationsToConfig({
+    required List<AutomationRule> automations,
+    String? existingJson,
+  }) {
+    Map<String, dynamic> map = {};
+    if (existingJson != null && existingJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(existingJson);
+        if (decoded is Map<String, dynamic>) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
+    if (automations.isNotEmpty) {
+      map['automations'] = automations.map((a) => a.toJson()).toList();
+    } else {
+      map.remove('automations');
+    }
+
+    if (map.isEmpty) return null;
+    return jsonEncode(map);
+  }
+
+  /// Returns null if all child categories are allowed (unrestricted),
+  /// or a list of allowed category template IDs if restricted.
+  static List<String>? parseAllowedChildCategoriesFromConfig(String? fieldsConfigJson) {
+    if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(fieldsConfigJson);
+      if (decoded is! Map<String, dynamic>) return null;
+      if (!decoded.containsKey('allowedChildCategories')) return null;
+      final raw = decoded['allowedChildCategories'];
+      if (raw == null) return null;
+      if (raw is List) {
+        return raw.map((e) => e.toString()).toList();
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Encodes allowed child category IDs into JSON string for [fieldsConfigJson].
+  /// Passing null for [allowedCategoryIds] represents unrestricted (all categories allowed).
+  static String? encodeAllowedChildCategoriesToConfig({
+    required List<String>? allowedCategoryIds,
+    String? existingJson,
+  }) {
+    Map<String, dynamic> map = {};
+    if (existingJson != null && existingJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(existingJson);
+        if (decoded is Map<String, dynamic>) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
+    if (allowedCategoryIds != null) {
+      map['allowedChildCategories'] = allowedCategoryIds;
+    } else {
+      map.remove('allowedChildCategories');
+    }
+
+    if (map.isEmpty) return null;
+    return jsonEncode(map);
+  }
+
+  /// Parses tag slot descriptions (1..5) from [fieldsConfigJson].
+  /// Returns a map of slot index (1..5) to description (e.g. `{1: 'Meal type', 2: 'Major nutrition'}`).
+  static Map<int, String> parseTagDescriptionsFromConfig(String? fieldsConfigJson) {
+    if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) return {};
+    try {
+      final decoded = jsonDecode(fieldsConfigJson);
+      if (decoded is! Map<String, dynamic>) return {};
+      final raw = decoded['tagDescriptions'];
+      if (raw is! Map) return {};
+      final result = <int, String>{};
+      for (int i = 1; i <= 5; i++) {
+        final val = raw['tag$i'] ?? raw[i.toString()];
+        if (val is String && val.trim().isNotEmpty) {
+          result[i] = val.trim();
+        }
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Encodes tag slot descriptions into JSON string for [fieldsConfigJson].
+  static String? encodeTagDescriptionsToConfig({
+    required Map<int, String?> tagDescriptions,
+    String? existingJson,
+  }) {
+    Map<String, dynamic> map = {};
+    if (existingJson != null && existingJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(existingJson);
+        if (decoded is Map<String, dynamic>) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
+    final descMap = <String, String>{};
+    for (int i = 1; i <= 5; i++) {
+      final val = tagDescriptions[i]?.trim();
+      if (val != null && val.isNotEmpty) {
+        descMap['tag$i'] = val;
+      }
+    }
+    if (descMap.isNotEmpty) {
+      map['tagDescriptions'] = descMap;
+    } else {
+      map.remove('tagDescriptions');
     }
 
     if (map.isEmpty) return null;

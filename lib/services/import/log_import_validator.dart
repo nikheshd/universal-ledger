@@ -36,6 +36,7 @@ class LogImportValidator {
     List<Tag> categoryTags = const [],
     List<Tag> globalTags = const [],
     List<Log> existingLogs = const [],
+    List<Template> availableTemplates = const [],
   }) {
     final cleaned = extractJsonString(rawJson);
     if (cleaned.isEmpty) {
@@ -54,6 +55,7 @@ class LogImportValidator {
         categoryTags: categoryTags,
         globalTags: globalTags,
         existingLogs: existingLogs,
+        availableTemplates: availableTemplates,
       );
     }
 

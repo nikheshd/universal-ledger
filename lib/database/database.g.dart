@@ -2298,6 +2298,17 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _childCountMeta = const VerificationMeta(
+    'childCount',
+  );
+  @override
+  late final GeneratedColumn<int> childCount = GeneratedColumn<int>(
+    'child_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _string1Meta = const VerificationMeta(
     'string1',
   );
@@ -2383,6 +2394,7 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
     unit9,
     numeric10,
     unit10,
+    childCount,
     string1,
     string2,
     string3,
@@ -2644,6 +2656,12 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         unit10.isAcceptableOrUnknown(data['unit10']!, _unit10Meta),
       );
     }
+    if (data.containsKey('child_count')) {
+      context.handle(
+        _childCountMeta,
+        childCount.isAcceptableOrUnknown(data['child_count']!, _childCountMeta),
+      );
+    }
     if (data.containsKey('string1')) {
       context.handle(
         _string1Meta,
@@ -2836,6 +2854,10 @@ class $LogsTable extends Logs with TableInfo<$LogsTable, Log> {
         DriftSqlType.string,
         data['${effectivePrefix}unit10'],
       ),
+      childCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}child_count'],
+      ),
       string1: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}string1'],
@@ -2902,7 +2924,7 @@ class Log extends DataClass implements Insertable<Log> {
   final double? numeric5;
   final String? unit5;
 
-  /// Holds child log count for grouped parent logs, or custom 6th numeric.
+  /// Holds custom 6th numeric.
   final double? numeric6;
   final String? unit6;
   final double? numeric7;
@@ -2913,6 +2935,9 @@ class Log extends DataClass implements Insertable<Log> {
   final String? unit9;
   final double? numeric10;
   final String? unit10;
+
+  /// Cached count of child sub-logs attached to this parent entry.
+  final int? childCount;
   final String? string1;
   final String? string2;
   final String? string3;
@@ -2959,6 +2984,7 @@ class Log extends DataClass implements Insertable<Log> {
     this.unit9,
     this.numeric10,
     this.unit10,
+    this.childCount,
     this.string1,
     this.string2,
     this.string3,
@@ -3074,6 +3100,9 @@ class Log extends DataClass implements Insertable<Log> {
     if (!nullToAbsent || unit10 != null) {
       map['unit10'] = Variable<String>(unit10);
     }
+    if (!nullToAbsent || childCount != null) {
+      map['child_count'] = Variable<int>(childCount);
+    }
     if (!nullToAbsent || string1 != null) {
       map['string1'] = Variable<String>(string1);
     }
@@ -3178,6 +3207,9 @@ class Log extends DataClass implements Insertable<Log> {
       unit10: unit10 == null && nullToAbsent
           ? const Value.absent()
           : Value(unit10),
+      childCount: childCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(childCount),
       string1: string1 == null && nullToAbsent
           ? const Value.absent()
           : Value(string1),
@@ -3238,6 +3270,7 @@ class Log extends DataClass implements Insertable<Log> {
       unit9: serializer.fromJson<String?>(json['unit9']),
       numeric10: serializer.fromJson<double?>(json['numeric10']),
       unit10: serializer.fromJson<String?>(json['unit10']),
+      childCount: serializer.fromJson<int?>(json['childCount']),
       string1: serializer.fromJson<String?>(json['string1']),
       string2: serializer.fromJson<String?>(json['string2']),
       string3: serializer.fromJson<String?>(json['string3']),
@@ -3287,6 +3320,7 @@ class Log extends DataClass implements Insertable<Log> {
       'unit9': serializer.toJson<String?>(unit9),
       'numeric10': serializer.toJson<double?>(numeric10),
       'unit10': serializer.toJson<String?>(unit10),
+      'childCount': serializer.toJson<int?>(childCount),
       'string1': serializer.toJson<String?>(string1),
       'string2': serializer.toJson<String?>(string2),
       'string3': serializer.toJson<String?>(string3),
@@ -3334,6 +3368,7 @@ class Log extends DataClass implements Insertable<Log> {
     Value<String?> unit9 = const Value.absent(),
     Value<double?> numeric10 = const Value.absent(),
     Value<String?> unit10 = const Value.absent(),
+    Value<int?> childCount = const Value.absent(),
     Value<String?> string1 = const Value.absent(),
     Value<String?> string2 = const Value.absent(),
     Value<String?> string3 = const Value.absent(),
@@ -3382,6 +3417,7 @@ class Log extends DataClass implements Insertable<Log> {
     unit9: unit9.present ? unit9.value : this.unit9,
     numeric10: numeric10.present ? numeric10.value : this.numeric10,
     unit10: unit10.present ? unit10.value : this.unit10,
+    childCount: childCount.present ? childCount.value : this.childCount,
     string1: string1.present ? string1.value : this.string1,
     string2: string2.present ? string2.value : this.string2,
     string3: string3.present ? string3.value : this.string3,
@@ -3436,6 +3472,9 @@ class Log extends DataClass implements Insertable<Log> {
       unit9: data.unit9.present ? data.unit9.value : this.unit9,
       numeric10: data.numeric10.present ? data.numeric10.value : this.numeric10,
       unit10: data.unit10.present ? data.unit10.value : this.unit10,
+      childCount: data.childCount.present
+          ? data.childCount.value
+          : this.childCount,
       string1: data.string1.present ? data.string1.value : this.string1,
       string2: data.string2.present ? data.string2.value : this.string2,
       string3: data.string3.present ? data.string3.value : this.string3,
@@ -3487,6 +3526,7 @@ class Log extends DataClass implements Insertable<Log> {
           ..write('unit9: $unit9, ')
           ..write('numeric10: $numeric10, ')
           ..write('unit10: $unit10, ')
+          ..write('childCount: $childCount, ')
           ..write('string1: $string1, ')
           ..write('string2: $string2, ')
           ..write('string3: $string3, ')
@@ -3536,6 +3576,7 @@ class Log extends DataClass implements Insertable<Log> {
     unit9,
     numeric10,
     unit10,
+    childCount,
     string1,
     string2,
     string3,
@@ -3584,6 +3625,7 @@ class Log extends DataClass implements Insertable<Log> {
           other.unit9 == this.unit9 &&
           other.numeric10 == this.numeric10 &&
           other.unit10 == this.unit10 &&
+          other.childCount == this.childCount &&
           other.string1 == this.string1 &&
           other.string2 == this.string2 &&
           other.string3 == this.string3 &&
@@ -3630,6 +3672,7 @@ class LogsCompanion extends UpdateCompanion<Log> {
   final Value<String?> unit9;
   final Value<double?> numeric10;
   final Value<String?> unit10;
+  final Value<int?> childCount;
   final Value<String?> string1;
   final Value<String?> string2;
   final Value<String?> string3;
@@ -3675,6 +3718,7 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.unit9 = const Value.absent(),
     this.numeric10 = const Value.absent(),
     this.unit10 = const Value.absent(),
+    this.childCount = const Value.absent(),
     this.string1 = const Value.absent(),
     this.string2 = const Value.absent(),
     this.string3 = const Value.absent(),
@@ -3721,6 +3765,7 @@ class LogsCompanion extends UpdateCompanion<Log> {
     this.unit9 = const Value.absent(),
     this.numeric10 = const Value.absent(),
     this.unit10 = const Value.absent(),
+    this.childCount = const Value.absent(),
     this.string1 = const Value.absent(),
     this.string2 = const Value.absent(),
     this.string3 = const Value.absent(),
@@ -3768,6 +3813,7 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Expression<String>? unit9,
     Expression<double>? numeric10,
     Expression<String>? unit10,
+    Expression<int>? childCount,
     Expression<String>? string1,
     Expression<String>? string2,
     Expression<String>? string3,
@@ -3814,6 +3860,7 @@ class LogsCompanion extends UpdateCompanion<Log> {
       if (unit9 != null) 'unit9': unit9,
       if (numeric10 != null) 'numeric10': numeric10,
       if (unit10 != null) 'unit10': unit10,
+      if (childCount != null) 'child_count': childCount,
       if (string1 != null) 'string1': string1,
       if (string2 != null) 'string2': string2,
       if (string3 != null) 'string3': string3,
@@ -3862,6 +3909,7 @@ class LogsCompanion extends UpdateCompanion<Log> {
     Value<String?>? unit9,
     Value<double?>? numeric10,
     Value<String?>? unit10,
+    Value<int?>? childCount,
     Value<String?>? string1,
     Value<String?>? string2,
     Value<String?>? string3,
@@ -3908,6 +3956,7 @@ class LogsCompanion extends UpdateCompanion<Log> {
       unit9: unit9 ?? this.unit9,
       numeric10: numeric10 ?? this.numeric10,
       unit10: unit10 ?? this.unit10,
+      childCount: childCount ?? this.childCount,
       string1: string1 ?? this.string1,
       string2: string2 ?? this.string2,
       string3: string3 ?? this.string3,
@@ -4036,6 +4085,9 @@ class LogsCompanion extends UpdateCompanion<Log> {
     if (unit10.present) {
       map['unit10'] = Variable<String>(unit10.value);
     }
+    if (childCount.present) {
+      map['child_count'] = Variable<int>(childCount.value);
+    }
     if (string1.present) {
       map['string1'] = Variable<String>(string1.value);
     }
@@ -4096,6 +4148,7 @@ class LogsCompanion extends UpdateCompanion<Log> {
           ..write('unit9: $unit9, ')
           ..write('numeric10: $numeric10, ')
           ..write('unit10: $unit10, ')
+          ..write('childCount: $childCount, ')
           ..write('string1: $string1, ')
           ..write('string2: $string2, ')
           ..write('string3: $string3, ')
@@ -4924,7 +4977,7 @@ class $RepetitiveLogsTable extends RepetitiveLogs
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
-    defaultValue: const Constant(1),
+    defaultValue: const Constant(0),
   );
   static const VerificationMeta _nextDueDateMeta = const VerificationMeta(
     'nextDueDate',
@@ -7086,6 +7139,17 @@ class $ScheduledLogsTable extends ScheduledLogs
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _childCountMeta = const VerificationMeta(
+    'childCount',
+  );
+  @override
+  late final GeneratedColumn<int> childCount = GeneratedColumn<int>(
+    'child_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _string1Meta = const VerificationMeta(
     'string1',
   );
@@ -7273,6 +7337,7 @@ class $ScheduledLogsTable extends ScheduledLogs
     unit9,
     numeric10,
     unit10,
+    childCount,
     string1,
     string2,
     string3,
@@ -7475,6 +7540,12 @@ class $ScheduledLogsTable extends ScheduledLogs
       context.handle(
         _unit10Meta,
         unit10.isAcceptableOrUnknown(data['unit10']!, _unit10Meta),
+      );
+    }
+    if (data.containsKey('child_count')) {
+      context.handle(
+        _childCountMeta,
+        childCount.isAcceptableOrUnknown(data['child_count']!, _childCountMeta),
       );
     }
     if (data.containsKey('string1')) {
@@ -7693,6 +7764,10 @@ class $ScheduledLogsTable extends ScheduledLogs
         DriftSqlType.string,
         data['${effectivePrefix}unit10'],
       ),
+      childCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}child_count'],
+      ),
       string1: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}string1'],
@@ -7794,6 +7869,9 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
   final String? unit9;
   final double? numeric10;
   final String? unit10;
+
+  /// Cached count of child sub-logs attached to this scheduled parent entry.
+  final int? childCount;
   final String? string1;
   final String? string2;
   final String? string3;
@@ -7838,6 +7916,7 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
     this.unit9,
     this.numeric10,
     this.unit10,
+    this.childCount,
     this.string1,
     this.string2,
     this.string3,
@@ -7932,6 +8011,9 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
     }
     if (!nullToAbsent || unit10 != null) {
       map['unit10'] = Variable<String>(unit10);
+    }
+    if (!nullToAbsent || childCount != null) {
+      map['child_count'] = Variable<int>(childCount);
     }
     if (!nullToAbsent || string1 != null) {
       map['string1'] = Variable<String>(string1);
@@ -8055,6 +8137,9 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
       unit10: unit10 == null && nullToAbsent
           ? const Value.absent()
           : Value(unit10),
+      childCount: childCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(childCount),
       string1: string1 == null && nullToAbsent
           ? const Value.absent()
           : Value(string1),
@@ -8117,6 +8202,7 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
       unit9: serializer.fromJson<String?>(json['unit9']),
       numeric10: serializer.fromJson<double?>(json['numeric10']),
       unit10: serializer.fromJson<String?>(json['unit10']),
+      childCount: serializer.fromJson<int?>(json['childCount']),
       string1: serializer.fromJson<String?>(json['string1']),
       string2: serializer.fromJson<String?>(json['string2']),
       string3: serializer.fromJson<String?>(json['string3']),
@@ -8166,6 +8252,7 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
       'unit9': serializer.toJson<String?>(unit9),
       'numeric10': serializer.toJson<double?>(numeric10),
       'unit10': serializer.toJson<String?>(unit10),
+      'childCount': serializer.toJson<int?>(childCount),
       'string1': serializer.toJson<String?>(string1),
       'string2': serializer.toJson<String?>(string2),
       'string3': serializer.toJson<String?>(string3),
@@ -8213,6 +8300,7 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
     Value<String?> unit9 = const Value.absent(),
     Value<double?> numeric10 = const Value.absent(),
     Value<String?> unit10 = const Value.absent(),
+    Value<int?> childCount = const Value.absent(),
     Value<String?> string1 = const Value.absent(),
     Value<String?> string2 = const Value.absent(),
     Value<String?> string3 = const Value.absent(),
@@ -8261,6 +8349,7 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
     unit9: unit9.present ? unit9.value : this.unit9,
     numeric10: numeric10.present ? numeric10.value : this.numeric10,
     unit10: unit10.present ? unit10.value : this.unit10,
+    childCount: childCount.present ? childCount.value : this.childCount,
     string1: string1.present ? string1.value : this.string1,
     string2: string2.present ? string2.value : this.string2,
     string3: string3.present ? string3.value : this.string3,
@@ -8317,6 +8406,9 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
       unit9: data.unit9.present ? data.unit9.value : this.unit9,
       numeric10: data.numeric10.present ? data.numeric10.value : this.numeric10,
       unit10: data.unit10.present ? data.unit10.value : this.unit10,
+      childCount: data.childCount.present
+          ? data.childCount.value
+          : this.childCount,
       string1: data.string1.present ? data.string1.value : this.string1,
       string2: data.string2.present ? data.string2.value : this.string2,
       string3: data.string3.present ? data.string3.value : this.string3,
@@ -8368,6 +8460,7 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
           ..write('unit9: $unit9, ')
           ..write('numeric10: $numeric10, ')
           ..write('unit10: $unit10, ')
+          ..write('childCount: $childCount, ')
           ..write('string1: $string1, ')
           ..write('string2: $string2, ')
           ..write('string3: $string3, ')
@@ -8417,6 +8510,7 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
     unit9,
     numeric10,
     unit10,
+    childCount,
     string1,
     string2,
     string3,
@@ -8465,6 +8559,7 @@ class ScheduledLog extends DataClass implements Insertable<ScheduledLog> {
           other.unit9 == this.unit9 &&
           other.numeric10 == this.numeric10 &&
           other.unit10 == this.unit10 &&
+          other.childCount == this.childCount &&
           other.string1 == this.string1 &&
           other.string2 == this.string2 &&
           other.string3 == this.string3 &&
@@ -8511,6 +8606,7 @@ class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
   final Value<String?> unit9;
   final Value<double?> numeric10;
   final Value<String?> unit10;
+  final Value<int?> childCount;
   final Value<String?> string1;
   final Value<String?> string2;
   final Value<String?> string3;
@@ -8556,6 +8652,7 @@ class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
     this.unit9 = const Value.absent(),
     this.numeric10 = const Value.absent(),
     this.unit10 = const Value.absent(),
+    this.childCount = const Value.absent(),
     this.string1 = const Value.absent(),
     this.string2 = const Value.absent(),
     this.string3 = const Value.absent(),
@@ -8602,6 +8699,7 @@ class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
     this.unit9 = const Value.absent(),
     this.numeric10 = const Value.absent(),
     this.unit10 = const Value.absent(),
+    this.childCount = const Value.absent(),
     this.string1 = const Value.absent(),
     this.string2 = const Value.absent(),
     this.string3 = const Value.absent(),
@@ -8649,6 +8747,7 @@ class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
     Expression<String>? unit9,
     Expression<double>? numeric10,
     Expression<String>? unit10,
+    Expression<int>? childCount,
     Expression<String>? string1,
     Expression<String>? string2,
     Expression<String>? string3,
@@ -8695,6 +8794,7 @@ class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
       if (unit9 != null) 'unit9': unit9,
       if (numeric10 != null) 'numeric10': numeric10,
       if (unit10 != null) 'unit10': unit10,
+      if (childCount != null) 'child_count': childCount,
       if (string1 != null) 'string1': string1,
       if (string2 != null) 'string2': string2,
       if (string3 != null) 'string3': string3,
@@ -8743,6 +8843,7 @@ class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
     Value<String?>? unit9,
     Value<double?>? numeric10,
     Value<String?>? unit10,
+    Value<int?>? childCount,
     Value<String?>? string1,
     Value<String?>? string2,
     Value<String?>? string3,
@@ -8789,6 +8890,7 @@ class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
       unit9: unit9 ?? this.unit9,
       numeric10: numeric10 ?? this.numeric10,
       unit10: unit10 ?? this.unit10,
+      childCount: childCount ?? this.childCount,
       string1: string1 ?? this.string1,
       string2: string2 ?? this.string2,
       string3: string3 ?? this.string3,
@@ -8893,6 +8995,9 @@ class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
     if (unit10.present) {
       map['unit10'] = Variable<String>(unit10.value);
     }
+    if (childCount.present) {
+      map['child_count'] = Variable<int>(childCount.value);
+    }
     if (string1.present) {
       map['string1'] = Variable<String>(string1.value);
     }
@@ -8977,6 +9082,7 @@ class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
           ..write('unit9: $unit9, ')
           ..write('numeric10: $numeric10, ')
           ..write('unit10: $unit10, ')
+          ..write('childCount: $childCount, ')
           ..write('string1: $string1, ')
           ..write('string2: $string2, ')
           ..write('string3: $string3, ')
@@ -10293,6 +10399,7 @@ typedef $$LogsTableCreateCompanionBuilder = LogsCompanion Function({
   Value<String?> unit9,
   Value<double?> numeric10,
   Value<String?> unit10,
+  Value<int?> childCount,
   Value<String?> string1,
   Value<String?> string2,
   Value<String?> string3,
@@ -10339,6 +10446,7 @@ typedef $$LogsTableUpdateCompanionBuilder = LogsCompanion Function({
   Value<String?> unit9,
   Value<double?> numeric10,
   Value<String?> unit10,
+  Value<int?> childCount,
   Value<String?> string1,
   Value<String?> string2,
   Value<String?> string3,
@@ -10599,6 +10707,11 @@ class $$LogsTableFilterComposer extends Composer<_$AppDatabase, $LogsTable> {
 
   ColumnFilters<String> get unit10 => $composableBuilder(
     column: $table.unit10,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get childCount => $composableBuilder(
+    column: $table.childCount,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10894,6 +11007,11 @@ class $$LogsTableOrderingComposer extends Composer<_$AppDatabase, $LogsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get childCount => $composableBuilder(
+    column: $table.childCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get string1 => $composableBuilder(
     column: $table.string1,
     builder: (column) => ColumnOrderings(column),
@@ -11067,6 +11185,11 @@ class $$LogsTableAnnotationComposer
   GeneratedColumn<String> get unit10 =>
       $composableBuilder(column: $table.unit10, builder: (column) => column);
 
+  GeneratedColumn<int> get childCount => $composableBuilder(
+    column: $table.childCount,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get string1 =>
       $composableBuilder(column: $table.string1, builder: (column) => column);
 
@@ -11226,6 +11349,7 @@ class $$LogsTableTableManager
                 Value<String?> unit9 = const Value.absent(),
                 Value<double?> numeric10 = const Value.absent(),
                 Value<String?> unit10 = const Value.absent(),
+                Value<int?> childCount = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
                 Value<String?> string2 = const Value.absent(),
                 Value<String?> string3 = const Value.absent(),
@@ -11271,6 +11395,7 @@ class $$LogsTableTableManager
                 unit9: unit9,
                 numeric10: numeric10,
                 unit10: unit10,
+                childCount: childCount,
                 string1: string1,
                 string2: string2,
                 string3: string3,
@@ -11318,6 +11443,7 @@ class $$LogsTableTableManager
                 Value<String?> unit9 = const Value.absent(),
                 Value<double?> numeric10 = const Value.absent(),
                 Value<String?> unit10 = const Value.absent(),
+                Value<int?> childCount = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
                 Value<String?> string2 = const Value.absent(),
                 Value<String?> string3 = const Value.absent(),
@@ -11363,6 +11489,7 @@ class $$LogsTableTableManager
                 unit9: unit9,
                 numeric10: numeric10,
                 unit10: unit10,
+                childCount: childCount,
                 string1: string1,
                 string2: string2,
                 string3: string3,
@@ -13179,6 +13306,7 @@ typedef $$ScheduledLogsTableCreateCompanionBuilder =
       Value<String?> unit9,
       Value<double?> numeric10,
       Value<String?> unit10,
+      Value<int?> childCount,
       Value<String?> string1,
       Value<String?> string2,
       Value<String?> string3,
@@ -13226,6 +13354,7 @@ typedef $$ScheduledLogsTableUpdateCompanionBuilder =
       Value<String?> unit9,
       Value<double?> numeric10,
       Value<String?> unit10,
+      Value<int?> childCount,
       Value<String?> string1,
       Value<String?> string2,
       Value<String?> string3,
@@ -13407,6 +13536,11 @@ class $$ScheduledLogsTableFilterComposer
 
   ColumnFilters<String> get unit10 => $composableBuilder(
     column: $table.unit10,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get childCount => $composableBuilder(
+    column: $table.childCount,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13653,6 +13787,11 @@ class $$ScheduledLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get childCount => $composableBuilder(
+    column: $table.childCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get string1 => $composableBuilder(
     column: $table.string1,
     builder: (column) => ColumnOrderings(column),
@@ -13852,6 +13991,11 @@ class $$ScheduledLogsTableAnnotationComposer
   GeneratedColumn<String> get unit10 =>
       $composableBuilder(column: $table.unit10, builder: (column) => column);
 
+  GeneratedColumn<int> get childCount => $composableBuilder(
+    column: $table.childCount,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get string1 =>
       $composableBuilder(column: $table.string1, builder: (column) => column);
 
@@ -13981,6 +14125,7 @@ class $$ScheduledLogsTableTableManager
                 Value<String?> unit9 = const Value.absent(),
                 Value<double?> numeric10 = const Value.absent(),
                 Value<String?> unit10 = const Value.absent(),
+                Value<int?> childCount = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
                 Value<String?> string2 = const Value.absent(),
                 Value<String?> string3 = const Value.absent(),
@@ -14026,6 +14171,7 @@ class $$ScheduledLogsTableTableManager
                 unit9: unit9,
                 numeric10: numeric10,
                 unit10: unit10,
+                childCount: childCount,
                 string1: string1,
                 string2: string2,
                 string3: string3,
@@ -14073,6 +14219,7 @@ class $$ScheduledLogsTableTableManager
                 Value<String?> unit9 = const Value.absent(),
                 Value<double?> numeric10 = const Value.absent(),
                 Value<String?> unit10 = const Value.absent(),
+                Value<int?> childCount = const Value.absent(),
                 Value<String?> string1 = const Value.absent(),
                 Value<String?> string2 = const Value.absent(),
                 Value<String?> string3 = const Value.absent(),
@@ -14118,6 +14265,7 @@ class $$ScheduledLogsTableTableManager
                 unit9: unit9,
                 numeric10: numeric10,
                 unit10: unit10,
+                childCount: childCount,
                 string1: string1,
                 string2: string2,
                 string3: string3,

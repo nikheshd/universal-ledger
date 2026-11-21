@@ -97,7 +97,7 @@ void main() {
   });
 
   group('Grouped Logs - Database and Aggregation Engine', () {
-    test('Self-grouping aggregates child values (SUM, AVG, MAX) and sets child count on numeric6', () async {
+    test('Self-grouping aggregates child values (SUM, AVG, MAX) and sets child count on childCount column', () async {
       // 1. Insert parent workout log
       await database.into(database.logs).insert(
         LogsCompanion.insert(
@@ -149,10 +149,11 @@ void main() {
       expect(parent.numeric1, equals(170.0)); // SUM: 80 + 90
       expect(parent.numeric2, equals(9.0));   // AVG: (10 + 8) / 2
       expect(parent.numeric3, equals(9.0));   // MAX: max(7, 9)
-      expect(parent.numeric6, equals(2.0));   // Count: 2 child logs
+      expect(parent.childCount, equals(2));   // Count: 2 child logs
+      expect(parent.numeric6, isNull);        // numeric6 is pristine and not overloaded
     });
 
-    test('Mixed-category grouping preserves parent numerics and only updates numeric6 count', () async {
+    test('Mixed-category grouping preserves parent numerics and only updates childCount', () async {
       // 1. Insert Daily Session parent log with its own manual score = 95
       await database.into(database.logs).insert(
         LogsCompanion.insert(
@@ -199,8 +200,9 @@ void main() {
 
       // Parent's own numeric1 must NOT be overwritten by child's 120 or 650
       expect(parent.numeric1, equals(95.0));
-      // numeric6 increments to 2
-      expect(parent.numeric6, equals(2.0));
+      // childCount increments to 2
+      expect(parent.childCount, equals(2));
+      expect(parent.numeric6, isNull);
     });
 
     test('Detaching a child recalculates parent group values', () async {
@@ -210,7 +212,7 @@ void main() {
           id: const Value('parent-w2'),
           templateId: 't-workout',
           numeric1: const Value(170.0),
-          numeric6: const Value(2.0),
+          childCount: const Value(2),
           logTime: DateTime(2026, 10, 21, 10, 0),
         ),
       );
@@ -245,7 +247,7 @@ void main() {
       expect(parent.numeric1, equals(80.0));
       expect(parent.numeric2, equals(10.0));
       expect(parent.numeric3, equals(7.0));
-      expect(parent.numeric6, equals(1.0));
+      expect(parent.childCount, equals(1));
 
       final remainingChildren = await database.getChildLogsForParent('parent-w2');
       expect(remainingChildren.length, equals(1));
@@ -279,7 +281,7 @@ void main() {
       expect(deleted, isNull);
 
       final parent = await (database.select(database.logs)..where((l) => l.id.equals('parent-w3'))).getSingle();
-      expect(parent.numeric6, equals(0.0));
+      expect(parent.childCount, equals(0));
     });
   });
 
@@ -292,7 +294,7 @@ void main() {
         templateId: 't-workout',
         name: 'Heavy Leg Routine',
         numeric1: 150.0,
-        numeric6: 5.0, // 5 children
+        childCount: 5, // 5 children
         logTime: DateTime(2026, 10, 21, 11, 0),
         createdAt: DateTime(2026, 10, 21, 11, 0),
         updatedAt: DateTime(2026, 10, 21, 11, 0),
@@ -324,7 +326,7 @@ void main() {
         templateId: 't-workout',
         name: 'Imported Routine',
         numeric1: 120.0,
-        numeric6: 3.0, // 3 children
+        childCount: 3, // 3 children
         tag1: 'Imported',
         tag2: 'Strength',
         logTime: DateTime(2026, 10, 21, 11, 0),
@@ -360,7 +362,7 @@ void main() {
         templateId: 't-workout',
         name: 'Single Set',
         numeric1: 80.0,
-        numeric6: 0.0, // No children
+        childCount: 0, // No children
         logTime: DateTime(2026, 10, 21, 11, 0),
         createdAt: DateTime(2026, 10, 21, 11, 0),
         updatedAt: DateTime(2026, 10, 21, 11, 0),
@@ -425,7 +427,7 @@ void main() {
         templateId: 't-workout',
         name: 'Another Grouped Parent Log',
         numeric1: 100.0,
-        numeric6: 3.0, // is grouped parent
+        childCount: 3, // is grouped parent
         logTime: DateTime(2026, 10, 21, 10, 0),
         createdAt: now,
         updatedAt: now,
@@ -536,7 +538,7 @@ void main() {
           id: const Value('parent-g1'),
           templateId: 't-session',
           name: const Value('Main Session Group'),
-          numeric6: const Value(1.0),
+          childCount: const Value(1),
           logTime: DateTime(2026, 10, 21, 8, 0),
         ),
       );
@@ -592,7 +594,7 @@ void main() {
           id: const Value('parent-view-1'),
           templateId: 't-workout',
           name: const Value('Parent Workout Log'),
-          numeric6: const Value(0.0),
+          childCount: const Value(0),
           logTime: DateTime(2026, 10, 21, 10, 0),
         ),
       );
@@ -679,7 +681,7 @@ void main() {
       expect(parsed.isValid, isTrue);
       expect(parsed.stagedLogs.length, equals(3));
       expect(parsed.stagedLogs[0].isChild, isFalse);
-      expect(parsed.stagedLogs[0].numeric6, equals(2.0)); // child count set to 2.0
+      expect(parsed.stagedLogs[0].childCount, equals(2)); // child count set to 2
       expect(parsed.stagedLogs[1].isChild, isTrue);
       expect(parsed.stagedLogs[1].parentCandidateId, equals(parsed.stagedLogs[0].id));
       expect(parsed.stagedLogs[1].existingLogId, equals('7b16276c-254d-4333-90ed-0ed5a15680bc'));
@@ -702,7 +704,7 @@ void main() {
 
       final parentLog = allLogs.firstWhere((l) => l.name == 'New Parent Log');
       expect(parentLog.numeric1, equals(40.0)); // Aggregated sum from children: 15 + 25 = 40
-      expect(parentLog.numeric6, equals(2.0)); // group child count is 2
+      expect(parentLog.childCount, equals(2)); // group child count is 2
       expect(parentLog.tag1, equals('Imported'));
       expect(parentLog.tag2, equals('Parent Log'));
       expect(parentLog.tag3, equals('Nested'));
@@ -737,7 +739,7 @@ void main() {
         name: 'Parent Workout',
         logTime: DateTime(2026, 11, 17, 10, 0),
         numeric1: 100,
-        numeric6: 1.0,
+        childCount: 1,
       );
       final childCandidate = LogImportCandidate(
         id: 'c-cand-1',
@@ -833,7 +835,7 @@ void main() {
       // 5. Verify parent log updated
       final parentLog = await (database.select(database.logs)..where((l) => l.id.equals('p-old'))).getSingle();
       expect(parentLog.numeric1, equals(35.0)); // SUM: 15 + 20 = 35
-      expect(parentLog.numeric6, equals(2.0)); // 2 children
+      expect(parentLog.childCount, equals(2)); // 2 children
 
       // 6. Verify old child updated
       final oldChild = await (database.select(database.logs)..where((l) => l.id.equals('c-old'))).getSingle();
@@ -859,7 +861,7 @@ void main() {
           logTime: DateTime(2026, 11, 17, 10, 0),
           name: const Value('Parent A'),
           numeric1: const Value(50.0),
-          numeric6: const Value(1.0),
+          childCount: const Value(1),
         ),
       );
       await database.into(database.logs).insert(
@@ -905,13 +907,13 @@ void main() {
 
       // 3. Parent A should now have 0 children
       final parentA = await (database.select(database.logs)..where((l) => l.id.equals('p-a'))).getSingle();
-      expect(parentA.numeric6, equals(0.0));
+      expect(parentA.childCount, equals(0));
       final childrenA = await database.getChildLogsForParent('p-a');
       expect(childrenA.isEmpty, isTrue);
 
       // 4. Parent B should now have Child X
       final parentB = await (database.select(database.logs)..where((l) => l.name.equals('Parent B'))).getSingle();
-      expect(parentB.numeric6, equals(1.0));
+      expect(parentB.childCount, equals(1));
       final childrenB = await database.getChildLogsForParent(parentB.id);
       expect(childrenB.length, equals(1));
       expect(childrenB.first.id, equals('c-x'));
@@ -965,7 +967,7 @@ void main() {
           logTime: DateTime(2026, 11, 17, 10, 0),
           name: const Value('Original Parent'),
           numeric1: const Value(100.0),
-          numeric6: const Value(2.0),
+          childCount: const Value(2),
         ),
       );
       await database.into(database.logs).insert(
@@ -1018,8 +1020,9 @@ void main() {
       );
       await pumpEventQueue();
 
-      // 3. Parent should now be a normal standalone log (numeric6 == null, 0 child relations)
+      // 3. Parent should now be a normal standalone log (childCount == 0, numeric6 == null, 0 child relations)
       final parent = await (database.select(database.logs)..where((l) => l.id.equals('p-orig'))).getSingle();
+      expect(parent.childCount, equals(0));
       expect(parent.numeric6, isNull);
       final childrenOfParent = await database.getChildLogsForParent('p-orig');
       expect(childrenOfParent.isEmpty, isTrue);
@@ -1038,7 +1041,7 @@ void main() {
         name: 'Review Parent',
         logTime: DateTime(2026, 11, 17, 10, 0),
         numeric1: 100,
-        numeric6: 1.0,
+        childCount: 1,
       );
       final childCandidate = LogImportCandidate(
         id: 'cand-child',

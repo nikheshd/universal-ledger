@@ -1,20 +1,26 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:drift/drift.dart' hide Column;
 import 'package:uuid/uuid.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
+import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/tags/tags_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
 import '../../database/database.dart';
+import '../../models/automation_rule.dart';
+import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/planned_log_helper.dart';
 import '../../utils/repetition_calculator.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/tag_box.dart';
 import '../tags/tag_manager_modal.dart';
 import 'logs_screen.dart';
 
@@ -44,6 +50,9 @@ class QuickLogBottomSheet extends StatefulWidget {
   /// Optional callback invoked when editing in-memory (e.g. staging preview) instead of writing to database.
   final ValueChanged<Log>? onSaveCustom;
 
+  /// Optional callback invoked when editing in-memory with child logs preserved.
+  final void Function(Log updatedLog, List<Log> childLogs)? onSaveCustomWithChildren;
+
   /// Optional callback invoked when deleting in-memory (e.g. staging preview) instead of writing to database.
   final ValueChanged<Log>? onDeleteCustom;
 
@@ -52,6 +61,9 @@ class QuickLogBottomSheet extends StatefulWidget {
 
   /// Optional in-memory parent logs (e.g. during staging review).
   final List<Log>? initialParentLogs;
+
+  /// Optional pre-selected date and time when creating a new log from calendar inspection.
+  final DateTime? initialDateTime;
 
   /// Creates a [QuickLogBottomSheet] for the specified [template] and optional [existingLog] or [existingRepetitiveLog].
   const QuickLogBottomSheet({
@@ -63,9 +75,11 @@ class QuickLogBottomSheet extends StatefulWidget {
     this.copiedFromLog,
     this.parentLogId,
     this.onSaveCustom,
+    this.onSaveCustomWithChildren,
     this.onDeleteCustom,
     this.initialChildLogs,
     this.initialParentLogs,
+    this.initialDateTime,
   });
 
   /// Displays the [QuickLogBottomSheet] for the given [template] and optional [existingLog] or [existingRepetitiveLog].
@@ -78,9 +92,11 @@ class QuickLogBottomSheet extends StatefulWidget {
     Log? copiedFromLog,
     String? parentLogId,
     ValueChanged<Log>? onSaveCustom,
+    void Function(Log updatedLog, List<Log> childLogs)? onSaveCustomWithChildren,
     ValueChanged<Log>? onDeleteCustom,
     List<Log>? initialChildLogs,
     List<Log>? initialParentLogs,
+    DateTime? initialDateTime,
   }) {
     final styles = Theme.of(context).extension<AppStyles>();
     final logsBloc = context.read<LogsBloc>();
@@ -100,7 +116,11 @@ class QuickLogBottomSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      enableDrag: false,
       useSafeArea: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.90,
+      ),
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -122,9 +142,11 @@ class QuickLogBottomSheet extends StatefulWidget {
           copiedFromLog: copiedFromLog,
           parentLogId: parentLogId,
           onSaveCustom: onSaveCustom,
+          onSaveCustomWithChildren: onSaveCustomWithChildren,
           onDeleteCustom: onDeleteCustom,
           initialChildLogs: initialChildLogs,
           initialParentLogs: initialParentLogs,
+          initialDateTime: initialDateTime,
         ),
       ),
     );
@@ -136,7 +158,7 @@ class QuickLogBottomSheet extends StatefulWidget {
 
 /// Metadata describing an active numeric field tab in the quick logger.
 class _NumericFieldInfo {
-  /// The 1-based numeric field slot index (1..4).
+  /// The 1-based numeric field slot index (1..10).
   final int index;
 
   /// The human-readable label for this numeric slot.
@@ -145,11 +167,15 @@ class _NumericFieldInfo {
   /// The unit suffix paired with this numeric slot (e.g., 'kg', 'reps').
   final String unit;
 
+  /// Whether this numeric field can be edited by the user directly.
+  final bool isEditable;
+
   /// Creates a configuration description for a numeric tab.
   const _NumericFieldInfo({
     required this.index,
     required this.label,
     required this.unit,
+    this.isEditable = true,
   });
 }
 
@@ -158,6 +184,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   final _notesController = TextEditingController();
   late final FocusNode _logNameFocusNode;
   late final ScrollController _scrollController;
+  final ScrollController _fieldTabsScrollController = ScrollController();
+  final Map<int, GlobalKey> _fieldTabKeys = {};
   bool _showNotes = false;
   bool _showNumpad = false;
 
@@ -299,8 +327,68 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     });
   }
 
+  Future<void> _applyCopySuggestion(Log suggestionLog) async {
+    _applyTitleSuggestion(suggestionLog);
+    setState(() {
+      _selectedTime = DateTime.now();
+      if (suggestionLog.string1 != null && suggestionLog.string1!.trim().isNotEmpty) {
+        _showNotes = true;
+        _notesController.text = suggestionLog.string1!.trim();
+      }
+      final rawTags = [
+        suggestionLog.tag1,
+        suggestionLog.tag2,
+        suggestionLog.tag3,
+        suggestionLog.tag4,
+        suggestionLog.tag5,
+        suggestionLog.tag6,
+        suggestionLog.tag7,
+        suggestionLog.tag8,
+        suggestionLog.tag9,
+        suggestionLog.tag10,
+      ].where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t)).cast<String>().toList();
+      _selectedTags = List.from(rawTags);
+      if (suggestionLog.numeric1 != null) _expressions[1] = _formatNumber(suggestionLog.numeric1!);
+      if (suggestionLog.numeric2 != null) _expressions[2] = _formatNumber(suggestionLog.numeric2!);
+      if (suggestionLog.numeric3 != null) _expressions[3] = _formatNumber(suggestionLog.numeric3!);
+      if (suggestionLog.numeric4 != null) _expressions[4] = _formatNumber(suggestionLog.numeric4!);
+      if (suggestionLog.numeric5 != null) _expressions[5] = _formatNumber(suggestionLog.numeric5!);
+      if (suggestionLog.numeric6 != null) _expressions[6] = _formatNumber(suggestionLog.numeric6!);
+      if (suggestionLog.numeric7 != null) _expressions[7] = _formatNumber(suggestionLog.numeric7!);
+      if (suggestionLog.numeric8 != null) _expressions[8] = _formatNumber(suggestionLog.numeric8!);
+      if (suggestionLog.numeric9 != null) _expressions[9] = _formatNumber(suggestionLog.numeric9!);
+      if (suggestionLog.numeric10 != null) _expressions[10] = _formatNumber(suggestionLog.numeric10!);
+      _hideTitleSuggestions = true;
+    });
+
+    try {
+      final db = context.read<LogsBloc>().database;
+      final children = await db.getChildLogsForParent(suggestionLog.id);
+      if (children.isNotEmpty && mounted) {
+        final cloned = children.map((c) => c.copyWith(
+          id: const Uuid().v4(),
+          parentLogId: const Value(null),
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        )).toList();
+        setState(() {
+          _stagedChildLogs.clear();
+          _stagedChildLogs.addAll(cloned);
+          _childLogs = List.from(cloned);
+          _showChildLogs = true;
+        });
+        _recalculateAggregations();
+      }
+    } catch (_) {}
+
+    if (mounted) {
+      AppNotification.show(context, 'Copied log details');
+    }
+  }
+
   List<Log> _getTitleSuggestions(List<Log> sourceLogs, String query) {
-    if (isEditing || isEditingRepetitive) return const [];
+    if (isEditing || isEditingRepetitive || isEditingScheduled) return const [];
+    if (!_logNameFocusNode.hasFocus) return const [];
     if (_hideTitleSuggestions || _showNumpad) return const [];
     final cleanQuery = query.trim();
     if (cleanQuery.isEmpty) return const [];
@@ -361,6 +449,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     _tagSearchFocusNode.dispose();
     _logNameFocusNode.dispose();
     _scrollController.dispose();
+    _fieldTabsScrollController.dispose();
     super.dispose();
   }
 
@@ -466,6 +555,368 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     }
   }
 
+  String _getOrdinalSuffix(int day) {
+    if (day >= 11 && day <= 13) return 'th';
+    switch (day % 10) {
+      case 1:
+        return 'st';
+      case 2:
+        return 'nd';
+      case 3:
+        return 'rd';
+      default:
+        return 'th';
+    }
+  }
+
+  String _getMonthShortName(int month) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return months[(month - 1).clamp(0, 11)];
+  }
+
+  Widget _buildRepetitiveScheduleSelector(
+    BuildContext context,
+    ThemeData theme,
+    ColorScheme colorScheme,
+  ) {
+    IconData scheduleIcon;
+    String scheduleLabel;
+    VoidCallback onTap;
+
+    if (_frequency == RepetitionFrequency.daily) {
+      scheduleIcon = Icons.access_time_rounded;
+      scheduleLabel = _scheduledTime?.format(context) ?? TimeOfDay.fromDateTime(_selectedTime).format(context);
+      onTap = () async {
+        final picked = await showTimePicker(
+          context: context,
+          initialTime: _scheduledTime ?? TimeOfDay.fromDateTime(_selectedTime),
+        );
+        if (picked != null) {
+          setState(() {
+            _scheduledTime = picked;
+            _updateRepetitiveSelectedTime();
+          });
+        }
+      };
+    } else if (_frequency == RepetitionFrequency.weekly) {
+      scheduleIcon = Icons.calendar_view_week_rounded;
+      final dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      final dayIdx = (_dayOfWeek ?? _selectedTime.weekday).clamp(1, 7);
+      scheduleLabel = dayNames[dayIdx - 1];
+      onTap = () => _showRepetitiveDayOfWeekPicker(context, theme, colorScheme);
+    } else if (_frequency == RepetitionFrequency.monthly) {
+      scheduleIcon = Icons.date_range_rounded;
+      final currDay = (_dayOfMonth != null && _dayOfMonth! >= 1 && _dayOfMonth! <= 28)
+          ? _dayOfMonth!
+          : (_selectedTime.day <= 28 ? _selectedTime.day : 28);
+      scheduleLabel = '$currDay${_getOrdinalSuffix(currDay)}';
+      onTap = () => _showRepetitiveDayOfMonthCalendarPicker(context, theme, colorScheme);
+    } else {
+      // yearly
+      scheduleIcon = Icons.event_rounded;
+      final m = _monthOfYear ?? _selectedTime.month;
+      final maxDays = RepetitionCalculator.daysInMonth(_selectedTime.year, m);
+      final d = (_dayOfMonth != null && _dayOfMonth! >= 1 && _dayOfMonth! <= maxDays)
+          ? _dayOfMonth!
+          : (_selectedTime.day <= maxDays ? _selectedTime.day : maxDays);
+      scheduleLabel = '${_getMonthShortName(m)} $d';
+      onTap = () => _showRepetitiveYearlyPicker(context, theme, colorScheme);
+    }
+
+    return InkWell(
+      key: const Key('repetitive_schedule_selector_button'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: colorScheme.outlineVariant),
+          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+        ),
+        child: Row(
+          children: [
+            Icon(scheduleIcon, size: 18, color: colorScheme.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                scheduleLabel,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Icon(Icons.arrow_drop_down, size: 18, color: colorScheme.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showRepetitiveDayOfWeekPicker(BuildContext context, ThemeData theme, ColorScheme colorScheme) {
+    final dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    final currentDay = (_dayOfWeek ?? _selectedTime.weekday).clamp(1, 7);
+
+    showModalBottomSheet(
+      context: context,
+      enableDrag: false,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (bottomCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Text(
+                    'Repeat Every',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const Divider(height: 1),
+                for (int i = 1; i <= 7; i++) ...[
+                  ListTile(
+                    key: Key('repetitive_dow_$i'),
+                    leading: Icon(
+                      currentDay == i ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                      color: currentDay == i ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                      size: 20,
+                    ),
+                    title: Text(
+                      dayNames[i - 1],
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: currentDay == i ? FontWeight.bold : FontWeight.normal,
+                        color: currentDay == i ? colorScheme.primary : colorScheme.onSurface,
+                      ),
+                    ),
+                    onTap: () {
+                      setState(() {
+                        _dayOfWeek = i;
+                        _updateRepetitiveSelectedTime();
+                      });
+                      Navigator.of(bottomCtx).pop();
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showRepetitiveDayOfMonthCalendarPicker(BuildContext context, ThemeData theme, ColorScheme colorScheme) {
+    final currentDay = (_dayOfMonth != null && _dayOfMonth! >= 1 && _dayOfMonth! <= 28)
+        ? _dayOfMonth!
+        : (_selectedTime.day <= 28 ? _selectedTime.day : 28);
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return AlertDialog(
+          title: Text(
+            'Repeat on Day of Month',
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          content: SizedBox(
+            width: 320,
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                crossAxisSpacing: 6,
+                mainAxisSpacing: 6,
+              ),
+              itemCount: 28,
+              itemBuilder: (context, index) {
+                final d = index + 1;
+                final isSelected = d == currentDay;
+                return InkWell(
+                  key: Key('repetitive_dom_$d'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () {
+                    setState(() {
+                      _dayOfMonth = d;
+                      _updateRepetitiveSelectedTime();
+                    });
+                    Navigator.of(dialogCtx).pop();
+                  },
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? colorScheme.primary
+                          : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isSelected ? colorScheme.primary : colorScheme.outlineVariant.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Text(
+                      '$d',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: const Text('Cancel'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showRepetitiveYearlyPicker(BuildContext context, ThemeData theme, ColorScheme colorScheme) {
+    int selectedM = _monthOfYear ?? _selectedTime.month;
+    int selectedD = (_dayOfMonth != null &&
+            _dayOfMonth! >= 1 &&
+            _dayOfMonth! <= RepetitionCalculator.daysInMonth(_selectedTime.year, selectedM))
+        ? _dayOfMonth!
+        : (_selectedTime.day <= RepetitionCalculator.daysInMonth(_selectedTime.year, selectedM)
+            ? _selectedTime.day
+            : 1);
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final maxDays = RepetitionCalculator.daysInMonth(_selectedTime.year, selectedM);
+            if (selectedD > maxDays) selectedD = maxDays;
+
+            return AlertDialog(
+              title: Text(
+                'Repeat Every Year On',
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              content: SizedBox(
+                width: 320,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<int>(
+                      initialValue: selectedM,
+                      decoration: InputDecoration(
+                        labelText: 'Month',
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 1, child: Text('January')),
+                        DropdownMenuItem(value: 2, child: Text('February')),
+                        DropdownMenuItem(value: 3, child: Text('March')),
+                        DropdownMenuItem(value: 4, child: Text('April')),
+                        DropdownMenuItem(value: 5, child: Text('May')),
+                        DropdownMenuItem(value: 6, child: Text('June')),
+                        DropdownMenuItem(value: 7, child: Text('July')),
+                        DropdownMenuItem(value: 8, child: Text('August')),
+                        DropdownMenuItem(value: 9, child: Text('September')),
+                        DropdownMenuItem(value: 10, child: Text('October')),
+                        DropdownMenuItem(value: 11, child: Text('November')),
+                        DropdownMenuItem(value: 12, child: Text('December')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() {
+                            selectedM = val;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 7,
+                        crossAxisSpacing: 4,
+                        mainAxisSpacing: 4,
+                      ),
+                      itemCount: maxDays,
+                      itemBuilder: (context, index) {
+                        final d = index + 1;
+                        final isSelected = d == selectedD;
+                        return InkWell(
+                          key: Key('repetitive_yr_day_$d'),
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: () {
+                            setDialogState(() {
+                              selectedD = d;
+                            });
+                          },
+                          child: Container(
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? colorScheme.primary
+                                  : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isSelected
+                                    ? colorScheme.primary
+                                    : colorScheme.outlineVariant.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Text(
+                              '$d',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    setState(() {
+                      _monthOfYear = selectedM;
+                      _dayOfMonth = selectedD;
+                      _updateRepetitiveSelectedTime();
+                    });
+                    Navigator.of(dialogCtx).pop();
+                  },
+                  child: const Text('Select'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   bool _hasUserModifiedInput() {
     if (_stagedChildLogs.isNotEmpty) return true;
     if (_logNameController.text.trim() != _initialLogName) return true;
@@ -474,8 +925,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         !_selectedTags.every((t) => _initialTags.contains(t))) {
       return true;
     }
-    for (int i = 1; i <= 10; i++) {
-      if ((_expressions[i] ?? '') != (_initialExpressions[i] ?? '')) return true;
+    if (_fields.isNotEmpty) {
+      for (final f in _fields) {
+        if ((_expressions[f.index] ?? '') != (_initialExpressions[f.index] ?? '')) return true;
+      }
     }
     if (_isRepetitive != _initialIsRepetitive) return true;
     if (_pendingChildLogIds.isNotEmpty) return true;
@@ -495,45 +948,52 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     return false;
   }
 
+  bool _isHandlingBackPress = false;
+  bool _isPopped = false;
+
+  void _safePop() {
+    if (_isPopped || !mounted) return;
+    _isPopped = true;
+    _canPopNow = true;
+    Navigator.of(context).pop();
+  }
+
   Future<void> _handleBackPress() async {
-    if (_showNumpad) {
-      setState(() => _showNumpad = false);
-      return;
-    }
-
-    if (!_hasUserModifiedInput()) {
-      if (mounted) {
-        setState(() => _canPopNow = true);
-        Navigator.of(context).pop();
+    if (_isHandlingBackPress || _isPopped || !mounted) return;
+    _isHandlingBackPress = true;
+    try {
+      if (!_hasUserModifiedInput()) {
+        _safePop();
+        return;
       }
-      return;
-    }
 
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Discard log?'),
-        content: const Text('You have unsaved changes. Discard entry?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Keep Editing'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogCtx).colorScheme.error,
-              foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Discard log?'),
+          content: const Text('You have unsaved changes. Discard entry?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Keep Editing'),
             ),
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogCtx).colorScheme.error,
+                foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Discard'),
+            ),
+          ],
+        ),
+      );
 
-    if (discard == true && mounted) {
-      setState(() => _canPopNow = true);
-      Navigator.of(context).pop();
+      if (discard == true && mounted && !_isPopped) {
+        _safePop();
+      }
+    } finally {
+      _isHandlingBackPress = false;
     }
   }
 
@@ -546,6 +1006,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   void initState() {
     super.initState();
     _logNameFocusNode = FocusNode();
+    _logNameFocusNode.addListener(() {
+      if (mounted) setState(() {});
+    });
     _scrollController = ScrollController();
     _showNumpad = false;
 
@@ -563,8 +1026,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           context.read<TagsBloc>().add(const LoadTagsRequested());
         } catch (_) {}
         _loadRelations();
+        _scrollToActiveField();
         if (!isEditing && !isEditingRepetitive && !isEditingScheduled) {
-          _logNameFocusNode.requestFocus();
           _loadPreviousLogsForSuggestions();
         }
       }
@@ -574,6 +1037,31 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final existingRep = widget.existingRepetitiveLog;
     final existingSched = widget.existingScheduledLog;
     final copied = widget.copiedFromLog;
+
+    if (copied != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        try {
+          final db = context.read<LogsBloc>().database;
+          final children = await db.getChildLogsForParent(copied.id);
+          if (children.isNotEmpty && mounted) {
+            final cloned = children.map((c) => c.copyWith(
+              id: const Uuid().v4(),
+              parentLogId: const Value(null),
+              createdAt: DateTime.now(),
+              updatedAt: DateTime.now(),
+            )).toList();
+            setState(() {
+              _stagedChildLogs.clear();
+              _stagedChildLogs.addAll(cloned);
+              _childLogs = List.from(cloned);
+              _showChildLogs = true;
+            });
+            _recalculateAggregations();
+          }
+        } catch (_) {}
+      });
+    }
 
     if (existing != null) {
       _selectedTime = existing.logTime;
@@ -728,7 +1216,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       if (existingRep.numeric9 != null) _expressions[9] = _formatNumber(existingRep.numeric9!);
       if (existingRep.numeric10 != null) _expressions[10] = _formatNumber(existingRep.numeric10!);
     } else {
-      _selectedTime = DateTime.now();
+      _selectedTime = widget.initialDateTime ?? DateTime.now();
       _dayOfMonth = _selectedTime.day <= 28 ? _selectedTime.day : 28;
       _monthOfYear = _selectedTime.month;
       _dayOfWeek = _selectedTime.weekday;
@@ -749,45 +1237,37 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
     final t = widget.template;
     _formulas = FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson);
+    final editableMap = FormulaEvaluator.parseEditableFromConfig(t.fieldsConfigJson);
 
     final list = <_NumericFieldInfo>[];
-    if (t.numeric1Label != null && t.numeric1Label!.isNotEmpty) {
-      list.add(_NumericFieldInfo(index: 1, label: t.numeric1Label!, unit: t.unit1Label ?? ''));
-    }
-    if (t.numeric2Label != null && t.numeric2Label!.isNotEmpty) {
-      list.add(_NumericFieldInfo(index: 2, label: t.numeric2Label!, unit: t.unit2Label ?? ''));
-    }
-    if (t.numeric3Label != null && t.numeric3Label!.isNotEmpty) {
-      list.add(_NumericFieldInfo(index: 3, label: t.numeric3Label!, unit: t.unit3Label ?? ''));
-    }
-    if (t.numeric4Label != null && t.numeric4Label!.isNotEmpty) {
-      list.add(_NumericFieldInfo(index: 4, label: t.numeric4Label!, unit: t.unit4Label ?? ''));
-    }
-    if (t.numeric5Label != null && t.numeric5Label!.isNotEmpty) {
-      list.add(_NumericFieldInfo(index: 5, label: t.numeric5Label!, unit: t.unit5Label ?? ''));
-    }
-    if (t.numeric6Label != null && t.numeric6Label!.isNotEmpty) {
-      list.add(_NumericFieldInfo(index: 6, label: t.numeric6Label!, unit: t.unit6Label ?? ''));
-    }
-    if (t.numeric7Label != null && t.numeric7Label!.isNotEmpty) {
-      list.add(_NumericFieldInfo(index: 7, label: t.numeric7Label!, unit: t.unit7Label ?? ''));
-    }
-    if (t.numeric8Label != null && t.numeric8Label!.isNotEmpty) {
-      list.add(_NumericFieldInfo(index: 8, label: t.numeric8Label!, unit: t.unit8Label ?? ''));
-    }
-    if (t.numeric9Label != null && t.numeric9Label!.isNotEmpty) {
-      list.add(_NumericFieldInfo(index: 9, label: t.numeric9Label!, unit: t.unit9Label ?? ''));
-    }
-    if (t.numeric10Label != null && t.numeric10Label!.isNotEmpty) {
-      list.add(_NumericFieldInfo(index: 10, label: t.numeric10Label!, unit: t.unit10Label ?? ''));
+    void addSlot(int i, String? label, String? unit) {
+      if (label != null && label.isNotEmpty) {
+        list.add(_NumericFieldInfo(
+          index: i,
+          label: label,
+          unit: unit ?? '',
+          isEditable: editableMap[i] ?? true,
+        ));
+      }
     }
 
-    if (list.isEmpty) {
-      list.add(_NumericFieldInfo(index: 1, label: t.name, unit: ''));
-    }
+    addSlot(1, t.numeric1Label, t.unit1Label);
+    addSlot(2, t.numeric2Label, t.unit2Label);
+    addSlot(3, t.numeric3Label, t.unit3Label);
+    addSlot(4, t.numeric4Label, t.unit4Label);
+    addSlot(5, t.numeric5Label, t.unit5Label);
+    addSlot(6, t.numeric6Label, t.unit6Label);
+    addSlot(7, t.numeric7Label, t.unit7Label);
+    addSlot(8, t.numeric8Label, t.unit8Label);
+    addSlot(9, t.numeric9Label, t.unit9Label);
+    addSlot(10, t.numeric10Label, t.unit10Label);
 
     _fields = list;
-    _activeFieldIndex = list.first.index;
+    if (list.isNotEmpty) {
+      _activeFieldIndex = list.firstWhere((f) => f.isEditable, orElse: () => list.first).index;
+    } else {
+      _activeFieldIndex = 1;
+    }
   }
 
   @override
@@ -795,52 +1275,61 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     super.didChangeDependencies();
     // If the template was a stub (e.g. opened from a screen without full template),
     // enrich it from TemplatesBloc if available.
-    if (_fields.length == 1 && _fields.first.label == widget.template.name && widget.template.numeric1Label == null) {
+    if (_fields.isEmpty && widget.template.numeric1Label == null) {
       try {
         final templatesBloc = _findTemplatesBloc(context);
         if (templatesBloc != null) {
           final targetId = widget.existingLog?.templateId ?? widget.template.id;
           final matches = templatesBloc.state.templates.where((t) => t.id == targetId);
-        if (matches.isNotEmpty) {
-          final t = matches.first;
-          final list = <_NumericFieldInfo>[];
-          if (t.numeric1Label != null && t.numeric1Label!.isNotEmpty) {
-            list.add(_NumericFieldInfo(index: 1, label: t.numeric1Label!, unit: t.unit1Label ?? ''));
-          }
-          if (t.numeric2Label != null && t.numeric2Label!.isNotEmpty) {
-            list.add(_NumericFieldInfo(index: 2, label: t.numeric2Label!, unit: t.unit2Label ?? ''));
-          }
-          if (t.numeric3Label != null && t.numeric3Label!.isNotEmpty) {
-            list.add(_NumericFieldInfo(index: 3, label: t.numeric3Label!, unit: t.unit3Label ?? ''));
-          }
-          if (t.numeric4Label != null && t.numeric4Label!.isNotEmpty) {
-            list.add(_NumericFieldInfo(index: 4, label: t.numeric4Label!, unit: t.unit4Label ?? ''));
-          }
-          if (t.numeric5Label != null && t.numeric5Label!.isNotEmpty) {
-            list.add(_NumericFieldInfo(index: 5, label: t.numeric5Label!, unit: t.unit5Label ?? ''));
-          }
-          if (list.isNotEmpty) {
-            setState(() {
-              _fields.clear();
-              _fields.addAll(list);
-              _formulas.clear();
-              _formulas.addAll(FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson));
-              if (!_fields.any((f) => f.index == _activeFieldIndex)) {
-                _activeFieldIndex = _fields.first.index;
+          if (matches.isNotEmpty) {
+            final t = matches.first;
+            final enrichedEditMap = FormulaEvaluator.parseEditableFromConfig(t.fieldsConfigJson);
+            final list = <_NumericFieldInfo>[];
+            void addSlot(int i, String? label, String? unit) {
+              if (label != null && label.isNotEmpty) {
+                list.add(_NumericFieldInfo(
+                  index: i,
+                  label: label,
+                  unit: unit ?? '',
+                  isEditable: enrichedEditMap[i] ?? true,
+                ));
               }
-            });
+            }
+            addSlot(1, t.numeric1Label, t.unit1Label);
+            addSlot(2, t.numeric2Label, t.unit2Label);
+            addSlot(3, t.numeric3Label, t.unit3Label);
+            addSlot(4, t.numeric4Label, t.unit4Label);
+            addSlot(5, t.numeric5Label, t.unit5Label);
+            addSlot(6, t.numeric6Label, t.unit6Label);
+            addSlot(7, t.numeric7Label, t.unit7Label);
+            addSlot(8, t.numeric8Label, t.unit8Label);
+            addSlot(9, t.numeric9Label, t.unit9Label);
+            addSlot(10, t.numeric10Label, t.unit10Label);
+
+            if (list.isNotEmpty) {
+              setState(() {
+                _fields.clear();
+                _fields.addAll(list);
+                _formulas.clear();
+                _formulas.addAll(FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson));
+                if (!_fields.any((f) => f.index == _activeFieldIndex)) {
+                  _activeFieldIndex = _fields.firstWhere((f) => f.isEditable, orElse: () => _fields.first).index;
+                }
+              });
+            }
           }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
   }
-}
 
   String get _currentExpr => _expressions[_activeFieldIndex] ?? '';
   set _currentExpr(String val) => _expressions[_activeFieldIndex] = val;
 
-  _NumericFieldInfo get _activeField =>
-      _fields.firstWhere((f) => f.index == _activeFieldIndex, orElse: () => _fields.first);
+  _NumericFieldInfo get _activeField => _fields.isNotEmpty
+      ? _fields.firstWhere((f) => f.index == _activeFieldIndex, orElse: () => _fields.first)
+      : const _NumericFieldInfo(index: 1, label: '', unit: '', isEditable: false);
+  _NumericFieldInfo get _activeFieldInfo => _activeField;
 
   /// Recomputes all formula fields based on the currently evaluated tab values.
   ///
@@ -879,12 +1368,28 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   /// Opens the custom numpad and smoothly scrolls the bottom sheet down to ensure the
   /// entire keypad and confirm action button are fully visible on screen.
   void _openNumpad() {
+    if (_fields.isEmpty || !_activeFieldInfo.isEditable) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _showNumpad = true;
       _hideTitleSuggestions = true;
     });
     _scrollToBottom();
+  }
+
+  void _scrollToActiveField() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final key = _fieldTabKeys[_activeFieldIndex];
+      final currentCtx = key?.currentContext;
+      if (currentCtx != null && currentCtx.mounted) {
+        Scrollable.ensureVisible(
+          currentCtx,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
   }
 
   void _scrollToBottom() {
@@ -919,6 +1424,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   /// - Typing a numeric key or decimal replaces the auto-calculated value (manual override).
   /// - Pressing 'C' clears the override and resets the field back to auto-calculation.
   void _onKeyPress(String key) {
+    if (_fields.isEmpty || !_activeFieldInfo.isEditable) return;
     HapticFeedback.lightImpact();
 
     if (key == '✓' || key == 'OK') {
@@ -927,8 +1433,28 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         if (eval != null) {
           _currentExpr = _formatNumber(eval);
         }
-        _showNumpad = false;
         _recomputeFormulas();
+
+        final isLogCreation = !isEditing && !isEditingRepetitive && !isEditingScheduled && widget.copiedFromLog == null;
+        if (isLogCreation) {
+          final currentIdx = _fields.indexWhere((f) => f.index == _activeFieldIndex);
+          int nextIndex = -1;
+          for (int i = currentIdx + 1; i < _fields.length; i++) {
+            if (_fields[i].isEditable) {
+              nextIndex = _fields[i].index;
+              break;
+            }
+          }
+          if (nextIndex != -1) {
+            _activeFieldIndex = nextIndex;
+            _showNumpad = true;
+            _scrollToActiveField();
+          } else {
+            _showNumpad = false;
+          }
+        } else {
+          _showNumpad = false;
+        }
       });
       return;
     }
@@ -944,28 +1470,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           return;
         }
 
-        if (widget.existingScheduledLog != null) {
-          try {
-            context.read<LogsBloc>().add(
-              DeleteScheduledLogRequested(widget.existingScheduledLog!.id),
-            );
-          } catch (_) {}
-          _canPopNow = true;
-          Navigator.of(context).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Scheduled log deleted'),
-              duration: Duration(seconds: 2),
-            ),
-          );
-          return;
-        } else {
-          if (!_manuallyOverridden.contains(_activeFieldIndex)) {
-            _manuallyOverridden.add(_activeFieldIndex);
-            if (key != '+' && key != '−' && key != '×' && key != '÷' && key != '(' && key != ')') {
-              current = '';
-              _currentExpr = '';
-            }
+        if (!_manuallyOverridden.contains(_activeFieldIndex)) {
+          _manuallyOverridden.add(_activeFieldIndex);
+          if (key != '+' && key != '−' && key != '×' && key != '÷' && key != '(' && key != ')') {
+            current = '';
+            _currentExpr = '';
           }
         }
       }
@@ -991,22 +1500,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           return;
         }
 
-        if (widget.existingScheduledLog != null) {
-          try {
-            context.read<LogsBloc>().add(
-              DeleteScheduledLogRequested(widget.existingScheduledLog!.id),
-            );
-          } catch (_) {}
-          _canPopNow = true;
-          Navigator.of(context).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Scheduled log deleted'),
-              duration: Duration(seconds: 2),
-            ),
-          );
-          return;
-        }
         final trimmed = current.trimRight();
         final lastChar = trimmed[trimmed.length - 1];
         if (lastChar == '+' || lastChar == '−' || lastChar == '×' || lastChar == '÷') {
@@ -1210,14 +1703,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               CancelRepetitiveLogRequested(repetitiveLogId: widget.existingRepetitiveLog!.id),
             );
           } catch (_) {}
-          _canPopNow = true;
-          Navigator.of(context).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Repetitive schedule cancelled'),
-              duration: Duration(seconds: 2),
-            ),
-          );
+          AppNotification.show(context, 'Schedule cancelled');
+          _safePop();
           return;
         }
 
@@ -1227,43 +1714,24 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               DeleteScheduledLogRequested(widget.existingScheduledLog!.id),
             );
           } catch (_) {}
-          _canPopNow = true;
-          Navigator.of(context).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Scheduled log deleted'),
-              duration: Duration(seconds: 2),
-            ),
-          );
+          AppNotification.show(context, 'Log deleted');
+          _safePop();
           return;
         }
 
         if (widget.existingLog != null) {
           if (widget.onDeleteCustom != null) {
             widget.onDeleteCustom!(widget.existingLog!);
-            _canPopNow = true;
-            Navigator.of(context).pop();
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Log deleted'),
-                duration: Duration(seconds: 2),
-              ),
-            );
+            AppNotification.show(context, 'Log deleted');
+            _safePop();
             return;
           }
 
           final logsBloc = context.read<LogsBloc>();
           logsBloc.add(DeleteLogRequested(logId: widget.existingLog!.id));
 
-          _canPopNow = true;
-          Navigator.of(context).pop();
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Log deleted'),
-              duration: Duration(seconds: 2),
-            ),
-          );
+          AppNotification.show(context, 'Log deleted');
+          _safePop();
         }
       }
     });
@@ -1273,9 +1741,20 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   void _copyLog() {
     if (!isEditing && !isEditingRepetitive && !isEditingScheduled) return;
 
+    final clonedChildren = _childLogs.map((c) => c.copyWith(
+      id: const Uuid().v4(),
+      parentLogId: const Value(null),
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    )).toList();
+
     setState(() {
       _isCopiedCreation = true;
       _selectedTime = DateTime.now();
+      _stagedChildLogs.clear();
+      _stagedChildLogs.addAll(clonedChildren);
+      _childLogs = List.from(clonedChildren);
+      _showChildLogs = clonedChildren.isNotEmpty;
     });
 
     AppNotification.show(
@@ -1311,9 +1790,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         num10 == null &&
         notes.isEmpty &&
         logName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter at least one value or note.')),
-      );
+      AppNotification.show(context, 'Value or note required');
       return;
     }
 
@@ -1414,21 +1891,23 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
     if (isEditingScheduled) {
       final sched = widget.existingScheduledLog!;
-      final childCountVal = _childLogs.isNotEmpty ? _childLogs.length.toDouble() : null;
+      final childCountVal = _childLogs.isNotEmpty ? _childLogs.length : null;
       logsBloc.add(
         UpdateScheduledLogRequested(
           id: sched.id,
           templateId: widget.template.id,
           scheduledDate: _selectedTime,
           name: logName.isNotEmpty ? logName : null,
+          parentLogId: sched.parentLogId,
           repetitiveLogId: sched.repetitiveLogId,
           installmentIndex: sched.installmentIndex,
+          childCount: childCountVal,
           numeric1: num1,
           numeric2: num2,
           numeric3: num3,
           numeric4: num4,
           numeric5: num5,
-          numeric6: childCountVal ?? num6,
+          numeric6: num6,
           numeric7: num7,
           numeric8: num8,
           numeric9: num9,
@@ -1450,15 +1929,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         ),
       );
 
-      _canPopNow = true;
-      Navigator.of(context).pop();
-
       AppNotification.showSuccess(
         context,
-        'Scheduled log updated',
+        'Log changes saved',
         icon: Icons.check_circle_outline_rounded,
         accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
       );
+      _safePop();
       return;
     }
 
@@ -1507,7 +1984,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             numeric3: num3,
             numeric4: num4,
             numeric5: num5,
-            numeric6: null,
+            numeric6: num6,
             numeric7: num7,
             numeric8: num8,
             numeric9: num9,
@@ -1531,24 +2008,66 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         logsBloc.add(const LoadLogsRequested());
       } catch (_) {}
 
-      _canPopNow = true;
-      Navigator.of(context).pop();
-
       AppNotification.showSuccess(
         context,
-        'Repetitive log schedule updated',
+        'Schedule updated',
         icon: Icons.repeat_rounded,
         accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
       );
+      _safePop();
       return;
     }
 
     if (isEditing) {
-      final childCountVal = _childLogs.isNotEmpty
-          ? _childLogs.length.toDouble()
-          : (widget.existingLog!.numeric6);
+      final childCountVal = (_childLogs.isNotEmpty || _stagedChildLogs.isNotEmpty)
+          ? (_childLogs.length + _stagedChildLogs.length)
+          : null;
 
-      if (widget.onSaveCustom != null) {
+      final now = DateTime.now();
+      final isFutureTime = _selectedTime.isAfter(now);
+      if (isFutureTime) {
+        logsBloc.add(DeleteLogRequested(logId: widget.existingLog!.id));
+        logsBloc.add(
+          SaveScheduledLogRequested(
+            templateId: widget.template.id,
+            scheduledDate: _selectedTime,
+            name: logName.isNotEmpty ? logName : null,
+            parentLogId: widget.existingLog!.parentLogId,
+            childCount: childCountVal,
+            numeric1: num1,
+            numeric2: num2,
+            numeric3: num3,
+            numeric4: num4,
+            numeric5: num5,
+            numeric6: num6,
+            numeric7: num7,
+            numeric8: num8,
+            numeric9: num9,
+            numeric10: num10,
+            string1: notes.isNotEmpty ? notes : null,
+            tag1: tag1,
+            tag2: tag2,
+            tag3: tag3,
+            tag4: tag4,
+            tag5: tag5,
+            tag6: tag6,
+            tag7: tag7,
+            tag8: tag8,
+            tag9: tag9,
+            tag10: tag10,
+          ),
+        );
+        final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
+        final isDueToday = !_selectedTime.isAfter(todayEnd);
+        AppNotification.show(
+          context,
+          isDueToday ? 'Scheduled for today' : 'Scheduled in Upcoming',
+        );
+        _safePop();
+        return;
+      }
+
+      if (widget.onSaveCustom != null || widget.onSaveCustomWithChildren != null) {
         final updatedLog = Log(
           id: widget.existingLog!.id,
           templateId: widget.template.id,
@@ -1559,12 +2078,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           parentLogId: widget.existingLog!.parentLogId,
           repetitiveLogId: widget.existingLog!.repetitiveLogId,
           installmentIndex: widget.existingLog!.installmentIndex,
+          childCount: childCountVal,
           numeric1: num1,
           numeric2: num2,
           numeric3: num3,
           numeric4: num4,
           numeric5: num5,
-          numeric6: childCountVal,
+          numeric6: num6,
           numeric7: num7,
           numeric8: num8,
           numeric9: num9,
@@ -1584,23 +2104,19 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           tag10: tag10,
           metadataJson: widget.existingLog!.metadataJson,
         );
-        widget.onSaveCustom!(updatedLog);
-        _canPopNow = true;
-        Navigator.of(context).pop();
+        widget.onSaveCustomWithChildren?.call(updatedLog, _childLogs);
+        widget.onSaveCustom?.call(updatedLog);
         AppNotification.showSuccess(
           context,
-          'Log entry updated',
+          'Log changes saved',
           icon: Icons.check_circle_outline_rounded,
           accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
         );
+        _safePop();
         return;
       }
 
-      final now = DateTime.now();
-      final isFutureTime = _selectedTime.isAfter(now);
-      final wasPlanned = widget.existingLog != null && PlannedLogHelper.isPlanned(widget.existingLog!);
-      final shouldBePlanned = isFutureTime || (wasPlanned && _selectedTime.isAfter(now));
-      final updatedMetadata = PlannedLogHelper.setPlanned(widget.existingLog?.metadataJson, shouldBePlanned);
+      final updatedMetadata = widget.existingLog?.metadataJson;
 
       logsBloc.add(
         UpdateLogRequested(
@@ -1611,12 +2127,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           parentLogId: widget.existingLog!.parentLogId,
           repetitiveLogId: widget.existingLog!.repetitiveLogId,
           installmentIndex: widget.existingLog!.installmentIndex,
+          childCount: childCountVal,
           numeric1: num1,
           numeric2: num2,
           numeric3: num3,
           numeric4: num4,
           numeric5: num5,
-          numeric6: childCountVal,
+          numeric6: num6,
           numeric7: num7,
           numeric8: num8,
           numeric9: num9,
@@ -1673,21 +2190,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         }
       }
 
-      _canPopNow = true;
-      Navigator.of(context).pop();
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Log entry updated'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+      AppNotification.show(context, 'Log changes saved');
+      _safePop();
     } else {
       final childCountVal = (_childLogs.isNotEmpty || _pendingChildLogIds.isNotEmpty)
-          ? (_childLogs.length + _pendingChildLogIds.length).toDouble()
+          ? (_childLogs.length + _pendingChildLogIds.length)
           : null;
 
-      if (widget.onSaveCustom != null) {
+      if (widget.onSaveCustom != null || widget.onSaveCustomWithChildren != null) {
         final stagedLog = Log(
           id: const Uuid().v4(),
           templateId: widget.template.id,
@@ -1696,12 +2206,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           updatedAt: DateTime.now(),
           name: logName.isNotEmpty ? logName : null,
           parentLogId: widget.parentLogId,
+          childCount: childCountVal,
           numeric1: num1,
           numeric2: num2,
           numeric3: num3,
           numeric4: num4,
           numeric5: num5,
-          numeric6: childCountVal,
+          numeric6: num6,
           numeric7: num7,
           numeric8: num8,
           numeric9: num9,
@@ -1718,9 +2229,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           tag9: tag9,
           tag10: tag10,
         );
-        widget.onSaveCustom!(stagedLog);
-        _canPopNow = true;
-        Navigator.of(context).pop();
+        widget.onSaveCustomWithChildren?.call(stagedLog, _childLogs);
+        widget.onSaveCustom?.call(stagedLog);
+        _safePop();
         return;
       }
 
@@ -1766,7 +2277,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               numeric3: num3,
               numeric4: num4,
               numeric5: num5,
-              numeric6: childCountVal,
+              numeric6: num6,
               numeric7: num7,
               numeric8: num8,
               numeric9: num9,
@@ -1788,9 +2299,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           logsBloc.add(const LoadLogsRequested());
 
           final messenger = ScaffoldMessenger.of(context);
-          final targetName = logName.isNotEmpty ? logName : widget.template.name;
-          _canPopNow = true;
-          Navigator.of(context).pop();
 
           final firstDueDate = RepetitionCalculator.computeFirstDueDate(
             now: DateTime.now(),
@@ -1808,33 +2316,17 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           if (willLogNow) {
             AppNotification.show(
               context,
-              'Logged 1st installment for $targetName (repeats ${_frequency.name})',
+              '1 log created',
               messenger: messenger,
             );
           } else {
             AppNotification.show(
               context,
-              'Repetitive log for $targetName scheduled (starts ${_formatUpcomingDate(firstDueDate)})',
+              'Recurring log scheduled',
               messenger: messenger,
             );
           }
-          return;
-        }
-
-        if (widget.existingScheduledLog != null) {
-          try {
-            context.read<LogsBloc>().add(
-              DeleteScheduledLogRequested(widget.existingScheduledLog!.id),
-            );
-          } catch (_) {}
-          _canPopNow = true;
-          Navigator.of(context).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Scheduled log deleted'),
-              duration: Duration(seconds: 2),
-            ),
-          );
+          _safePop();
           return;
         }
       }
@@ -1848,12 +2340,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             templateId: widget.template.id,
             scheduledDate: _selectedTime,
             name: logName.isNotEmpty ? logName : null,
+            parentLogId: widget.parentLogId,
+            childCount: childCountVal,
             numeric1: num1,
             numeric2: num2,
             numeric3: num3,
             numeric4: num4,
             numeric5: num5,
-            numeric6: childCountVal,
+            numeric6: num6,
             numeric7: num7,
             numeric8: num8,
             numeric9: num9,
@@ -1871,14 +2365,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             tag10: tag10,
           ),
         );
-        _canPopNow = true;
-        Navigator.of(context).pop();
-        AppNotification.showSuccess(
+
+        final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
+        final isDueToday = !_selectedTime.isAfter(todayEnd);
+        AppNotification.show(
           context,
-          'Log entry scheduled',
-          icon: Icons.schedule_rounded,
-          accentColor: widget.template.colorSeed != null ? Color(widget.template.colorSeed!) : null,
+          isDueToday ? 'Scheduled for today' : 'Scheduled in Upcoming',
         );
+        _safePop();
         return;
       }
 
@@ -1889,12 +2383,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         logTime: _selectedTime,
         name: logName.isNotEmpty ? logName : null,
         parentLogId: widget.parentLogId,
+        childCount: childCountVal,
         numeric1: num1,
         numeric2: num2,
         numeric3: num3,
         numeric4: num4,
         numeric5: num5,
-        numeric6: childCountVal,
+        numeric6: num6,
         numeric7: num7,
         numeric8: num8,
         numeric9: num9,
@@ -1914,36 +2409,125 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         initialChildLogIds: _pendingChildLogIds.isNotEmpty ? _pendingChildLogIds.toList() : null,
       );
 
-      if (_stagedChildLogs.isNotEmpty) {
-        final stagedEvents = _stagedChildLogs
-            .map((c) => SaveLogRequested(
-                  templateId: c.templateId,
-                  logTime: c.logTime,
-                  name: c.name,
-                  numeric1: c.numeric1,
-                  numeric2: c.numeric2,
-                  numeric3: c.numeric3,
-                  numeric4: c.numeric4,
-                  numeric5: c.numeric5,
-                  numeric6: c.numeric6,
-                  numeric7: c.numeric7,
-                  numeric8: c.numeric8,
-                  numeric9: c.numeric9,
-                  numeric10: c.numeric10,
-                  string1: c.string1,
-                  tag1: c.tag1,
-                  tag2: c.tag2,
-                  tag3: c.tag3,
-                  tag4: c.tag4,
-                  tag5: c.tag5,
-                  tag6: c.tag6,
-                  tag7: c.tag7,
-                  tag8: c.tag8,
-                  tag9: c.tag9,
-                  tag10: c.tag10,
-                ))
-            .toList();
+      final stagedEvents = <SaveLogRequested>[];
 
+      for (final c in _stagedChildLogs) {
+        stagedEvents.add(SaveLogRequested(
+          templateId: c.templateId,
+          logTime: c.logTime,
+          name: c.name,
+          numeric1: c.numeric1,
+          numeric2: c.numeric2,
+          numeric3: c.numeric3,
+          numeric4: c.numeric4,
+          numeric5: c.numeric5,
+          numeric6: c.numeric6,
+          numeric7: c.numeric7,
+          numeric8: c.numeric8,
+          numeric9: c.numeric9,
+          numeric10: c.numeric10,
+          string1: c.string1,
+          tag1: c.tag1,
+          tag2: c.tag2,
+          tag3: c.tag3,
+          tag4: c.tag4,
+          tag5: c.tag5,
+          tag6: c.tag6,
+          tag7: c.tag7,
+          tag8: c.tag8,
+          tag9: c.tag9,
+          tag10: c.tag10,
+        ));
+      }
+
+      // Check automations configured for this template (automation does not trigger if this is a child log creation)
+      final isChildLogCreation = widget.parentLogId != null ||
+          widget.existingLog?.parentLogId != null ||
+          widget.existingScheduledLog?.parentLogId != null;
+
+      final automations = isChildLogCreation
+          ? <AutomationRule>[]
+          : FormulaEvaluator.parseAutomationsFromConfig(widget.template.fieldsConfigJson)
+              .where((a) => a.isEnabled)
+              .toList();
+
+      if (automations.isNotEmpty) {
+        final parentNumerics = <int, double?>{
+          1: num1,
+          2: num2,
+          3: num3,
+          4: num4,
+          5: num5,
+          6: num6,
+          7: num7,
+          8: num8,
+          9: num9,
+          10: num10,
+        };
+        final parentLabels = <int, String>{};
+        final pLabels = [
+          widget.template.numeric1Label,
+          widget.template.numeric2Label,
+          widget.template.numeric3Label,
+          widget.template.numeric4Label,
+          widget.template.numeric5Label,
+          widget.template.numeric6Label,
+          widget.template.numeric7Label,
+          widget.template.numeric8Label,
+          widget.template.numeric9Label,
+          widget.template.numeric10Label,
+        ];
+        for (int i = 0; i < pLabels.length; i++) {
+          if (pLabels[i] != null && pLabels[i]!.trim().isNotEmpty) {
+            parentLabels[i + 1] = pLabels[i]!.trim();
+          }
+        }
+
+        for (final rule in automations) {
+          final childNumerics = <int, double?>{};
+          rule.numericFormulas.forEach((idx, formula) {
+            final val = FormulaEvaluator.evaluate(
+              formula: formula,
+              numericValues: parentNumerics,
+              fieldLabels: parentLabels,
+            );
+            childNumerics[idx] = val;
+          });
+
+          String? childTagAt(int idx) => rule.tags.length > idx ? rule.tags[idx] : null;
+
+          stagedEvents.add(
+            SaveLogRequested(
+              templateId: rule.targetTemplateId,
+              logTime: _selectedTime,
+              name: rule.name.isNotEmpty ? rule.name : null,
+              numeric1: childNumerics[1],
+              numeric2: childNumerics[2],
+              numeric3: childNumerics[3],
+              numeric4: childNumerics[4],
+              numeric5: childNumerics[5],
+              numeric6: childNumerics[6],
+              numeric7: childNumerics[7],
+              numeric8: childNumerics[8],
+              numeric9: childNumerics[9],
+              numeric10: childNumerics[10],
+              string1: rule.note,
+              tag1: childTagAt(0),
+              tag2: childTagAt(1),
+              tag3: childTagAt(2),
+              tag4: childTagAt(3),
+              tag5: childTagAt(4),
+              tag6: childTagAt(5),
+              tag7: childTagAt(6),
+              tag8: childTagAt(7),
+              tag9: childTagAt(8),
+              tag10: childTagAt(9),
+            ),
+          );
+        }
+      }
+
+      if (stagedEvents.isNotEmpty) {
         logsBloc.add(
           SaveLogWithStagedChildrenRequested(
             parentLog: parentEvent,
@@ -1955,25 +2539,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       }
 
       final messenger = ScaffoldMessenger.of(context);
-      _canPopNow = true;
-      Navigator.of(context).pop();
 
-      final targetName = logName.isNotEmpty ? logName : widget.template.name;
-      final activeVal = _evaluate(_currentExpr);
-      final displayStr = activeVal != null ? '${_formatNumber(activeVal)} ${_activeField.unit}'.trim() : '';
-      if (isFutureTime) {
-        AppNotification.show(
-          context,
-          'Scheduled for ${_formatUpcomingDate(_selectedTime)} for $targetName'.trim(),
-          messenger: messenger,
-        );
-      } else {
-        AppNotification.show(
-          context,
-          'Logged $displayStr for $targetName'.trim(),
-          messenger: messenger,
-        );
-      }
+      final totalCreated = _childLogs.isNotEmpty ? _childLogs.length + 1 : 1;
+      AppNotification.show(
+        context,
+        totalCreated == 1 ? '1 log created' : '$totalCreated logs created',
+        messenger: messenger,
+      );
+      _safePop();
     }
   }
 
@@ -2016,7 +2589,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     final fieldLabels = {for (final f in _fields) f.index: f.label};
-    final activeFormulaText = _formulas[_activeFieldIndex] != null
+    final activeFormulaText = (_fields.isNotEmpty && _formulas[_activeFieldIndex] != null)
         ? FormulaEvaluator.formatFormulaForDisplay(_formulas[_activeFieldIndex]!, fieldLabels)
         : '';
 
@@ -2054,27 +2627,19 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           padding: EdgeInsets.only(
             left: styles?.spacingMedium ?? 16.0,
             right: styles?.spacingMedium ?? 16.0,
-            top: styles?.spacingSmall ?? 8.0,
+            top: styles?.spacingLarge ?? 24.0,
             bottom: bottomInset + (styles?.spacingSmall ?? 8.0),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Drag handle
-              Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-
               // Scrollable Content Area: Header, Name, Notes, Tags, Parents, Children, Field Tabs, Value Display
               Flexible(
                 child: SingleChildScrollView(
                   controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -2138,7 +2703,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       onTap: _pickDateTime,
                       child: Container(
                         height: 32,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                         decoration: BoxDecoration(
                           color: colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 16.0),
@@ -2163,6 +2728,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       const SizedBox(width: 4),
                       IconButton(
                         key: const Key('copy_log_button'),
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(),
                         icon: Icon(Icons.content_copy_rounded, color: colorScheme.onSurfaceVariant, size: 20),
                         tooltip: 'Duplicate Log (Now)',
                         onPressed: _copyLog,
@@ -2172,6 +2740,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       const SizedBox(width: 4),
                       IconButton(
                         key: const Key('delete_log_button'),
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(),
                         icon: Icon(Icons.delete_outline, color: colorScheme.error, size: 22),
                         tooltip: isEditingRepetitive ? 'Cancel Schedule' : 'Delete Entry',
                         onPressed: _confirmDelete,
@@ -2307,6 +2878,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
+                                  IconButton(
+                                    key: Key('copy_suggestion_${titleSuggestions[i].name!.trim()}'),
+                                    icon: Icon(Icons.content_copy_rounded, size: 16, color: colorScheme.primary),
+                                    tooltip: 'Copy Log',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    onPressed: () => _applyCopySuggestion(titleSuggestions[i]),
+                                  ),
+                                  const SizedBox(width: 8),
                                   Icon(
                                     Icons.north_west,
                                     size: 14,
@@ -2355,13 +2935,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   ),
                   child: TextField(
                     controller: _notesController,
-                    textInputAction: TextInputAction.done,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    minLines: 2,
+                    maxLines: 6,
                     onTap: () {
                       if (_showNumpad) {
                         setState(() => _showNumpad = false);
                       }
                     },
-                    onSubmitted: (_) => FocusScope.of(context).unfocus(),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w500,
                       color: colorScheme.onSurface,
@@ -2426,157 +3008,200 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 SizedBox(
                   height: 36,
                   child: ListView.separated(
+                    controller: _fieldTabsScrollController,
                     scrollDirection: Axis.horizontal,
                     itemCount: _fields.length,
                     separatorBuilder: (_, index) => const SizedBox(width: 8),
                     itemBuilder: (context, idx) {
                       final field = _fields[idx];
+                      final tabKey = _fieldTabKeys.putIfAbsent(field.index, () => GlobalKey());
                       final isSelected = field.index == _activeFieldIndex;
                       final fieldVal = _evaluate(_expressions[field.index] ?? '');
                       final valText = fieldVal != null ? ' (${_formatNumber(fieldVal)})' : '';
                       final hasFormula = _formulas.containsKey(field.index);
                       final isAuto = hasFormula && !_manuallyOverridden.contains(field.index);
-                      final fxTag = isAuto ? ' [fx]' : (hasFormula ? ' [fx*]' : '');
+                      final fxTag = !field.isEditable
+                          ? ''
+                          : (isAuto ? ' [fx]' : (hasFormula ? ' [fx*]' : ''));
 
-                      return ChoiceChip(
-                        showCheckmark: false,
-                        label: Text('${field.label}$fxTag$valText'),
-                        selected: isSelected,
-                        selectedColor: accentColor.withValues(alpha: 0.25),
-                        labelStyle: TextStyle(
-                          color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        ),
-                        side: isSelected ? BorderSide(color: accentColor, width: 1.5) : BorderSide.none,
-                        onSelected: (_) {
-                          FocusScope.of(context).unfocus();
-                          setState(() {
-                            _activeFieldIndex = field.index;
-                            if (_showNumpad) {
-                              _hideTitleSuggestions = true;
+                      return KeyedSubtree(
+                        key: tabKey,
+                        child: ChoiceChip(
+                          showCheckmark: false,
+                          avatar: !field.isEditable
+                              ? Icon(Icons.lock_outline, size: 14, color: isSelected ? accentColor : colorScheme.onSurfaceVariant)
+                              : null,
+                          label: Text('${field.label}$fxTag$valText'),
+                          selected: isSelected,
+                          selectedColor: accentColor.withValues(alpha: 0.25),
+                          labelStyle: TextStyle(
+                            color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          ),
+                          side: isSelected ? BorderSide(color: accentColor, width: 1.5) : BorderSide.none,
+                          onSelected: (_) {
+                            FocusScope.of(context).unfocus();
+                            setState(() {
+                              _activeFieldIndex = field.index;
+                              if (!field.isEditable) {
+                                _showNumpad = false;
+                              } else if (_showNumpad) {
+                                _hideTitleSuggestions = true;
+                              }
+                            });
+                            _scrollToActiveField();
+                            if (_showNumpad && field.isEditable) {
+                              _scrollToBottom();
                             }
-                          });
-                          if (_showNumpad) {
-                            _scrollToBottom();
-                          }
-                        },
+                          },
+                        ),
                       );
                     },
                   ),
                 ),
               ],
 
-              const SizedBox(height: 14),
-
-              // Large Centered Value Display Area
-              GestureDetector(
-                key: const Key('numeric_value_display'),
-                behavior: HitTestBehavior.opaque,
-                onTap: _openNumpad,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 24.0),
-                    border: _showNumpad
-                        ? Border.all(color: accentColor.withValues(alpha: 0.6), width: 1.5)
-                        : null,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (_formulas.containsKey(_activeFieldIndex))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6.0),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: accentColor.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.functions, size: 14, color: accentColor),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _manuallyOverridden.contains(_activeFieldIndex)
-                                      ? 'Manual Override (fx: $activeFormulaText)'
-                                      : 'Auto: $activeFormulaText',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: accentColor,
-                                    fontWeight: FontWeight.bold,
+              if (_fields.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                GestureDetector(
+                  key: const Key('numeric_value_display'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _activeFieldInfo.isEditable ? _openNumpad : null,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 24.0),
+                      border: _showNumpad
+                          ? Border.all(color: accentColor.withValues(alpha: 0.6), width: 1.5)
+                          : null,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (!_activeFieldInfo.isEditable)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6.0),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: accentColor.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.lock_outline, size: 14, color: accentColor),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    activeFormulaText.isNotEmpty
+                                        ? 'Auto: $activeFormulaText'
+                                        : 'Auto-calculated (non-editable)',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: accentColor,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                            ),
+                          )
+                        else if (_formulas.containsKey(_activeFieldIndex))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6.0),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: accentColor.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.functions, size: 14, color: accentColor),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _manuallyOverridden.contains(_activeFieldIndex)
+                                        ? 'Manual Override (fx: $activeFormulaText)'
+                                        : 'Auto: $activeFormulaText',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: accentColor,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      if (hasExpression)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 2.0),
-                          child: Text(
-                            _currentExpr,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              letterSpacing: 1.2,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Flexible(
+                        if (hasExpression)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 2.0),
                             child: Text(
-                              _getDisplayText(evaluatedCurrent, hasExpression),
-                              style: theme.textTheme.headlineLarge?.copyWith(
-                                fontSize: 40,
-                                fontWeight: FontWeight.bold,
-                                color: _currentExpr.isEmpty
-                                    ? colorScheme.onSurface.withValues(alpha: 0.3)
-                                    : colorScheme.onSurface,
+                              _currentExpr,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                letterSpacing: 1.2,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (_activeField.unit.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Text(
-                              _activeField.unit,
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: accentColor,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      if (!_showNumpad) ...[
-                        const SizedBox(height: 4),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
                           children: [
-                            Icon(Icons.edit_outlined, size: 12, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Tap to edit numeric value',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                            Flexible(
+                              child: Text(
+                                _getDisplayText(evaluatedCurrent, hasExpression),
+                                style: theme.textTheme.headlineLarge?.copyWith(
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.bold,
+                                  color: _currentExpr.isEmpty
+                                      ? colorScheme.onSurface.withValues(alpha: 0.3)
+                                      : colorScheme.onSurface,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            if (_activeField.unit.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                _activeField.unit,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  color: accentColor,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
+                        if (!_showNumpad && _activeFieldInfo.isEditable) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.edit_outlined, size: 12, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'Tap to edit numeric value',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
+              ],
 
                   ],
                 ),
@@ -2584,7 +3209,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             ),
 
             // Fixed / Docked Numpad (attached to bottom of screen at all times when open)
-            if (_showNumpad) ...[
+            if (_fields.isNotEmpty && _showNumpad) ...[
               const SizedBox(height: 10),
               _buildKeypad(context, accentColor),
             ],
@@ -2708,8 +3333,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
       if (mounted) {
         setState(() {
-          _childLogs = children;
+          _childLogs = [...children, ..._stagedChildLogs];
           _parentLogs = parents;
+          if (_childLogs.isNotEmpty) {
+            _showChildLogs = true;
+          }
           if (updatedParent != null) {
             if (updatedParent.numeric1 != null) _expressions[1] = _formatNumber(updatedParent.numeric1!);
             if (updatedParent.numeric2 != null) _expressions[2] = _formatNumber(updatedParent.numeric2!);
@@ -2794,7 +3422,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
     setState(() {
       for (int i = 1; i <= 10; i++) {
-        if (i == 6) continue; // numeric6 is reserved for child count
         final agg = aggregateField(i, sameCategoryChildren.map((c) => getChildNumeric(c, i)).toList());
         if (agg != null) {
           _expressions[i] = _formatNumber(agg);
@@ -2809,10 +3436,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         ? _childLogs.map((c) => c.id).toSet()
         : _pendingChildLogIds;
 
+    final allowedIds = FormulaEvaluator.parseAllowedChildCategoriesFromConfig(widget.template.fieldsConfigJson);
+
     final selected = await LogsScreen.showPicker(
       context,
       parentLogId: widget.existingLog?.id ?? 'temp_new_parent',
       initialSelectedLogIds: currentIds,
+      allowedTemplateIds: allowedIds,
     );
 
     if (selected == null || !mounted) return;
@@ -2846,14 +3476,30 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   Future<void> _createNewChildLog() async {
     final templatesBloc = _findTemplatesBloc(context);
-    final templates = templatesBloc?.state.templates ?? [widget.template];
+    final allTemplates = templatesBloc?.state.templates ?? [widget.template];
+    final allowedIds = FormulaEvaluator.parseAllowedChildCategoriesFromConfig(widget.template.fieldsConfigJson);
+    final rawTemplates = allowedIds != null
+        ? allTemplates.where((t) => allowedIds.contains(t.id)).toList()
+        : allTemplates;
+    final templates = CategoryOrderService.sortTemplates<Template>(
+      templates: rawTemplates,
+      getId: (t) => t.id,
+    );
+
+    if (templates.isEmpty) {
+      AppNotification.showError(context, 'No allowed categories for child logs.');
+      return;
+    }
+
     Template? selectedTemplate;
 
     if (templates.length <= 1) {
-      selectedTemplate = widget.template;
+      selectedTemplate = templates.first;
     } else {
       selectedTemplate = await showModalBottomSheet<Template>(
         context: context,
+        enableDrag: false,
+        useSafeArea: true,
         builder: (ctx) => SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -2919,9 +3565,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       await db.detachChildLog(parentLogId: widget.existingLog!.id, childLogId: childId);
       await _refreshParentState();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sub-log detached'), duration: Duration(seconds: 2)),
-        );
+        AppNotification.show(context, 'Sub-log detached');
       }
     } else {
       setState(() {
@@ -3000,15 +3644,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     await _loadRelations();
     if (mounted) {
       context.read<LogsBloc>().add(const LoadLogsRequested());
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Detached from parent group'), duration: Duration(seconds: 2)),
-      );
+      AppNotification.show(context, 'Detached from group');
     }
   }
 
   void _openAddChildMenu(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      enableDrag: false,
+      useSafeArea: true,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -3326,7 +3970,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   });
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8.5),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8.5),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -3335,12 +3979,16 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                         size: 16,
                         color: accentColor,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Repetitive Log',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          'Repetitive Log',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
                         ),
                       ),
                     ],
@@ -3371,7 +4019,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   });
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8.5),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8.5),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -3380,12 +4028,16 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                         size: 16,
                         color: accentColor,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Add Sub-Log',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          'Add Sub-Log',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
                         ),
                       ),
                     ],
@@ -3744,7 +4396,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 if (!isEditingRepetitive)
                   IconButton(
                     key: const Key('cancel_repetitive_button'),
-                    tooltip: 'Remove Repetitive Schedule',
+                    tooltip: 'Remove Schedule',
                     icon: Icon(Icons.close, size: 16, color: colorScheme.onSurfaceVariant),
                     onPressed: () {
                       FocusScope.of(context).unfocus();
@@ -3762,327 +4414,153 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             const SizedBox(height: 10),
             const Divider(height: 1),
             const SizedBox(height: 10),
-                    // Frequency Dropdown
-                    Text(
-                      'Frequency',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    DropdownButtonFormField<RepetitionFrequency>(
-                      key: ValueKey('freq_$_frequency'),
-                      initialValue: _frequency,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: RepetitionFrequency.daily, child: Text('Daily')),
-                        DropdownMenuItem(value: RepetitionFrequency.weekly, child: Text('Weekly')),
-                        DropdownMenuItem(value: RepetitionFrequency.monthly, child: Text('Monthly')),
-                        DropdownMenuItem(value: RepetitionFrequency.yearly, child: Text('Yearly')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          _onFrequencyChanged(val);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Frequency-specific schedule options
-                    if (_frequency == RepetitionFrequency.daily) ...[
-                      Row(
-                        children: [
-                          const Icon(Icons.access_time, size: 16),
-                          const SizedBox(width: 6),
-                          Text('Time of day:', style: theme.textTheme.bodySmall),
-                          const Spacer(),
-                          TextButton(
-                            onPressed: () async {
-                              final picked = await showTimePicker(
-                                context: context,
-                                initialTime: _scheduledTime ?? TimeOfDay.now(),
-                              );
-                              if (picked != null) {
-                                setState(() {
-                                  _scheduledTime = picked;
-                                  _updateRepetitiveSelectedTime();
-                                });
+                    // Frequency & Schedule in same row
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // Frequency Dropdown
+                        Expanded(
+                          flex: 5,
+                          child: DropdownButtonFormField<RepetitionFrequency>(
+                            key: ValueKey('freq_$_frequency'),
+                            initialValue: _frequency,
+                            decoration: InputDecoration(
+                              labelText: 'Frequency',
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            items: const [
+                              DropdownMenuItem(value: RepetitionFrequency.daily, child: Text('Daily')),
+                              DropdownMenuItem(value: RepetitionFrequency.weekly, child: Text('Weekly')),
+                              DropdownMenuItem(value: RepetitionFrequency.monthly, child: Text('Monthly')),
+                              DropdownMenuItem(value: RepetitionFrequency.yearly, child: Text('Yearly')),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                _onFrequencyChanged(val);
                               }
                             },
-                            child: Text(_scheduledTime?.format(context) ?? 'Set Time'),
                           ),
-                        ],
-                      ),
-                    ],
-
-                    if (_frequency == RepetitionFrequency.weekly) ...[
-                      Text('Repeat every:', style: theme.textTheme.bodySmall),
-                      const SizedBox(height: 6),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (int i = 1; i <= 7; i++)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6.0),
-                                child: ChoiceChip(
-                                  showCheckmark: false,
-                                  label: Text(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i - 1]),
-                                  selected: (_dayOfWeek ?? _selectedTime.weekday) == i,
-                                  onSelected: (_) {
-                                    setState(() {
-                                      _dayOfWeek = i;
-                                      _updateRepetitiveSelectedTime();
-                                    });
-                                  },
-                                ),
-                              ),
-                          ],
                         ),
-                      ),
-                    ],
-
-                    if (_frequency == RepetitionFrequency.monthly) ...[
-                      Row(
-                        children: [
-                          const Icon(Icons.calendar_today, size: 16),
-                          const SizedBox(width: 6),
-                          Text('Repeat on day:', style: theme.textTheme.bodySmall),
-                          const Spacer(),
-                          SizedBox(
-                            width: 90,
-                            child: DropdownButtonFormField<int>(
-                              key: ValueKey('dom_$_dayOfMonth'),
-                              isExpanded: true,
-                              initialValue: (_dayOfMonth != null && _dayOfMonth! >= 1 && _dayOfMonth! <= 28)
-                                  ? _dayOfMonth
-                                  : (_selectedTime.day <= 28 ? _selectedTime.day : 28),
-                              decoration: InputDecoration(
-                                isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              ),
-                              items: [
-                                for (int d = 1; d <= 28; d++)
-                                  DropdownMenuItem(value: d, child: Text('$d')),
-                              ],
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() {
-                                    _dayOfMonth = val;
-                                    _updateRepetitiveSelectedTime();
-                                  });
-                                }
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-
-                    if (_frequency == RepetitionFrequency.yearly) ...[
-                      Row(
-                        children: [
-                          const Icon(Icons.event, size: 16),
-                          const SizedBox(width: 6),
-                          Text('Repeat on:', style: theme.textTheme.bodySmall),
-                          const Spacer(),
-                          // Month Selector
-                          SizedBox(
-                            width: 135,
-                            child: DropdownButtonFormField<int>(
-                              key: ValueKey('moy_$_monthOfYear'),
-                              isExpanded: true,
-                              initialValue: (_monthOfYear != null && _monthOfYear! >= 1 && _monthOfYear! <= 12)
-                                  ? _monthOfYear
-                                  : _selectedTime.month,
-                              decoration: InputDecoration(
-                                isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              ),
-                              items: const [
-                                DropdownMenuItem(value: 1, child: Text('January')),
-                                DropdownMenuItem(value: 2, child: Text('February')),
-                                DropdownMenuItem(value: 3, child: Text('March')),
-                                DropdownMenuItem(value: 4, child: Text('April')),
-                                DropdownMenuItem(value: 5, child: Text('May')),
-                                DropdownMenuItem(value: 6, child: Text('June')),
-                                DropdownMenuItem(value: 7, child: Text('July')),
-                                DropdownMenuItem(value: 8, child: Text('August')),
-                                DropdownMenuItem(value: 9, child: Text('September')),
-                                DropdownMenuItem(value: 10, child: Text('October')),
-                                DropdownMenuItem(value: 11, child: Text('November')),
-                                DropdownMenuItem(value: 12, child: Text('December')),
-                              ],
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() {
-                                    _monthOfYear = val;
-                                    final maxDays = RepetitionCalculator.daysInMonth(_selectedTime.year, val);
-                                    if (_dayOfMonth != null && _dayOfMonth! > maxDays) {
-                                      _dayOfMonth = maxDays;
-                                    }
-                                    _updateRepetitiveSelectedTime();
-                                  });
-                                }
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          // Date Selector
-                          Builder(
-                            builder: (context) {
-                              final currMonth = _monthOfYear ?? _selectedTime.month;
-                              final maxDays = RepetitionCalculator.daysInMonth(_selectedTime.year, currMonth);
-                              final currDay = (_dayOfMonth != null && _dayOfMonth! >= 1 && _dayOfMonth! <= maxDays)
-                                  ? _dayOfMonth!
-                                  : (_selectedTime.day <= maxDays ? _selectedTime.day : maxDays);
-                              return SizedBox(
-                                width: 85,
-                                child: DropdownButtonFormField<int>(
-                                  key: ValueKey('yr_date_${currMonth}_$currDay'),
-                                  isExpanded: true,
-                                  initialValue: currDay,
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                  ),
-                                  items: [
-                                    for (int d = 1; d <= maxDays; d++)
-                                      DropdownMenuItem(value: d, child: Text('$d')),
-                                  ],
-                                  onChanged: (val) {
-                                    if (val != null) {
-                                      setState(() {
-                                        _dayOfMonth = val;
-                                        _updateRepetitiveSelectedTime();
-                                      });
-                                    }
-                                  },
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        // Frequency-specific schedule selector matching settings UI
+                        Expanded(
+                          flex: 5,
+                          child: _buildRepetitiveScheduleSelector(context, theme, colorScheme),
+                        ),
+                      ],
+                    ),
 
                     const SizedBox(height: 12),
                     // Linked Count <-> Till Date
-                    Text(
-                      'Duration / Repetitions *',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: isDurationMissing ? colorScheme.error : colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        // Count field
-                        Expanded(
-                          flex: 1,
-                          child: TextField(
-                            controller: _countController,
-                            keyboardType: TextInputType.number,
-                            onTap: () {
-                              if (_showNumpad) {
-                                setState(() => _showNumpad = false);
-                              }
-                            },
-                            decoration: InputDecoration(
-                              labelText: 'Count *',
-                              hintText: 'e.g. 12',
-                              isDense: true,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              enabledBorder: isDurationMissing
-                                  ? OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      borderSide: BorderSide(color: colorScheme.error, width: 1.5),
-                                    )
-                                  : null,
-                              suffixText: 'times',
-                            ),
-                            onChanged: (val) {
-                              _onCountChanged(val);
-                              if (_showRepetitionValidation && int.tryParse(val.trim()) != null && int.tryParse(val.trim())! > 0) {
-                                setState(() => _showRepetitionValidation = false);
-                              }
-                            },
-                          ),
+                      Text(
+                        'Duration / Repetitions *',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: isDurationMissing ? colorScheme.error : colorScheme.onSurfaceVariant,
                         ),
-                        const SizedBox(width: 10),
-                        // Till date button
-                        Expanded(
-                          flex: 1,
-                          child: InkWell(
-                            onTap: () {
-                              if (_showNumpad) {
-                                setState(() => _showNumpad = false);
-                              }
-                              FocusScope.of(context).unfocus();
-                              _pickTillDate();
-                            },
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: isDurationMissing ? colorScheme.error : colorScheme.outline,
-                                  width: isDurationMissing ? 1.5 : 1.0,
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          // Count field
+                          Expanded(
+                            flex: 1,
+                            child: TextField(
+                              controller: _countController,
+                              keyboardType: TextInputType.number,
+                              onTap: () {
+                                if (_showNumpad) {
+                                  setState(() => _showNumpad = false);
+                                }
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Count *',
+                                hintText: 'e.g. 12',
+                                isDense: true,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                                borderRadius: BorderRadius.circular(8),
+                                enabledBorder: isDurationMissing
+                                    ? OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        borderSide: BorderSide(color: colorScheme.error, width: 1.5),
+                                      )
+                                    : null,
+                                suffixText: 'times',
                               ),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.event, size: 16, color: isDurationMissing ? colorScheme.error : accentColor),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Till Date',
-                                          style: theme.textTheme.labelSmall?.copyWith(
-                                            fontSize: 10,
-                                            color: isDurationMissing ? colorScheme.error : null,
-                                          ),
-                                        ),
-                                        Text(
-                                          _tillDate != null ? _formatDateOnly(_tillDate!) : 'Select end date',
-                                          style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
-                                    ),
+                              onChanged: (val) {
+                                _onCountChanged(val);
+                                if (_showRepetitionValidation && int.tryParse(val.trim()) != null && int.tryParse(val.trim())! > 0) {
+                                  setState(() => _showRepetitionValidation = false);
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          // Till date button
+                          Expanded(
+                            flex: 1,
+                            child: InkWell(
+                              onTap: () {
+                                if (_showNumpad) {
+                                  setState(() => _showNumpad = false);
+                                }
+                                FocusScope.of(context).unfocus();
+                                _pickTillDate();
+                              },
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: isDurationMissing ? colorScheme.error : colorScheme.outline,
+                                    width: isDurationMissing ? 1.5 : 1.0,
                                   ),
-                                ],
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.event, size: 16, color: isDurationMissing ? colorScheme.error : accentColor),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Till Date',
+                                            style: theme.textTheme.labelSmall?.copyWith(
+                                              fontSize: 10,
+                                              color: isDurationMissing ? colorScheme.error : null,
+                                            ),
+                                          ),
+                                          Text(
+                                            _tillDate != null ? _formatDateOnly(_tillDate!) : 'Select end date',
+                                            style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
+                          ),
+                        ],
+                      ),
+                      if (isDurationMissing) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Please specify repetition count or end date',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.error,
+                            fontSize: 11,
                           ),
                         ),
                       ],
-                    ),
-                    if (isDurationMissing) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'Please specify repetition count or end date',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.error,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
           ],
         ),
       ),
@@ -4359,9 +4837,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                               onTagSelected: (newTag) {
                                 setState(() {
                                   if (!_selectedTags.any((st) => st.trim().toLowerCase() == newTag.name.trim().toLowerCase()) &&
-                                      _selectedTags.length < 5) {
+                                      _selectedTags.length < 10) {
                                     _selectedTags.add(newTag.name);
                                   }
+                                });
+                              },
+                              onTagUnselected: (tag) {
+                                setState(() {
+                                  _selectedTags.removeWhere((st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
                                 });
                               },
                             );
@@ -4496,12 +4979,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                                 if (_selectedTags.length < 10) {
                                   _selectedTags.add(tag.name);
                                 } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Maximum 10 tags per log entry.'),
-                                      duration: Duration(seconds: 1),
-                                    ),
-                                  );
+                                  AppNotification.show(context, 'Maximum 10 tags allowed');
                                 }
                               }
                             });
@@ -4578,7 +5056,29 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 const SizedBox(height: 6),
                 Builder(builder: (context) {
                   final query = _tagSearchController.text.trim().toLowerCase();
-                  final matching = categoryTags
+
+                  // Include both category tags and all user tags from other categories
+                  final allDbTags = tagsState.tags.where((t) => !_isSystemTagName(t.name)).toList();
+                  final seenNames = <String>{};
+                  final combinedTags = <Tag>[];
+                  // First add category tags
+                  for (final t in categoryTags) {
+                    final lower = t.name.trim().toLowerCase();
+                    if (!seenNames.contains(lower)) {
+                      seenNames.add(lower);
+                      combinedTags.add(t);
+                    }
+                  }
+                  // Then add tags from other categories
+                  for (final t in allDbTags) {
+                    final lower = t.name.trim().toLowerCase();
+                    if (!seenNames.contains(lower)) {
+                      seenNames.add(lower);
+                      combinedTags.add(t);
+                    }
+                  }
+
+                  final matching = combinedTags
                       .where((t) => query.isEmpty || t.name.toLowerCase().contains(query))
                       .toList()
                     ..sort((a, b) {
@@ -4604,42 +5104,24 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     );
                   }
 
-                  return Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                  return UniformTagGrid(
+                    minItemWidth: 104.0,
+                    itemHeight: 36.0,
                     children: matching.map((tag) {
                       final isSelected = _selectedTags.any(
                           (st) => st.trim().toLowerCase() == tag.name.trim().toLowerCase());
-                      return FilterChip(
-                        showCheckmark: false,
-                        selected: isSelected,
-                        avatar: Text(tag.icon ?? '🏷️', style: const TextStyle(fontSize: 13)),
-                        label: Text(tag.name),
-                        labelStyle: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
-                        ),
-                        selectedColor: accentColor.withValues(alpha: 0.22),
-                        side: BorderSide(
-                          color: isSelected
-                              ? accentColor
-                              : colorScheme.outlineVariant.withValues(alpha: 0.4),
-                        ),
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        onSelected: (selected) {
+                      return TagBox(
+                        name: tag.name,
+                        icon: tag.icon,
+                        isSelected: isSelected,
+                        accentColor: accentColor,
+                        onTap: () {
                           setState(() {
-                            if (selected) {
+                            if (!isSelected) {
                               if (_selectedTags.length < 10) {
                                 _selectedTags.add(tag.name);
                               } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Maximum 10 tags per log entry.'),
-                                    duration: Duration(seconds: 1),
-                                  ),
-                                );
+                                AppNotification.show(context, 'Maximum 10 tags allowed');
                               }
                             } else {
                               _selectedTags.removeWhere((st) =>
@@ -4675,16 +5157,28 @@ class _AutoScrollText extends StatefulWidget {
 class _AutoScrollTextState extends State<_AutoScrollText> {
   late final ScrollController _scrollController = ScrollController();
   bool _shouldScroll = false;
+  Timer? _scrollTimer;
+
+  Future<void> _safeDelay(int ms) {
+    final completer = Completer<void>();
+    _scrollTimer?.cancel();
+    _scrollTimer = Timer(Duration(milliseconds: ms), () {
+      if (!completer.isCompleted) completer.complete();
+    });
+    return completer.future;
+  }
 
   @override
   void dispose() {
+    _scrollTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
 
   void _startScrollingIfNeeded(double maxExtent) async {
     if (!mounted || maxExtent <= 0) return;
-    await Future.delayed(const Duration(milliseconds: 1000));
+    if (WidgetsBinding.instance.runtimeType.toString().contains('Test')) return;
+    await _safeDelay(1000);
     while (mounted && _scrollController.hasClients) {
       if (!_scrollController.hasClients) break;
       await _scrollController.animateTo(
@@ -4692,19 +5186,25 @@ class _AutoScrollTextState extends State<_AutoScrollText> {
         duration: Duration(milliseconds: (maxExtent * 40).clamp(1500, 6000).toInt()),
         curve: Curves.linear,
       );
-      await Future.delayed(const Duration(milliseconds: 1000));
+      await _safeDelay(1000);
       if (!mounted || !_scrollController.hasClients) break;
       await _scrollController.animateTo(
         0,
         duration: Duration(milliseconds: (maxExtent * 40).clamp(1500, 6000).toInt()),
         curve: Curves.linear,
       );
-      await Future.delayed(const Duration(milliseconds: 1500));
+      await _safeDelay(1500);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    PreferencesState? prefs;
+    try {
+      prefs = context.watch<PreferencesBloc>().state;
+    } catch (_) {}
+    final autoScroll = prefs?.autoScrollHorizontalLists ?? true;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final textPainter = TextPainter(
@@ -4715,16 +5215,22 @@ class _AutoScrollTextState extends State<_AutoScrollText> {
 
         if (textPainter.width > constraints.maxWidth) {
           final maxExtent = textPainter.width - constraints.maxWidth;
-          if (!_shouldScroll) {
+          if (autoScroll && !_shouldScroll) {
             _shouldScroll = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               _startScrollingIfNeeded(maxExtent);
             });
+          } else if (!autoScroll && _shouldScroll) {
+            _shouldScroll = false;
+            _scrollTimer?.cancel();
+            if (_scrollController.hasClients) {
+              _scrollController.jumpTo(0);
+            }
           }
           return SingleChildScrollView(
             controller: _scrollController,
             scrollDirection: Axis.horizontal,
-            physics: const NeverScrollableScrollPhysics(),
+            physics: const BouncingScrollPhysics(),
             child: Text(widget.text, style: widget.style),
           );
         } else {

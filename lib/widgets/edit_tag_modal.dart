@@ -23,11 +23,15 @@ class EditTagModal extends StatefulWidget {
   /// Optional theme accent color.
   final Color? accentColor;
 
+  /// Optional callback invoked when changes are saved in staging mode instead of directly writing to database.
+  final ValueChanged<Tag>? onTagSaved;
+
   const EditTagModal({
     super.key,
     required this.templateId,
     required this.tag,
     this.accentColor,
+    this.onTagSaved,
   });
 
   /// Displays the [EditTagModal] bottom sheet.
@@ -36,6 +40,7 @@ class EditTagModal extends StatefulWidget {
     required String templateId,
     required Tag tag,
     Color? accentColor,
+    ValueChanged<Tag>? onTagSaved,
   }) {
     final tagsBloc = context.read<TagsBloc>();
     LogsBloc? logsBloc;
@@ -48,6 +53,11 @@ class EditTagModal extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      enableDrag: false,
+      useSafeArea: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
       backgroundColor: Colors.transparent,
       builder: (ctx) => MultiBlocProvider(
         providers: [
@@ -65,6 +75,7 @@ class EditTagModal extends StatefulWidget {
             templateId: templateId,
             tag: tag,
             accentColor: accentColor,
+            onTagSaved: onTagSaved,
           ),
         ),
       ),
@@ -102,40 +113,52 @@ class _EditTagModalState extends State<EditTagModal> {
     return _nameController.text.trim() != _initialName || _selectedEmoji != _initialEmoji;
   }
 
+  bool _isHandlingBackPress = false;
+  bool _isPopped = false;
+
+  void _safePop() {
+    if (_isPopped || !mounted) return;
+    _isPopped = true;
+    _canPopNow = true;
+    Navigator.of(context).pop();
+  }
+
   Future<void> _handleBackPress() async {
-    if (!_hasUserModifiedInput()) {
-      if (mounted) {
-        setState(() => _canPopNow = true);
-        Navigator.of(context).pop();
+    if (_isHandlingBackPress || _isPopped || !mounted) return;
+    _isHandlingBackPress = true;
+    try {
+      if (!_hasUserModifiedInput()) {
+        _safePop();
+        return;
       }
-      return;
-    }
 
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text('You have unsaved changes. Discard changes?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Keep Editing'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogCtx).colorScheme.error,
-              foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Discard changes?'),
+          content: const Text('You have unsaved changes. Discard changes?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Keep Editing'),
             ),
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogCtx).colorScheme.error,
+                foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Discard'),
+            ),
+          ],
+        ),
+      );
 
-    if (discard == true && mounted) {
-      setState(() => _canPopNow = true);
-      Navigator.of(context).pop();
+      if (discard == true && mounted && !_isPopped) {
+        _safePop();
+      }
+    } finally {
+      _isHandlingBackPress = false;
     }
   }
 
@@ -147,6 +170,29 @@ class _EditTagModalState extends State<EditTagModal> {
     }
 
     final tagsBloc = context.read<TagsBloc>();
+    final allTags = tagsBloc.state.tags;
+    final isDuplicate = allTags.any(
+      (t) => t.id != widget.tag.id && t.name.trim().toLowerCase() == trimmed.toLowerCase(),
+    );
+    if (isDuplicate) {
+      setState(() => _errorMessage = 'Tag "$trimmed" already exists.');
+      return;
+    }
+
+    final updatedTag = Tag(
+      id: widget.tag.id,
+      templateId: widget.templateId,
+      name: trimmed,
+      icon: _selectedEmoji,
+      colorSeed: widget.tag.colorSeed,
+    );
+
+    if (widget.onTagSaved != null) {
+      widget.onTagSaved!(updatedTag);
+      _safePop();
+      return;
+    }
+
     tagsBloc.add(
       UpdateTagRequested(
         tagId: widget.tag.id,
@@ -161,10 +207,8 @@ class _EditTagModalState extends State<EditTagModal> {
       context.read<LogsBloc>().add(const LoadLogsRequested());
     } catch (_) {}
 
-    _canPopNow = true;
-    Navigator.of(context).pop();
-
     AppNotification.show(context, 'Tag updated');
+    _safePop();
   }
 
   @override
@@ -191,18 +235,7 @@ class _EditTagModalState extends State<EditTagModal> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Grab Handle
-          Center(
-            child: Container(
-              width: 38,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
+          const SizedBox(height: 8),
 
           // Header
           Row(

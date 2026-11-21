@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import 'package:universal_ledger/database/database.dart';
+import 'package:universal_ledger/services/category_order_service.dart';
 import 'package:universal_ledger/utils/formula_evaluator.dart';
 
 import 'templates_event.dart';
@@ -182,7 +183,7 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     }
   }
 
-  /// Handles deleting a template and cascade-deleting its associated tags and logs in a transaction.
+  /// Handles deleting a template and cascade-deleting its associated records, while detaching child logs of other categories.
   Future<void> _onDeleteTemplateRequested(
     DeleteTemplateRequested event,
     Emitter<TemplatesState> emit,
@@ -191,12 +192,15 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
 
     try {
       await _database.transaction(() async {
+        // Clear all category records while detaching child logs of other categories
+        await _database.clearTemplateRecords(event.id);
+
+        // Delete tags of this category
         await (_database.delete(_database.tags)
               ..where((t) => t.templateId.equals(event.id)))
             .go();
-        await (_database.delete(_database.logs)
-              ..where((l) => l.templateId.equals(event.id)))
-            .go();
+
+        // Delete the template itself
         await (_database.delete(_database.templates)
               ..where((t) => t.id.equals(event.id)))
             .go();
@@ -223,24 +227,26 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     try {
       final existingTemplates = await _database.select(_database.templates).get();
       final existingNames = existingTemplates.map((t) => t.name.trim().toLowerCase()).toSet();
+      final savedTemplateIds = <String>[];
 
       for (final preset in event.presets) {
         if (existingNames.contains(preset.name.trim().toLowerCase())) {
           continue;
         }
 
-        final templateId = const Uuid().v4();
-        final fieldsConfigJson = preset.formulas != null && preset.formulas!.isNotEmpty
-            ? FormulaEvaluator.encodeFormulasToConfig(formulas: preset.formulas!)
-            : null;
+        final templateId = preset.id.isNotEmpty ? preset.id : const Uuid().v4();
+        final fieldsConfigJson = preset.fieldsConfigJson ??
+            (preset.formulas != null && preset.formulas!.isNotEmpty
+                ? FormulaEvaluator.encodeFormulasToConfig(formulas: preset.formulas!)
+                : null);
 
         await _database.into(_database.templates).insert(
           TemplatesCompanion.insert(
             id: Value(templateId),
             name: preset.name,
             description: Value(preset.description),
-            templateType: const Value('standard'),
-            allowsSelfGrouping: const Value(false),
+            templateType: Value(preset.templateType),
+            allowsSelfGrouping: Value(preset.allowsSelfGrouping),
             icon: Value(preset.icon),
             colorSeed: Value(preset.colorSeed),
             numeric1Label: Value(preset.numeric1Label),
@@ -253,11 +259,23 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
             unit4Label: Value(preset.unit4Label),
             numeric5Label: Value(preset.numeric5Label),
             unit5Label: Value(preset.unit5Label),
+            numeric6Label: Value(preset.numeric6Label),
+            unit6Label: Value(preset.unit6Label),
+            numeric7Label: Value(preset.numeric7Label),
+            unit7Label: Value(preset.unit7Label),
+            numeric8Label: Value(preset.numeric8Label),
+            unit8Label: Value(preset.unit8Label),
+            numeric9Label: Value(preset.numeric9Label),
+            unit9Label: Value(preset.unit9Label),
+            numeric10Label: Value(preset.numeric10Label),
+            unit10Label: Value(preset.unit10Label),
             fieldsConfigJson: Value(fieldsConfigJson),
             displayFormat: Value(preset.displayFormat),
             isPinnedToDashboard: const Value(false),
           ),
         );
+
+        savedTemplateIds.add(templateId);
 
         for (final tag in preset.defaultTags) {
           await _database.into(_database.tags).insert(
@@ -268,6 +286,12 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
             ),
           );
         }
+      }
+
+      // If category order is empty, initialize it with the order of saved presets
+      final currentOrder = await CategoryOrderService.loadOrder();
+      if (currentOrder.isEmpty && savedTemplateIds.isNotEmpty) {
+        await CategoryOrderService.saveOrder(savedTemplateIds);
       }
 
       final templates = await (_database.select(_database.templates)

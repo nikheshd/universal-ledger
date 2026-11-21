@@ -7,35 +7,132 @@ import 'log_import_models.dart';
 /// human- and AI-friendly delimited ledger format without JSON boilerplate ({ } " ' =),
 /// and parsing/validating compressed format strings back into staging candidates.
 class CompactImportExportService {
-  /// Formats all [logs] belonging to [template] into a clean, human-readable,
-  /// token-efficient compressed ledger format.
+  /// Generates the human-readable row template definition for a category.
+  static String buildCategoryRowTemplate(Template template) {
+    final activeNumLabels = <String>[];
+    final labels = [
+      template.numeric1Label,
+      template.numeric2Label,
+      template.numeric3Label,
+      template.numeric4Label,
+      template.numeric5Label,
+      template.numeric6Label,
+      template.numeric7Label,
+      template.numeric8Label,
+      template.numeric9Label,
+      template.numeric10Label,
+    ];
+    for (int i = 0; i < labels.length; i++) {
+      final l = labels[i];
+      if (l != null && l.trim().isNotEmpty) {
+        activeNumLabels.add(l.trim());
+      } else if (i == 0) {
+        activeNumLabels.add('Amount');
+      }
+    }
+    final numColumns = activeNumLabels.join('|');
+    return 'Date [HH:MM]|Title|$numColumns|Tags|Notes';
+  }
+
+  /// Formats all [logs] belonging to [template] (or multiple [templates]) into a clean,
+  /// human-readable, token-efficient compressed ledger format.
   static String exportLogsToCompressedString({
-    required Template template,
+    Template? template,
+    List<Template>? templates,
     required List<Log> logs,
     List<Tag> categoryTags = const [],
+    List<Tag> allTags = const [],
   }) {
     final buffer = StringBuffer();
 
-    // 1. Header with category metadata
-    buffer.writeln('# Universal Ledger: ${template.name}');
+    // Map of all known templates
+    final allKnownTemplates = <String, Template>{};
+    if (templates != null) {
+      for (final t in templates) {
+        allKnownTemplates[t.id] = t;
+      }
+    }
+    if (template != null) {
+      allKnownTemplates[template.id] = template;
+    }
 
-    // 2. Category tags declarations (compact, single line)
-    final exportedTags = categoryTags.where((t) {
-      final l = t.name.trim().toLowerCase();
-      return l != 'imported' && l != 'repetitive';
-    }).toList();
+    // Identify which templates are needed
+    final usedTemplateIds = logs.map((l) => l.templateId).toSet();
+    final templatesToExport = <Template>[];
+    for (final id in usedTemplateIds) {
+      if (allKnownTemplates.containsKey(id)) {
+        templatesToExport.add(allKnownTemplates[id]!);
+      }
+    }
+    if (templatesToExport.isEmpty) {
+      if (template != null) {
+        templatesToExport.add(template);
+      } else if (templates != null && templates.isNotEmpty) {
+        templatesToExport.addAll(templates);
+      }
+    }
 
-    if (exportedTags.isNotEmpty) {
-      final tagStrings = exportedTags.map((tag) {
+    final defaultTemplate = templatesToExport.isNotEmpty
+        ? templatesToExport.first
+        : (template ??
+            const Template(
+              id: 'unknown',
+              name: 'General',
+              templateType: 'standard',
+              allowsSelfGrouping: false,
+              isPinnedToDashboard: false,
+            ));
+
+    // Tags mapped by template ID
+    final tagsByTemplateId = <String, List<Tag>>{};
+    for (final t in allTags) {
+      (tagsByTemplateId[t.templateId] ??= []).add(t);
+    }
+    if (template != null && categoryTags.isNotEmpty) {
+      tagsByTemplateId[template.id] = categoryTags;
+    }
+
+    String formatTagsForTemplate(String tId) {
+      final tTags = tagsByTemplateId[tId] ?? [];
+      final exportedTags = tTags.where((t) {
+        final l = t.name.trim().toLowerCase();
+        return l != 'imported' && l != 'repetitive';
+      }).toList();
+      if (exportedTags.isEmpty) return '';
+      return exportedTags.map((tag) {
         final iconStr = (tag.icon != null && tag.icon!.trim().isNotEmpty) ? ' ${tag.icon!.trim()}' : '';
         return '${tag.name.trim()}$iconStr';
       }).join(', ');
-      buffer.writeln('@tags: $tagStrings');
+    }
+
+    // 1. Headers with category metadata and row template definitions
+    if (templatesToExport.length == 1) {
+      final t = templatesToExport.first;
+      buffer.writeln('# Universal Ledger: ${t.name} #id:${t.id}');
+      buffer.writeln('# Template: ${buildCategoryRowTemplate(t)}');
+      final tagsStr = formatTagsForTemplate(t.id);
+      if (tagsStr.isNotEmpty) {
+        buffer.writeln('@tags: $tagsStr');
+      }
+    } else {
+      buffer.writeln('# Universal Ledger');
+      for (int i = 0; i < templatesToExport.length; i++) {
+        final t = templatesToExport[i];
+        buffer.writeln('# Category: ${t.name} #id:${t.id}');
+        buffer.writeln('# Template: ${buildCategoryRowTemplate(t)}');
+        final tagsStr = formatTagsForTemplate(t.id);
+        if (tagsStr.isNotEmpty) {
+          buffer.writeln('@tags: $tagsStr');
+        }
+        if (i < templatesToExport.length - 1) {
+          buffer.writeln();
+        }
+      }
     }
 
     buffer.writeln('---');
 
-    // 3. Entries (sorted chronologically)
+    // 2. Entries (sorted chronologically)
     final sortedLogs = List<Log>.from(logs)..sort((a, b) => a.logTime.compareTo(b.logTime));
 
     final logsById = {for (final l in sortedLogs) l.id: l};
@@ -51,12 +148,14 @@ class CompactImportExportService {
     }
 
     for (final log in topLevelLogs) {
-      final line = formatSingleLogLine(log: log, template: template);
+      final t = allKnownTemplates[log.templateId] ?? defaultTemplate;
+      final line = formatSingleLogLine(log: log, template: t);
       buffer.writeln(line);
       final children = childrenByParentId[log.id];
       if (children != null) {
         for (final child in children) {
-          final childLine = formatSingleLogLine(log: child, template: template);
+          final ct = allKnownTemplates[child.templateId] ?? t;
+          final childLine = formatSingleLogLine(log: child, template: ct);
           buffer.writeln('  -> $childLine');
         }
       }
@@ -134,7 +233,7 @@ class CompactImportExportService {
     }
 
     final baseLine = parts.join('|');
-    return '$baseLine #id:${log.id}';
+    return '$baseLine #category:${template.name} #catId:${template.id} #id:${log.id}';
   }
 
   /// Splits raw input into individual logical lines, even if newlines were collapsed
@@ -186,6 +285,7 @@ class CompactImportExportService {
     List<Tag> categoryTags = const [],
     List<Tag> globalTags = const [],
     List<Log> existingLogs = const [],
+    List<Template> availableTemplates = const [],
   }) {
     final fatalErrors = <String>[];
     final warnings = <String>[];
@@ -199,6 +299,19 @@ class CompactImportExportService {
         fatalErrors: ['Input data is empty. Please paste your logs data.'],
       );
     }
+
+    final templatesById = <String, Template>{};
+    final templatesByName = <String, Template>{};
+
+    for (final t in availableTemplates) {
+      templatesById[t.id] = t;
+      templatesByName[t.name.trim().toLowerCase()] = t;
+    }
+    templatesById[template.id] = template;
+    templatesByName[template.name.trim().toLowerCase()] = template;
+
+    final detectedCategories = <String>{};
+    Template? currentCategoryHeader;
 
     final existingLogsMap = {for (final l in existingLogs) l.id: l};
 
@@ -216,23 +329,6 @@ class CompactImportExportService {
     }
     final stagedNewTagNames = <String>{};
 
-    // Number of configured numeric fields on template (minimum 1, up to 10)
-    final activeNumericCount = [
-      template.numeric1Label,
-      template.numeric2Label,
-      template.numeric3Label,
-      template.numeric4Label,
-      template.numeric5Label,
-      template.numeric6Label,
-      template.numeric7Label,
-      template.numeric8Label,
-      template.numeric9Label,
-      template.numeric10Label,
-    ].where((l) => l != null && l.trim().isNotEmpty).length;
-    final expectedNumericCols = activeNumericCount > 0 ? activeNumericCount : 1;
-
-    final formulas = FormulaEvaluator.parseFormulasFromConfig(template.fieldsConfigJson);
-
     int entryIndex = 0;
     LogImportCandidate? lastTopLevelCandidate;
 
@@ -243,16 +339,54 @@ class CompactImportExportService {
       // Handle comments & header
       if (line.startsWith('#')) {
         final lower = line.toLowerCase();
-        if (lower.startsWith('# universal ledger:') || lower.startsWith('# category:') || lower.startsWith('# ledger:')) {
+        if (lower.startsWith('# template:')) {
+          // Row template definition comment, skip
+          continue;
+        }
+
+        if (lower.startsWith('# universal ledger:') ||
+            lower.startsWith('# category:') ||
+            lower.startsWith('# ledger:')) {
           final colonIdx = line.indexOf(':');
           if (colonIdx != -1) {
-            payloadCategory = line.substring(colonIdx + 1).trim();
-            if (payloadCategory.isNotEmpty &&
-                payloadCategory.toLowerCase() != template.name.trim().toLowerCase()) {
-              categoryMismatch = true;
-              warnings.add(
-                'Data specifies category "$payloadCategory", but importing into "${template.name}".',
-              );
+            String remainder = line.substring(colonIdx + 1).trim();
+            String? parsedCatId;
+            final idMatch = RegExp(r'#id:([a-zA-Z0-9_\-]+)').firstMatch(remainder);
+            if (idMatch != null) {
+              parsedCatId = idMatch.group(1);
+              remainder = remainder.replaceFirst(idMatch.group(0)!, '').trim();
+            }
+
+            final parsedName = remainder.trim();
+            if (parsedName.isNotEmpty) {
+              payloadCategory = parsedName;
+              detectedCategories.add(parsedName);
+
+              Template matched;
+              if (parsedCatId != null && templatesById.containsKey(parsedCatId)) {
+                matched = templatesById[parsedCatId]!;
+              } else if (templatesByName.containsKey(parsedName.toLowerCase())) {
+                matched = templatesByName[parsedName.toLowerCase()]!;
+              } else {
+                matched = Template(
+                  id: parsedCatId ?? parsedName.toLowerCase().replaceAll(RegExp(r'\s+'), '_'),
+                  name: parsedName,
+                  templateType: 'standard',
+                  allowsSelfGrouping: false,
+                  isPinnedToDashboard: false,
+                );
+                templatesById[matched.id] = matched;
+                templatesByName[matched.name.toLowerCase()] = matched;
+              }
+              currentCategoryHeader = matched;
+
+              if (availableTemplates.isEmpty &&
+                  parsedName.toLowerCase() != template.name.trim().toLowerCase()) {
+                categoryMismatch = true;
+                warnings.add(
+                  'Data specifies category "$parsedName", but importing into "${template.name}".',
+                );
+              }
             }
           }
         }
@@ -266,6 +400,7 @@ class CompactImportExportService {
 
       // Handle tag declarations: @tag: Name Emoji
       if (line.toLowerCase().startsWith('@tag:') || line.toLowerCase().startsWith('@tags:')) {
+        final targetCat = currentCategoryHeader ?? template;
         final colonIdx = line.indexOf(':');
         final tagDefs = line.substring(colonIdx + 1).split(RegExp(r'[,|]'));
         for (final tagDef in tagDefs) {
@@ -278,8 +413,8 @@ class CompactImportExportService {
 
           if (tagName.isNotEmpty && !existingTagsMap.containsKey(lt) && !stagedNewTagNames.contains(lt)) {
             stagedNewTagNames.add(lt);
-            newTagsToCreate.add(LogImportTag(name: tagName, icon: icon));
-            existingTagsMap[lt] = Tag(id: '', templateId: template.id, name: tagName, icon: icon);
+            newTagsToCreate.add(LogImportTag(name: tagName, icon: icon, templateId: targetCat.id));
+            existingTagsMap[lt] = Tag(id: '', templateId: targetCat.id, name: tagName, icon: icon);
           }
         }
         continue;
@@ -294,15 +429,60 @@ class CompactImportExportService {
         line = line.replaceFirst(RegExp(r'^(->|↳)\s*'), '').trim();
       }
 
+      // Extract metadata tokens: #category:, #cat:, #catId:, #categoryId:, #id:
+      String? entryCategoryName;
+      final catMatch = RegExp(r'#(?:category|cat):([^#|]+?)(?=\s+#|$)', caseSensitive: false).firstMatch(line);
+      if (catMatch != null) {
+        entryCategoryName = catMatch.group(1)?.trim();
+        line = line.replaceFirst(catMatch.group(0)!, '').trim();
+      }
+
+      String? entryCategoryId;
+      final catIdMatch = RegExp(r'#(?:catId|categoryId):([a-zA-Z0-9_\-]+)', caseSensitive: false).firstMatch(line);
+      if (catIdMatch != null) {
+        entryCategoryId = catIdMatch.group(1)?.trim();
+        line = line.replaceFirst(catIdMatch.group(0)!, '').trim();
+      }
+
       String? parsedLogId;
       final idMatch = RegExp(r'#id:([a-zA-Z0-9_\-]+)').firstMatch(line);
       if (idMatch != null) {
         parsedLogId = idMatch.group(1);
         line = line.replaceFirst(idMatch.group(0)!, '').trim();
-        if (line.endsWith('|')) {
-          line = line.substring(0, line.length - 1).trim();
-        }
       }
+
+      while (line.endsWith('|')) {
+        line = line.substring(0, line.length - 1).trim();
+      }
+
+      // Determine entry template
+      Template entryTemplate;
+      if (entryCategoryId != null && templatesById.containsKey(entryCategoryId)) {
+        entryTemplate = templatesById[entryCategoryId]!;
+      } else if (entryCategoryName != null && templatesByName.containsKey(entryCategoryName.toLowerCase())) {
+        entryTemplate = templatesByName[entryCategoryName.toLowerCase()]!;
+      } else if (currentCategoryHeader != null) {
+        entryTemplate = currentCategoryHeader;
+      } else {
+        entryTemplate = template;
+      }
+
+      detectedCategories.add(entryTemplate.name);
+
+      final entryNumericCount = [
+        entryTemplate.numeric1Label,
+        entryTemplate.numeric2Label,
+        entryTemplate.numeric3Label,
+        entryTemplate.numeric4Label,
+        entryTemplate.numeric5Label,
+        entryTemplate.numeric6Label,
+        entryTemplate.numeric7Label,
+        entryTemplate.numeric8Label,
+        entryTemplate.numeric9Label,
+        entryTemplate.numeric10Label,
+      ].where((l) => l != null && l.trim().isNotEmpty).length;
+      final expectedNumericCols = entryNumericCount > 0 ? entryNumericCount : 1;
+      final entryFormulas = FormulaEvaluator.parseFormulasFromConfig(entryTemplate.fieldsConfigJson);
 
       final separator = line.contains('|') ? '|' : (line.contains('\t') ? '\t' : ',');
       final rawTokens = line.split(separator).map((s) => s.trim()).toList();
@@ -414,8 +594,8 @@ class CompactImportExportService {
             }
           } else {
             stagedNewTagNames.add(lt);
-            newTagsToCreate.add(LogImportTag(name: cleanTagName, icon: extracted.emoji));
-            existingTagsMap[lt] = Tag(id: '', templateId: template.id, name: cleanTagName, icon: extracted.emoji);
+            newTagsToCreate.add(LogImportTag(name: cleanTagName, icon: extracted.emoji, templateId: entryTemplate.id));
+            existingTagsMap[lt] = Tag(id: '', templateId: entryTemplate.id, name: cleanTagName, icon: extracted.emoji);
             if (entryTags.length < 10 && !entryTags.contains(cleanTagName)) {
               entryTags.add(cleanTagName);
             }
@@ -429,7 +609,7 @@ class CompactImportExportService {
           name = existingDbLog.name;
         }
         for (int n = 1; n <= expectedNumericCols; n++) {
-          if (n == 6 && !_hasField(template.numeric6Label)) continue;
+          if (n == 6 && !_hasField(entryTemplate.numeric6Label)) continue;
           if (!numericValues.containsKey(n)) {
             final val = _getExistingNumeric(existingDbLog, n);
             if (val != null) {
@@ -469,9 +649,12 @@ class CompactImportExportService {
       }
 
       // Evaluate intra-numeric formulas
-      if (formulas.isNotEmpty) {
-        formulas.forEach((targetIndex, formula) {
-          if (!numericValues.containsKey(targetIndex)) {
+      if (entryFormulas.isNotEmpty) {
+        final editableMap = FormulaEvaluator.parseEditableFromConfig(entryTemplate.fieldsConfigJson);
+        entryFormulas.forEach((targetIndex, formula) {
+          final isEditable = editableMap[targetIndex] ?? true;
+          // Non-editable fields are strictly derived and cannot be manually overridden
+          if (!isEditable || !numericValues.containsKey(targetIndex)) {
             final computed = FormulaEvaluator.evaluate(
               formula: formula,
               numericValues: numericValues,
@@ -484,6 +667,8 @@ class CompactImportExportService {
       }
 
       final candidate = LogImportCandidate(
+        templateId: entryTemplate.id,
+        categoryName: entryTemplate.name,
         name: name,
         logTime: parsedDate,
         numeric1: numericValues[1],
@@ -519,22 +704,21 @@ class CompactImportExportService {
     }
 
     if (childCandidatesByParent.isNotEmpty) {
-      Map<String, dynamic> aggregations = {};
-      final configJson = template.fieldsConfigJson;
-      if (configJson != null && configJson.trim().isNotEmpty) {
-        try {
-          final decoded = jsonDecode(configJson) as Map<String, dynamic>;
-          if (decoded.containsKey('aggregations') && decoded['aggregations'] is Map) {
-            aggregations = Map<String, dynamic>.from(decoded['aggregations'] as Map);
-          }
-        } catch (_) {}
-      }
-
       for (int i = 0; i < stagedLogs.length; i++) {
         final parent = stagedLogs[i];
         final children = childCandidatesByParent[parent.id];
         if (children != null && children.isNotEmpty) {
-          final childCount = children.length.toDouble();
+          final parentTemplate = templatesById[parent.templateId] ?? template;
+          Map<String, dynamic> aggregations = {};
+          final configJson = parentTemplate.fieldsConfigJson;
+          if (configJson != null && configJson.trim().isNotEmpty) {
+            try {
+              final decoded = jsonDecode(configJson) as Map<String, dynamic>;
+              if (decoded.containsKey('aggregations') && decoded['aggregations'] is Map) {
+                aggregations = Map<String, dynamic>.from(decoded['aggregations'] as Map);
+              }
+            } catch (_) {}
+          }
 
           double? aggregateField(int index, List<double?> values) {
             final valid = values.whereType<double>().toList();
@@ -562,6 +746,7 @@ class CompactImportExportService {
           double? num3 = parent.numeric3;
           double? num4 = parent.numeric4;
           double? num5 = parent.numeric5;
+          double? num6 = parent.numeric6;
           double? num7 = parent.numeric7;
           double? num8 = parent.numeric8;
           double? num9 = parent.numeric9;
@@ -573,6 +758,7 @@ class CompactImportExportService {
             num3 = aggregateField(3, children.map((c) => c.numeric3).toList()) ?? num3;
             num4 = aggregateField(4, children.map((c) => c.numeric4).toList()) ?? num4;
             num5 = aggregateField(5, children.map((c) => c.numeric5).toList()) ?? num5;
+            num6 = aggregateField(6, children.map((c) => c.numeric6).toList()) ?? num6;
             num7 = aggregateField(7, children.map((c) => c.numeric7).toList()) ?? num7;
             num8 = aggregateField(8, children.map((c) => c.numeric8).toList()) ?? num8;
             num9 = aggregateField(9, children.map((c) => c.numeric9).toList()) ?? num9;
@@ -585,11 +771,12 @@ class CompactImportExportService {
             numeric3: num3,
             numeric4: num4,
             numeric5: num5,
-            numeric6: childCount,
+            numeric6: num6,
             numeric7: num7,
             numeric8: num8,
             numeric9: num9,
             numeric10: num10,
+            childCount: children.length,
           );
         }
       }
@@ -607,6 +794,7 @@ class CompactImportExportService {
       newTagsToCreate: newTagsToCreate,
       categoryNameMismatch: categoryMismatch,
       payloadCategoryName: payloadCategory,
+      detectedCategories: detectedCategories.toList(),
     );
   }
 

@@ -19,9 +19,14 @@ import '../logs/logs_screen.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import '../tags/tag_manager_modal.dart';
 import '../../widgets/edit_tag_modal.dart';
+import '../../widgets/app_notification.dart';
+import '../../widgets/tag_box.dart';
 import 'create_template_screen.dart';
 import 'import_logs_modal.dart';
 import '../../models/default_templates.dart';
+import '../../models/automation_rule.dart';
+import '../../services/category_order_service.dart';
+import 'automation_bottom_sheet.dart';
 
 /// Arguments passed when navigating to [TemplateDetailScreen].
 class TemplateDetailArgs {
@@ -67,6 +72,44 @@ class TemplateDetailScreen extends StatelessWidget {
     return '$hour:$minute $ampm';
   }
 
+  String _formatDateOnly(DateTime dt) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${months[dt.month - 1]} ${dt.day}';
+  }
+
+  Log _scheduledLogToTempLog(ScheduledLog s) {
+    return Log(
+      id: s.id,
+      templateId: s.templateId,
+      name: s.name,
+      logTime: s.scheduledDate,
+      numeric1: s.numeric1,
+      numeric2: s.numeric2,
+      numeric3: s.numeric3,
+      numeric4: s.numeric4,
+      numeric5: s.numeric5,
+      numeric6: s.numeric6,
+      numeric7: s.numeric7,
+      numeric8: s.numeric8,
+      numeric9: s.numeric9,
+      numeric10: s.numeric10,
+      string1: s.string1,
+      tag1: s.tag1,
+      tag2: s.tag2,
+      tag3: s.tag3,
+      tag4: s.tag4,
+      tag5: s.tag5,
+      tag6: s.tag6,
+      tag7: s.tag7,
+      tag8: s.tag8,
+      tag9: s.tag9,
+      tag10: s.tag10,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+      metadataJson: s.metadataJson,
+    );
+  }
+
   TagsBloc? _findTagsBloc(BuildContext context) {
     try {
       return context.read<TagsBloc>();
@@ -97,16 +140,35 @@ class TemplateDetailScreen extends StatelessWidget {
   }
 
   /// Shows a confirmation dialog to delete the category.
-  void _confirmDeleteCategory(BuildContext context, Template currentTemplate) {
+  Future<void> _confirmDeleteCategory(BuildContext context, Template currentTemplate) async {
     final colorScheme = Theme.of(context).colorScheme;
+    int logCount = 0;
+    int repCount = 0;
+    int schedCount = 0;
+
+    try {
+      final db = context.read<AppDatabase>();
+      logCount = await (db.select(db.logs)..where((l) => l.templateId.equals(currentTemplate.id))).get().then((r) => r.length);
+      repCount = await (db.select(db.repetitiveLogs)..where((r) => r.templateId.equals(currentTemplate.id))).get().then((r) => r.length);
+      schedCount = await (db.select(db.scheduledLogs)..where((s) => s.templateId.equals(currentTemplate.id))).get().then((r) => r.length);
+    } catch (_) {}
+
+    final totalCount = logCount + repCount + schedCount;
+
+    if (!context.mounted) return;
 
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Delete Category?'),
+        title: Text('Delete "${currentTemplate.name}"?'),
         content: Text(
-          'Are you sure you want to delete "${currentTemplate.name}"? '
-          'Logs recorded with this category will remain, but the category itself will be removed.',
+          'Are you sure you want to delete this category?\n\n'
+          'This will permanently delete:\n'
+          '• $logCount log${logCount == 1 ? '' : 's'}\n'
+          '• $repCount repetitive schedule${repCount == 1 ? '' : 's'}\n'
+          '• $schedCount scheduled log${schedCount == 1 ? '' : 's'}\n'
+          '(Total: $totalCount records)\n\n'
+          'Any child logs belonging to other categories will remain and be detached as standalone logs.',
         ),
         actions: [
           TextButton(
@@ -117,15 +179,19 @@ class TemplateDetailScreen extends StatelessWidget {
             style: FilledButton.styleFrom(backgroundColor: colorScheme.error),
             onPressed: () {
               context.read<TemplatesBloc>().add(DeleteTemplateRequested(currentTemplate.id));
+              try {
+                context.read<LogsBloc>().add(const LoadLogsRequested());
+              } catch (_) {}
+              try {
+                context.read<RepetitiveLogsBloc>().add(const LoadRepetitiveLogsRequested());
+              } catch (_) {}
               Navigator.of(dialogCtx).pop();
               if (Navigator.of(context).canPop()) {
                 Navigator.of(context).pop();
               }
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Category "${currentTemplate.name}" deleted')),
-              );
+              AppNotification.show(context, 'Category deleted');
             },
-            child: const Text('Delete'),
+            child: const Text('Delete Category'),
           ),
         ],
       ),
@@ -282,8 +348,20 @@ class TemplateDetailScreen extends StatelessWidget {
                   _buildSchemaSection(context, currentTemplate, accentColor),
                   const SizedBox(height: 16),
 
+                  // 5. Allowed Sub-Log Categories (Read-Only)
+                  _buildAllowedSubLogsSection(context, currentTemplate, accentColor),
+                  const SizedBox(height: 16),
+
+                  // 6. Tag Slot Guidelines
+                  _buildTagDescriptionsSection(context, currentTemplate, accentColor),
+                  const SizedBox(height: 16),
+
                   if (!isPreview) ...[
-                    // 5. Recent Activity / Logs
+                    // 7. Automations
+                    _buildAutomationsSection(context, currentTemplate, accentColor),
+                    const SizedBox(height: 16),
+
+                    // 8. Recent Activity / Logs
                     _buildRecentLogsSection(context, currentTemplate),
                     const SizedBox(height: 24),
                   ],
@@ -528,7 +606,6 @@ class TemplateDetailScreen extends StatelessWidget {
   Widget _buildTagsSection(BuildContext context, Template currentTemplate, Color accentColor) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final styles = theme.extension<AppStyles>();
 
     if (isPreview) {
       if (previewTags == null || previewTags!.isEmpty) {
@@ -554,31 +631,14 @@ class TemplateDetailScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              UniformTagGrid(
+                minItemWidth: 104.0,
+                itemHeight: 36.0,
                 children: previewTags!.map((tag) {
-                  return Chip(
-                    avatar: Text(
-                      tag.icon,
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                    label: Text(
-                      tag.name,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    labelPadding: const EdgeInsets.only(left: 2, right: 2),
-                    backgroundColor: accentColor.withValues(alpha: 0.1),
-                    side: BorderSide(color: accentColor.withValues(alpha: 0.3)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 8.0),
-                    ),
+                  return TagBox(
+                    name: tag.name,
+                    icon: tag.icon,
+                    accentColor: accentColor,
                   );
                 }).toList(),
               ),
@@ -613,33 +673,34 @@ class TemplateDetailScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Icon(Icons.label_outline_rounded, size: 18, color: accentColor),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: Row(
-                        children: [
-                          Icon(Icons.label_outline_rounded, size: 18, color: accentColor),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              'Category Tags',
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        'Category Tags',
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    TextButton.icon(
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Add Tag'),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    IconButton.filledTonal(
+                      key: const Key('edit_tags_button'),
+                      tooltip: 'Edit Tags',
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      style: IconButton.styleFrom(
+                        backgroundColor: colorScheme.surfaceContainerHighest,
+                        foregroundColor: colorScheme.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                        ),
+                        minimumSize: const Size(36, 32),
+                        maximumSize: const Size(36, 32),
+                        padding: EdgeInsets.zero,
                       ),
                       onPressed: () {
                         TagManagerModal.show(
@@ -661,44 +722,15 @@ class TemplateDetailScreen extends StatelessWidget {
                     ),
                   )
                 else
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                  UniformTagGrid(
+                    minItemWidth: 104.0,
+                    itemHeight: 36.0,
                     children: categoryTags.map((tag) {
-                      final isImported = tag.name.toLowerCase() == 'imported' || tag.icon == 'file_download_outlined' || tag.icon == '⤓';
-                      final isRepetitive = tag.name.toLowerCase() == 'repetitive' || tag.icon == 'repeat_rounded' || tag.icon == '🔁';
-                      return InputChip(
-                        avatar: isImported
-                            ? Icon(Icons.file_download_outlined, size: 14, color: accentColor)
-                            : (isRepetitive
-                                ? Icon(Icons.repeat_rounded, size: 14, color: accentColor)
-                                : Text(
-                                    tag.icon ?? '🏷️',
-                                    style: const TextStyle(fontSize: 13),
-                                  )),
-                        label: Text(
-                          tag.name,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                        deleteIcon: const Icon(Icons.close, size: 13),
-                        onDeleted: () {
-                          context.read<TagsBloc>().add(
-                                DeleteTagRequested(
-                                  tagId: tag.id,
-                                  templateId: currentTemplate.id,
-                                ),
-                              );
-                          try {
-                            context.read<LogsBloc>().add(const LoadLogsRequested());
-                          } catch (_) {}
-                          try {
-                            context.read<RepetitiveLogsBloc>().add(const LoadRepetitiveLogsRequested());
-                          } catch (_) {}
-                        },
-                        onPressed: () {
+                      return TagBox(
+                        name: tag.name,
+                        icon: tag.icon,
+                        accentColor: accentColor,
+                        onTap: () {
                           EditTagModal.show(
                             context,
                             templateId: currentTemplate.id,
@@ -706,16 +738,6 @@ class TemplateDetailScreen extends StatelessWidget {
                             accentColor: accentColor,
                           );
                         },
-                        tooltip: 'Tap to edit tag',
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        labelPadding: const EdgeInsets.only(left: 2, right: 2),
-                        backgroundColor: accentColor.withValues(alpha: 0.1),
-                        side: BorderSide(color: accentColor.withValues(alpha: 0.3)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 8.0),
-                        ),
                       );
                     }).toList(),
                   ),
@@ -735,54 +757,33 @@ class TemplateDetailScreen extends StatelessWidget {
 
     final formulas = FormulaEvaluator.parseFormulasFromConfig(currentTemplate.fieldsConfigJson);
     final aggregations = FormulaEvaluator.parseAggregationsFromConfig(currentTemplate.fieldsConfigJson);
+    final editableMap = FormulaEvaluator.parseEditableFromConfig(currentTemplate.fieldsConfigJson);
 
     // Collect all active fields
     final fields = <_FieldConfig>[];
-    if (currentTemplate.numeric1Label != null && currentTemplate.numeric1Label!.isNotEmpty) {
-      fields.add(_FieldConfig(
-        index: 1,
-        label: currentTemplate.numeric1Label!,
-        unit: currentTemplate.unit1Label,
-        formula: formulas[1],
-        aggregation: aggregations[1],
-      ));
+    void addField(int idx, String? label, String? unit) {
+      if (label != null && label.isNotEmpty) {
+        fields.add(_FieldConfig(
+          index: idx,
+          label: label,
+          unit: unit,
+          formula: formulas[idx],
+          aggregation: aggregations[idx],
+          isEditable: editableMap[idx] ?? true,
+        ));
+      }
     }
-    if (currentTemplate.numeric2Label != null && currentTemplate.numeric2Label!.isNotEmpty) {
-      fields.add(_FieldConfig(
-        index: 2,
-        label: currentTemplate.numeric2Label!,
-        unit: currentTemplate.unit2Label,
-        formula: formulas[2],
-        aggregation: aggregations[2],
-      ));
-    }
-    if (currentTemplate.numeric3Label != null && currentTemplate.numeric3Label!.isNotEmpty) {
-      fields.add(_FieldConfig(
-        index: 3,
-        label: currentTemplate.numeric3Label!,
-        unit: currentTemplate.unit3Label,
-        formula: formulas[3],
-        aggregation: aggregations[3],
-      ));
-    }
-    if (currentTemplate.numeric4Label != null && currentTemplate.numeric4Label!.isNotEmpty) {
-      fields.add(_FieldConfig(
-        index: 4,
-        label: currentTemplate.numeric4Label!,
-        unit: currentTemplate.unit4Label,
-        formula: formulas[4],
-        aggregation: aggregations[4],
-      ));
-    }
-    if (currentTemplate.numeric5Label != null && currentTemplate.numeric5Label!.isNotEmpty) {
-      fields.add(_FieldConfig(
-        index: 5,
-        label: currentTemplate.numeric5Label!,
-        unit: currentTemplate.unit5Label,
-        formula: formulas[5],
-        aggregation: aggregations[5],
-      ));
-    }
+
+    addField(1, currentTemplate.numeric1Label, currentTemplate.unit1Label);
+    addField(2, currentTemplate.numeric2Label, currentTemplate.unit2Label);
+    addField(3, currentTemplate.numeric3Label, currentTemplate.unit3Label);
+    addField(4, currentTemplate.numeric4Label, currentTemplate.unit4Label);
+    addField(5, currentTemplate.numeric5Label, currentTemplate.unit5Label);
+    addField(6, currentTemplate.numeric6Label, currentTemplate.unit6Label);
+    addField(7, currentTemplate.numeric7Label, currentTemplate.unit7Label);
+    addField(8, currentTemplate.numeric8Label, currentTemplate.unit8Label);
+    addField(9, currentTemplate.numeric9Label, currentTemplate.unit9Label);
+    addField(10, currentTemplate.numeric10Label, currentTemplate.unit10Label);
 
     final fieldLabelsMap = {for (final f in fields) f.index: f.label};
 
@@ -930,7 +931,7 @@ class TemplateDetailScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (f.unit != null && f.unit!.isNotEmpty)
+                      if (f.unit != null && f.unit!.isNotEmpty) ...[
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
@@ -943,6 +944,17 @@ class TemplateDetailScreen extends StatelessWidget {
                               color: colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
                             ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (!f.isEditable)
+                        Tooltip(
+                          message: 'Auto-calculated (non-editable)',
+                          child: Icon(
+                            Icons.lock_outline,
+                            size: 16,
+                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                           ),
                         ),
                     ],
@@ -975,6 +987,11 @@ class TemplateDetailScreen extends StatelessWidget {
                           currentTemplate.numeric3Label,
                           currentTemplate.numeric4Label,
                           currentTemplate.numeric5Label,
+                          currentTemplate.numeric6Label,
+                          currentTemplate.numeric7Label,
+                          currentTemplate.numeric8Label,
+                          currentTemplate.numeric9Label,
+                          currentTemplate.numeric10Label,
                         ],
                         unitLabels: [
                           currentTemplate.unit1Label,
@@ -982,6 +999,11 @@ class TemplateDetailScreen extends StatelessWidget {
                           currentTemplate.unit3Label,
                           currentTemplate.unit4Label,
                           currentTemplate.unit5Label,
+                          currentTemplate.unit6Label,
+                          currentTemplate.unit7Label,
+                          currentTemplate.unit8Label,
+                          currentTemplate.unit9Label,
+                          currentTemplate.unit10Label,
                         ],
                       );
 
@@ -1081,6 +1103,12 @@ class TemplateDetailScreen extends StatelessWidget {
               .where((l) => l.templateId == currentTemplate.id)
               .toList();
 
+          final categoryScheduled = logsState.scheduledLogs
+              .where((s) => s.templateId == currentTemplate.id)
+              .toList()
+            ..sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate));
+
+          final totalCount = categoryLogs.length + categoryScheduled.length;
           final recentLogs = categoryLogs.take(5).toList();
 
           return Column(
@@ -1107,17 +1135,17 @@ class TemplateDetailScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (categoryLogs.isNotEmpty) ...[
+                  if (totalCount > 0) ...[
                     const SizedBox(width: 8),
                     TextButton(
                       onPressed: () => _viewAllLogs(context, currentTemplate),
-                      child: Text('View All (${categoryLogs.length})'),
+                      child: Text('View All ($totalCount)'),
                     ),
                   ],
                 ],
               ),
               const SizedBox(height: 8),
-              if (recentLogs.isEmpty)
+              if (recentLogs.isEmpty && categoryScheduled.isEmpty)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
@@ -1146,7 +1174,53 @@ class TemplateDetailScreen extends StatelessWidget {
                     ),
                   ),
                 )
-              else
+              else ...[
+                ...categoryScheduled.map((s) {
+                  final now = DateTime.now();
+                  final isDue = !s.scheduledDate.isAfter(DateTime(now.year, now.month, now.day, 23, 59, 59));
+                  final desc = isDue
+                      ? (s.scheduledDate.isAfter(now)
+                          ? 'Scheduled at ${_formatTime(s.scheduledDate)}'
+                          : 'Due Today')
+                      : 'Scheduled • ${_formatDateOnly(s.scheduledDate)}';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8.0),
+                    child: LogCard.fromLog(
+                      log: _scheduledLogToTempLog(s),
+                      template: currentTemplate,
+                      allTags: tags,
+                      formattedTime: desc,
+                      leading: Material(
+                        color: colorScheme.surfaceContainerHighest,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10.0),
+                          side: BorderSide(
+                            color: colorScheme.primary.withValues(alpha: 0.6),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10.0),
+                          onTap: () {
+                            context.read<LogsBloc>().add(ConfirmScheduledLogRequested(s.id));
+                            AppNotification.show(context, '1 log created');
+                          },
+                          child: const SizedBox(
+                            width: 38,
+                            height: 38,
+                            child: Icon(Icons.check, size: 18),
+                          ),
+                        ),
+                      ),
+                      onCategoryTap: () {},
+                      onTap: () => QuickLogBottomSheet.show(
+                        context,
+                        template: currentTemplate,
+                        existingScheduledLog: s,
+                      ),
+                    ),
+                  );
+                }),
                 ...recentLogs.map((log) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8.0),
@@ -1160,6 +1234,7 @@ class TemplateDetailScreen extends StatelessWidget {
                     ),
                   );
                 }),
+              ],
             ],
           );
         },
@@ -1175,6 +1250,604 @@ class TemplateDetailScreen extends StatelessWidget {
       builder: (context, tagsState) => buildLogsColumn(tagsState.tags),
     );
   }
+
+  Widget _buildAllowedSubLogsSection(
+    BuildContext context,
+    Template currentTemplate,
+    Color accentColor,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final templatesBloc = context.watch<TemplatesBloc>();
+    final allTemplates = templatesBloc.state.templates;
+    final allowedIds = FormulaEvaluator.parseAllowedChildCategoriesFromConfig(currentTemplate.fieldsConfigJson);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.account_tree_outlined, size: 20, color: accentColor),
+                const SizedBox(width: 8),
+                Text(
+                  'Allowed Sub-Log Categories',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Sub-log categories permitted under this category. Configurable in edit category.',
+              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 10),
+            if (allowedIds == null)
+              Chip(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                avatar: const Icon(Icons.all_inclusive, size: 14),
+                label: const Text('All Categories Allowed'),
+              )
+            else if (allowedIds.isEmpty)
+              Text(
+                'No sub-log categories allowed',
+                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+              )
+            else
+              Builder(
+                builder: (ctx) {
+                  final allowedTemplates = allTemplates
+                      .where((t) => allowedIds.contains(t.id))
+                      .toList();
+                  final sorted = CategoryOrderService.sortTemplates<Template>(
+                    templates: allowedTemplates,
+                    getId: (t) => t.id,
+                  );
+                  return Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: sorted.map((t) {
+                      return Chip(
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                        avatar: Text(t.icon ?? '📁', style: const TextStyle(fontSize: 14)),
+                        label: Text(t.name),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTagDescriptionsSection(
+    BuildContext context,
+    Template currentTemplate,
+    Color accentColor,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tagDescriptions = FormulaEvaluator.parseTagDescriptionsFromConfig(currentTemplate.fieldsConfigJson);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.label_outlined, size: 20, color: accentColor),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Tag Slot Guidelines',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  tooltip: 'Configure Tag Guidelines',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  onPressed: () => _openTagDescriptionsModal(context, currentTemplate, accentColor),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Describe what each tag slot (1 to 5) represents in this category. Used for AI log parsing.',
+              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 10),
+            if (tagDescriptions.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4.0),
+                child: Text(
+                  'No tag slot guidelines configured yet. Tap edit to configure descriptions.',
+                  style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              )
+            else
+              Column(
+                children: [
+                  for (int i = 1; i <= 5; i++)
+                    if (tagDescriptions.containsKey(i) && tagDescriptions[i]!.trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6.0),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: accentColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Tag $i',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: accentColor,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                tagDescriptions[i]!,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openTagDescriptionsModal(
+    BuildContext context,
+    Template currentTemplate,
+    Color accentColor,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tagDescriptions = FormulaEvaluator.parseTagDescriptionsFromConfig(currentTemplate.fieldsConfigJson);
+    final controllers = <int, TextEditingController>{};
+    for (int i = 1; i <= 5; i++) {
+      controllers[i] = TextEditingController(text: tagDescriptions[i] ?? '');
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          decoration: BoxDecoration(
+            color: colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 16,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Tag Slot Guidelines',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Describe what each tag slot (1 to 5) represents.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 16),
+                  for (int i = 1; i <= 5; i++) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10.0),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 52,
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'Tag $i',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: controllers[i],
+                              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                hintText: 'Tag $i description',
+                                hintStyle: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () {
+                        final newMap = <int, String>{};
+                        for (int i = 1; i <= 5; i++) {
+                          final text = controllers[i]!.text.trim();
+                          if (text.isNotEmpty) {
+                            newMap[i] = text;
+                          }
+                        }
+                        final updatedConfig = FormulaEvaluator.encodeTagDescriptionsToConfig(
+                          tagDescriptions: newMap,
+                          existingJson: currentTemplate.fieldsConfigJson,
+                        );
+                        context.read<TemplatesBloc>().add(
+                          UpdateTemplateRequested(
+                            id: currentTemplate.id,
+                            name: currentTemplate.name,
+                            description: currentTemplate.description,
+                            templateType: currentTemplate.templateType,
+                            allowsSelfGrouping: currentTemplate.allowsSelfGrouping,
+                            icon: currentTemplate.icon,
+                            colorSeed: currentTemplate.colorSeed,
+                            numeric1Label: currentTemplate.numeric1Label,
+                            unit1Label: currentTemplate.unit1Label,
+                            numeric2Label: currentTemplate.numeric2Label,
+                            unit2Label: currentTemplate.unit2Label,
+                            numeric3Label: currentTemplate.numeric3Label,
+                            unit3Label: currentTemplate.unit3Label,
+                            numeric4Label: currentTemplate.numeric4Label,
+                            unit4Label: currentTemplate.unit4Label,
+                            numeric5Label: currentTemplate.numeric5Label,
+                            unit5Label: currentTemplate.unit5Label,
+                            numeric6Label: currentTemplate.numeric6Label,
+                            unit6Label: currentTemplate.unit6Label,
+                            numeric7Label: currentTemplate.numeric7Label,
+                            unit7Label: currentTemplate.unit7Label,
+                            numeric8Label: currentTemplate.numeric8Label,
+                            unit8Label: currentTemplate.unit8Label,
+                            numeric9Label: currentTemplate.numeric9Label,
+                            unit9Label: currentTemplate.unit9Label,
+                            numeric10Label: currentTemplate.numeric10Label,
+                            unit10Label: currentTemplate.unit10Label,
+                            displayFormat: currentTemplate.displayFormat,
+                            fieldsConfigJson: updatedConfig,
+                            isPinnedToDashboard: currentTemplate.isPinnedToDashboard,
+                          ),
+                        );
+                        Navigator.of(ctx).pop();
+                      },
+                      child: const Text('Save Guidelines'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAutomationsSection(
+    BuildContext context,
+    Template currentTemplate,
+    Color accentColor,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final styles = theme.extension<AppStyles>();
+    final automations = FormulaEvaluator.parseAutomationsFromConfig(currentTemplate.fieldsConfigJson);
+    final templatesBloc = context.watch<TemplatesBloc>();
+    final allTemplates = templatesBloc.state.templates;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.bolt_rounded, size: 20, color: accentColor),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Automations',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+                TextButton.icon(
+                  onPressed: () => _openAutomationModal(context, currentTemplate: currentTemplate),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Add'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: accentColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Automatically create and link a child log whenever a log is saved under ${currentTemplate.name}.',
+              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            if (automations.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                child: Text(
+                  'No automations configured yet. Tap "+ Add" to create an auto-linked child log rule.',
+                  style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              )
+            else
+              Column(
+                children: automations.map((rule) {
+                  final target = allTemplates.firstWhere(
+                    (t) => t.id == rule.targetTemplateId,
+                    orElse: () => Template(
+                      id: rule.targetTemplateId,
+                      name: 'Unknown Category',
+                      templateType: 'standard',
+                      allowsSelfGrouping: false,
+                      isPinnedToDashboard: false,
+                      icon: '📁',
+                      colorSeed: 0xFFFFFFFF,
+                    ),
+                  );
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8.0),
+                    padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                    decoration: BoxDecoration(
+                      color: rule.isEnabled
+                          ? accentColor.withValues(alpha: 0.08)
+                          : colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 10.0),
+                      border: Border.all(
+                        color: rule.isEnabled
+                            ? accentColor.withValues(alpha: 0.3)
+                            : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          target.icon ?? '📁',
+                          style: const TextStyle(fontSize: 18),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                target.name,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.onSurface,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                rule.name.isNotEmpty ? rule.name : 'Untitled Automation',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: rule.isEnabled,
+                          onChanged: (val) {
+                            final updatedList = automations.map((r) {
+                              if (r.id == rule.id) return r.copyWith(isEnabled: val);
+                              return r;
+                            }).toList();
+                            _saveAutomations(context, currentTemplate, updatedList);
+                          },
+                          activeTrackColor: accentColor,
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                          onPressed: () => _openAutomationModal(
+                            context,
+                            currentTemplate: currentTemplate,
+                            existingRule: rule,
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.delete_outline, size: 18, color: colorScheme.error),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                          onPressed: () {
+                            final updatedList = automations.where((r) => r.id != rule.id).toList();
+                            _saveAutomations(context, currentTemplate, updatedList);
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _saveAutomations(
+    BuildContext context,
+    Template currentTemplate,
+    List<AutomationRule> updatedList,
+  ) {
+    final updatedConfig = FormulaEvaluator.encodeAutomationsToConfig(
+      automations: updatedList,
+      existingJson: currentTemplate.fieldsConfigJson,
+    );
+    context.read<TemplatesBloc>().add(
+          UpdateTemplateRequested(
+            id: currentTemplate.id,
+            name: currentTemplate.name,
+            description: currentTemplate.description,
+            templateType: currentTemplate.templateType,
+            allowsSelfGrouping: currentTemplate.allowsSelfGrouping,
+            icon: currentTemplate.icon,
+            colorSeed: currentTemplate.colorSeed,
+            numeric1Label: currentTemplate.numeric1Label,
+            unit1Label: currentTemplate.unit1Label,
+            numeric2Label: currentTemplate.numeric2Label,
+            unit2Label: currentTemplate.unit2Label,
+            numeric3Label: currentTemplate.numeric3Label,
+            unit3Label: currentTemplate.unit3Label,
+            numeric4Label: currentTemplate.numeric4Label,
+            unit4Label: currentTemplate.unit4Label,
+            numeric5Label: currentTemplate.numeric5Label,
+            unit5Label: currentTemplate.unit5Label,
+            numeric6Label: currentTemplate.numeric6Label,
+            unit6Label: currentTemplate.unit6Label,
+            numeric7Label: currentTemplate.numeric7Label,
+            unit7Label: currentTemplate.unit7Label,
+            numeric8Label: currentTemplate.numeric8Label,
+            unit8Label: currentTemplate.unit8Label,
+            numeric9Label: currentTemplate.numeric9Label,
+            unit9Label: currentTemplate.unit9Label,
+            numeric10Label: currentTemplate.numeric10Label,
+            unit10Label: currentTemplate.unit10Label,
+            displayFormat: currentTemplate.displayFormat,
+            fieldsConfigJson: updatedConfig,
+            isPinnedToDashboard: currentTemplate.isPinnedToDashboard,
+          ),
+        );
+  }
+
+  void _openAutomationModal(
+    BuildContext context, {
+    required Template currentTemplate,
+    AutomationRule? existingRule,
+  }) {
+    final templatesBloc = context.read<TemplatesBloc>();
+    final allTemplates = templatesBloc.state.templates;
+
+    final allowedIds = FormulaEvaluator.parseAllowedChildCategoriesFromConfig(currentTemplate.fieldsConfigJson);
+    final rawAvailable = allowedIds != null
+        ? allTemplates.where((t) => allowedIds.contains(t.id)).toList()
+        : allTemplates;
+    final availableTemplates = CategoryOrderService.sortTemplates<Template>(
+      templates: rawAvailable,
+      getId: (t) => t.id,
+    );
+
+    if (availableTemplates.isEmpty) {
+      AppNotification.showError(context, 'No allowed categories available for automation');
+      return;
+    }
+
+    AutomationBottomSheet.show(
+      context,
+      currentTemplate: currentTemplate,
+      existingRule: existingRule,
+      availableTemplates: availableTemplates,
+      onSave: (rule) {
+        final existingList = FormulaEvaluator.parseAutomationsFromConfig(currentTemplate.fieldsConfigJson);
+        final updated = existingList.where((r) => r.id != rule.id).toList()..add(rule);
+        _saveAutomations(context, currentTemplate, updated);
+        AppNotification.show(context, 'Automation saved');
+      },
+      onDelete: existingRule != null
+          ? () {
+              final existingList = FormulaEvaluator.parseAutomationsFromConfig(currentTemplate.fieldsConfigJson);
+              final updated = existingList.where((r) => r.id != existingRule.id).toList();
+              _saveAutomations(context, currentTemplate, updated);
+              AppNotification.show(context, 'Automation deleted');
+            }
+          : null,
+    );
+  }
 }
 
 class _FieldConfig {
@@ -1183,6 +1856,7 @@ class _FieldConfig {
   final String? unit;
   final String? formula;
   final String? aggregation;
+  final bool isEditable;
 
   const _FieldConfig({
     required this.index,
@@ -1190,5 +1864,6 @@ class _FieldConfig {
     this.unit,
     this.formula,
     this.aggregation,
+    this.isEditable = true,
   });
 }

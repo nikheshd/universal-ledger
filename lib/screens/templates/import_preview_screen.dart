@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
 import '../../blocs/tags/tags_bloc.dart';
+import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../services/import/log_import_models.dart';
 import '../../theme/app_theme.dart';
@@ -59,12 +61,16 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
     topLevel.sort((a, b) => b.logTime.compareTo(a.logTime));
 
     final ordered = <LogImportCandidate>[];
-    for (final parent in topLevel) {
-      ordered.add(parent);
+    for (int i = 0; i < topLevel.length; i++) {
+      final parent = topLevel[i];
       final children = childrenByParent[parent.id];
-      if (children != null) {
+      if (children != null && children.isNotEmpty) {
+        final updatedParent = parent.copyWith(childCount: children.length);
+        ordered.add(updatedParent);
         children.sort((a, b) => a.logTime.compareTo(b.logTime));
         ordered.addAll(children);
+      } else {
+        ordered.add(parent);
       }
     }
     for (final c in _stagedLogs) {
@@ -73,6 +79,82 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
       }
     }
     _stagedLogs = ordered;
+  }
+
+  void _recalculateParentAggregations(String parentId) {
+    final parentIdx = _stagedLogs.indexWhere((c) => c.id == parentId);
+    if (parentIdx == -1) return;
+    final parent = _stagedLogs[parentIdx];
+    final templatesState = context.read<TemplatesBloc?>()?.state;
+    final templatesMap = {for (final t in templatesState?.templates ?? <Template>[]) t.id: t};
+    final pTemplate = (parent.templateId != null ? templatesMap[parent.templateId] : null) ?? widget.template;
+
+    final children = _stagedLogs.where((c) => c.parentCandidateId == parentId).toList();
+    final childCount = children.length;
+
+    Map<String, dynamic> aggregations = {};
+    if (pTemplate.fieldsConfigJson != null && pTemplate.fieldsConfigJson!.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(pTemplate.fieldsConfigJson!) as Map<String, dynamic>;
+        if (decoded.containsKey('aggregations') && decoded['aggregations'] is Map) {
+          aggregations = Map<String, dynamic>.from(decoded['aggregations'] as Map);
+        }
+      } catch (_) {}
+    }
+
+    final sameCategoryChildren = children.where((c) => (c.templateId ?? widget.template.id) == pTemplate.id).toList();
+
+    double? aggregateField(int index, List<double?> values) {
+      final valid = values.whereType<double>().toList();
+      if (valid.isEmpty) return null;
+      final aggRule = (aggregations['numeric$index'] ?? 'SUM').toString().toUpperCase();
+      switch (aggRule) {
+        case 'AVG':
+          return valid.reduce((a, b) => a + b) / valid.length;
+        case 'MIN':
+          return valid.reduce((a, b) => a < b ? a : b);
+        case 'MAX':
+          return valid.reduce((a, b) => a > b ? a : b);
+        case 'COUNT':
+          return valid.length.toDouble();
+        case 'LAST':
+          return valid.last;
+        case 'SUM':
+        default:
+          return valid.reduce((a, b) => a + b);
+      }
+    }
+
+    if (pTemplate.allowsSelfGrouping && sameCategoryChildren.isNotEmpty) {
+      final n1 = aggregateField(1, sameCategoryChildren.map((c) => c.numeric1).toList());
+      final n2 = aggregateField(2, sameCategoryChildren.map((c) => c.numeric2).toList());
+      final n3 = aggregateField(3, sameCategoryChildren.map((c) => c.numeric3).toList());
+      final n4 = aggregateField(4, sameCategoryChildren.map((c) => c.numeric4).toList());
+      final n5 = aggregateField(5, sameCategoryChildren.map((c) => c.numeric5).toList());
+      final n6 = aggregateField(6, sameCategoryChildren.map((c) => c.numeric6).toList());
+      final n7 = aggregateField(7, sameCategoryChildren.map((c) => c.numeric7).toList());
+      final n8 = aggregateField(8, sameCategoryChildren.map((c) => c.numeric8).toList());
+      final n9 = aggregateField(9, sameCategoryChildren.map((c) => c.numeric9).toList());
+      final n10 = aggregateField(10, sameCategoryChildren.map((c) => c.numeric10).toList());
+
+      _stagedLogs[parentIdx] = parent.copyWith(
+        childCount: childCount,
+        numeric1: n1,
+        numeric2: n2,
+        numeric3: n3,
+        numeric4: n4,
+        numeric5: n5,
+        numeric6: n6,
+        numeric7: n7,
+        numeric8: n8,
+        numeric9: n9,
+        numeric10: n10,
+      );
+    } else {
+      _stagedLogs[parentIdx] = parent.copyWith(
+        childCount: childCount,
+      );
+    }
   }
 
   /// Formats [dt] into human-readable 12-hour time (e.g. `'2:30 PM'`).
@@ -107,12 +189,16 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
 
   void _editCandidate(int index) {
     final candidate = _stagedLogs[index];
-    final log = candidate.toLog(widget.template.id);
+    final templatesState = context.read<TemplatesBloc?>()?.state;
+    final templatesMap = {for (final t in templatesState?.templates ?? <Template>[]) t.id: t};
+    final targetTemplate = (candidate.templateId != null ? templatesMap[candidate.templateId] : null) ?? widget.template;
+
+    final log = candidate.toLog(targetTemplate.id);
 
     // In-memory child logs staged for this parent candidate
     final childLogs = _stagedLogs
         .where((c) => c.parentCandidateId == candidate.id)
-        .map((c) => c.toLog(widget.template.id))
+        .map((c) => c.toLog(c.templateId ?? targetTemplate.id))
         .toList();
 
     // In-memory parent logs staged for this child candidate
@@ -120,7 +206,7 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
     if (candidate.isChild && candidate.parentCandidateId != null) {
       final parentMatches = _stagedLogs
           .where((c) => c.id == candidate.parentCandidateId)
-          .map((c) => c.toLog(widget.template.id));
+          .map((c) => c.toLog(c.templateId ?? targetTemplate.id));
       if (parentMatches.isNotEmpty) {
         parentLogs.addAll(parentMatches);
       }
@@ -129,9 +215,86 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
     EditLogBottomSheet.show(
       context,
       log: log,
-      template: widget.template,
+      template: targetTemplate,
       initialChildLogs: childLogs.isNotEmpty ? childLogs : null,
       initialParentLogs: parentLogs.isNotEmpty ? parentLogs : null,
+      onSaveCustomWithChildren: (updatedLog, updatedChildLogs) {
+        setState(() {
+          final old = _stagedLogs[index];
+          _stagedLogs[index] = old.copyWith(
+            name: updatedLog.name,
+            logTime: updatedLog.logTime,
+            numeric1: updatedLog.numeric1,
+            numeric2: updatedLog.numeric2,
+            numeric3: updatedLog.numeric3,
+            numeric4: updatedLog.numeric4,
+            numeric5: updatedLog.numeric5,
+            numeric6: updatedLog.numeric6,
+            numeric7: updatedLog.numeric7,
+            numeric8: updatedLog.numeric8,
+            numeric9: updatedLog.numeric9,
+            numeric10: updatedLog.numeric10,
+            notes: updatedLog.string1,
+            string2: updatedLog.string2,
+            string3: updatedLog.string3,
+            tags: [
+              updatedLog.tag1,
+              updatedLog.tag2,
+              updatedLog.tag3,
+              updatedLog.tag4,
+              updatedLog.tag5,
+              updatedLog.tag6,
+              updatedLog.tag7,
+              updatedLog.tag8,
+              updatedLog.tag9,
+              updatedLog.tag10,
+            ].where((t) => t != null && t.trim().isNotEmpty).cast<String>().toList(),
+            childCount: updatedChildLogs.isNotEmpty ? updatedChildLogs.length : null,
+          );
+
+          // Synchronize child logs for this candidate
+          final updatedChildIds = updatedChildLogs.map((c) => c.id).toSet();
+          // Remove deleted children
+          _stagedLogs.removeWhere((c) => c.parentCandidateId == old.id && !updatedChildIds.contains(c.id) && !updatedChildIds.contains(c.existingLogId));
+
+          // Update existing or add new children
+          for (final child in updatedChildLogs) {
+            final existingIdx = _stagedLogs.indexWhere((c) => c.id == child.id || (c.existingLogId != null && c.existingLogId == child.id));
+            if (existingIdx != -1) {
+              final cOld = _stagedLogs[existingIdx];
+              _stagedLogs[existingIdx] = cOld.copyWith(
+                name: child.name,
+                logTime: child.logTime,
+                numeric1: child.numeric1,
+                numeric2: child.numeric2,
+                numeric3: child.numeric3,
+                numeric4: child.numeric4,
+                numeric5: child.numeric5,
+                numeric6: child.numeric6,
+                numeric7: child.numeric7,
+                numeric8: child.numeric8,
+                numeric9: child.numeric9,
+                numeric10: child.numeric10,
+                notes: child.string1,
+                isChild: true,
+                parentCandidateId: old.id,
+              );
+            } else {
+              _stagedLogs.add(LogImportCandidate.fromLog(child).copyWith(
+                isChild: true,
+                parentCandidateId: old.id,
+              ));
+            }
+          }
+
+          // If old was a child of another candidate, recompute parent aggregations
+          if (old.parentCandidateId != null) {
+            _recalculateParentAggregations(old.parentCandidateId!);
+          }
+
+          _preserveHierarchyOrder();
+        });
+      },
       onSaveCustom: (updatedLog) {
         setState(() {
           final old = _stagedLogs[index];
@@ -164,6 +327,11 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
               updatedLog.tag10,
             ].where((t) => t != null && t.trim().isNotEmpty).cast<String>().toList(),
           );
+
+          if (old.parentCandidateId != null) {
+            _recalculateParentAggregations(old.parentCandidateId!);
+          }
+
           _preserveHierarchyOrder();
         });
       },
@@ -200,8 +368,7 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
 
     AppNotification.show(
       context,
-      'Successfully imported ${_stagedLogs.length} logs and created ${_newTagsToCreate.length} tags',
-      duration: const Duration(seconds: 3),
+      '${_stagedLogs.length} logs imported',
     );
   }
 
@@ -216,11 +383,14 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
 
     // Combine existing DB tags with staged new tags for icon mapping in LogCard
     final dbTags = context.watch<TagsBloc?>()?.state.tags ?? <Tag>[];
+    final templatesState = context.watch<TemplatesBloc?>()?.state;
+    final templatesMap = {for (final t in templatesState?.templates ?? <Template>[]) t.id: t};
+
     final combinedTags = <Tag>[
       ...dbTags,
       ..._newTagsToCreate.map((t) => Tag(
             id: t.name,
-            templateId: widget.template.id,
+            templateId: t.templateId ?? widget.template.id,
             name: t.name,
             icon: t.icon,
             colorSeed: t.colorSeed,
@@ -266,13 +436,14 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
             ...group.value.map((entry) {
               final originalIndex = entry.key;
               final candidate = entry.value;
-              final log = candidate.toLog(widget.template.id);
+              final cardTemplate = (candidate.templateId != null ? templatesMap[candidate.templateId] : null) ?? widget.template;
+              final log = candidate.toLog(cardTemplate.id);
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: LogCard.fromLog(
                   log: log,
-                  template: widget.template,
+                  template: cardTemplate,
                   allTags: combinedTags,
                   formattedTime: _formatTime(candidate.logTime),
                   onTap: () => _editCandidate(originalIndex),
@@ -284,10 +455,17 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
       );
     }
 
+    final uniqueCatNames = _stagedLogs
+        .map((c) => c.categoryName ?? (templatesMap[c.templateId]?.name) ?? widget.template.name)
+        .toSet();
+    final titleText = uniqueCatNames.length > 1
+        ? 'Preview Import (${uniqueCatNames.length} categories)'
+        : 'Preview Import: ${uniqueCatNames.isNotEmpty ? uniqueCatNames.first : widget.template.name}';
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Preview Import: ${widget.template.name}',
+          titleText,
           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
       ),

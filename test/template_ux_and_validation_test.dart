@@ -201,7 +201,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Uniqueness error should be shown in SnackBar
-      expect(find.text('A category named "weight" already exists.'), findsOneWidget);
+      expect(find.text('Name already exists'), findsOneWidget);
     });
 
     testWidgets('Category Name uniqueness validation allows editing the same template without error', (tester) async {
@@ -294,28 +294,23 @@ void main() {
       // Verify modal is open with "Select Category Icon" title
       expect(find.text('Select Category Icon'), findsOneWidget);
 
-      // Find the custom emoji text field
-      final emojiInputFinder = find.widgetWithText(TextField, 'Type or paste a single emoji...');
-      expect(emojiInputFinder, findsOneWidget);
+      // Find and tap "+ Add emoji"
+      final addEmojiBtn = find.text('+ Add emoji');
+      expect(addEmojiBtn, findsOneWidget);
+      await tester.tap(addEmojiBtn);
+      await tester.pumpAndSettle();
 
-      // Simulate keyboard opening (viewInsets.bottom = 300) and focus the emoji input
+      // Simulate keyboard opening (viewInsets.bottom = 300) and enter emoji
       tester.view.viewInsets = const FakeViewPadding(bottom: 300.0);
-      await tester.tap(emojiInputFinder);
+      final emojiInput = find.byType(TextField).last;
+      await tester.enterText(emojiInput, '🦄');
       await tester.pumpAndSettle();
 
       // There should be ZERO RenderFlex overflow error
       expect(tester.takeException(), isNull);
 
-      // Save Icon button should be removed (saving is done via Save Category or instant selection)
+      // Save Icon button should be removed (saving is done via instant selection)
       expect(find.widgetWithText(ElevatedButton, 'Save Icon'), findsNothing);
-
-      // Enter a custom emoji and confirm via checkmark suffix icon
-      await tester.enterText(emojiInputFinder, '🦄');
-      await tester.pumpAndSettle();
-      final confirmBtn = find.byIcon(Icons.check);
-      expect(confirmBtn, findsOneWidget);
-      await tester.tap(confirmBtn);
-      await tester.pumpAndSettle();
 
       // Modal is closed, and new icon '🦄' is now displayed on the screen
       expect(find.text('Select Category Icon'), findsNothing);

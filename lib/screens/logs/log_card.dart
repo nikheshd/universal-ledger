@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../blocs/preferences/preferences_bloc.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/card_expansion_page_route.dart';
@@ -66,10 +68,13 @@ class _CrawlerTextState extends State<CrawlerText> {
     }
   }
 
-  void _stopCrawling() {
+  void _stopCrawling({bool resetOffset = false}) {
     _crawlTimer?.cancel();
     _crawlTimer = null;
     _isCrawling = false;
+    if (resetOffset && _scrollController != null && _scrollController!.hasClients) {
+      _scrollController!.jumpTo(0);
+    }
   }
 
   Future<void> _cancellableDelay(Duration duration) {
@@ -140,6 +145,12 @@ class _CrawlerTextState extends State<CrawlerText> {
 
   @override
   Widget build(BuildContext context) {
+    PreferencesState? prefs;
+    try {
+      prefs = context.watch<PreferencesBloc>().state;
+    } catch (_) {}
+    final effectiveAutoCrawl = widget.autoCrawl && (prefs?.autoScrollHorizontalLists ?? true);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final overflows = _doesTextOverflow(widget.text, widget.style, constraints.maxWidth);
@@ -156,7 +167,7 @@ class _CrawlerTextState extends State<CrawlerText> {
 
         _scrollController ??= ScrollController();
 
-        if (widget.autoCrawl) {
+        if (effectiveAutoCrawl) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted || _disposed) return;
             if (_scrollController != null && _scrollController!.hasClients) {
@@ -167,7 +178,7 @@ class _CrawlerTextState extends State<CrawlerText> {
             }
           });
         } else {
-          _stopCrawling();
+          _stopCrawling(resetOffset: true);
         }
 
         return ScrollConfiguration(
@@ -267,6 +278,7 @@ class LogCard extends StatelessWidget {
     VoidCallback? onCategoryTap,
     Widget? trailing,
     Widget? leading,
+    int? childCount,
   }) {
     final hasLogName = log.name != null && log.name!.trim().isNotEmpty;
     final displayName = hasLogName ? log.name!.trim() : (template?.name ?? 'Category');
@@ -274,7 +286,7 @@ class LogCard extends StatelessWidget {
     final accent = template?.colorSeed != null ? Color(template!.colorSeed!) : const Color(0xFF2196F3);
     final icon = template?.icon ?? '📁';
     final timeStr = formattedTime ?? _defaultFormatTime(log.logTime);
-    final childCount = log.numeric6?.toInt() ?? 0;
+    final effectiveChildCount = childCount ?? log.childCount ?? 0;
 
     bool isNoTag(String t) {
       final l = t.trim().toLowerCase();
@@ -363,7 +375,7 @@ class LogCard extends StatelessWidget {
       accentColor: accent,
       tags: formattedTags,
       onTap: onTap,
-      childCount: childCount,
+      childCount: effectiveChildCount,
       trailing: trailing,
       leading: leading,
       template: template,
