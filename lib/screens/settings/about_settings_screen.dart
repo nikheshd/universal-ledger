@@ -64,7 +64,7 @@ class AboutSettingsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Versatile Intuitive Daily Habit Assistant',
+                    'Versatile Intuitive Data Hub Archive',
                     textAlign: TextAlign.center,
                     style: textTheme.labelMedium?.copyWith(
                       color: colorScheme.primary,
@@ -190,7 +190,7 @@ class AboutSettingsScreen extends StatelessWidget {
                   title: 'Branding & Quality of Life',
                   icon: Icons.verified_outlined,
                   items: [
-                    'Rebranded to Vidha ("Versatile Intuitive Daily Habit Assistant") with refreshed launcher icons.',
+                    'Rebranded to Vidha ("Versatile Intuitive Data Hub Archive") with refreshed launcher icons.',
                     'Floating, auto-dismissing toast notifications with swipe dismiss.',
                     'Smooth slide-and-scale page route transitions.',
                   ],
