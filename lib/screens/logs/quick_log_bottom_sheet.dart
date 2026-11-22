@@ -207,7 +207,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   bool _isSystemTagName(String name) {
     final n = name.trim().toLowerCase();
-    return n == 'imported' || n == 'repetitive' || n == 'no tag' || n == 'notag';
+    return n == 'imported' ||
+        n == 'repetitive' ||
+        n == 'no tag' ||
+        n == 'notag' ||
+        n == '⤓' ||
+        n == '🔁' ||
+        n == 'file_download_outlined' ||
+        n == 'repeat_rounded' ||
+        n == 'repeat';
   }
 
   /// Selected tag names for this log entry (up to 10).
@@ -308,12 +316,22 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   void _applyTitleSuggestion(Log log) {
     final name = log.name?.trim() ?? '';
-    final tags = [log.tag1, log.tag2, log.tag3, log.tag4, log.tag5]
+    final tags = [
+      log.tag1,
+      log.tag2,
+      log.tag3,
+      log.tag4,
+      log.tag5,
+      log.tag6,
+      log.tag7,
+      log.tag8,
+      log.tag9,
+      log.tag10,
+    ]
         .where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t))
         .cast<String>()
         .map((t) => t.trim())
         .toSet()
-        .take(5)
         .toList();
 
     setState(() {
@@ -365,12 +383,28 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       final db = context.read<LogsBloc>().database;
       final children = await db.getChildLogsForParent(suggestionLog.id);
       if (children.isNotEmpty && mounted) {
-        final cloned = children.map((c) => c.copyWith(
-          id: const Uuid().v4(),
-          parentLogId: const Value(null),
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        )).toList();
+        final cloned = children.map((c) {
+          final cTags = [
+            c.tag1, c.tag2, c.tag3, c.tag4, c.tag5,
+            c.tag6, c.tag7, c.tag8, c.tag9, c.tag10,
+          ].where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t)).cast<String>().toList();
+          return c.copyWith(
+            id: const Uuid().v4(),
+            parentLogId: const Value(null),
+            tag1: Value(cTags.isNotEmpty ? cTags[0] : null),
+            tag2: Value(cTags.length > 1 ? cTags[1] : null),
+            tag3: Value(cTags.length > 2 ? cTags[2] : null),
+            tag4: Value(cTags.length > 3 ? cTags[3] : null),
+            tag5: Value(cTags.length > 4 ? cTags[4] : null),
+            tag6: Value(cTags.length > 5 ? cTags[5] : null),
+            tag7: Value(cTags.length > 6 ? cTags[6] : null),
+            tag8: Value(cTags.length > 7 ? cTags[7] : null),
+            tag9: Value(cTags.length > 8 ? cTags[8] : null),
+            tag10: Value(cTags.length > 9 ? cTags[9] : null),
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          );
+        }).toList();
         setState(() {
           _stagedChildLogs.clear();
           _stagedChildLogs.addAll(cloned);
@@ -1045,12 +1079,28 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           final db = context.read<LogsBloc>().database;
           final children = await db.getChildLogsForParent(copied.id);
           if (children.isNotEmpty && mounted) {
-            final cloned = children.map((c) => c.copyWith(
-              id: const Uuid().v4(),
-              parentLogId: const Value(null),
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-            )).toList();
+            final cloned = children.map((c) {
+              final cTags = [
+                c.tag1, c.tag2, c.tag3, c.tag4, c.tag5,
+                c.tag6, c.tag7, c.tag8, c.tag9, c.tag10,
+              ].where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t)).cast<String>().toList();
+              return c.copyWith(
+                id: const Uuid().v4(),
+                parentLogId: const Value(null),
+                tag1: Value(cTags.isNotEmpty ? cTags[0] : null),
+                tag2: Value(cTags.length > 1 ? cTags[1] : null),
+                tag3: Value(cTags.length > 2 ? cTags[2] : null),
+                tag4: Value(cTags.length > 3 ? cTags[3] : null),
+                tag5: Value(cTags.length > 4 ? cTags[4] : null),
+                tag6: Value(cTags.length > 5 ? cTags[5] : null),
+                tag7: Value(cTags.length > 6 ? cTags[6] : null),
+                tag8: Value(cTags.length > 7 ? cTags[7] : null),
+                tag9: Value(cTags.length > 8 ? cTags[8] : null),
+                tag10: Value(cTags.length > 9 ? cTags[9] : null),
+                createdAt: DateTime.now(),
+                updatedAt: DateTime.now(),
+              );
+            }).toList();
             setState(() {
               _stagedChildLogs.clear();
               _stagedChildLogs.addAll(cloned);
@@ -1741,16 +1791,33 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   void _copyLog() {
     if (!isEditing && !isEditingRepetitive && !isEditingScheduled) return;
 
-    final clonedChildren = _childLogs.map((c) => c.copyWith(
-      id: const Uuid().v4(),
-      parentLogId: const Value(null),
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-    )).toList();
+    final clonedChildren = _childLogs.map((c) {
+      final cTags = [
+        c.tag1, c.tag2, c.tag3, c.tag4, c.tag5,
+        c.tag6, c.tag7, c.tag8, c.tag9, c.tag10,
+      ].where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t)).cast<String>().toList();
+      return c.copyWith(
+        id: const Uuid().v4(),
+        parentLogId: const Value(null),
+        tag1: Value(cTags.isNotEmpty ? cTags[0] : null),
+        tag2: Value(cTags.length > 1 ? cTags[1] : null),
+        tag3: Value(cTags.length > 2 ? cTags[2] : null),
+        tag4: Value(cTags.length > 3 ? cTags[3] : null),
+        tag5: Value(cTags.length > 4 ? cTags[4] : null),
+        tag6: Value(cTags.length > 5 ? cTags[5] : null),
+        tag7: Value(cTags.length > 6 ? cTags[6] : null),
+        tag8: Value(cTags.length > 7 ? cTags[7] : null),
+        tag9: Value(cTags.length > 8 ? cTags[8] : null),
+        tag10: Value(cTags.length > 9 ? cTags[9] : null),
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+    }).toList();
 
     setState(() {
       _isCopiedCreation = true;
       _selectedTime = DateTime.now();
+      _selectedTags = _selectedTags.where((t) => !_isSystemTagName(t)).toList();
       _stagedChildLogs.clear();
       _stagedChildLogs.addAll(clonedChildren);
       _childLogs = List.from(clonedChildren);
@@ -1833,7 +1900,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final logsBloc = context.read<LogsBloc>();
 
     // If the original log was imported, preserve 'Imported' as system tag
-    final wasImported = widget.existingLog != null &&
+    final wasImported = isEditing &&
         [
           widget.existingLog!.tag1,
           widget.existingLog!.tag2,
@@ -1847,7 +1914,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           widget.existingLog!.tag10,
         ].any((t) => t != null && t.trim().toLowerCase() == 'imported');
 
-    final wasRepetitive = widget.existingLog != null &&
+    final wasRepetitive = isEditing &&
         [
           widget.existingLog!.tag1,
           widget.existingLog!.tag2,
@@ -1863,15 +1930,17 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
     // System tags ('Repetitive', 'Imported') always come first, user tags maintain their custom order
     final systemTags = <String>[];
-    if (isEditingRepetitive || _isRepetitive || wasRepetitive) {
+    if (isEditingRepetitive || _isRepetitive || (isEditing && wasRepetitive)) {
       systemTags.add('Repetitive');
     }
-    if (wasImported && !systemTags.contains('Imported')) {
+    if (isEditing && wasImported && !systemTags.contains('Imported')) {
       systemTags.add('Imported');
     }
-    for (final t in _selectedTags) {
-      if (_isSystemTagName(t) && !systemTags.contains(t)) {
-        systemTags.add(t);
+    if (isEditing) {
+      for (final t in _selectedTags) {
+        if (_isSystemTagName(t) && !systemTags.contains(t)) {
+          systemTags.add(t);
+        }
       }
     }
 

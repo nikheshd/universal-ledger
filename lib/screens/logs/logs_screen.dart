@@ -109,8 +109,13 @@ class LogsScreen extends StatefulWidget {
   static void applyExternalFilter({
     DateTimeRange? dateRange,
     String? categoryId,
+    Set<String>? selectedTags,
   }) {
-    _LogsScreenState.applyExternalFilter(dateRange: dateRange, categoryId: categoryId);
+    _LogsScreenState.applyExternalFilter(
+      dateRange: dateRange,
+      categoryId: categoryId,
+      selectedTags: selectedTags,
+    );
   }
 
   /// Pre-selects concise logs when navigating to Logs screen from category tab or any tab.
@@ -152,6 +157,7 @@ class _LogsScreenState extends State<LogsScreen> {
   static void applyExternalFilter({
     DateTimeRange? dateRange,
     String? categoryId,
+    Set<String>? selectedTags,
   }) {
     _sessionCustomDateRange = dateRange;
     _sessionLogsDateFilterCleared = false;
@@ -159,6 +165,7 @@ class _LogsScreenState extends State<LogsScreen> {
     _sessionSearchQuery = '';
     _sessionFilterCriteria = LogFilterCriteria(
       selectedCategoryIds: categoryId != null ? {categoryId} : {},
+      selectedTags: selectedTags ?? const {},
       dateRange: dateRange,
       conciseLogs: true,
     );
@@ -292,12 +299,19 @@ class _LogsScreenState extends State<LogsScreen> {
         : null;
 
     if (widget.initialTemplateId != null) {
-      // Coming from category view: filter by that category specifically with conciseLogs pre-selected
-      _filterCriteria = LogFilterCriteria(
-        selectedCategoryIds: {widget.initialTemplateId!},
-        dateRange: defaultDateRange,
-        conciseLogs: true,
-      );
+      if (_sessionFilterCriteria != null &&
+          _sessionFilterCriteria!.selectedCategoryIds.contains(widget.initialTemplateId)) {
+        _filterCriteria = _sessionFilterCriteria!.copyWith(conciseLogs: true);
+        _customDateRange = _sessionCustomDateRange ?? _sessionFilterCriteria!.dateRange;
+        _logsDateFilterCleared = _sessionLogsDateFilterCleared;
+      } else {
+        // Coming from category view: filter by that category specifically with conciseLogs pre-selected
+        _filterCriteria = LogFilterCriteria(
+          selectedCategoryIds: {widget.initialTemplateId!},
+          dateRange: defaultDateRange,
+          conciseLogs: true,
+        );
+      }
       _timeExpansionStage = 0;
       _selectedTab = 0;
     } else if (widget.isSelectionMode) {

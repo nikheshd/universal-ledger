@@ -4,15 +4,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/cloud_backup/cloud_backup_bloc.dart';
+import '../../blocs/goals/goals_bloc.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/settings/settings_bloc.dart';
+import '../../blocs/templates/templates_bloc.dart';
 import '../../services/preferences/preferences_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/formula_evaluator.dart';
 import '../../utils/slide_page_route.dart';
 import 'about_settings_screen.dart';
 import 'appearance_settings_screen.dart';
+import 'automations_settings_screen.dart';
 import 'cloud_sync_settings_screen.dart';
 import 'data_storage_settings_screen.dart';
+import 'goals_settings_screen.dart';
 
 /// Compact main Settings hub.
 ///
@@ -227,6 +232,78 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildCardById(BuildContext context, String cardId, {required bool isReorderMode, int? reorderIndex}) {
     switch (cardId) {
+      case 'goals':
+        return Builder(
+          builder: (context) {
+            GoalsBloc? goalsBloc;
+            try {
+              goalsBloc = context.watch<GoalsBloc>();
+            } catch (_) {}
+
+            final activeGoalsCount = goalsBloc?.state.activeGoals.length ?? 0;
+            final subtitle = activeGoalsCount == 0
+                ? 'Targets, habits & milestone tracking'
+                : '$activeGoalsCount active goal${activeGoalsCount == 1 ? '' : 's'}';
+
+            return _buildCompactSectionBox(
+              context,
+              icon: Icons.track_changes_rounded,
+              title: 'Goals',
+              subtitle: subtitle,
+              badge: activeGoalsCount > 0 ? '$activeGoalsCount' : null,
+              isReorderMode: isReorderMode,
+              reorderIndex: reorderIndex,
+              onTap: () {
+                if (isReorderMode) return;
+                Navigator.of(context).push(
+                  SlidePageRoute(
+                    child: const GoalsSettingsScreen(),
+                  ),
+                );
+              },
+            );
+          },
+        );
+
+      case 'automations':
+        return Builder(
+          builder: (context) {
+            TemplatesBloc? templatesBloc;
+            try {
+              templatesBloc = context.watch<TemplatesBloc>();
+            } catch (_) {}
+
+            int totalAutomations = 0;
+            if (templatesBloc != null) {
+              for (final t in templatesBloc.state.templates) {
+                final rules = FormulaEvaluator.parseAutomationsFromConfig(t.fieldsConfigJson);
+                totalAutomations += rules.length;
+              }
+            }
+            final subtitle = totalAutomations == 0
+                ? 'Auto-link child logs across categories'
+                : '$totalAutomations configured rule${totalAutomations == 1 ? '' : 's'}';
+
+            return _buildCompactSectionBox(
+              context,
+              icon: Icons.bolt_rounded,
+              title: 'Automations',
+              subtitle: subtitle,
+              badge: totalAutomations > 0 ? '$totalAutomations' : null,
+              isReorderMode: isReorderMode,
+              reorderIndex: reorderIndex,
+              onTap: () {
+                if (isReorderMode) return;
+                Navigator.of(context).push(
+                  SlidePageRoute(
+                    child: const AutomationsSettingsScreen(),
+                  ),
+                );
+              },
+            );
+          },
+        );
+
       case 'data_storage':
         return _buildCompactSectionBox(
           context,

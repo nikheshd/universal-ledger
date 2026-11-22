@@ -301,6 +301,108 @@ class ScheduledLogs extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Represents tracked goals tied to a specific category template.
+@TableIndex(name: 'idx_goals_template', columns: {#templateId})
+@TableIndex(name: 'idx_goals_status', columns: {#status})
+class Goals extends Table {
+  TextColumn get id => text().clientDefault(() => uuid.v4())();
+  TextColumn get templateId => text().references(Templates, #id)();
+
+  /// User-defined title for this goal, e.g. "Daily Calories", "Target Weight".
+  TextColumn get title => text()();
+
+  /// Optional user notes or motivation for the goal.
+  TextColumn get notes => text().nullable()();
+
+  /// Status of the goal: "active" | "paused" | "archived".
+  TextColumn get status => text().withDefault(const Constant('active'))();
+
+  /// "recurring" (period-based, e.g. daily/weekly) or "milestone" (deadline-based).
+  TextColumn get goalType => text().withDefault(const Constant('recurring'))();
+
+  /// Target evaluation condition: "atLeast" (>=), "atMost" (<=), or "between" (range).
+  TextColumn get targetCondition => text().withDefault(const Constant('atLeast'))();
+
+  /// Frequency for recurring goals: "daily", "weekly", "monthly", "yearly".
+  TextColumn get frequency => text().nullable()();
+
+  /// Metric query formula, e.g. "SUM(numeric1)" or "(SUM(numeric1) / COUNT)".
+  TextColumn get formula => text()();
+
+  /// Display unit label for the evaluated target, e.g. "kcal", "kg", "$".
+  TextColumn get unitLabel => text().nullable()();
+
+  /// Serialized JSON array of multiple metric definitions under this goal.
+  /// Each item: { "id": "...", "name": "...", "formula": "...", "unitLabel": "...", "targetCondition": "..." }
+  TextColumn get metricsJson => text().nullable()();
+
+  /// Tag filtering strategy: "none" (all logs), "include", or "exclude".
+  TextColumn get tagFilterMode => text().withDefault(const Constant('none'))();
+
+  /// Serialized JSON array of tag names to filter: e.g. '["Breakfast","Lunch"]'.
+  TextColumn get tagFiltersJson => text().nullable()();
+
+  /// Optional custom start-of-day time override (e.g. "04:00"). If null, inherits app settings.
+  TextColumn get customStartOfDay => text().nullable()();
+
+  /// Optional custom start-of-week override (1 = Monday, 7 = Sunday). If null, inherits app settings.
+  IntColumn get customStartOfWeek => integer().nullable()();
+
+  /// Optional custom start-of-month override (1..31). If null, inherits app settings.
+  IntColumn get customStartOfMonth => integer().nullable()();
+
+  /// Optional custom start-of-year override (1..12). If null, defaults to January (1).
+  IntColumn get customStartOfYear => integer().nullable()();
+
+  /// Sort display order.
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get updatedAt => dateTime().clientDefault(() => DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Represents target history windows for a goal.
+@TableIndex(name: 'idx_goal_versions_goal', columns: {#goalId})
+@TableIndex(name: 'idx_goal_versions_dates', columns: {#effectiveFrom, #effectiveTo})
+class GoalVersions extends Table {
+  TextColumn get id => text().clientDefault(() => uuid.v4())();
+  TextColumn get goalId => text().references(Goals, #id)();
+
+  /// Start timestamp of this target version window.
+  DateTimeColumn get effectiveFrom => dateTime()();
+
+  /// End timestamp of this target version window (null when currently active).
+  DateTimeColumn get effectiveTo => dateTime().nullable()();
+
+  /// Single target value when condition is "atLeast" or "atMost".
+  RealColumn get targetValue => real().nullable()();
+
+  /// Range minimum target when condition is "between".
+  RealColumn get minTarget => real().nullable()();
+
+  /// Range maximum target when condition is "between".
+  RealColumn get maxTarget => real().nullable()();
+
+  /// Milestone initial baseline value. Null for recurring goals.
+  RealColumn get startValue => real().nullable()();
+
+  /// Milestone target deadline date. Null for recurring goals.
+  DateTimeColumn get targetDate => dateTime().nullable()();
+
+  /// Serialized JSON map of target values for each metric:
+  /// `{ "<metricId>": { "targetValue": ..., "minTarget": ..., "maxTarget": ..., "startValue": ... } }`
+  TextColumn get metricsTargetsJson => text().nullable()();
+
+  DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get updatedAt => dateTime().clientDefault(() => DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dbFolder = await getApplicationDocumentsDirectory();
@@ -328,12 +430,12 @@ LazyDatabase _openConnection() {
   });
 }
 
-@DriftDatabase(tables: [Templates, Logs, Tags, LogRelations, RepetitiveLogs, ScheduledLogs])
+@DriftDatabase(tables: [Templates, Logs, Tags, LogRelations, RepetitiveLogs, ScheduledLogs, Goals, GoalVersions])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 10;
 
   /// Executes only when the app is installed for the very first time.
   @override
@@ -476,8 +578,28 @@ class AppDatabase extends _$AppDatabase {
             ''');
           } catch (_) {}
         }
+        if (from < 9) {
+          try {
+            await m.createTable(goals);
+          } catch (_) {}
+          try {
+            await m.createTable(goalVersions);
+          } catch (_) {}
+        }
+        if (from < 10) {
+          await addColumnSafely(goals, goals.metricsJson);
+          await addColumnSafely(goalVersions, goalVersions.metricsTargetsJson);
+        }
       },
       beforeOpen: (details) async {
+        // Runtime safeguards for goals and target versions
+        try {
+          await customStatement('ALTER TABLE goals ADD COLUMN metrics_json TEXT;');
+        } catch (_) {}
+        try {
+          await customStatement('ALTER TABLE goal_versions ADD COLUMN metrics_targets_json TEXT;');
+        } catch (_) {}
+
         // Runtime safeguard: ensure child_count column exists on logs and scheduled_logs
         try {
           await customStatement('ALTER TABLE logs ADD COLUMN child_count INTEGER;');
@@ -1521,5 +1643,205 @@ class AppDatabase extends _$AppDatabase {
           ..where((l) => l.repetitiveLogId.equals(repetitiveLogId) | l.metadataJson.like('%"repetitiveLogId":"$repetitiveLogId"%'))
           ..orderBy([(l) => OrderingTerm(expression: l.logTime, mode: OrderingMode.asc)]))
         .get();
+  }
+
+  // ==========================================
+  // Goals & Goal Versions DAO Methods
+  // ==========================================
+
+  /// Watches all goals for a specific template/category.
+  Stream<List<Goal>> watchGoalsForTemplate(String templateId) {
+    return (select(goals)
+          ..where((g) => g.templateId.equals(templateId))
+          ..orderBy([(g) => OrderingTerm.asc(g.sortOrder), (g) => OrderingTerm.desc(g.createdAt)]))
+        .watch();
+  }
+
+  /// Gets all active or paused goals for a specific template.
+  Future<List<Goal>> getGoalsForTemplate(String templateId) async {
+    return await (select(goals)
+          ..where((g) => g.templateId.equals(templateId))
+          ..orderBy([(g) => OrderingTerm.asc(g.sortOrder), (g) => OrderingTerm.desc(g.createdAt)]))
+        .get();
+  }
+
+  /// Gets all goals across all templates.
+  Future<List<Goal>> getAllGoals() async {
+    return await (select(goals)
+          ..orderBy([(g) => OrderingTerm.asc(g.sortOrder), (g) => OrderingTerm.desc(g.createdAt)]))
+        .get();
+  }
+
+  /// Gets a specific goal by ID.
+  Future<Goal?> getGoalById(String id) async {
+    return await (select(goals)..where((g) => g.id.equals(id))).getSingleOrNull();
+  }
+
+  /// Atomically creates a goal and its initial active target version.
+  Future<Goal> createGoalWithInitialVersion({
+    required GoalsCompanion goalCompanion,
+    required GoalVersionsCompanion versionCompanion,
+  }) async {
+    return await transaction(() async {
+      final goalId = goalCompanion.id.present ? goalCompanion.id.value : uuid.v4();
+      final effectiveGoal = goalCompanion.copyWith(id: Value(goalId));
+      await into(goals).insert(effectiveGoal);
+
+      final versionId = versionCompanion.id.present ? versionCompanion.id.value : uuid.v4();
+      final effectiveVersion = versionCompanion.copyWith(
+        id: Value(versionId),
+        goalId: Value(goalId),
+      );
+      await into(goalVersions).insert(effectiveVersion);
+
+      return await (select(goals)..where((g) => g.id.equals(goalId))).getSingle();
+    });
+  }
+
+  /// Updates goal metadata (title, notes, status, icon, color, tagFilterMode, tagFiltersJson, overrides).
+  Future<void> updateGoalMetadata(GoalsCompanion goalCompanion) async {
+    await (update(goals)..where((g) => g.id.equals(goalCompanion.id.value))).write(
+      goalCompanion.copyWith(updatedAt: Value(DateTime.now())),
+    );
+  }
+
+  /// Cascading delete of a goal and all of its associated target versions.
+  Future<void> deleteGoal(String goalId) async {
+    await transaction(() async {
+      await (delete(goalVersions)..where((v) => v.goalId.equals(goalId))).go();
+      await (delete(goals)..where((g) => g.id.equals(goalId))).go();
+    });
+  }
+
+  /// Watches all historical target versions for a goal, ordered descending by effective date.
+  Stream<List<GoalVersion>> watchVersionsForGoal(String goalId) {
+    return (select(goalVersions)
+          ..where((v) => v.goalId.equals(goalId))
+          ..orderBy([(v) => OrderingTerm.desc(v.effectiveFrom)]))
+        .watch();
+  }
+
+  /// Gets all versions for a goal.
+  Future<List<GoalVersion>> getVersionsForGoal(String goalId) async {
+    return await (select(goalVersions)
+          ..where((v) => v.goalId.equals(goalId))
+          ..orderBy([(v) => OrderingTerm.desc(v.effectiveFrom)]))
+        .get();
+  }
+
+  /// Gets the currently active version for a goal (where effectiveTo is null).
+  Future<GoalVersion?> getActiveVersionForGoal(String goalId) async {
+    return await (select(goalVersions)
+          ..where((v) => v.goalId.equals(goalId) & v.effectiveTo.isNull())
+          ..orderBy([(v) => OrderingTerm.desc(v.effectiveFrom)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  /// Inserts a new goal target version.
+  Future<GoalVersion> createGoalVersion(GoalVersionsCompanion versionCompanion) async {
+    final versionId = versionCompanion.id.present ? versionCompanion.id.value : uuid.v4();
+    final effectiveVersion = versionCompanion.copyWith(id: Value(versionId));
+    await into(goalVersions).insert(effectiveVersion);
+    return await (select(goalVersions)..where((v) => v.id.equals(versionId))).getSingle();
+  }
+
+  /// Atomically updates a goal target: closes the active version and adds a new active version.
+  /// If the active version started on or after [effectiveFrom], updates in-place to avoid 0-day slices.
+  Future<GoalVersion> updateGoalTargetVersion({
+    required String goalId,
+    required DateTime effectiveFrom,
+    required double? targetValue,
+    double? minTarget,
+    double? maxTarget,
+    double? startValue,
+    DateTime? targetDate,
+    String? metricsTargetsJson,
+  }) async {
+    return await transaction(() async {
+      final activeVersion = await getActiveVersionForGoal(goalId);
+      final now = DateTime.now();
+
+      if (activeVersion != null) {
+        // Close prior active version: windowEnd is right before the new active version begins
+        final windowEnd = effectiveFrom.isAfter(activeVersion.effectiveFrom)
+            ? effectiveFrom.subtract(const Duration(seconds: 1))
+            : activeVersion.effectiveFrom.add(const Duration(seconds: 1));
+        await (update(goalVersions)..where((v) => v.id.equals(activeVersion.id))).write(
+          GoalVersionsCompanion(
+            effectiveTo: Value(windowEnd),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+
+      // Insert new active version
+      final newVersionId = uuid.v4();
+      final newEffectiveFrom = activeVersion != null && !effectiveFrom.isAfter(activeVersion.effectiveFrom)
+          ? activeVersion.effectiveFrom.add(const Duration(seconds: 2))
+          : effectiveFrom;
+
+      await into(goalVersions).insert(
+        GoalVersionsCompanion.insert(
+          id: Value(newVersionId),
+          goalId: goalId,
+          effectiveFrom: newEffectiveFrom,
+          effectiveTo: const Value(null),
+          targetValue: Value(targetValue),
+          minTarget: Value(minTarget),
+          maxTarget: Value(maxTarget),
+          startValue: Value(startValue),
+          targetDate: Value(targetDate),
+          metricsTargetsJson: Value(metricsTargetsJson),
+          createdAt: Value(now),
+          updatedAt: Value(now),
+        ),
+      );
+
+      // Refresh parent goal updatedAt to trigger change notifications
+      await (update(goals)..where((g) => g.id.equals(goalId))).write(
+        GoalsCompanion(updatedAt: Value(now)),
+      );
+
+      return await (select(goalVersions)..where((v) => v.id.equals(newVersionId))).getSingle();
+    });
+  }
+
+  /// In-place edit for a specific goal version (e.g. correcting a past typo).
+  Future<void> editGoalVersionInPlace({
+    required String versionId,
+    double? targetValue,
+    double? minTarget,
+    double? maxTarget,
+    double? startValue,
+    DateTime? targetDate,
+    DateTime? effectiveFrom,
+    DateTime? effectiveTo,
+    String? metricsTargetsJson,
+  }) async {
+    final existingVer = await (select(goalVersions)..where((v) => v.id.equals(versionId))).getSingleOrNull();
+    if (existingVer != null) {
+      await (update(goals)..where((g) => g.id.equals(existingVer.goalId))).write(
+        GoalsCompanion(updatedAt: Value(DateTime.now())),
+      );
+    }
+    await (update(goalVersions)..where((v) => v.id.equals(versionId))).write(
+      GoalVersionsCompanion(
+        targetValue: Value(targetValue),
+        minTarget: Value(minTarget),
+        maxTarget: Value(maxTarget),
+        startValue: Value(startValue),
+        targetDate: Value(targetDate),
+        effectiveFrom: effectiveFrom != null ? Value(effectiveFrom) : const Value.absent(),
+        effectiveTo: Value(effectiveTo),
+        metricsTargetsJson: metricsTargetsJson != null ? Value(metricsTargetsJson) : const Value.absent(),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  /// Deletes a specific goal version.
+  Future<void> deleteGoalVersion(String versionId) async {
+    await (delete(goalVersions)..where((v) => v.id.equals(versionId))).go();
   }
 }

@@ -16,6 +16,7 @@ class PreferencesService {
   static const String keyStartOfDayTime = 'pref_start_of_day_time';
   static const String keyEndOfDayTime = 'pref_end_of_day_time';
   static const String keyStartOfMonthDay = 'pref_start_of_month_day';
+  static const String keyStartOfYearMonth = 'pref_start_of_year_month';
   static const String keySettingsCardOrder = 'pref_settings_card_order';
   static const String keyAutoScrollHorizontalLists = 'pref_auto_scroll_horizontal_lists';
   static const String keyShowToastMessages = 'pref_show_toast_messages';
@@ -66,6 +67,7 @@ class PreferencesService {
     keyStartOfDayTime,
     keyEndOfDayTime,
     keyStartOfMonthDay,
+    keyStartOfYearMonth,
     keySettingsCardOrder,
     keyAutoScrollHorizontalLists,
     keyShowToastMessages,
@@ -89,6 +91,7 @@ class PreferencesService {
   static const String _keyDateFormat = keyDateFormat;
   static const String _keyTimeFormat = keyTimeFormat;
   static const String _keyStartOfMonthDay = keyStartOfMonthDay;
+  static const String _keyStartOfYearMonth = keyStartOfYearMonth;
   static const String _keySettingsCardOrder = keySettingsCardOrder;
   static const String _keyAutoScrollHorizontalLists = keyAutoScrollHorizontalLists;
   static const String _keyShowToastMessages = keyShowToastMessages;
@@ -300,7 +303,28 @@ class PreferencesService {
     } catch (_) {}
   }
 
+  /// Loads start month of the year (1-12, default: 1 = January).
+  static Future<int> getStartOfYearMonth() async {
+    try {
+      final prefs = await _getPrefs();
+      final month = prefs.getInt(_keyStartOfYearMonth) ?? 1;
+      return month.clamp(1, 12);
+    } catch (_) {
+      return 1;
+    }
+  }
+
+  /// Persists start month of the year (1-12).
+  static Future<void> setStartOfYearMonth(int month) async {
+    try {
+      final prefs = await _getPrefs();
+      await prefs.setInt(_keyStartOfYearMonth, month.clamp(1, 12));
+    } catch (_) {}
+  }
+
   static const List<String> kDefaultSettingsCardOrder = [
+    'goals',
+    'automations',
     'data_storage',
     'cloud_sync',
     'customization',

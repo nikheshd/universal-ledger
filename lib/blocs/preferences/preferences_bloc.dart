@@ -29,6 +29,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     on<UpdateStreakHighAnimationRequested>(_onUpdateStreakHighAnimationRequested);
     on<UpdateConciseAcrossAllCategoriesRequested>(_onUpdateConciseAcrossAllCategoriesRequested);
     on<UpdateStartOfMonthDayRequested>(_onUpdateStartOfMonthDayRequested);
+    on<UpdateStartOfYearMonthRequested>(_onUpdateStartOfYearMonthRequested);
     on<UpdateSettingsCardOrderRequested>(_onUpdateSettingsCardOrderRequested);
   }
 
@@ -54,6 +55,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     final streakHighAnimation = await PreferencesService.getStreakHighAnimation();
     final conciseAcrossAll = await PreferencesService.getConciseAcrossAllCategories();
     final startOfMonthDay = await PreferencesService.getStartOfMonthDay();
+    final startOfYearMonth = await PreferencesService.getStartOfYearMonth();
     final settingsCardOrder = await PreferencesService.getSettingsCardOrder();
 
     AppNotification.showToasts = showToastMessages;
@@ -77,6 +79,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
       streakHighAnimation: streakHighAnimation,
       conciseAcrossAllCategories: conciseAcrossAll,
       startOfMonthDay: startOfMonthDay,
+      startOfYearMonth: startOfYearMonth,
       settingsCardOrder: settingsCardOrder,
       isLoaded: true,
     ));
@@ -228,6 +231,14 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
   ) async {
     emit(state.copyWith(startOfMonthDay: event.startOfMonthDay));
     await PreferencesService.setStartOfMonthDay(event.startOfMonthDay);
+  }
+
+  Future<void> _onUpdateStartOfYearMonthRequested(
+    UpdateStartOfYearMonthRequested event,
+    Emitter<PreferencesState> emit,
+  ) async {
+    emit(state.copyWith(startOfYearMonth: event.startOfYearMonth));
+    await PreferencesService.setStartOfYearMonth(event.startOfYearMonth);
   }
 
   Future<void> _onUpdateSettingsCardOrderRequested(

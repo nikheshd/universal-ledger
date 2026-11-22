@@ -23,6 +23,7 @@ class PreferencesState extends Equatable {
   final String streakHighAnimation;
   final bool conciseAcrossAllCategories;
   final int startOfMonthDay;
+  final int startOfYearMonth;
   final List<String> settingsCardOrder;
   final bool isLoaded;
 
@@ -45,6 +46,7 @@ class PreferencesState extends Equatable {
     this.streakHighAnimation = PreferencesService.defaultStreakHighAnimation,
     this.conciseAcrossAllCategories = false,
     this.startOfMonthDay = 1,
+    this.startOfYearMonth = 1,
     this.settingsCardOrder = PreferencesService.kDefaultSettingsCardOrder,
     this.isLoaded = false,
   });
@@ -68,6 +70,7 @@ class PreferencesState extends Equatable {
     String? streakHighAnimation,
     bool? conciseAcrossAllCategories,
     int? startOfMonthDay,
+    int? startOfYearMonth,
     List<String>? settingsCardOrder,
     bool? isLoaded,
   }) {
@@ -90,6 +93,7 @@ class PreferencesState extends Equatable {
       streakHighAnimation: streakHighAnimation ?? this.streakHighAnimation,
       conciseAcrossAllCategories: conciseAcrossAllCategories ?? this.conciseAcrossAllCategories,
       startOfMonthDay: startOfMonthDay ?? this.startOfMonthDay,
+      startOfYearMonth: startOfYearMonth ?? this.startOfYearMonth,
       settingsCardOrder: settingsCardOrder ?? this.settingsCardOrder,
       isLoaded: isLoaded ?? this.isLoaded,
     );
@@ -124,6 +128,7 @@ class PreferencesState extends Equatable {
         streakHighAnimation,
         conciseAcrossAllCategories,
         startOfMonthDay,
+        startOfYearMonth,
         settingsCardOrder,
         isLoaded,
       ];

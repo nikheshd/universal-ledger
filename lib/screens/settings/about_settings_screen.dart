@@ -134,9 +134,21 @@ class AboutSettingsScreen extends StatelessWidget {
                   ],
                 ),
                 _ReleaseNotesSection(
+                  title: 'Goals & Target Tracking',
+                  icon: Icons.track_changes_rounded,
+                  items: [
+                    'Recurring goals (Daily, Weekly, Monthly, Yearly) and Milestone goals with deadline target tracking.',
+                    'Target versioning ("Update Goal"): preserve past targets and evaluate historical periods accurately without skewing data.',
+                    'Smart anti-double-counting engine automatically excludes same-category child logs.',
+                    'Comprehensive Goal Formula Editor with operator tokens, metric aggregations (SUM, AVG, MIN, MAX, LATEST), and live testing.',
+                    'Dedicated Goals hub in Settings with category filter bar, active/paused/archived filtering, and instant progress status.',
+                  ],
+                ),
+                _ReleaseNotesSection(
                   title: 'Category Automations & Formulas',
                   icon: Icons.alt_route_rounded,
                   items: [
+                    'Dedicated Automations screen in Settings to inspect and manage all active rules across categories.',
                     'Parent-to-child log automations: automatically spawn linked entries upon parent log confirmation.',
                     'Formula editor with real-time evaluation, math tokens, and parent numeric variable binding.',
                     'Editable category numerics directly from template settings with schema preservation.',

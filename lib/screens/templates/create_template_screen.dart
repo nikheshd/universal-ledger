@@ -1400,79 +1400,13 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                             _buildColorSelector(context),
                           ],
                         ),
-                        if (!_showDescription && _descController.text.trim().isEmpty) ...[
-                          const SizedBox(height: 6),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () {
-                              setState(() {
-                                _showDescription = true;
-                              });
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.notes_rounded, size: 14, color: Color(_colorSeed)),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '+ Add description',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(_colorSeed),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ] else ...[
-                          const SizedBox(height: 6),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _descController,
-                                  maxLines: 2,
-                                  minLines: 1,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    fontSize: 13,
-                                    color: colorScheme.onSurface,
-                                  ),
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                                    border: InputBorder.none,
-                                    hintText: 'Description (optional)',
-                                    hintStyle: theme.textTheme.bodySmall?.copyWith(
-                                      fontSize: 13,
-                                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.close_rounded, size: 16),
-                                tooltip: 'Remove description',
-                                visualDensity: VisualDensity.compact,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                                onPressed: () {
-                                  setState(() {
-                                    _descController.clear();
-                                    _showDescription = false;
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
-                        ],
                       ],
                     ),
                   ),
+                  const SizedBox(height: 12),
+
+                  // Description Card (matches CreateGoalScreen)
+                  _buildDescriptionSection(context),
                   const SizedBox(height: 16),
 
                   // Configured Fields Section Card (matches TemplateDetailScreen)
@@ -1509,6 +1443,68 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   ),
 );
 }
+
+  /// Builds expandable description card matching CreateGoalScreen.
+  Widget _buildDescriptionSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = Color(_colorSeed);
+
+    if (!_showDescription && _descController.text.trim().isEmpty) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => setState(() => _showDescription = true),
+          icon: const Icon(Icons.add, size: 16),
+          label: const Text('Add description'),
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            foregroundColor: accent,
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Description',
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  tooltip: 'Remove description',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    setState(() {
+                      _descController.clear();
+                      _showDescription = false;
+                    });
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _descController,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                hintText: 'Notes or description for this category...',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildConfiguredFieldsSection(BuildContext context) {
     final theme = Theme.of(context);

@@ -370,27 +370,27 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Initially shows "+ Add description" button
-      expect(find.text('+ Add description'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Description (optional)'), findsNothing);
+      // Initially shows "Add description" button
+      expect(find.text('Add description'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Notes or description for this category...'), findsNothing);
 
-      // Tap "+ Add description"
-      await tester.tap(find.text('+ Add description'));
+      // Tap "Add description"
+      await tester.tap(find.text('Add description'));
       await tester.pumpAndSettle();
 
       // Now description text field is visible
-      expect(find.widgetWithText(TextField, 'Description (optional)'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Notes or description for this category...'), findsOneWidget);
 
       // Enter description text
-      await tester.enterText(find.widgetWithText(TextField, 'Description (optional)'), 'Daily health records');
+      await tester.enterText(find.widgetWithText(TextField, 'Notes or description for this category...'), 'Daily health records');
       await tester.pumpAndSettle();
 
       // Tap remove description button
       await tester.tap(find.byTooltip('Remove description'));
       await tester.pumpAndSettle();
 
-      // Returns to "+ Add description"
-      expect(find.text('+ Add description'), findsOneWidget);
+      // Returns to "Add description"
+      expect(find.text('Add description'), findsOneWidget);
     });
   });
 }

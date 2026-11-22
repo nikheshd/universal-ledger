@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
 import '../../blocs/logs/logs_state.dart';
+import '../../blocs/goals/goals_bloc.dart';
+import '../../blocs/goals/goals_state.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
 import '../../blocs/templates/templates_bloc.dart';
@@ -12,9 +14,12 @@ import '../../blocs/templates/templates_event.dart';
 import '../../blocs/templates/templates_state.dart';
 import '../../blocs/tags/tags_bloc.dart';
 import '../../database/database.dart';
+import '../../models/goal_models.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
+import '../../utils/goal_period_calculator.dart';
+import '../../utils/goal_evaluator.dart';
 import '../logs/logs_screen.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import '../tags/tag_manager_modal.dart';
@@ -22,6 +27,8 @@ import '../../widgets/edit_tag_modal.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/tag_box.dart';
 import 'create_template_screen.dart';
+import 'create_goal_screen.dart';
+import 'goal_detail_screen.dart';
 import 'import_logs_modal.dart';
 import '../../models/default_templates.dart';
 import '../../models/automation_rule.dart';
@@ -115,6 +122,62 @@ class TemplateDetailScreen extends StatelessWidget {
       return context.read<TagsBloc>();
     } catch (_) {
       return null;
+    }
+  }
+
+  GoalsBloc? _findGoalsBloc(BuildContext context) {
+    try {
+      return context.read<GoalsBloc>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Navigates to the goal creation screen.
+  void _navigateToCreateGoal(BuildContext context, Template currentTemplate) {
+    final args = CreateGoalArgs(template: currentTemplate);
+    if (GoRouter.maybeOf(context) != null) {
+      context.push('/create-goal', extra: args);
+    } else {
+      final goalsBloc = _findGoalsBloc(context);
+      final templatesBloc = context.read<TemplatesBloc>();
+      final logsBloc = context.read<LogsBloc>();
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => MultiBlocProvider(
+            providers: [
+              if (goalsBloc != null) BlocProvider<GoalsBloc>.value(value: goalsBloc),
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+            ],
+            child: CreateGoalScreen(template: currentTemplate),
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Navigates to the goal detail screen.
+  void _navigateToGoalDetail(BuildContext context, Goal goal, Template currentTemplate) {
+    final args = GoalDetailArgs(goal: goal, template: currentTemplate);
+    if (GoRouter.maybeOf(context) != null) {
+      context.push('/goal-detail', extra: args);
+    } else {
+      final goalsBloc = _findGoalsBloc(context);
+      final templatesBloc = context.read<TemplatesBloc>();
+      final logsBloc = context.read<LogsBloc>();
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => MultiBlocProvider(
+            providers: [
+              if (goalsBloc != null) BlocProvider<GoalsBloc>.value(value: goalsBloc),
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+            ],
+            child: GoalDetailScreen(initialGoal: goal, template: currentTemplate),
+          ),
+        ),
+      );
     }
   }
 
@@ -361,7 +424,11 @@ class TemplateDetailScreen extends StatelessWidget {
                     _buildAutomationsSection(context, currentTemplate, accentColor),
                     const SizedBox(height: 16),
 
-                    // 8. Recent Activity / Logs
+                    // 8. Goals
+                    _buildGoalsSection(context, currentTemplate, accentColor),
+                    const SizedBox(height: 16),
+
+                    // 9. Recent Activity / Logs
                     _buildRecentLogsSection(context, currentTemplate),
                     const SizedBox(height: 24),
                   ],
@@ -1848,6 +1915,489 @@ class TemplateDetailScreen extends StatelessWidget {
           : null,
     );
   }
+
+  /// Builds the Goals section for this category.
+  Widget _buildGoalsSection(
+    BuildContext context,
+    Template currentTemplate,
+    Color accentColor,
+  ) {
+    final goalsBloc = _findGoalsBloc(context);
+    if (goalsBloc == null) {
+      return const SizedBox.shrink();
+    }
+
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final styles = theme.extension<AppStyles>();
+
+    return BlocBuilder<GoalsBloc, GoalsState>(
+      builder: (context, goalsState) {
+        final goals = goalsState.goalsForTemplate(currentTemplate.id.toString());
+        final logs = context.watch<LogsBloc>().state.logs;
+
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.flag_outlined, size: 20, color: accentColor),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Goals',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        if (goals.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: accentColor.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '${goals.length}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: accentColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _navigateToCreateGoal(context, currentTemplate),
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Add'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: accentColor,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Track recurring targets or milestones evaluated against your logs.',
+                  style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                if (goals.isEmpty) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+                      border: Border.all(
+                        color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.track_changes_outlined,
+                          size: 36,
+                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'No goals yet for ${currentTemplate.name}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Set daily targets, macros, or progress milestones.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => _navigateToCreateGoal(context, currentTemplate),
+                          icon: const Icon(Icons.add, size: 16),
+                          label: const Text('Set a Goal'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: accentColor,
+                            side: BorderSide(color: accentColor.withValues(alpha: 0.5)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  ...goals.map((goal) => _buildGoalSummaryCard(context, goal, goalsState, logs, accentColor, currentTemplate)),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildGoalSummaryCard(
+    BuildContext context,
+    Goal goal,
+    GoalsState goalsState,
+    List<Log> logs,
+    Color accentColor,
+    Template currentTemplate,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isRecurring = goal.goalType == 'recurring';
+    final isPaused = goal.status == 'paused';
+    final activeVersion = goalsState.getActiveVersion(goal.id);
+
+    double overallProgress = 0.0;
+    String statusLabel = 'In Progress';
+    Color statusColor = colorScheme.secondary;
+    List<GoalMetricEvaluation> metricEvals = [];
+
+    if (isPaused) {
+      statusLabel = 'Paused';
+      statusColor = colorScheme.outline;
+    } else if (isRecurring) {
+      final freq = GoalFrequency.fromString(goal.frequency) ?? GoalFrequency.daily;
+      final sod = GoalPeriodCalculator.resolveStartOfDay(goalCustomStartOfDay: goal.customStartOfDay);
+      final fdow = GoalPeriodCalculator.resolveFirstDayOfWeek(goalCustomStartOfWeek: goal.customStartOfWeek);
+      final som = GoalPeriodCalculator.resolveStartOfMonthDay(goalCustomStartOfMonth: goal.customStartOfMonth);
+      final soy = GoalPeriodCalculator.resolveStartOfYearMonth(goalCustomStartOfYear: goal.customStartOfYear);
+
+      final currentWindow = GoalPeriodCalculator.computeWindowForDate(
+        frequency: freq,
+        targetDate: DateTime.now(),
+        startOfDay: sod,
+        firstDayOfWeek: fdow,
+        startOfMonthDay: som,
+        startOfYearMonth: soy,
+      );
+
+      final filterResult = GoalEvaluator.filterLogsForGoal(
+        allLogs: logs,
+        goal: goal,
+        windowStart: currentWindow.start,
+        windowEnd: currentWindow.end,
+      );
+
+      final eval = GoalEvaluator.evaluatePeriod(
+        goal: goal,
+        period: currentWindow,
+        logsInWindow: filterResult.filteredLogs,
+        activeVersion: activeVersion,
+        excludedChildLogCount: filterResult.excludedChildLogCount,
+        fieldLabels: GoalEvaluator.extractFieldLabels(currentTemplate),
+      );
+
+      overallProgress = eval.progress;
+      statusLabel = eval.status.label;
+      metricEvals = eval.metricEvaluations;
+
+      switch (eval.status) {
+        case PeriodEvaluationStatus.met:
+          statusColor = colorScheme.primary;
+          break;
+        case PeriodEvaluationStatus.missed:
+          statusColor = colorScheme.error;
+          break;
+        case PeriodEvaluationStatus.inProgress:
+          statusColor = colorScheme.secondary;
+          break;
+        case PeriodEvaluationStatus.paused:
+        case PeriodEvaluationStatus.noData:
+          statusColor = colorScheme.outline;
+          break;
+      }
+    } else {
+      // Milestone
+      if (activeVersion != null) {
+        final eval = GoalEvaluator.evaluateMilestone(
+          goal: goal,
+          activeVersion: activeVersion,
+          logs: logs,
+          fieldLabels: GoalEvaluator.extractFieldLabels(currentTemplate),
+        );
+        overallProgress = (eval.progressPercentage / 100.0).clamp(0.0, 1.0);
+        metricEvals = eval.metricEvaluations;
+
+        if (eval.isCompleted) {
+          statusLabel = 'Achieved';
+          statusColor = colorScheme.primary;
+        } else if (eval.isPastDeadline) {
+          statusLabel = 'Past Deadline';
+          statusColor = colorScheme.error;
+        } else {
+          statusLabel = '${eval.daysRemaining}d left';
+          statusColor = colorScheme.secondary;
+        }
+      } else {
+        statusLabel = 'No Version';
+        statusColor = colorScheme.outline;
+      }
+    }
+
+    final rawFreq = goal.frequency;
+    final freqStr = isRecurring
+        ? (rawFreq != null && rawFreq.isNotEmpty
+            ? (rawFreq[0].toUpperCase() + rawFreq.substring(1))
+            : 'Recurring')
+        : 'Milestone';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8.0),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _navigateToGoalDetail(context, goal, currentTemplate),
+          child: Padding(
+            padding: const EdgeInsets.all(12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header: Title + Type chip + Status badge
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              goal.title,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSurface,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              freqStr,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: statusColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+
+                // Metrics Progress Bars
+                if (metricEvals.isEmpty) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        isPaused ? 'Goal is paused' : 'No data for period',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        '${(overallProgress * 100).toInt()}%',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: overallProgress.clamp(0.0, 1.0),
+                      minHeight: 5,
+                      backgroundColor: colorScheme.surfaceContainerHighest,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        isPaused ? colorScheme.outlineVariant : accentColor,
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  for (int i = 0; i < metricEvals.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 6),
+                    _buildMetricSummaryRow(context, i, metricEvals[i], isPaused, accentColor),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetricSummaryRow(
+    BuildContext context,
+    int index,
+    GoalMetricEvaluation mEval,
+    bool isPaused,
+    Color accentColor,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final metric = mEval.metric;
+    final target = mEval.target;
+
+    final valStr = mEval.evaluatedValue != null ? _formatNum(mEval.evaluatedValue!) : '0';
+    final targetStr = _formatMetricTargetString(target, metric.targetCondition);
+    final unitStr = metric.unitLabel != null && metric.unitLabel!.isNotEmpty ? ' ${metric.unitLabel}' : '';
+    final progressClamp = mEval.progress.clamp(0.0, 1.0);
+    final percentStr = '${(mEval.progress * 100).toInt()}%';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Center(
+                  child: Text(
+                    '#${index + 1}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurfaceVariant,
+                      fontSize: 10,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        metric.name,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$valStr / $targetStr$unitStr',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                percentStr,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: progressClamp,
+              minHeight: 4,
+              backgroundColor: colorScheme.surfaceContainerHighest,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                isPaused ? colorScheme.outlineVariant : accentColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatMetricTargetString(GoalMetricTarget target, GoalCondition condition) {
+    if (condition == GoalCondition.between) {
+      final minStr = target.minTarget != null ? _formatNum(target.minTarget!) : '?';
+      final maxStr = target.maxTarget != null ? _formatNum(target.maxTarget!) : '?';
+      return '$minStr – $maxStr';
+    }
+    final prefix = condition == GoalCondition.atMost ? '≤ ' : '≥ ';
+    return '$prefix${target.targetValue != null ? _formatNum(target.targetValue!) : '?'}';
+  }
+
+  String _formatNum(double val) {
+    if (val == val.roundToDouble()) {
+      return val.toInt().toString();
+    }
+    return val.toStringAsFixed(1);
+  }
+
+
 }
 
 class _FieldConfig {

@@ -14,6 +14,7 @@ Welcome to the project documentation! To keep things organized, our rules and ph
 - [📥 import-logs-design-doc.md](./docs/import-logs-design-doc.md): System architecture and design specification for AI-assisted category log import.
 - [📝 phase-3-import-plan.md](./docs/phase-3-import-plan.md): Implementation checklist and progress tracker for Phase 3 (Import Engine).
 - [📝 phase_4_plan.md](./docs/phase_4_plan.md): Implementation plan and specifications for Phase 4 (Settings, Google Sync & Interactive Home Hub).
+- [🎯 phase-4-2-goals-plan.md](./docs/phase-4-2-goals-plan.md): Implementation plan, architecture, and chunked roadmap for Phase 4.2 (Goals & Goal History Engine).
 
 ## Getting Started
 

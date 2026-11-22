@@ -703,6 +703,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Daily Home Hub'), findsOneWidget);
+      expect(find.text('Goals & Target Tracking'), findsOneWidget);
       expect(find.text('Category Automations & Formulas'), findsOneWidget);
       expect(find.text('Tag Management & Visual Tag Box'), findsOneWidget);
       expect(find.text('Cloud Sync & Data Governance'), findsOneWidget);

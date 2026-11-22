@@ -351,7 +351,7 @@ void main() {
 
       // Category Name and description are present
       expect(find.text('Category Name (e.g. Weight)'), findsOneWidget);
-      expect(find.text('+ Add description'), findsOneWidget);
+      expect(find.text('Add description'), findsOneWidget);
 
       // Category Tags section is NOT present
       expect(find.text('Category Tags'), findsNothing);

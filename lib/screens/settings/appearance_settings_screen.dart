@@ -475,6 +475,55 @@ class AppearanceSettingsScreen extends StatelessWidget {
                 ),
               ),
             ),
+            Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.2), height: 1),
+
+            // 5. Start of Year Row
+            InkWell(
+              key: const Key('start_of_year_button'),
+              borderRadius: BorderRadius.circular(styles.radiusSmall),
+              onTap: () => _showStartOfYearMonthPicker(context, state, bloc),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.calendar_today_rounded, color: colorScheme.primary, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Start of Year',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      key: const Key('start_of_year_picker_button'),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(styles.radiusSmall),
+                        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _kMonthNames[state.startOfYearMonth.clamp(1, 12) - 1],
+                            style: textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.arrow_drop_down, size: 18, color: colorScheme.primary),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -581,48 +630,54 @@ class AppearanceSettingsScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 7,
-                    crossAxisSpacing: 6,
-                    mainAxisSpacing: 6,
+                Text(
+                  'Select which day of the month starts your monthly tracking period (1–28).',
+                  style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  itemCount: 28,
-                  itemBuilder: (context, index) {
-                    final d = index + 1;
-                    final isSelected = d == state.startOfMonthDay;
-                    return InkWell(
-                      key: Key('start_of_month_day_$d'),
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () {
-                        bloc.add(UpdateStartOfMonthDayRequested(d));
-                        Navigator.of(dialogCtx).pop();
-                      },
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isSelected
-                                ? colorScheme.primary
-                                : colorScheme.outlineVariant.withValues(alpha: 0.3),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 7,
+                      crossAxisSpacing: 2,
+                      mainAxisSpacing: 2,
+                    ),
+                    itemCount: 28,
+                    itemBuilder: (context, index) {
+                      final d = index + 1;
+                      final isSelected = d == state.startOfMonthDay;
+                      return InkResponse(
+                        key: Key('start_of_month_day_$d'),
+                        radius: 18,
+                        onTap: () {
+                          bloc.add(UpdateStartOfMonthDayRequested(d));
+                          Navigator.of(dialogCtx).pop();
+                        },
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isSelected ? colorScheme.primary : Colors.transparent,
+                          ),
+                          child: Text(
+                            '$d',
+                            style: textTheme.bodyMedium?.copyWith(
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
-                        child: Text(
-                          '$d',
-                          style: textTheme.bodyMedium?.copyWith(
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                            color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
@@ -633,6 +688,82 @@ class AppearanceSettingsScreen extends StatelessWidget {
               child: const Text('Cancel'),
             ),
           ],
+        );
+      },
+    );
+  }
+
+  static const List<String> _kMonthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  void _showStartOfYearMonthPicker(
+    BuildContext context,
+    PreferencesState state,
+    PreferencesBloc bloc,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+
+    showModalBottomSheet(
+      context: context,
+      enableDrag: false,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (bottomSheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Text(
+                    'Select Start of Year Month',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: _kMonthNames.length,
+                    itemBuilder: (context, idx) {
+                      final monthNum = idx + 1;
+                      final monthName = _kMonthNames[idx];
+                      final isSelected = state.startOfYearMonth == monthNum;
+                      return ListTile(
+                        key: Key('start_of_year_month_$monthNum'),
+                        leading: Icon(
+                          isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                          color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                          size: 20,
+                        ),
+                        title: Text(
+                          monthName,
+                          style: textTheme.bodyLarge?.copyWith(
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                          ),
+                        ),
+                        onTap: () {
+                          bloc.add(UpdateStartOfYearMonthRequested(monthNum));
+                          Navigator.of(bottomSheetContext).pop();
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );

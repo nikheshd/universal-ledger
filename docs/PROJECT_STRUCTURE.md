@@ -12,20 +12,26 @@ A Flutter project might look overwhelming at first because it contains files for
   * **`lib/blocs/`**: Contains the `flutter_bloc` state management code that separates business logic from UI.
     * `templates/`: Manages the library of templates.
     * `logs/`: Manages the chronological history of ledger entries.
+    * `goals/`: Manages category goals, targets, versioning history, and evaluations.
     * `preferences/`: Manages user theming, streak flame animations, and visual preferences.
   * **`lib/models/`**: Domain models and cross-cutting enums.
     * `overview_period.dart`: Time periods for overview metrics and streak calculations (`daily`, `weekly`, `monthly`, `yearly`).
     * `app_preferences.dart`: User preference models and enums.
+    * `goal_models.dart`: Goal types, conditions, frequencies, and period/milestone evaluation structures.
+    * `automation_rule.dart`: Model for automated child-log generation across categories with dynamic formulas.
   * **`lib/utils/`**: Utilities and calculators.
     * `heatmap_calculator.dart`: Computes calendar distributions, intensity levels, and daily, weekly, monthly, and yearly streaks.
+    * `goal_period_calculator.dart`: Calculates frequency period boundaries and labels with global defaults and per-goal overrides.
+    * `goal_evaluator.dart`: Evaluates metric formulas, smart parent/child anti-double-counting, and tag filters.
   * **`lib/widgets/`**: Reusable standalone presentation components.
     * `streak_fire_widget.dart`: Lottie-animated flame indicating active user streaks with Low, Medium, and High heat tiers.
+    * `category_filter_bar.dart`: Reusable horizontal category filter bar styled with category icons and accent color seeds.
   * **`lib/screens/`**: Contains the UI layout and visual components.
     * `main_navigation_screen.dart`: The global bottom navigation shell.
     * `home/`: The Daily Hub including contextual greetings, activity hub, calendar cards, and heatmap visualizations.
-    * `templates/`: Contains the templates library and creation screens.
+    * `templates/`: Contains the templates library, category view, goal creation (`create_goal_screen.dart`), goal performance and target versions (`goal_detail_screen.dart`), and formula builder (`goal_formula_editor_bottom_sheet.dart`).
     * `logs/`: Contains the chronological ledger screens.
-    * `settings/`: Settings screens for Data & Storage, Cloud Sync, Appearance & Theming, and About Vidha (with comprehensive release notes).
+    * `settings/`: Settings screens for Data & Storage, Cloud Sync, Customization & Theming, Goals (`goals_settings_screen.dart`), Automations (`automations_settings_screen.dart`), and About Vidha (with comprehensive release notes).
 * **`pubspec.yaml`**: This is the configuration file for your project. You use this to add external packages (like `drift` for your database or `uuid` for generating IDs), manage your app's version number, and declare assets like custom fonts or images.
 * **`assets/`**: Contains static assets bundled with the app.
   * `animations/`: Lottie vector JSON animations (`Calm Flame.json`, `Fire.json`, `Soguk Seri Atesi.json`).

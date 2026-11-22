@@ -16,6 +16,8 @@ import 'blocs/logs/logs_event.dart';
 import 'blocs/tags/tags_bloc.dart';
 import 'blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import 'blocs/repetitive_logs/repetitive_logs_event.dart';
+import 'blocs/goals/goals_bloc.dart';
+import 'blocs/goals/goals_event.dart';
 import 'blocs/settings/settings_bloc.dart';
 import 'blocs/auth/auth_bloc.dart';
 import 'blocs/auth/auth_event.dart';
@@ -27,6 +29,8 @@ import 'screens/main_navigation_screen.dart';
 import 'widgets/app_notification.dart';
 import 'screens/templates/create_template_screen.dart';
 import 'screens/templates/template_detail_screen.dart';
+import 'screens/templates/create_goal_screen.dart';
+import 'screens/templates/goal_detail_screen.dart';
 import 'screens/logs/logs_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -142,6 +146,35 @@ class MyApp extends StatelessWidget {
         },
       ),
       GoRoute(
+        path: '/create-goal',
+        builder: (context, state) {
+          if (state.extra is CreateGoalArgs) {
+            final args = state.extra as CreateGoalArgs;
+            return CreateGoalScreen(
+              template: args.template,
+              existingGoal: args.existingGoal,
+              activeVersion: args.activeVersion,
+            );
+          } else if (state.extra is Template) {
+            return CreateGoalScreen(template: state.extra as Template);
+          }
+          throw ArgumentError('Invalid extra for /create-goal: ${state.extra}');
+        },
+      ),
+      GoRoute(
+        path: '/goal-detail',
+        builder: (context, state) {
+          if (state.extra is GoalDetailArgs) {
+            final args = state.extra as GoalDetailArgs;
+            return GoalDetailScreen(
+              initialGoal: args.goal,
+              template: args.template,
+            );
+          }
+          throw ArgumentError('Invalid extra for /goal-detail: ${state.extra}');
+        },
+      ),
+      GoRoute(
         path: '/logs',
         builder: (context, state) {
           if (state.extra is Map<String, dynamic>) {
@@ -193,6 +226,9 @@ class MyApp extends StatelessWidget {
           ),
           BlocProvider<RepetitiveLogsBloc>(
             create: (context) => RepetitiveLogsBloc(database: database)..add(const LoadRepetitiveLogsRequested()),
+          ),
+          BlocProvider<GoalsBloc>(
+            create: (context) => GoalsBloc(database: database)..add(const LoadGoalsRequested()),
           ),
           BlocProvider<TagsBloc>(
             create: (context) => TagsBloc(

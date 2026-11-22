@@ -195,6 +195,16 @@ class UpdateStartOfMonthDayRequested extends PreferencesEvent {
   List<Object?> get props => [startOfMonthDay];
 }
 
+/// Updates the start month of the year cycle (1-12).
+class UpdateStartOfYearMonthRequested extends PreferencesEvent {
+  final int startOfYearMonth;
+
+  const UpdateStartOfYearMonthRequested(this.startOfYearMonth);
+
+  @override
+  List<Object?> get props => [startOfYearMonth];
+}
+
 /// Updates the order of settings hub cards.
 class UpdateSettingsCardOrderRequested extends PreferencesEvent {
   final List<String> cardOrder;

@@ -9105,6 +9105,1921 @@ class ScheduledLogsCompanion extends UpdateCompanion<ScheduledLog> {
   }
 }
 
+class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GoalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => uuid.v4(),
+  );
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES templates (id)',
+    ),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('active'),
+  );
+  static const VerificationMeta _goalTypeMeta = const VerificationMeta(
+    'goalType',
+  );
+  @override
+  late final GeneratedColumn<String> goalType = GeneratedColumn<String>(
+    'goal_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('recurring'),
+  );
+  static const VerificationMeta _targetConditionMeta = const VerificationMeta(
+    'targetCondition',
+  );
+  @override
+  late final GeneratedColumn<String> targetCondition = GeneratedColumn<String>(
+    'target_condition',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('atLeast'),
+  );
+  static const VerificationMeta _frequencyMeta = const VerificationMeta(
+    'frequency',
+  );
+  @override
+  late final GeneratedColumn<String> frequency = GeneratedColumn<String>(
+    'frequency',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _formulaMeta = const VerificationMeta(
+    'formula',
+  );
+  @override
+  late final GeneratedColumn<String> formula = GeneratedColumn<String>(
+    'formula',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitLabelMeta = const VerificationMeta(
+    'unitLabel',
+  );
+  @override
+  late final GeneratedColumn<String> unitLabel = GeneratedColumn<String>(
+    'unit_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _metricsJsonMeta = const VerificationMeta(
+    'metricsJson',
+  );
+  @override
+  late final GeneratedColumn<String> metricsJson = GeneratedColumn<String>(
+    'metrics_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tagFilterModeMeta = const VerificationMeta(
+    'tagFilterMode',
+  );
+  @override
+  late final GeneratedColumn<String> tagFilterMode = GeneratedColumn<String>(
+    'tag_filter_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('none'),
+  );
+  static const VerificationMeta _tagFiltersJsonMeta = const VerificationMeta(
+    'tagFiltersJson',
+  );
+  @override
+  late final GeneratedColumn<String> tagFiltersJson = GeneratedColumn<String>(
+    'tag_filters_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _customStartOfDayMeta = const VerificationMeta(
+    'customStartOfDay',
+  );
+  @override
+  late final GeneratedColumn<String> customStartOfDay = GeneratedColumn<String>(
+    'custom_start_of_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _customStartOfWeekMeta = const VerificationMeta(
+    'customStartOfWeek',
+  );
+  @override
+  late final GeneratedColumn<int> customStartOfWeek = GeneratedColumn<int>(
+    'custom_start_of_week',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _customStartOfMonthMeta =
+      const VerificationMeta('customStartOfMonth');
+  @override
+  late final GeneratedColumn<int> customStartOfMonth = GeneratedColumn<int>(
+    'custom_start_of_month',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _customStartOfYearMeta = const VerificationMeta(
+    'customStartOfYear',
+  );
+  @override
+  late final GeneratedColumn<int> customStartOfYear = GeneratedColumn<int>(
+    'custom_start_of_year',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    templateId,
+    title,
+    notes,
+    status,
+    goalType,
+    targetCondition,
+    frequency,
+    formula,
+    unitLabel,
+    metricsJson,
+    tagFilterMode,
+    tagFiltersJson,
+    customStartOfDay,
+    customStartOfWeek,
+    customStartOfMonth,
+    customStartOfYear,
+    sortOrder,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'goals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Goal> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_templateIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('goal_type')) {
+      context.handle(
+        _goalTypeMeta,
+        goalType.isAcceptableOrUnknown(data['goal_type']!, _goalTypeMeta),
+      );
+    }
+    if (data.containsKey('target_condition')) {
+      context.handle(
+        _targetConditionMeta,
+        targetCondition.isAcceptableOrUnknown(
+          data['target_condition']!,
+          _targetConditionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('frequency')) {
+      context.handle(
+        _frequencyMeta,
+        frequency.isAcceptableOrUnknown(data['frequency']!, _frequencyMeta),
+      );
+    }
+    if (data.containsKey('formula')) {
+      context.handle(
+        _formulaMeta,
+        formula.isAcceptableOrUnknown(data['formula']!, _formulaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_formulaMeta);
+    }
+    if (data.containsKey('unit_label')) {
+      context.handle(
+        _unitLabelMeta,
+        unitLabel.isAcceptableOrUnknown(data['unit_label']!, _unitLabelMeta),
+      );
+    }
+    if (data.containsKey('metrics_json')) {
+      context.handle(
+        _metricsJsonMeta,
+        metricsJson.isAcceptableOrUnknown(
+          data['metrics_json']!,
+          _metricsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('tag_filter_mode')) {
+      context.handle(
+        _tagFilterModeMeta,
+        tagFilterMode.isAcceptableOrUnknown(
+          data['tag_filter_mode']!,
+          _tagFilterModeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('tag_filters_json')) {
+      context.handle(
+        _tagFiltersJsonMeta,
+        tagFiltersJson.isAcceptableOrUnknown(
+          data['tag_filters_json']!,
+          _tagFiltersJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('custom_start_of_day')) {
+      context.handle(
+        _customStartOfDayMeta,
+        customStartOfDay.isAcceptableOrUnknown(
+          data['custom_start_of_day']!,
+          _customStartOfDayMeta,
+        ),
+      );
+    }
+    if (data.containsKey('custom_start_of_week')) {
+      context.handle(
+        _customStartOfWeekMeta,
+        customStartOfWeek.isAcceptableOrUnknown(
+          data['custom_start_of_week']!,
+          _customStartOfWeekMeta,
+        ),
+      );
+    }
+    if (data.containsKey('custom_start_of_month')) {
+      context.handle(
+        _customStartOfMonthMeta,
+        customStartOfMonth.isAcceptableOrUnknown(
+          data['custom_start_of_month']!,
+          _customStartOfMonthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('custom_start_of_year')) {
+      context.handle(
+        _customStartOfYearMeta,
+        customStartOfYear.isAcceptableOrUnknown(
+          data['custom_start_of_year']!,
+          _customStartOfYearMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Goal map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Goal(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      goalType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}goal_type'],
+      )!,
+      targetCondition: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_condition'],
+      )!,
+      frequency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}frequency'],
+      ),
+      formula: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}formula'],
+      )!,
+      unitLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_label'],
+      ),
+      metricsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metrics_json'],
+      ),
+      tagFilterMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag_filter_mode'],
+      )!,
+      tagFiltersJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag_filters_json'],
+      ),
+      customStartOfDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}custom_start_of_day'],
+      ),
+      customStartOfWeek: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}custom_start_of_week'],
+      ),
+      customStartOfMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}custom_start_of_month'],
+      ),
+      customStartOfYear: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}custom_start_of_year'],
+      ),
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $GoalsTable createAlias(String alias) {
+    return $GoalsTable(attachedDatabase, alias);
+  }
+}
+
+class Goal extends DataClass implements Insertable<Goal> {
+  final String id;
+  final String templateId;
+
+  /// User-defined title for this goal, e.g. "Daily Calories", "Target Weight".
+  final String title;
+
+  /// Optional user notes or motivation for the goal.
+  final String? notes;
+
+  /// Status of the goal: "active" | "paused" | "archived".
+  final String status;
+
+  /// "recurring" (period-based, e.g. daily/weekly) or "milestone" (deadline-based).
+  final String goalType;
+
+  /// Target evaluation condition: "atLeast" (>=), "atMost" (<=), or "between" (range).
+  final String targetCondition;
+
+  /// Frequency for recurring goals: "daily", "weekly", "monthly", "yearly".
+  final String? frequency;
+
+  /// Metric query formula, e.g. "SUM(numeric1)" or "(SUM(numeric1) / COUNT)".
+  final String formula;
+
+  /// Display unit label for the evaluated target, e.g. "kcal", "kg", "$".
+  final String? unitLabel;
+
+  /// Serialized JSON array of multiple metric definitions under this goal.
+  /// Each item: { "id": "...", "name": "...", "formula": "...", "unitLabel": "...", "targetCondition": "..." }
+  final String? metricsJson;
+
+  /// Tag filtering strategy: "none" (all logs), "include", or "exclude".
+  final String tagFilterMode;
+
+  /// Serialized JSON array of tag names to filter: e.g. '["Breakfast","Lunch"]'.
+  final String? tagFiltersJson;
+
+  /// Optional custom start-of-day time override (e.g. "04:00"). If null, inherits app settings.
+  final String? customStartOfDay;
+
+  /// Optional custom start-of-week override (1 = Monday, 7 = Sunday). If null, inherits app settings.
+  final int? customStartOfWeek;
+
+  /// Optional custom start-of-month override (1..31). If null, inherits app settings.
+  final int? customStartOfMonth;
+
+  /// Optional custom start-of-year override (1..12). If null, defaults to January (1).
+  final int? customStartOfYear;
+
+  /// Sort display order.
+  final int sortOrder;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const Goal({
+    required this.id,
+    required this.templateId,
+    required this.title,
+    this.notes,
+    required this.status,
+    required this.goalType,
+    required this.targetCondition,
+    this.frequency,
+    required this.formula,
+    this.unitLabel,
+    this.metricsJson,
+    required this.tagFilterMode,
+    this.tagFiltersJson,
+    this.customStartOfDay,
+    this.customStartOfWeek,
+    this.customStartOfMonth,
+    this.customStartOfYear,
+    required this.sortOrder,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['template_id'] = Variable<String>(templateId);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    map['status'] = Variable<String>(status);
+    map['goal_type'] = Variable<String>(goalType);
+    map['target_condition'] = Variable<String>(targetCondition);
+    if (!nullToAbsent || frequency != null) {
+      map['frequency'] = Variable<String>(frequency);
+    }
+    map['formula'] = Variable<String>(formula);
+    if (!nullToAbsent || unitLabel != null) {
+      map['unit_label'] = Variable<String>(unitLabel);
+    }
+    if (!nullToAbsent || metricsJson != null) {
+      map['metrics_json'] = Variable<String>(metricsJson);
+    }
+    map['tag_filter_mode'] = Variable<String>(tagFilterMode);
+    if (!nullToAbsent || tagFiltersJson != null) {
+      map['tag_filters_json'] = Variable<String>(tagFiltersJson);
+    }
+    if (!nullToAbsent || customStartOfDay != null) {
+      map['custom_start_of_day'] = Variable<String>(customStartOfDay);
+    }
+    if (!nullToAbsent || customStartOfWeek != null) {
+      map['custom_start_of_week'] = Variable<int>(customStartOfWeek);
+    }
+    if (!nullToAbsent || customStartOfMonth != null) {
+      map['custom_start_of_month'] = Variable<int>(customStartOfMonth);
+    }
+    if (!nullToAbsent || customStartOfYear != null) {
+      map['custom_start_of_year'] = Variable<int>(customStartOfYear);
+    }
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  GoalsCompanion toCompanion(bool nullToAbsent) {
+    return GoalsCompanion(
+      id: Value(id),
+      templateId: Value(templateId),
+      title: Value(title),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+      status: Value(status),
+      goalType: Value(goalType),
+      targetCondition: Value(targetCondition),
+      frequency: frequency == null && nullToAbsent
+          ? const Value.absent()
+          : Value(frequency),
+      formula: Value(formula),
+      unitLabel: unitLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unitLabel),
+      metricsJson: metricsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metricsJson),
+      tagFilterMode: Value(tagFilterMode),
+      tagFiltersJson: tagFiltersJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tagFiltersJson),
+      customStartOfDay: customStartOfDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customStartOfDay),
+      customStartOfWeek: customStartOfWeek == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customStartOfWeek),
+      customStartOfMonth: customStartOfMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customStartOfMonth),
+      customStartOfYear: customStartOfYear == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customStartOfYear),
+      sortOrder: Value(sortOrder),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory Goal.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Goal(
+      id: serializer.fromJson<String>(json['id']),
+      templateId: serializer.fromJson<String>(json['templateId']),
+      title: serializer.fromJson<String>(json['title']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      status: serializer.fromJson<String>(json['status']),
+      goalType: serializer.fromJson<String>(json['goalType']),
+      targetCondition: serializer.fromJson<String>(json['targetCondition']),
+      frequency: serializer.fromJson<String?>(json['frequency']),
+      formula: serializer.fromJson<String>(json['formula']),
+      unitLabel: serializer.fromJson<String?>(json['unitLabel']),
+      metricsJson: serializer.fromJson<String?>(json['metricsJson']),
+      tagFilterMode: serializer.fromJson<String>(json['tagFilterMode']),
+      tagFiltersJson: serializer.fromJson<String?>(json['tagFiltersJson']),
+      customStartOfDay: serializer.fromJson<String?>(json['customStartOfDay']),
+      customStartOfWeek: serializer.fromJson<int?>(json['customStartOfWeek']),
+      customStartOfMonth: serializer.fromJson<int?>(json['customStartOfMonth']),
+      customStartOfYear: serializer.fromJson<int?>(json['customStartOfYear']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'templateId': serializer.toJson<String>(templateId),
+      'title': serializer.toJson<String>(title),
+      'notes': serializer.toJson<String?>(notes),
+      'status': serializer.toJson<String>(status),
+      'goalType': serializer.toJson<String>(goalType),
+      'targetCondition': serializer.toJson<String>(targetCondition),
+      'frequency': serializer.toJson<String?>(frequency),
+      'formula': serializer.toJson<String>(formula),
+      'unitLabel': serializer.toJson<String?>(unitLabel),
+      'metricsJson': serializer.toJson<String?>(metricsJson),
+      'tagFilterMode': serializer.toJson<String>(tagFilterMode),
+      'tagFiltersJson': serializer.toJson<String?>(tagFiltersJson),
+      'customStartOfDay': serializer.toJson<String?>(customStartOfDay),
+      'customStartOfWeek': serializer.toJson<int?>(customStartOfWeek),
+      'customStartOfMonth': serializer.toJson<int?>(customStartOfMonth),
+      'customStartOfYear': serializer.toJson<int?>(customStartOfYear),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  Goal copyWith({
+    String? id,
+    String? templateId,
+    String? title,
+    Value<String?> notes = const Value.absent(),
+    String? status,
+    String? goalType,
+    String? targetCondition,
+    Value<String?> frequency = const Value.absent(),
+    String? formula,
+    Value<String?> unitLabel = const Value.absent(),
+    Value<String?> metricsJson = const Value.absent(),
+    String? tagFilterMode,
+    Value<String?> tagFiltersJson = const Value.absent(),
+    Value<String?> customStartOfDay = const Value.absent(),
+    Value<int?> customStartOfWeek = const Value.absent(),
+    Value<int?> customStartOfMonth = const Value.absent(),
+    Value<int?> customStartOfYear = const Value.absent(),
+    int? sortOrder,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => Goal(
+    id: id ?? this.id,
+    templateId: templateId ?? this.templateId,
+    title: title ?? this.title,
+    notes: notes.present ? notes.value : this.notes,
+    status: status ?? this.status,
+    goalType: goalType ?? this.goalType,
+    targetCondition: targetCondition ?? this.targetCondition,
+    frequency: frequency.present ? frequency.value : this.frequency,
+    formula: formula ?? this.formula,
+    unitLabel: unitLabel.present ? unitLabel.value : this.unitLabel,
+    metricsJson: metricsJson.present ? metricsJson.value : this.metricsJson,
+    tagFilterMode: tagFilterMode ?? this.tagFilterMode,
+    tagFiltersJson: tagFiltersJson.present
+        ? tagFiltersJson.value
+        : this.tagFiltersJson,
+    customStartOfDay: customStartOfDay.present
+        ? customStartOfDay.value
+        : this.customStartOfDay,
+    customStartOfWeek: customStartOfWeek.present
+        ? customStartOfWeek.value
+        : this.customStartOfWeek,
+    customStartOfMonth: customStartOfMonth.present
+        ? customStartOfMonth.value
+        : this.customStartOfMonth,
+    customStartOfYear: customStartOfYear.present
+        ? customStartOfYear.value
+        : this.customStartOfYear,
+    sortOrder: sortOrder ?? this.sortOrder,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  Goal copyWithCompanion(GoalsCompanion data) {
+    return Goal(
+      id: data.id.present ? data.id.value : this.id,
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+      title: data.title.present ? data.title.value : this.title,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      status: data.status.present ? data.status.value : this.status,
+      goalType: data.goalType.present ? data.goalType.value : this.goalType,
+      targetCondition: data.targetCondition.present
+          ? data.targetCondition.value
+          : this.targetCondition,
+      frequency: data.frequency.present ? data.frequency.value : this.frequency,
+      formula: data.formula.present ? data.formula.value : this.formula,
+      unitLabel: data.unitLabel.present ? data.unitLabel.value : this.unitLabel,
+      metricsJson: data.metricsJson.present
+          ? data.metricsJson.value
+          : this.metricsJson,
+      tagFilterMode: data.tagFilterMode.present
+          ? data.tagFilterMode.value
+          : this.tagFilterMode,
+      tagFiltersJson: data.tagFiltersJson.present
+          ? data.tagFiltersJson.value
+          : this.tagFiltersJson,
+      customStartOfDay: data.customStartOfDay.present
+          ? data.customStartOfDay.value
+          : this.customStartOfDay,
+      customStartOfWeek: data.customStartOfWeek.present
+          ? data.customStartOfWeek.value
+          : this.customStartOfWeek,
+      customStartOfMonth: data.customStartOfMonth.present
+          ? data.customStartOfMonth.value
+          : this.customStartOfMonth,
+      customStartOfYear: data.customStartOfYear.present
+          ? data.customStartOfYear.value
+          : this.customStartOfYear,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Goal(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('title: $title, ')
+          ..write('notes: $notes, ')
+          ..write('status: $status, ')
+          ..write('goalType: $goalType, ')
+          ..write('targetCondition: $targetCondition, ')
+          ..write('frequency: $frequency, ')
+          ..write('formula: $formula, ')
+          ..write('unitLabel: $unitLabel, ')
+          ..write('metricsJson: $metricsJson, ')
+          ..write('tagFilterMode: $tagFilterMode, ')
+          ..write('tagFiltersJson: $tagFiltersJson, ')
+          ..write('customStartOfDay: $customStartOfDay, ')
+          ..write('customStartOfWeek: $customStartOfWeek, ')
+          ..write('customStartOfMonth: $customStartOfMonth, ')
+          ..write('customStartOfYear: $customStartOfYear, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    templateId,
+    title,
+    notes,
+    status,
+    goalType,
+    targetCondition,
+    frequency,
+    formula,
+    unitLabel,
+    metricsJson,
+    tagFilterMode,
+    tagFiltersJson,
+    customStartOfDay,
+    customStartOfWeek,
+    customStartOfMonth,
+    customStartOfYear,
+    sortOrder,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Goal &&
+          other.id == this.id &&
+          other.templateId == this.templateId &&
+          other.title == this.title &&
+          other.notes == this.notes &&
+          other.status == this.status &&
+          other.goalType == this.goalType &&
+          other.targetCondition == this.targetCondition &&
+          other.frequency == this.frequency &&
+          other.formula == this.formula &&
+          other.unitLabel == this.unitLabel &&
+          other.metricsJson == this.metricsJson &&
+          other.tagFilterMode == this.tagFilterMode &&
+          other.tagFiltersJson == this.tagFiltersJson &&
+          other.customStartOfDay == this.customStartOfDay &&
+          other.customStartOfWeek == this.customStartOfWeek &&
+          other.customStartOfMonth == this.customStartOfMonth &&
+          other.customStartOfYear == this.customStartOfYear &&
+          other.sortOrder == this.sortOrder &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class GoalsCompanion extends UpdateCompanion<Goal> {
+  final Value<String> id;
+  final Value<String> templateId;
+  final Value<String> title;
+  final Value<String?> notes;
+  final Value<String> status;
+  final Value<String> goalType;
+  final Value<String> targetCondition;
+  final Value<String?> frequency;
+  final Value<String> formula;
+  final Value<String?> unitLabel;
+  final Value<String?> metricsJson;
+  final Value<String> tagFilterMode;
+  final Value<String?> tagFiltersJson;
+  final Value<String?> customStartOfDay;
+  final Value<int?> customStartOfWeek;
+  final Value<int?> customStartOfMonth;
+  final Value<int?> customStartOfYear;
+  final Value<int> sortOrder;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const GoalsCompanion({
+    this.id = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.status = const Value.absent(),
+    this.goalType = const Value.absent(),
+    this.targetCondition = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.formula = const Value.absent(),
+    this.unitLabel = const Value.absent(),
+    this.metricsJson = const Value.absent(),
+    this.tagFilterMode = const Value.absent(),
+    this.tagFiltersJson = const Value.absent(),
+    this.customStartOfDay = const Value.absent(),
+    this.customStartOfWeek = const Value.absent(),
+    this.customStartOfMonth = const Value.absent(),
+    this.customStartOfYear = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GoalsCompanion.insert({
+    this.id = const Value.absent(),
+    required String templateId,
+    required String title,
+    this.notes = const Value.absent(),
+    this.status = const Value.absent(),
+    this.goalType = const Value.absent(),
+    this.targetCondition = const Value.absent(),
+    this.frequency = const Value.absent(),
+    required String formula,
+    this.unitLabel = const Value.absent(),
+    this.metricsJson = const Value.absent(),
+    this.tagFilterMode = const Value.absent(),
+    this.tagFiltersJson = const Value.absent(),
+    this.customStartOfDay = const Value.absent(),
+    this.customStartOfWeek = const Value.absent(),
+    this.customStartOfMonth = const Value.absent(),
+    this.customStartOfYear = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : templateId = Value(templateId),
+       title = Value(title),
+       formula = Value(formula);
+  static Insertable<Goal> custom({
+    Expression<String>? id,
+    Expression<String>? templateId,
+    Expression<String>? title,
+    Expression<String>? notes,
+    Expression<String>? status,
+    Expression<String>? goalType,
+    Expression<String>? targetCondition,
+    Expression<String>? frequency,
+    Expression<String>? formula,
+    Expression<String>? unitLabel,
+    Expression<String>? metricsJson,
+    Expression<String>? tagFilterMode,
+    Expression<String>? tagFiltersJson,
+    Expression<String>? customStartOfDay,
+    Expression<int>? customStartOfWeek,
+    Expression<int>? customStartOfMonth,
+    Expression<int>? customStartOfYear,
+    Expression<int>? sortOrder,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (templateId != null) 'template_id': templateId,
+      if (title != null) 'title': title,
+      if (notes != null) 'notes': notes,
+      if (status != null) 'status': status,
+      if (goalType != null) 'goal_type': goalType,
+      if (targetCondition != null) 'target_condition': targetCondition,
+      if (frequency != null) 'frequency': frequency,
+      if (formula != null) 'formula': formula,
+      if (unitLabel != null) 'unit_label': unitLabel,
+      if (metricsJson != null) 'metrics_json': metricsJson,
+      if (tagFilterMode != null) 'tag_filter_mode': tagFilterMode,
+      if (tagFiltersJson != null) 'tag_filters_json': tagFiltersJson,
+      if (customStartOfDay != null) 'custom_start_of_day': customStartOfDay,
+      if (customStartOfWeek != null) 'custom_start_of_week': customStartOfWeek,
+      if (customStartOfMonth != null)
+        'custom_start_of_month': customStartOfMonth,
+      if (customStartOfYear != null) 'custom_start_of_year': customStartOfYear,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GoalsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? templateId,
+    Value<String>? title,
+    Value<String?>? notes,
+    Value<String>? status,
+    Value<String>? goalType,
+    Value<String>? targetCondition,
+    Value<String?>? frequency,
+    Value<String>? formula,
+    Value<String?>? unitLabel,
+    Value<String?>? metricsJson,
+    Value<String>? tagFilterMode,
+    Value<String?>? tagFiltersJson,
+    Value<String?>? customStartOfDay,
+    Value<int?>? customStartOfWeek,
+    Value<int?>? customStartOfMonth,
+    Value<int?>? customStartOfYear,
+    Value<int>? sortOrder,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return GoalsCompanion(
+      id: id ?? this.id,
+      templateId: templateId ?? this.templateId,
+      title: title ?? this.title,
+      notes: notes ?? this.notes,
+      status: status ?? this.status,
+      goalType: goalType ?? this.goalType,
+      targetCondition: targetCondition ?? this.targetCondition,
+      frequency: frequency ?? this.frequency,
+      formula: formula ?? this.formula,
+      unitLabel: unitLabel ?? this.unitLabel,
+      metricsJson: metricsJson ?? this.metricsJson,
+      tagFilterMode: tagFilterMode ?? this.tagFilterMode,
+      tagFiltersJson: tagFiltersJson ?? this.tagFiltersJson,
+      customStartOfDay: customStartOfDay ?? this.customStartOfDay,
+      customStartOfWeek: customStartOfWeek ?? this.customStartOfWeek,
+      customStartOfMonth: customStartOfMonth ?? this.customStartOfMonth,
+      customStartOfYear: customStartOfYear ?? this.customStartOfYear,
+      sortOrder: sortOrder ?? this.sortOrder,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (goalType.present) {
+      map['goal_type'] = Variable<String>(goalType.value);
+    }
+    if (targetCondition.present) {
+      map['target_condition'] = Variable<String>(targetCondition.value);
+    }
+    if (frequency.present) {
+      map['frequency'] = Variable<String>(frequency.value);
+    }
+    if (formula.present) {
+      map['formula'] = Variable<String>(formula.value);
+    }
+    if (unitLabel.present) {
+      map['unit_label'] = Variable<String>(unitLabel.value);
+    }
+    if (metricsJson.present) {
+      map['metrics_json'] = Variable<String>(metricsJson.value);
+    }
+    if (tagFilterMode.present) {
+      map['tag_filter_mode'] = Variable<String>(tagFilterMode.value);
+    }
+    if (tagFiltersJson.present) {
+      map['tag_filters_json'] = Variable<String>(tagFiltersJson.value);
+    }
+    if (customStartOfDay.present) {
+      map['custom_start_of_day'] = Variable<String>(customStartOfDay.value);
+    }
+    if (customStartOfWeek.present) {
+      map['custom_start_of_week'] = Variable<int>(customStartOfWeek.value);
+    }
+    if (customStartOfMonth.present) {
+      map['custom_start_of_month'] = Variable<int>(customStartOfMonth.value);
+    }
+    if (customStartOfYear.present) {
+      map['custom_start_of_year'] = Variable<int>(customStartOfYear.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoalsCompanion(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('title: $title, ')
+          ..write('notes: $notes, ')
+          ..write('status: $status, ')
+          ..write('goalType: $goalType, ')
+          ..write('targetCondition: $targetCondition, ')
+          ..write('frequency: $frequency, ')
+          ..write('formula: $formula, ')
+          ..write('unitLabel: $unitLabel, ')
+          ..write('metricsJson: $metricsJson, ')
+          ..write('tagFilterMode: $tagFilterMode, ')
+          ..write('tagFiltersJson: $tagFiltersJson, ')
+          ..write('customStartOfDay: $customStartOfDay, ')
+          ..write('customStartOfWeek: $customStartOfWeek, ')
+          ..write('customStartOfMonth: $customStartOfMonth, ')
+          ..write('customStartOfYear: $customStartOfYear, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GoalVersionsTable extends GoalVersions
+    with TableInfo<$GoalVersionsTable, GoalVersion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GoalVersionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => uuid.v4(),
+  );
+  static const VerificationMeta _goalIdMeta = const VerificationMeta('goalId');
+  @override
+  late final GeneratedColumn<String> goalId = GeneratedColumn<String>(
+    'goal_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES goals (id)',
+    ),
+  );
+  static const VerificationMeta _effectiveFromMeta = const VerificationMeta(
+    'effectiveFrom',
+  );
+  @override
+  late final GeneratedColumn<DateTime> effectiveFrom =
+      GeneratedColumn<DateTime>(
+        'effective_from',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _effectiveToMeta = const VerificationMeta(
+    'effectiveTo',
+  );
+  @override
+  late final GeneratedColumn<DateTime> effectiveTo = GeneratedColumn<DateTime>(
+    'effective_to',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _targetValueMeta = const VerificationMeta(
+    'targetValue',
+  );
+  @override
+  late final GeneratedColumn<double> targetValue = GeneratedColumn<double>(
+    'target_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _minTargetMeta = const VerificationMeta(
+    'minTarget',
+  );
+  @override
+  late final GeneratedColumn<double> minTarget = GeneratedColumn<double>(
+    'min_target',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _maxTargetMeta = const VerificationMeta(
+    'maxTarget',
+  );
+  @override
+  late final GeneratedColumn<double> maxTarget = GeneratedColumn<double>(
+    'max_target',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startValueMeta = const VerificationMeta(
+    'startValue',
+  );
+  @override
+  late final GeneratedColumn<double> startValue = GeneratedColumn<double>(
+    'start_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _targetDateMeta = const VerificationMeta(
+    'targetDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> targetDate = GeneratedColumn<DateTime>(
+    'target_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _metricsTargetsJsonMeta =
+      const VerificationMeta('metricsTargetsJson');
+  @override
+  late final GeneratedColumn<String> metricsTargetsJson =
+      GeneratedColumn<String>(
+        'metrics_targets_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    goalId,
+    effectiveFrom,
+    effectiveTo,
+    targetValue,
+    minTarget,
+    maxTarget,
+    startValue,
+    targetDate,
+    metricsTargetsJson,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'goal_versions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GoalVersion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('goal_id')) {
+      context.handle(
+        _goalIdMeta,
+        goalId.isAcceptableOrUnknown(data['goal_id']!, _goalIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_goalIdMeta);
+    }
+    if (data.containsKey('effective_from')) {
+      context.handle(
+        _effectiveFromMeta,
+        effectiveFrom.isAcceptableOrUnknown(
+          data['effective_from']!,
+          _effectiveFromMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_effectiveFromMeta);
+    }
+    if (data.containsKey('effective_to')) {
+      context.handle(
+        _effectiveToMeta,
+        effectiveTo.isAcceptableOrUnknown(
+          data['effective_to']!,
+          _effectiveToMeta,
+        ),
+      );
+    }
+    if (data.containsKey('target_value')) {
+      context.handle(
+        _targetValueMeta,
+        targetValue.isAcceptableOrUnknown(
+          data['target_value']!,
+          _targetValueMeta,
+        ),
+      );
+    }
+    if (data.containsKey('min_target')) {
+      context.handle(
+        _minTargetMeta,
+        minTarget.isAcceptableOrUnknown(data['min_target']!, _minTargetMeta),
+      );
+    }
+    if (data.containsKey('max_target')) {
+      context.handle(
+        _maxTargetMeta,
+        maxTarget.isAcceptableOrUnknown(data['max_target']!, _maxTargetMeta),
+      );
+    }
+    if (data.containsKey('start_value')) {
+      context.handle(
+        _startValueMeta,
+        startValue.isAcceptableOrUnknown(data['start_value']!, _startValueMeta),
+      );
+    }
+    if (data.containsKey('target_date')) {
+      context.handle(
+        _targetDateMeta,
+        targetDate.isAcceptableOrUnknown(data['target_date']!, _targetDateMeta),
+      );
+    }
+    if (data.containsKey('metrics_targets_json')) {
+      context.handle(
+        _metricsTargetsJsonMeta,
+        metricsTargetsJson.isAcceptableOrUnknown(
+          data['metrics_targets_json']!,
+          _metricsTargetsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GoalVersion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GoalVersion(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      goalId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}goal_id'],
+      )!,
+      effectiveFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}effective_from'],
+      )!,
+      effectiveTo: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}effective_to'],
+      ),
+      targetValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}target_value'],
+      ),
+      minTarget: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}min_target'],
+      ),
+      maxTarget: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}max_target'],
+      ),
+      startValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}start_value'],
+      ),
+      targetDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}target_date'],
+      ),
+      metricsTargetsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metrics_targets_json'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $GoalVersionsTable createAlias(String alias) {
+    return $GoalVersionsTable(attachedDatabase, alias);
+  }
+}
+
+class GoalVersion extends DataClass implements Insertable<GoalVersion> {
+  final String id;
+  final String goalId;
+
+  /// Start timestamp of this target version window.
+  final DateTime effectiveFrom;
+
+  /// End timestamp of this target version window (null when currently active).
+  final DateTime? effectiveTo;
+
+  /// Single target value when condition is "atLeast" or "atMost".
+  final double? targetValue;
+
+  /// Range minimum target when condition is "between".
+  final double? minTarget;
+
+  /// Range maximum target when condition is "between".
+  final double? maxTarget;
+
+  /// Milestone initial baseline value. Null for recurring goals.
+  final double? startValue;
+
+  /// Milestone target deadline date. Null for recurring goals.
+  final DateTime? targetDate;
+
+  /// Serialized JSON map of target values for each metric:
+  /// { "<metricId>": { "targetValue": ..., "minTarget": ..., "maxTarget": ..., "startValue": ... } }
+  final String? metricsTargetsJson;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const GoalVersion({
+    required this.id,
+    required this.goalId,
+    required this.effectiveFrom,
+    this.effectiveTo,
+    this.targetValue,
+    this.minTarget,
+    this.maxTarget,
+    this.startValue,
+    this.targetDate,
+    this.metricsTargetsJson,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['goal_id'] = Variable<String>(goalId);
+    map['effective_from'] = Variable<DateTime>(effectiveFrom);
+    if (!nullToAbsent || effectiveTo != null) {
+      map['effective_to'] = Variable<DateTime>(effectiveTo);
+    }
+    if (!nullToAbsent || targetValue != null) {
+      map['target_value'] = Variable<double>(targetValue);
+    }
+    if (!nullToAbsent || minTarget != null) {
+      map['min_target'] = Variable<double>(minTarget);
+    }
+    if (!nullToAbsent || maxTarget != null) {
+      map['max_target'] = Variable<double>(maxTarget);
+    }
+    if (!nullToAbsent || startValue != null) {
+      map['start_value'] = Variable<double>(startValue);
+    }
+    if (!nullToAbsent || targetDate != null) {
+      map['target_date'] = Variable<DateTime>(targetDate);
+    }
+    if (!nullToAbsent || metricsTargetsJson != null) {
+      map['metrics_targets_json'] = Variable<String>(metricsTargetsJson);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  GoalVersionsCompanion toCompanion(bool nullToAbsent) {
+    return GoalVersionsCompanion(
+      id: Value(id),
+      goalId: Value(goalId),
+      effectiveFrom: Value(effectiveFrom),
+      effectiveTo: effectiveTo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(effectiveTo),
+      targetValue: targetValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetValue),
+      minTarget: minTarget == null && nullToAbsent
+          ? const Value.absent()
+          : Value(minTarget),
+      maxTarget: maxTarget == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxTarget),
+      startValue: startValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startValue),
+      targetDate: targetDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetDate),
+      metricsTargetsJson: metricsTargetsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metricsTargetsJson),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory GoalVersion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GoalVersion(
+      id: serializer.fromJson<String>(json['id']),
+      goalId: serializer.fromJson<String>(json['goalId']),
+      effectiveFrom: serializer.fromJson<DateTime>(json['effectiveFrom']),
+      effectiveTo: serializer.fromJson<DateTime?>(json['effectiveTo']),
+      targetValue: serializer.fromJson<double?>(json['targetValue']),
+      minTarget: serializer.fromJson<double?>(json['minTarget']),
+      maxTarget: serializer.fromJson<double?>(json['maxTarget']),
+      startValue: serializer.fromJson<double?>(json['startValue']),
+      targetDate: serializer.fromJson<DateTime?>(json['targetDate']),
+      metricsTargetsJson: serializer.fromJson<String?>(
+        json['metricsTargetsJson'],
+      ),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'goalId': serializer.toJson<String>(goalId),
+      'effectiveFrom': serializer.toJson<DateTime>(effectiveFrom),
+      'effectiveTo': serializer.toJson<DateTime?>(effectiveTo),
+      'targetValue': serializer.toJson<double?>(targetValue),
+      'minTarget': serializer.toJson<double?>(minTarget),
+      'maxTarget': serializer.toJson<double?>(maxTarget),
+      'startValue': serializer.toJson<double?>(startValue),
+      'targetDate': serializer.toJson<DateTime?>(targetDate),
+      'metricsTargetsJson': serializer.toJson<String?>(metricsTargetsJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  GoalVersion copyWith({
+    String? id,
+    String? goalId,
+    DateTime? effectiveFrom,
+    Value<DateTime?> effectiveTo = const Value.absent(),
+    Value<double?> targetValue = const Value.absent(),
+    Value<double?> minTarget = const Value.absent(),
+    Value<double?> maxTarget = const Value.absent(),
+    Value<double?> startValue = const Value.absent(),
+    Value<DateTime?> targetDate = const Value.absent(),
+    Value<String?> metricsTargetsJson = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => GoalVersion(
+    id: id ?? this.id,
+    goalId: goalId ?? this.goalId,
+    effectiveFrom: effectiveFrom ?? this.effectiveFrom,
+    effectiveTo: effectiveTo.present ? effectiveTo.value : this.effectiveTo,
+    targetValue: targetValue.present ? targetValue.value : this.targetValue,
+    minTarget: minTarget.present ? minTarget.value : this.minTarget,
+    maxTarget: maxTarget.present ? maxTarget.value : this.maxTarget,
+    startValue: startValue.present ? startValue.value : this.startValue,
+    targetDate: targetDate.present ? targetDate.value : this.targetDate,
+    metricsTargetsJson: metricsTargetsJson.present
+        ? metricsTargetsJson.value
+        : this.metricsTargetsJson,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  GoalVersion copyWithCompanion(GoalVersionsCompanion data) {
+    return GoalVersion(
+      id: data.id.present ? data.id.value : this.id,
+      goalId: data.goalId.present ? data.goalId.value : this.goalId,
+      effectiveFrom: data.effectiveFrom.present
+          ? data.effectiveFrom.value
+          : this.effectiveFrom,
+      effectiveTo: data.effectiveTo.present
+          ? data.effectiveTo.value
+          : this.effectiveTo,
+      targetValue: data.targetValue.present
+          ? data.targetValue.value
+          : this.targetValue,
+      minTarget: data.minTarget.present ? data.minTarget.value : this.minTarget,
+      maxTarget: data.maxTarget.present ? data.maxTarget.value : this.maxTarget,
+      startValue: data.startValue.present
+          ? data.startValue.value
+          : this.startValue,
+      targetDate: data.targetDate.present
+          ? data.targetDate.value
+          : this.targetDate,
+      metricsTargetsJson: data.metricsTargetsJson.present
+          ? data.metricsTargetsJson.value
+          : this.metricsTargetsJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoalVersion(')
+          ..write('id: $id, ')
+          ..write('goalId: $goalId, ')
+          ..write('effectiveFrom: $effectiveFrom, ')
+          ..write('effectiveTo: $effectiveTo, ')
+          ..write('targetValue: $targetValue, ')
+          ..write('minTarget: $minTarget, ')
+          ..write('maxTarget: $maxTarget, ')
+          ..write('startValue: $startValue, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('metricsTargetsJson: $metricsTargetsJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    goalId,
+    effectiveFrom,
+    effectiveTo,
+    targetValue,
+    minTarget,
+    maxTarget,
+    startValue,
+    targetDate,
+    metricsTargetsJson,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GoalVersion &&
+          other.id == this.id &&
+          other.goalId == this.goalId &&
+          other.effectiveFrom == this.effectiveFrom &&
+          other.effectiveTo == this.effectiveTo &&
+          other.targetValue == this.targetValue &&
+          other.minTarget == this.minTarget &&
+          other.maxTarget == this.maxTarget &&
+          other.startValue == this.startValue &&
+          other.targetDate == this.targetDate &&
+          other.metricsTargetsJson == this.metricsTargetsJson &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class GoalVersionsCompanion extends UpdateCompanion<GoalVersion> {
+  final Value<String> id;
+  final Value<String> goalId;
+  final Value<DateTime> effectiveFrom;
+  final Value<DateTime?> effectiveTo;
+  final Value<double?> targetValue;
+  final Value<double?> minTarget;
+  final Value<double?> maxTarget;
+  final Value<double?> startValue;
+  final Value<DateTime?> targetDate;
+  final Value<String?> metricsTargetsJson;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const GoalVersionsCompanion({
+    this.id = const Value.absent(),
+    this.goalId = const Value.absent(),
+    this.effectiveFrom = const Value.absent(),
+    this.effectiveTo = const Value.absent(),
+    this.targetValue = const Value.absent(),
+    this.minTarget = const Value.absent(),
+    this.maxTarget = const Value.absent(),
+    this.startValue = const Value.absent(),
+    this.targetDate = const Value.absent(),
+    this.metricsTargetsJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GoalVersionsCompanion.insert({
+    this.id = const Value.absent(),
+    required String goalId,
+    required DateTime effectiveFrom,
+    this.effectiveTo = const Value.absent(),
+    this.targetValue = const Value.absent(),
+    this.minTarget = const Value.absent(),
+    this.maxTarget = const Value.absent(),
+    this.startValue = const Value.absent(),
+    this.targetDate = const Value.absent(),
+    this.metricsTargetsJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : goalId = Value(goalId),
+       effectiveFrom = Value(effectiveFrom);
+  static Insertable<GoalVersion> custom({
+    Expression<String>? id,
+    Expression<String>? goalId,
+    Expression<DateTime>? effectiveFrom,
+    Expression<DateTime>? effectiveTo,
+    Expression<double>? targetValue,
+    Expression<double>? minTarget,
+    Expression<double>? maxTarget,
+    Expression<double>? startValue,
+    Expression<DateTime>? targetDate,
+    Expression<String>? metricsTargetsJson,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (goalId != null) 'goal_id': goalId,
+      if (effectiveFrom != null) 'effective_from': effectiveFrom,
+      if (effectiveTo != null) 'effective_to': effectiveTo,
+      if (targetValue != null) 'target_value': targetValue,
+      if (minTarget != null) 'min_target': minTarget,
+      if (maxTarget != null) 'max_target': maxTarget,
+      if (startValue != null) 'start_value': startValue,
+      if (targetDate != null) 'target_date': targetDate,
+      if (metricsTargetsJson != null)
+        'metrics_targets_json': metricsTargetsJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GoalVersionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? goalId,
+    Value<DateTime>? effectiveFrom,
+    Value<DateTime?>? effectiveTo,
+    Value<double?>? targetValue,
+    Value<double?>? minTarget,
+    Value<double?>? maxTarget,
+    Value<double?>? startValue,
+    Value<DateTime?>? targetDate,
+    Value<String?>? metricsTargetsJson,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return GoalVersionsCompanion(
+      id: id ?? this.id,
+      goalId: goalId ?? this.goalId,
+      effectiveFrom: effectiveFrom ?? this.effectiveFrom,
+      effectiveTo: effectiveTo ?? this.effectiveTo,
+      targetValue: targetValue ?? this.targetValue,
+      minTarget: minTarget ?? this.minTarget,
+      maxTarget: maxTarget ?? this.maxTarget,
+      startValue: startValue ?? this.startValue,
+      targetDate: targetDate ?? this.targetDate,
+      metricsTargetsJson: metricsTargetsJson ?? this.metricsTargetsJson,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (goalId.present) {
+      map['goal_id'] = Variable<String>(goalId.value);
+    }
+    if (effectiveFrom.present) {
+      map['effective_from'] = Variable<DateTime>(effectiveFrom.value);
+    }
+    if (effectiveTo.present) {
+      map['effective_to'] = Variable<DateTime>(effectiveTo.value);
+    }
+    if (targetValue.present) {
+      map['target_value'] = Variable<double>(targetValue.value);
+    }
+    if (minTarget.present) {
+      map['min_target'] = Variable<double>(minTarget.value);
+    }
+    if (maxTarget.present) {
+      map['max_target'] = Variable<double>(maxTarget.value);
+    }
+    if (startValue.present) {
+      map['start_value'] = Variable<double>(startValue.value);
+    }
+    if (targetDate.present) {
+      map['target_date'] = Variable<DateTime>(targetDate.value);
+    }
+    if (metricsTargetsJson.present) {
+      map['metrics_targets_json'] = Variable<String>(metricsTargetsJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoalVersionsCompanion(')
+          ..write('id: $id, ')
+          ..write('goalId: $goalId, ')
+          ..write('effectiveFrom: $effectiveFrom, ')
+          ..write('effectiveTo: $effectiveTo, ')
+          ..write('targetValue: $targetValue, ')
+          ..write('minTarget: $minTarget, ')
+          ..write('maxTarget: $maxTarget, ')
+          ..write('startValue: $startValue, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('metricsTargetsJson: $metricsTargetsJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9114,6 +11029,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LogRelationsTable logRelations = $LogRelationsTable(this);
   late final $RepetitiveLogsTable repetitiveLogs = $RepetitiveLogsTable(this);
   late final $ScheduledLogsTable scheduledLogs = $ScheduledLogsTable(this);
+  late final $GoalsTable goals = $GoalsTable(this);
+  late final $GoalVersionsTable goalVersions = $GoalVersionsTable(this);
   late final Index idxTemplatesName = Index(
     'idx_templates_name',
     'CREATE INDEX idx_templates_name ON templates (name)',
@@ -9154,6 +11071,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_scheduled_logs_repetitive',
     'CREATE INDEX idx_scheduled_logs_repetitive ON scheduled_logs (repetitive_log_id)',
   );
+  late final Index idxGoalsTemplate = Index(
+    'idx_goals_template',
+    'CREATE INDEX idx_goals_template ON goals (template_id)',
+  );
+  late final Index idxGoalsStatus = Index(
+    'idx_goals_status',
+    'CREATE INDEX idx_goals_status ON goals (status)',
+  );
+  late final Index idxGoalVersionsGoal = Index(
+    'idx_goal_versions_goal',
+    'CREATE INDEX idx_goal_versions_goal ON goal_versions (goal_id)',
+  );
+  late final Index idxGoalVersionsDates = Index(
+    'idx_goal_versions_dates',
+    'CREATE INDEX idx_goal_versions_dates ON goal_versions (effective_from, effective_to)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9165,6 +11098,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     logRelations,
     repetitiveLogs,
     scheduledLogs,
+    goals,
+    goalVersions,
     idxTemplatesName,
     idxLogsTemplateId,
     idxLogsTime,
@@ -9175,6 +11110,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxScheduledLogsTemplate,
     idxScheduledLogsDate,
     idxScheduledLogsRepetitive,
+    idxGoalsTemplate,
+    idxGoalsStatus,
+    idxGoalVersionsGoal,
+    idxGoalVersionsDates,
   ];
 }
 
@@ -9324,6 +11263,25 @@ final class $$TemplatesTableReferences
     ).filter((f) => f.templateId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_scheduledLogsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$GoalsTable, List<Goal>> _goalsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.goals,
+    aliasName: 'templates__id__goals__template_id',
+  );
+
+  $$GoalsTableProcessedTableManager get goalsRefs {
+    final manager = $$GoalsTableTableManager(
+      $_db,
+      $_db.goals,
+    ).filter((f) => f.templateId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_goalsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -9595,6 +11553,31 @@ class $$TemplatesTableFilterComposer
           }) => $$ScheduledLogsTableFilterComposer(
             $db: $db,
             $table: $db.scheduledLogs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> goalsRefs(
+    Expression<bool> Function($$GoalsTableFilterComposer f) f,
+  ) {
+    final $$GoalsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableFilterComposer(
+            $db: $db,
+            $table: $db.goals,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -10045,6 +12028,31 @@ class $$TemplatesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> goalsRefs<T extends Object>(
+    Expression<T> Function($$GoalsTableAnnotationComposer a) f,
+  ) {
+    final $$GoalsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.goals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TemplatesTableTableManager
@@ -10065,6 +12073,7 @@ class $$TemplatesTableTableManager
             bool tagsRefs,
             bool repetitiveLogsRefs,
             bool scheduledLogsRefs,
+            bool goalsRefs,
           })
         > {
   $$TemplatesTableTableManager(_$AppDatabase db, $TemplatesTable table)
@@ -10236,6 +12245,7 @@ class $$TemplatesTableTableManager
                 tagsRefs = false,
                 repetitiveLogsRefs = false,
                 scheduledLogsRefs = false,
+                goalsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -10244,6 +12254,7 @@ class $$TemplatesTableTableManager
                     if (tagsRefs) db.tags,
                     if (repetitiveLogsRefs) db.repetitiveLogs,
                     if (scheduledLogsRefs) db.scheduledLogs,
+                    if (goalsRefs) db.goals,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -10332,6 +12343,27 @@ class $$TemplatesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (goalsRefs)
+                        await $_getPrefetchedData<
+                          Template,
+                          $TemplatesTable,
+                          Goal
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TemplatesTableReferences
+                              ._goalsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TemplatesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).goalsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.templateId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -10357,6 +12389,7 @@ typedef $$TemplatesTableProcessedTableManager =
         bool tagsRefs,
         bool repetitiveLogsRefs,
         bool scheduledLogsRefs,
+        bool goalsRefs,
       })
     >;
 typedef $$LogsTableCreateCompanionBuilder = LogsCompanion Function({
@@ -14349,6 +16382,1172 @@ typedef $$ScheduledLogsTableProcessedTableManager =
       ScheduledLog,
       PrefetchHooks Function({bool templateId})
     >;
+typedef $$GoalsTableCreateCompanionBuilder = GoalsCompanion Function({
+  Value<String> id,
+  required String templateId,
+  required String title,
+  Value<String?> notes,
+  Value<String> status,
+  Value<String> goalType,
+  Value<String> targetCondition,
+  Value<String?> frequency,
+  required String formula,
+  Value<String?> unitLabel,
+  Value<String?> metricsJson,
+  Value<String> tagFilterMode,
+  Value<String?> tagFiltersJson,
+  Value<String?> customStartOfDay,
+  Value<int?> customStartOfWeek,
+  Value<int?> customStartOfMonth,
+  Value<int?> customStartOfYear,
+  Value<int> sortOrder,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+typedef $$GoalsTableUpdateCompanionBuilder = GoalsCompanion Function({
+  Value<String> id,
+  Value<String> templateId,
+  Value<String> title,
+  Value<String?> notes,
+  Value<String> status,
+  Value<String> goalType,
+  Value<String> targetCondition,
+  Value<String?> frequency,
+  Value<String> formula,
+  Value<String?> unitLabel,
+  Value<String?> metricsJson,
+  Value<String> tagFilterMode,
+  Value<String?> tagFiltersJson,
+  Value<String?> customStartOfDay,
+  Value<int?> customStartOfWeek,
+  Value<int?> customStartOfMonth,
+  Value<int?> customStartOfYear,
+  Value<int> sortOrder,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+final class $$GoalsTableReferences
+    extends BaseReferences<_$AppDatabase, $GoalsTable, Goal> {
+  $$GoalsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $TemplatesTable _templateIdTable(_$AppDatabase db) =>
+      db.templates.createAlias('goals__template_id__templates__id');
+
+  $$TemplatesTableProcessedTableManager get templateId {
+    final $_column = $_itemColumn<String>('template_id')!;
+
+    final manager = $$TemplatesTableTableManager(
+      $_db,
+      $_db.templates,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_templateIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$GoalVersionsTable, List<GoalVersion>>
+  _goalVersionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.goalVersions,
+    aliasName: 'goals__id__goal_versions__goal_id',
+  );
+
+  $$GoalVersionsTableProcessedTableManager get goalVersionsRefs {
+    final manager = $$GoalVersionsTableTableManager(
+      $_db,
+      $_db.goalVersions,
+    ).filter((f) => f.goalId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_goalVersionsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$GoalsTableFilterComposer extends Composer<_$AppDatabase, $GoalsTable> {
+  $$GoalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get goalType => $composableBuilder(
+    column: $table.goalType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetCondition => $composableBuilder(
+    column: $table.targetCondition,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get formula => $composableBuilder(
+    column: $table.formula,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitLabel => $composableBuilder(
+    column: $table.unitLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metricsJson => $composableBuilder(
+    column: $table.metricsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tagFilterMode => $composableBuilder(
+    column: $table.tagFilterMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tagFiltersJson => $composableBuilder(
+    column: $table.tagFiltersJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get customStartOfDay => $composableBuilder(
+    column: $table.customStartOfDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get customStartOfWeek => $composableBuilder(
+    column: $table.customStartOfWeek,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get customStartOfMonth => $composableBuilder(
+    column: $table.customStartOfMonth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get customStartOfYear => $composableBuilder(
+    column: $table.customStartOfYear,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$TemplatesTableFilterComposer get templateId {
+    final $$TemplatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.templates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplatesTableFilterComposer(
+            $db: $db,
+            $table: $db.templates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> goalVersionsRefs(
+    Expression<bool> Function($$GoalVersionsTableFilterComposer f) f,
+  ) {
+    final $$GoalVersionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.goalVersions,
+      getReferencedColumn: (t) => t.goalId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalVersionsTableFilterComposer(
+            $db: $db,
+            $table: $db.goalVersions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$GoalsTableOrderingComposer
+    extends Composer<_$AppDatabase, $GoalsTable> {
+  $$GoalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get goalType => $composableBuilder(
+    column: $table.goalType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetCondition => $composableBuilder(
+    column: $table.targetCondition,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get formula => $composableBuilder(
+    column: $table.formula,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unitLabel => $composableBuilder(
+    column: $table.unitLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metricsJson => $composableBuilder(
+    column: $table.metricsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tagFilterMode => $composableBuilder(
+    column: $table.tagFilterMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tagFiltersJson => $composableBuilder(
+    column: $table.tagFiltersJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get customStartOfDay => $composableBuilder(
+    column: $table.customStartOfDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get customStartOfWeek => $composableBuilder(
+    column: $table.customStartOfWeek,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get customStartOfMonth => $composableBuilder(
+    column: $table.customStartOfMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get customStartOfYear => $composableBuilder(
+    column: $table.customStartOfYear,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$TemplatesTableOrderingComposer get templateId {
+    final $$TemplatesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.templates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplatesTableOrderingComposer(
+            $db: $db,
+            $table: $db.templates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GoalsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GoalsTable> {
+  $$GoalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get goalType =>
+      $composableBuilder(column: $table.goalType, builder: (column) => column);
+
+  GeneratedColumn<String> get targetCondition => $composableBuilder(
+    column: $table.targetCondition,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get frequency =>
+      $composableBuilder(column: $table.frequency, builder: (column) => column);
+
+  GeneratedColumn<String> get formula =>
+      $composableBuilder(column: $table.formula, builder: (column) => column);
+
+  GeneratedColumn<String> get unitLabel =>
+      $composableBuilder(column: $table.unitLabel, builder: (column) => column);
+
+  GeneratedColumn<String> get metricsJson => $composableBuilder(
+    column: $table.metricsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get tagFilterMode => $composableBuilder(
+    column: $table.tagFilterMode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get tagFiltersJson => $composableBuilder(
+    column: $table.tagFiltersJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get customStartOfDay => $composableBuilder(
+    column: $table.customStartOfDay,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get customStartOfWeek => $composableBuilder(
+    column: $table.customStartOfWeek,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get customStartOfMonth => $composableBuilder(
+    column: $table.customStartOfMonth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get customStartOfYear => $composableBuilder(
+    column: $table.customStartOfYear,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$TemplatesTableAnnotationComposer get templateId {
+    final $$TemplatesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.templates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplatesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.templates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> goalVersionsRefs<T extends Object>(
+    Expression<T> Function($$GoalVersionsTableAnnotationComposer a) f,
+  ) {
+    final $$GoalVersionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.goalVersions,
+      getReferencedColumn: (t) => t.goalId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalVersionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.goalVersions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$GoalsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GoalsTable,
+          Goal,
+          $$GoalsTableFilterComposer,
+          $$GoalsTableOrderingComposer,
+          $$GoalsTableAnnotationComposer,
+          $$GoalsTableCreateCompanionBuilder,
+          $$GoalsTableUpdateCompanionBuilder,
+          (Goal, $$GoalsTableReferences),
+          Goal,
+          PrefetchHooks Function({bool templateId, bool goalVersionsRefs})
+        > {
+  $$GoalsTableTableManager(_$AppDatabase db, $GoalsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GoalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GoalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GoalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> templateId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> goalType = const Value.absent(),
+                Value<String> targetCondition = const Value.absent(),
+                Value<String?> frequency = const Value.absent(),
+                Value<String> formula = const Value.absent(),
+                Value<String?> unitLabel = const Value.absent(),
+                Value<String?> metricsJson = const Value.absent(),
+                Value<String> tagFilterMode = const Value.absent(),
+                Value<String?> tagFiltersJson = const Value.absent(),
+                Value<String?> customStartOfDay = const Value.absent(),
+                Value<int?> customStartOfWeek = const Value.absent(),
+                Value<int?> customStartOfMonth = const Value.absent(),
+                Value<int?> customStartOfYear = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GoalsCompanion(
+                id: id,
+                templateId: templateId,
+                title: title,
+                notes: notes,
+                status: status,
+                goalType: goalType,
+                targetCondition: targetCondition,
+                frequency: frequency,
+                formula: formula,
+                unitLabel: unitLabel,
+                metricsJson: metricsJson,
+                tagFilterMode: tagFilterMode,
+                tagFiltersJson: tagFiltersJson,
+                customStartOfDay: customStartOfDay,
+                customStartOfWeek: customStartOfWeek,
+                customStartOfMonth: customStartOfMonth,
+                customStartOfYear: customStartOfYear,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                required String templateId,
+                required String title,
+                Value<String?> notes = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> goalType = const Value.absent(),
+                Value<String> targetCondition = const Value.absent(),
+                Value<String?> frequency = const Value.absent(),
+                required String formula,
+                Value<String?> unitLabel = const Value.absent(),
+                Value<String?> metricsJson = const Value.absent(),
+                Value<String> tagFilterMode = const Value.absent(),
+                Value<String?> tagFiltersJson = const Value.absent(),
+                Value<String?> customStartOfDay = const Value.absent(),
+                Value<int?> customStartOfWeek = const Value.absent(),
+                Value<int?> customStartOfMonth = const Value.absent(),
+                Value<int?> customStartOfYear = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GoalsCompanion.insert(
+                id: id,
+                templateId: templateId,
+                title: title,
+                notes: notes,
+                status: status,
+                goalType: goalType,
+                targetCondition: targetCondition,
+                frequency: frequency,
+                formula: formula,
+                unitLabel: unitLabel,
+                metricsJson: metricsJson,
+                tagFilterMode: tagFilterMode,
+                tagFiltersJson: tagFiltersJson,
+                customStartOfDay: customStartOfDay,
+                customStartOfWeek: customStartOfWeek,
+                customStartOfMonth: customStartOfMonth,
+                customStartOfYear: customStartOfYear,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GoalsTable, Goal>(table),
+                  $$GoalsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({templateId = false, goalVersionsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (goalVersionsRefs) db.goalVersions,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (templateId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.templateId,
+                            referencedTable: $$GoalsTableReferences
+                                ._templateIdTable(db),
+                            referencedColumn: $$GoalsTableReferences
+                                ._templateIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (goalVersionsRefs)
+                        await $_getPrefetchedData<
+                          Goal,
+                          $GoalsTable,
+                          GoalVersion
+                        >(
+                          currentTable: table,
+                          referencedTable: $$GoalsTableReferences
+                              ._goalVersionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$GoalsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).goalVersionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.goalId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$GoalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GoalsTable,
+      Goal,
+      $$GoalsTableFilterComposer,
+      $$GoalsTableOrderingComposer,
+      $$GoalsTableAnnotationComposer,
+      $$GoalsTableCreateCompanionBuilder,
+      $$GoalsTableUpdateCompanionBuilder,
+      (Goal, $$GoalsTableReferences),
+      Goal,
+      PrefetchHooks Function({bool templateId, bool goalVersionsRefs})
+    >;
+typedef $$GoalVersionsTableCreateCompanionBuilder =
+    GoalVersionsCompanion Function({
+      Value<String> id,
+      required String goalId,
+      required DateTime effectiveFrom,
+      Value<DateTime?> effectiveTo,
+      Value<double?> targetValue,
+      Value<double?> minTarget,
+      Value<double?> maxTarget,
+      Value<double?> startValue,
+      Value<DateTime?> targetDate,
+      Value<String?> metricsTargetsJson,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+typedef $$GoalVersionsTableUpdateCompanionBuilder =
+    GoalVersionsCompanion Function({
+      Value<String> id,
+      Value<String> goalId,
+      Value<DateTime> effectiveFrom,
+      Value<DateTime?> effectiveTo,
+      Value<double?> targetValue,
+      Value<double?> minTarget,
+      Value<double?> maxTarget,
+      Value<double?> startValue,
+      Value<DateTime?> targetDate,
+      Value<String?> metricsTargetsJson,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$GoalVersionsTableReferences
+    extends BaseReferences<_$AppDatabase, $GoalVersionsTable, GoalVersion> {
+  $$GoalVersionsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $GoalsTable _goalIdTable(_$AppDatabase db) =>
+      db.goals.createAlias('goal_versions__goal_id__goals__id');
+
+  $$GoalsTableProcessedTableManager get goalId {
+    final $_column = $_itemColumn<String>('goal_id')!;
+
+    final manager = $$GoalsTableTableManager(
+      $_db,
+      $_db.goals,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_goalIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$GoalVersionsTableFilterComposer
+    extends Composer<_$AppDatabase, $GoalVersionsTable> {
+  $$GoalVersionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get effectiveFrom => $composableBuilder(
+    column: $table.effectiveFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get effectiveTo => $composableBuilder(
+    column: $table.effectiveTo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get targetValue => $composableBuilder(
+    column: $table.targetValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get minTarget => $composableBuilder(
+    column: $table.minTarget,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get maxTarget => $composableBuilder(
+    column: $table.maxTarget,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get startValue => $composableBuilder(
+    column: $table.startValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metricsTargetsJson => $composableBuilder(
+    column: $table.metricsTargetsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$GoalsTableFilterComposer get goalId {
+    final $$GoalsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalId,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableFilterComposer(
+            $db: $db,
+            $table: $db.goals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GoalVersionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $GoalVersionsTable> {
+  $$GoalVersionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get effectiveFrom => $composableBuilder(
+    column: $table.effectiveFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get effectiveTo => $composableBuilder(
+    column: $table.effectiveTo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get targetValue => $composableBuilder(
+    column: $table.targetValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get minTarget => $composableBuilder(
+    column: $table.minTarget,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get maxTarget => $composableBuilder(
+    column: $table.maxTarget,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get startValue => $composableBuilder(
+    column: $table.startValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metricsTargetsJson => $composableBuilder(
+    column: $table.metricsTargetsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$GoalsTableOrderingComposer get goalId {
+    final $$GoalsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalId,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableOrderingComposer(
+            $db: $db,
+            $table: $db.goals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GoalVersionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GoalVersionsTable> {
+  $$GoalVersionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get effectiveFrom => $composableBuilder(
+    column: $table.effectiveFrom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get effectiveTo => $composableBuilder(
+    column: $table.effectiveTo,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get targetValue => $composableBuilder(
+    column: $table.targetValue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get minTarget =>
+      $composableBuilder(column: $table.minTarget, builder: (column) => column);
+
+  GeneratedColumn<double> get maxTarget =>
+      $composableBuilder(column: $table.maxTarget, builder: (column) => column);
+
+  GeneratedColumn<double> get startValue => $composableBuilder(
+    column: $table.startValue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get metricsTargetsJson => $composableBuilder(
+    column: $table.metricsTargetsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$GoalsTableAnnotationComposer get goalId {
+    final $$GoalsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalId,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.goals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GoalVersionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GoalVersionsTable,
+          GoalVersion,
+          $$GoalVersionsTableFilterComposer,
+          $$GoalVersionsTableOrderingComposer,
+          $$GoalVersionsTableAnnotationComposer,
+          $$GoalVersionsTableCreateCompanionBuilder,
+          $$GoalVersionsTableUpdateCompanionBuilder,
+          (GoalVersion, $$GoalVersionsTableReferences),
+          GoalVersion,
+          PrefetchHooks Function({bool goalId})
+        > {
+  $$GoalVersionsTableTableManager(_$AppDatabase db, $GoalVersionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GoalVersionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GoalVersionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GoalVersionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> goalId = const Value.absent(),
+                Value<DateTime> effectiveFrom = const Value.absent(),
+                Value<DateTime?> effectiveTo = const Value.absent(),
+                Value<double?> targetValue = const Value.absent(),
+                Value<double?> minTarget = const Value.absent(),
+                Value<double?> maxTarget = const Value.absent(),
+                Value<double?> startValue = const Value.absent(),
+                Value<DateTime?> targetDate = const Value.absent(),
+                Value<String?> metricsTargetsJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GoalVersionsCompanion(
+                id: id,
+                goalId: goalId,
+                effectiveFrom: effectiveFrom,
+                effectiveTo: effectiveTo,
+                targetValue: targetValue,
+                minTarget: minTarget,
+                maxTarget: maxTarget,
+                startValue: startValue,
+                targetDate: targetDate,
+                metricsTargetsJson: metricsTargetsJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                required String goalId,
+                required DateTime effectiveFrom,
+                Value<DateTime?> effectiveTo = const Value.absent(),
+                Value<double?> targetValue = const Value.absent(),
+                Value<double?> minTarget = const Value.absent(),
+                Value<double?> maxTarget = const Value.absent(),
+                Value<double?> startValue = const Value.absent(),
+                Value<DateTime?> targetDate = const Value.absent(),
+                Value<String?> metricsTargetsJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GoalVersionsCompanion.insert(
+                id: id,
+                goalId: goalId,
+                effectiveFrom: effectiveFrom,
+                effectiveTo: effectiveTo,
+                targetValue: targetValue,
+                minTarget: minTarget,
+                maxTarget: maxTarget,
+                startValue: startValue,
+                targetDate: targetDate,
+                metricsTargetsJson: metricsTargetsJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GoalVersionsTable, GoalVersion>(table),
+                  $$GoalVersionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({goalId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (goalId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.goalId,
+                        referencedTable: $$GoalVersionsTableReferences
+                            ._goalIdTable(db),
+                        referencedColumn: $$GoalVersionsTableReferences
+                            ._goalIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$GoalVersionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GoalVersionsTable,
+      GoalVersion,
+      $$GoalVersionsTableFilterComposer,
+      $$GoalVersionsTableOrderingComposer,
+      $$GoalVersionsTableAnnotationComposer,
+      $$GoalVersionsTableCreateCompanionBuilder,
+      $$GoalVersionsTableUpdateCompanionBuilder,
+      (GoalVersion, $$GoalVersionsTableReferences),
+      GoalVersion,
+      PrefetchHooks Function({bool goalId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -14363,4 +17562,8 @@ class $AppDatabaseManager {
       $$RepetitiveLogsTableTableManager(_db, _db.repetitiveLogs);
   $$ScheduledLogsTableTableManager get scheduledLogs =>
       $$ScheduledLogsTableTableManager(_db, _db.scheduledLogs);
+  $$GoalsTableTableManager get goals =>
+      $$GoalsTableTableManager(_db, _db.goals);
+  $$GoalVersionsTableTableManager get goalVersions =>
+      $$GoalVersionsTableTableManager(_db, _db.goalVersions);
 }
