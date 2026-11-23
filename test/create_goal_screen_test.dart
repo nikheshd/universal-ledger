@@ -106,7 +106,10 @@ void main() {
     await tester.tap(find.textContaining('Apply Query'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('≤'));
+    // Toggle ≤ condition (turn on ≤ and turn off ≥)
+    await tester.tap(find.textContaining('≤'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('≥'));
     await tester.pumpAndSettle();
 
     final targetValField = find.widgetWithText(TextField, 'Target Value');

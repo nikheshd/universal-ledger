@@ -177,19 +177,46 @@ class GoalMetricDefinition {
     sortOrder: json['sortOrder'] as int? ?? 0,
   );
 
-  /// Formats [val] using [displayFormat] if present, otherwise returns string number.
-  String formatValue(double? val, [double? target]) {
+  /// Formats [val] using [displayFormat] or default condition pattern if null/empty.
+  String formatValue(
+    double? val, {
+    double? target,
+    double? minTarget,
+    double? maxTarget,
+  }) {
     if (val == null) return '—';
     final formattedVal = (val % 1 == 0) ? val.toInt().toString() : val.toStringAsFixed(1);
-    if (displayFormat != null && displayFormat!.trim().isNotEmpty) {
-      var res = displayFormat!.replaceAll('{value}', formattedVal);
-      final formattedTgt = (target != null)
-          ? ((target % 1 == 0) ? target.toInt().toString() : target.toStringAsFixed(1))
-          : '—';
-      res = res.replaceAll('{target}', formattedTgt);
-      return res;
+    final targetLow = target ?? minTarget;
+    final formattedTLow = (targetLow != null)
+        ? ((targetLow % 1 == 0) ? targetLow.toInt().toString() : targetLow.toStringAsFixed(1))
+        : '—';
+    final formattedTHigh = (maxTarget != null)
+        ? ((maxTarget % 1 == 0) ? maxTarget.toInt().toString() : maxTarget.toStringAsFixed(1))
+        : '—';
+
+    var pattern = displayFormat?.trim();
+    if (pattern == null || pattern.isEmpty) {
+      switch (targetCondition) {
+        case GoalCondition.atMost:
+          pattern = '{value} / ≤ {target_low}';
+          break;
+        case GoalCondition.atLeast:
+          pattern = '{value} / ≥ {target_low}';
+          break;
+        case GoalCondition.between:
+          pattern = '{value} / {target_low} - {target_high}';
+          break;
+      }
     }
-    return formattedVal;
+
+    var res = pattern
+        .replaceAll('{value}', formattedVal)
+        .replaceAll('{target_low}', formattedTLow)
+        .replaceAll('{target_min}', formattedTLow)
+        .replaceAll('{target}', formattedTLow)
+        .replaceAll('{target_high}', formattedTHigh)
+        .replaceAll('{target_max}', formattedTHigh);
+    return res;
   }
 
   /// Helper to parse a list of metric definitions from [metricsJson].

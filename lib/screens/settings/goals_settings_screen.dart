@@ -537,10 +537,11 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8.0),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        color: catColor.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(styles.radiusMedium),
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+          color: catColor.withValues(alpha: 0.35),
+          width: 1.2,
         ),
       ),
       child: Material(
@@ -810,8 +811,6 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
     final metric = mEval.metric;
     final target = mEval.target;
 
-    final valStr = mEval.evaluatedValue != null ? _formatNum(mEval.evaluatedValue!) : '0';
-    final targetStr = _formatMetricTargetString(target, metric.targetCondition);
     final progressClamp = mEval.progress.clamp(0.0, 1.0);
     final percentStr = '${(mEval.progress * 100).toInt()}%';
 
@@ -858,7 +857,7 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
               ),
               const SizedBox(width: 6),
               Text(
-                '$valStr / $targetStr ($percentStr)',
+                '${metric.formatValue(mEval.evaluatedValue, target: target.targetValue, minTarget: target.minTarget, maxTarget: target.maxTarget)} ($percentStr)',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: isInactive ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
                   fontWeight: FontWeight.w500,
@@ -882,21 +881,5 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
         ],
       ),
     );
-  }
-
-  String _formatNum(double val) {
-    if (val % 1 == 0) return val.toInt().toString();
-    return val.toStringAsFixed(1);
-  }
-
-  String _formatMetricTargetString(GoalMetricTarget target, GoalCondition condition) {
-    if (condition == GoalCondition.between) {
-      final minStr = target.minTarget != null ? _formatNum(target.minTarget!) : '0';
-      final maxStr = target.maxTarget != null ? _formatNum(target.maxTarget!) : '0';
-      return '$minStr - $maxStr';
-    }
-    final prefix = condition == GoalCondition.atMost ? '≤ ' : '≥ ';
-    final valStr = target.targetValue != null ? _formatNum(target.targetValue!) : '0';
-    return '$prefix$valStr';
   }
 }

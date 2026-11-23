@@ -53,6 +53,7 @@ class GoalDetailScreen extends StatefulWidget {
 
 class _GoalDetailScreenState extends State<GoalDetailScreen> {
   int _selectedTabIndex = 0; // 0: Status History, 1: Target Versions
+  int _historyDisplayLimit = 5;
 
   String _formatNumber(double? val) {
     if (val == null) return '—';
@@ -110,18 +111,20 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     Goal goal,
     GoalVersion? activeVersion,
     List<GoalMetricDefinition> metrics,
-    Color accent,
-  ) {
+    Color accent, {
+    GoalVersion? existingVersionToEdit,
+  }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isMilestone = goal.goalType == 'milestone';
 
+    final versionToInspect = existingVersionToEdit ?? activeVersion;
     final activeTargets = GoalMetricTarget.parseMap(
-      activeVersion?.metricsTargetsJson,
-      fallbackTarget: activeVersion?.targetValue,
-      fallbackMin: activeVersion?.minTarget,
-      fallbackMax: activeVersion?.maxTarget,
-      fallbackStart: activeVersion?.startValue,
+      versionToInspect?.metricsTargetsJson,
+      fallbackTarget: versionToInspect?.targetValue,
+      fallbackMin: versionToInspect?.minTarget,
+      fallbackMax: versionToInspect?.maxTarget,
+      fallbackStart: versionToInspect?.startValue,
     );
 
     // Controllers keyed by metric.id
@@ -146,8 +149,9 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
       );
     }
 
-    DateTime effectiveDate = DateTime.now();
-    DateTime milestoneTargetDate = activeVersion?.targetDate ?? DateTime.now().add(const Duration(days: 30));
+    DateTime effectiveDate = existingVersionToEdit?.effectiveFrom ?? DateTime.now();
+    DateTime milestoneTargetDate = existingVersionToEdit?.targetDate ??
+        (activeVersion?.targetDate ?? DateTime.now().add(const Duration(days: 30)));
 
     showModalBottomSheet(
       context: context,
@@ -174,7 +178,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Update Goal Target',
+                        existingVersionToEdit != null ? 'Edit Goal Target' : 'Update Goal Target',
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       IconButton(
@@ -185,7 +189,9 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Applies from the selected effective date forward. Past history remains evaluated against historical targets.',
+                    existingVersionToEdit != null
+                        ? 'Directly modifies targets or start date for this period without creating a new version.'
+                        : 'Applies from the selected effective date forward. Past history remains evaluated against historical targets.',
                     style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 16),
@@ -297,61 +303,82 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                           }
                         }
 
-                        // Check if any target value actually changed compared to active version
-                        bool isUnchanged = true;
-                        for (final m in metrics) {
-                          final oldT = activeTargets[m.id] ?? activeTargets['default'] ?? const GoalMetricTarget();
-                          final newT = newTargetsMap[m.id];
-                          if (newT == null) continue;
+                        if (existingVersionToEdit != null) {
+                          context.read<GoalsBloc>().add(
+                                EditGoalVersionRequested(
+                                  versionId: existingVersionToEdit.id,
+                                  goalId: goal.id,
+                                  targetValue: primaryTarget,
+                                  minTarget: primaryMin,
+                                  maxTarget: primaryMax,
+                                  startValue: primaryStart,
+                                  effectiveFrom: effectiveDate,
+                                  metricsTargetsJson: jsonEncode(newTargetsMap),
+                                ),
+                              );
 
-                          if (m.targetCondition == GoalCondition.between) {
-                            if (oldT.minTarget != newT.minTarget || oldT.maxTarget != newT.maxTarget) {
+                          Navigator.pop(ctx);
+                          AppNotification.show(context, 'Goal target updated successfully.');
+                        } else {
+                          // Check if any target value actually changed compared to active version
+                          bool isUnchanged = true;
+                          for (final m in metrics) {
+                            final oldT = activeTargets[m.id] ?? activeTargets['default'] ?? const GoalMetricTarget();
+                            final newT = newTargetsMap[m.id];
+                            if (newT == null) continue;
+
+                            if (m.targetCondition == GoalCondition.between) {
+                              if (oldT.minTarget != newT.minTarget || oldT.maxTarget != newT.maxTarget) {
+                                isUnchanged = false;
+                                break;
+                              }
+                            } else {
+                              if (oldT.targetValue != newT.targetValue) {
+                                isUnchanged = false;
+                                break;
+                              }
+                            }
+                            if (isMilestone && oldT.startValue != newT.startValue) {
                               isUnchanged = false;
                               break;
                             }
-                          } else {
-                            if (oldT.targetValue != newT.targetValue) {
+                          }
+
+                          if (isMilestone && activeVersion?.targetDate != null) {
+                            if (!milestoneTargetDate.isAtSameMomentAs(activeVersion!.targetDate!)) {
                               isUnchanged = false;
-                              break;
                             }
                           }
-                          if (isMilestone && oldT.startValue != newT.startValue) {
-                            isUnchanged = false;
-                            break;
-                          }
-                        }
 
-                        if (isMilestone && activeVersion?.targetDate != null) {
-                          if (!milestoneTargetDate.isAtSameMomentAs(activeVersion!.targetDate!)) {
-                            isUnchanged = false;
-                          }
-                        }
-
-                        if (isUnchanged) {
-                          AppNotification.showError(
-                            context,
-                            'No changes made. Target values must be modified to create a new version.',
-                          );
-                          return;
-                        }
-
-                        context.read<GoalsBloc>().add(
-                              UpdateGoalTargetRequested(
-                                goalId: goal.id,
-                                effectiveFrom: effectiveDate,
-                                targetValue: primaryTarget,
-                                minTarget: primaryMin,
-                                maxTarget: primaryMax,
-                                startValue: primaryStart,
-                                targetDate: isMilestone ? milestoneTargetDate : null,
-                                metricsTargetsJson: jsonEncode(newTargetsMap),
-                              ),
+                          if (isUnchanged) {
+                            AppNotification.showError(
+                              context,
+                              'No changes made. Target values must be modified to create a new version.',
                             );
+                            return;
+                          }
 
-                        Navigator.pop(ctx);
-                        AppNotification.show(context, 'Goal target updated successfully.');
+                          context.read<GoalsBloc>().add(
+                                UpdateGoalTargetRequested(
+                                  goalId: goal.id,
+                                  effectiveFrom: effectiveDate,
+                                  targetValue: primaryTarget,
+                                  minTarget: primaryMin,
+                                  maxTarget: primaryMax,
+                                  startValue: primaryStart,
+                                  targetDate: isMilestone ? milestoneTargetDate : null,
+                                  metricsTargetsJson: jsonEncode(newTargetsMap),
+                                ),
+                              );
+
+                          Navigator.pop(ctx);
+                          AppNotification.show(context, 'Goal target updated successfully.');
+                        }
                       },
-                      child: const Text('Update Target', style: TextStyle(fontWeight: FontWeight.bold)),
+                      child: Text(
+                        existingVersionToEdit != null ? 'Save Target' : 'Update Target',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
                 ],
@@ -372,151 +399,13 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     List<GoalMetricDefinition> metrics,
     Color accent,
   ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isMilestone = goal.goalType == 'milestone';
-
-    final versionTargets = GoalMetricTarget.parseMap(
-      version.metricsTargetsJson,
-      fallbackTarget: version.targetValue,
-      fallbackMin: version.minTarget,
-      fallbackMax: version.maxTarget,
-      fallbackStart: version.startValue,
-    );
-
-    final targetControllers = <String, TextEditingController>{};
-    final minControllers = <String, TextEditingController>{};
-    final maxControllers = <String, TextEditingController>{};
-    final startControllers = <String, TextEditingController>{};
-
-    for (final m in metrics) {
-      final t = versionTargets[m.id] ?? versionTargets['default'] ?? const GoalMetricTarget();
-      targetControllers[m.id] = TextEditingController(
-        text: t.targetValue != null ? _formatNumber(t.targetValue) : '',
-      );
-      minControllers[m.id] = TextEditingController(
-        text: t.minTarget != null ? _formatNumber(t.minTarget) : '',
-      );
-      maxControllers[m.id] = TextEditingController(
-        text: t.maxTarget != null ? _formatNumber(t.maxTarget) : '',
-      );
-      startControllers[m.id] = TextEditingController(
-        text: t.startValue != null ? _formatNumber(t.startValue) : '',
-      );
-    }
-
-    DateTime effectiveFromDate = version.effectiveFrom;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          return AlertDialog(
-            title: const Text('Edit Version (Fix Typo)'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Directly modifies targets or start date for this period without creating a new version.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Effective From'),
-                    subtitle: Text(_formatDateTime(effectiveFromDate)),
-                    trailing: OutlinedButton(
-                      child: const Text('Change Date & Time'),
-                      onPressed: () async {
-                        final picked = await _pickDateTime(ctx, effectiveFromDate);
-                        if (picked != null) {
-                          setDialogState(() => effectiveFromDate = picked);
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  for (int i = 0; i < metrics.length; i++) ...[
-                    _buildMetricTargetInputBlock(
-                      ctx,
-                      metrics[i],
-                      i,
-                      isMilestone,
-                      targetControllers[metrics[i].id]!,
-                      minControllers[metrics[i].id]!,
-                      maxControllers[metrics[i].id]!,
-                      startControllers[metrics[i].id]!,
-                      accent,
-                    ),
-                    if (i < metrics.length - 1) const SizedBox(height: 12),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: colorScheme.onPrimary),
-                onPressed: () {
-                  final newTargetsMap = <String, GoalMetricTarget>{};
-                  double? primaryTarget;
-                  double? primaryMin;
-                  double? primaryMax;
-                  double? primaryStart;
-
-                  for (int i = 0; i < metrics.length; i++) {
-                    final m = metrics[i];
-                    final tVal = double.tryParse(targetControllers[m.id]?.text.trim() ?? '');
-                    final minVal = double.tryParse(minControllers[m.id]?.text.trim() ?? '');
-                    final maxVal = double.tryParse(maxControllers[m.id]?.text.trim() ?? '');
-                    final startVal = isMilestone
-                        ? double.tryParse(startControllers[m.id]?.text.trim() ?? '')
-                        : null;
-
-                    final tObj = GoalMetricTarget(
-                      targetValue: m.targetCondition == GoalCondition.between ? null : tVal,
-                      minTarget: m.targetCondition == GoalCondition.between ? minVal : null,
-                      maxTarget: m.targetCondition == GoalCondition.between ? maxVal : null,
-                      startValue: startVal,
-                    );
-
-                    newTargetsMap[m.id] = tObj;
-
-                    if (i == 0) {
-                      primaryTarget = tObj.targetValue;
-                      primaryMin = tObj.minTarget;
-                      primaryMax = tObj.maxTarget;
-                      primaryStart = tObj.startValue;
-                    }
-                  }
-
-                  context.read<GoalsBloc>().add(
-                        EditGoalVersionRequested(
-                          versionId: version.id,
-                          goalId: goal.id,
-                          targetValue: primaryTarget,
-                          minTarget: primaryMin,
-                          maxTarget: primaryMax,
-                          startValue: primaryStart,
-                          effectiveFrom: effectiveFromDate,
-                          metricsTargetsJson: jsonEncode(newTargetsMap),
-                        ),
-                      );
-
-                  Navigator.pop(ctx);
-                  AppNotification.show(context, 'Version updated.');
-                },
-                child: const Text('Save'),
-              ),
-            ],
-          );
-        },
-      ),
+    _showUpdateTargetModal(
+      context,
+      goal,
+      version,
+      metrics,
+      accent,
+      existingVersionToEdit: version,
     );
   }
 
@@ -975,7 +864,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Value: ${_formatNumber(mEval.evaluatedValue)} / ${_formatTargetDisplay(mEval.target, mEval.metric.targetCondition, null)}',
+                  'Value: ${mEval.metric.formatValue(mEval.evaluatedValue, target: mEval.target.targetValue, minTarget: mEval.target.minTarget, maxTarget: mEval.target.maxTarget)}',
                   style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 if (mEval.breakdown.isNotEmpty) ...[
@@ -1733,6 +1622,122 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     );
   }
 
+  Widget _buildDisplayPatternCards(BuildContext context, GoalMetricDefinition metric, Color accentColor) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    String raw = metric.displayFormat?.trim() ?? '';
+    if (raw.isEmpty) {
+      if (metric.targetCondition == GoalCondition.between) {
+        raw = '{value} / {target_low} - {target_high}';
+      } else if (metric.targetCondition == GoalCondition.atMost) {
+        raw = '{value} / ≤ {target_low}';
+      } else {
+        raw = '{value} / ≥ {target_low}';
+      }
+    }
+
+    final matches = RegExp(r'\{value\}|\{target_low\}|\{target_min\}|\{target\}|\{target_high\}|\{target_max\}').allMatches(raw);
+    final chips = <Widget>[];
+    int lastEnd = 0;
+
+    for (final m in matches) {
+      if (m.start > lastEnd) {
+        final text = raw.substring(lastEnd, m.start);
+        chips.add(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+            ),
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        );
+      }
+
+      final matchStr = m.group(0);
+      Color bgColor;
+      Color borderColor;
+      Color fgColor;
+      String label;
+
+      if (matchStr == '{value}') {
+        bgColor = accentColor.withValues(alpha: 0.14);
+        borderColor = accentColor.withValues(alpha: 0.4);
+        fgColor = accentColor;
+        label = 'Metric';
+      } else if (matchStr == '{target_high}' || matchStr == '{target_max}') {
+        bgColor = colorScheme.tertiaryContainer.withValues(alpha: 0.4);
+        borderColor = colorScheme.outlineVariant.withValues(alpha: 0.4);
+        fgColor = colorScheme.onTertiaryContainer;
+        label = 'Target High';
+      } else {
+        bgColor = colorScheme.secondaryContainer.withValues(alpha: 0.4);
+        borderColor = colorScheme.outlineVariant.withValues(alpha: 0.4);
+        fgColor = colorScheme.onSecondaryContainer;
+        label = 'Target Low';
+      }
+
+      chips.add(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: borderColor, width: 0.8),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.bold,
+              color: fgColor,
+            ),
+          ),
+        ),
+      );
+      lastEnd = m.end;
+    }
+
+    if (lastEnd < raw.length) {
+      final text = raw.substring(lastEnd);
+      chips.add(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+          ),
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 3,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: chips,
+    );
+  }
+
   Widget _buildMetricCardItem(
     BuildContext context,
     GoalMetricDefinition metric,
@@ -1743,6 +1748,20 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
   ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+
+    String targetStr = '';
+    if (isMilestone && target.startValue != null) {
+      final baseFormatted = _formatNumber(target.startValue);
+      final targetFormatted = _formatTargetDisplay(target, metric.targetCondition, null);
+      targetStr = 'Target: $baseFormatted to $targetFormatted';
+    } else if (metric.targetCondition == GoalCondition.between) {
+      final minFormatted = target.minTarget != null ? _formatNumber(target.minTarget) : '—';
+      final maxFormatted = target.maxTarget != null ? _formatNumber(target.maxTarget) : '—';
+      targetStr = 'Target: $minFormatted to $maxFormatted';
+    } else {
+      final targetFormatted = _formatTargetDisplay(target, metric.targetCondition, null);
+      targetStr = 'Target: $targetFormatted';
+    }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
@@ -1779,7 +1798,9 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Row 1: Title (left), Formula (right)
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Flexible(
                       child: Text(
@@ -1794,27 +1815,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        metric.targetCondition.symbol,
-                        style: TextStyle(
-                          color: accentColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(4),
@@ -1825,45 +1826,29 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                           fontFamily: 'monospace',
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
-                    if (metric.displayFormat != null && metric.displayFormat!.trim().isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          metric.displayFormat!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 10,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
+                  ],
+                ),
+                const SizedBox(height: 5),
+
+                // Row 2: Display pattern cards (left), Target & basevalue (right)
+                Row(
+                  children: [
+                    Flexible(
+                      child: _buildDisplayPatternCards(context, metric, accentColor),
+                    ),
+                    const SizedBox(width: 8),
                     Text(
-                      'Target: ${_formatTargetDisplay(target, metric.targetCondition, null)}',
+                      targetStr,
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
                         fontSize: 11,
                       ),
                     ),
-                    if (isMilestone && target.startValue != null) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        '(Base: ${_formatNumber(target.startValue)})',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ],
@@ -2033,13 +2018,34 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
       allEvals.add(eval);
     }
 
+    final displayedEvals = allEvals.take(_historyDisplayLimit).toList();
+
     return Column(
       children: [
-        for (int i = 0; i < allEvals.length; i++)
+        for (int i = 0; i < displayedEvals.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 10.0),
-            child: _buildPeriodHistoryCard(context, allEvals[i], i, allEvals, goal, accent),
+            child: _buildPeriodHistoryCard(context, displayedEvals[i], i, allEvals, goal, accent),
           ),
+        if (allEvals.length > _historyDisplayLimit) ...[
+          const SizedBox(height: 6),
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: () {
+                setState(() {
+                  _historyDisplayLimit += 5;
+                });
+              },
+              icon: const Icon(Icons.expand_more_rounded, size: 18),
+              label: Text('Load More (${allEvals.length - _historyDisplayLimit} remaining)'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: accent,
+                side: BorderSide(color: accent.withValues(alpha: 0.5)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -2145,8 +2151,6 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     final metric = mEval.metric;
     final target = mEval.target;
 
-    final valStr = mEval.evaluatedValue != null ? _formatNumber(mEval.evaluatedValue) : '0';
-    final targetStr = _formatTargetDisplay(target, metric.targetCondition, null);
     final progressClamp = mEval.progress.clamp(0.0, 1.0);
     final percentStr = '${(mEval.progress * 100).toInt()}%';
 
@@ -2194,7 +2198,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '$valStr / $targetStr',
+                    metric.formatValue(mEval.evaluatedValue, target: target.targetValue, minTarget: target.minTarget, maxTarget: target.maxTarget),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       fontSize: 11,

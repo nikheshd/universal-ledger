@@ -424,6 +424,22 @@ class _LogsScreenState extends State<LogsScreen> {
     _syncSessionFilters();
   }
 
+  void _handleClearAllFilters() {
+    if (!mounted || widget.isSelectionMode) return;
+    setState(() {
+      _filterCriteria = const LogFilterCriteria();
+      _timeExpansionStage = 0;
+      _selectedTab = 0;
+      _customDateRange = null;
+      _logsDateFilterCleared = true;
+      _searchController.clear();
+      _isSearchOpen = false;
+      _isMultiSelectMode = false;
+      _selectedLogIds.clear();
+    });
+    _syncSessionFilters();
+  }
+
   void _handlePreSelectConcise() {
     if (!mounted) return;
     if (!_filterCriteria.conciseLogs) {
@@ -2237,7 +2253,7 @@ class _LogsScreenState extends State<LogsScreen> {
                         ),
                         backgroundColor: colorScheme.errorContainer.withValues(alpha: 0.2),
                         side: BorderSide(color: colorScheme.error.withValues(alpha: 0.3)),
-                        onPressed: _handleResetToDefaultFilters,
+                        onPressed: _handleClearAllFilters,
                       ),
                     ),
                   ],
@@ -2337,7 +2353,7 @@ class _LogsScreenState extends State<LogsScreen> {
                               ),
                               backgroundColor: colorScheme.errorContainer.withValues(alpha: 0.2),
                               side: BorderSide(color: colorScheme.error.withValues(alpha: 0.3)),
-                              onPressed: _handleResetToDefaultFilters,
+                              onPressed: _handleClearAllFilters,
                             ),
                           ),
                         ),
@@ -2426,7 +2442,7 @@ class _LogsScreenState extends State<LogsScreen> {
                             ),
                             backgroundColor: colorScheme.errorContainer.withValues(alpha: 0.2),
                             side: BorderSide(color: colorScheme.error.withValues(alpha: 0.3)),
-                            onPressed: _handleResetToDefaultFilters,
+                            onPressed: _handleClearAllFilters,
                           ),
                         ),
                       ),

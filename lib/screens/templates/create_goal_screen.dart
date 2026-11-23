@@ -14,6 +14,7 @@ import '../../services/preferences/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../widgets/app_notification.dart';
+import 'goal_detail_screen.dart';
 import 'widgets/goal_formula_editor_bottom_sheet.dart';
 
 /// Arguments for navigating to [CreateGoalScreen].
@@ -570,6 +571,28 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
           updatedAt: drift.Value(now),
         );
 
+        final createdGoal = Goal(
+          id: goalId,
+          templateId: widget.template.id,
+          title: title,
+          notes: notes,
+          status: 'active',
+          goalType: _goalType.name,
+          targetCondition: primary.targetCondition.name,
+          frequency: _goalType == GoalType.recurring ? _frequency.name : null,
+          formula: primary.formula,
+          metricsJson: metricsJson,
+          tagFilterMode: _tagFilterMode.name,
+          tagFiltersJson: tagsJson,
+          customStartOfDay: startOfDayStr,
+          customStartOfWeek: _customStartOfWeek,
+          customStartOfMonth: _customStartOfMonth,
+          customStartOfYear: _customStartOfYear,
+          sortOrder: 0,
+          createdAt: now,
+          updatedAt: now,
+        );
+
         context.read<GoalsBloc>().add(
           CreateGoalRequested(
             goalCompanion: goalComp,
@@ -578,6 +601,17 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
         );
 
         AppNotification.show(context, 'Goal created.');
+
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => GoalDetailScreen(
+              initialGoal: createdGoal,
+              template: widget.template,
+            ),
+          ),
+        );
+        return;
       }
 
       Navigator.of(context).pop();
@@ -595,8 +629,18 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
         : colorScheme.primary;
 
     final nameCtrl = TextEditingController(text: existingMetric?.name ?? '');
+    String formula = existingMetric?.formula ?? '';
+    GoalCondition condition = existingMetric?.targetCondition ?? GoalCondition.atLeast;
+    bool isAtLeast = condition == GoalCondition.atLeast || condition == GoalCondition.between;
+    bool isAtMost = condition == GoalCondition.atMost || condition == GoalCondition.between;
+
+    final initialDefaultFormat = condition == GoalCondition.between
+        ? '{value} / {target_low} - {target_high}'
+        : (condition == GoalCondition.atMost
+            ? '{value} / ≤ {target_low}'
+            : '{value} / ≥ {target_low}');
     final formatCtrl = TextEditingController(
-      text: existingMetric?.displayFormat ?? '{value} / {target}',
+      text: existingMetric?.displayFormat ?? initialDefaultFormat,
     );
     final targetValCtrl = TextEditingController(
       text: existingMetric?.targetValue != null ? _formatNum(existingMetric!.targetValue!) : '',
@@ -610,9 +654,6 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
     final baselineCtrl = TextEditingController(
       text: existingMetric?.milestoneStartValue != null ? _formatNum(existingMetric!.milestoneStartValue!) : '',
     );
-
-    String formula = existingMetric?.formula ?? '';
-    GoalCondition condition = existingMetric?.targetCondition ?? GoalCondition.atLeast;
 
     // In milestone mode, if formula is set and baseline is empty, auto-evaluate from latest matching log
     if (_goalType == GoalType.milestone && formula.isNotEmpty && baselineCtrl.text.isEmpty) {
@@ -675,8 +716,12 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
 
                     // Interactive Metric Display Format Builder
                     _MetricDisplayFormatBuilder(
+                      key: ValueKey('format_builder_${condition.name}_${formatCtrl.text}'),
                       initialFormat: formatCtrl.text,
                       accentColor: accent,
+                      condition: condition,
+                      sampleTargetLow: double.tryParse(minTargetCtrl.text) ?? (double.tryParse(targetValCtrl.text) ?? 2000),
+                      sampleTargetHigh: double.tryParse(maxTargetCtrl.text) ?? 3000,
                       sampleTarget: double.tryParse(targetValCtrl.text) ?? (double.tryParse(maxTargetCtrl.text) ?? 2000),
                       sampleValue: double.tryParse(baselineCtrl.text) ?? 650,
                       onFormatChanged: (newFormat) {
@@ -773,7 +818,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                       const SizedBox(height: 16),
                     ],
 
-                    // Target Condition Pills
+                    // Target Condition Toggles: ≥ and ≤
                     Text(
                       'Target Condition',
                       style: theme.textTheme.labelMedium?.copyWith(
@@ -783,41 +828,129 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                     ),
                     const SizedBox(height: 8),
                     Row(
-                      children: GoalCondition.values.map((cond) {
-                        final isSelected = condition == cond;
-                        return Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () => setModalState(() => condition = cond),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 9),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? accent.withValues(alpha: 0.18)
-                                      : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: isSelected ? accent : colorScheme.outlineVariant.withValues(alpha: 0.4),
-                                    width: isSelected ? 1.5 : 1,
-                                  ),
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () {
+                              setModalState(() {
+                                if (isAtLeast) {
+                                  if (isAtMost) isAtLeast = false;
+                                } else {
+                                  isAtLeast = true;
+                                }
+                                condition = (isAtLeast && isAtMost)
+                                    ? GoalCondition.between
+                                    : (isAtLeast ? GoalCondition.atLeast : GoalCondition.atMost);
+                                if (existingMetric == null) {
+                                  if (condition == GoalCondition.between) {
+                                    formatCtrl.text = '{value} / {target_low} - {target_high}';
+                                  } else if (condition == GoalCondition.atMost) {
+                                    formatCtrl.text = '{value} / ≤ {target_low}';
+                                  } else {
+                                    formatCtrl.text = '{value} / ≥ {target_low}';
+                                  }
+                                }
+                              });
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 9),
+                              decoration: BoxDecoration(
+                                color: isAtLeast
+                                    ? accent.withValues(alpha: 0.18)
+                                    : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: isAtLeast ? accent : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                                  width: isAtLeast ? 1.5 : 1,
                                 ),
-                                child: Center(
-                                  child: Text(
-                                    cond.symbol,
-                                    style: TextStyle(
-                                      color: isSelected ? accent : colorScheme.onSurface,
-                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                      fontSize: 14,
+                              ),
+                              child: Center(
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      isAtLeast ? Icons.check_circle_rounded : Icons.circle_outlined,
+                                      size: 16,
+                                      color: isAtLeast ? accent : colorScheme.onSurfaceVariant,
                                     ),
-                                  ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '≥  At Least',
+                                      style: TextStyle(
+                                        color: isAtLeast ? accent : colorScheme.onSurface,
+                                        fontWeight: isAtLeast ? FontWeight.bold : FontWeight.w500,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
                           ),
-                        );
-                      }).toList(),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () {
+                              setModalState(() {
+                                if (isAtMost) {
+                                  if (isAtLeast) isAtMost = false;
+                                } else {
+                                  isAtMost = true;
+                                }
+                                condition = (isAtLeast && isAtMost)
+                                    ? GoalCondition.between
+                                    : (isAtLeast ? GoalCondition.atLeast : GoalCondition.atMost);
+                                if (existingMetric == null) {
+                                  if (condition == GoalCondition.between) {
+                                    formatCtrl.text = '{value} / {target_low} - {target_high}';
+                                  } else if (condition == GoalCondition.atMost) {
+                                    formatCtrl.text = '{value} / ≤ {target_low}';
+                                  } else {
+                                    formatCtrl.text = '{value} / ≥ {target_low}';
+                                  }
+                                }
+                              });
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 9),
+                              decoration: BoxDecoration(
+                                color: isAtMost
+                                    ? accent.withValues(alpha: 0.18)
+                                    : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: isAtMost ? accent : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                                  width: isAtMost ? 1.5 : 1,
+                                ),
+                              ),
+                              child: Center(
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      isAtMost ? Icons.check_circle_rounded : Icons.circle_outlined,
+                                      size: 16,
+                                      color: isAtMost ? accent : colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '≤  At Most',
+                                      style: TextStyle(
+                                        color: isAtMost ? accent : colorScheme.onSurface,
+                                        fontWeight: isAtMost ? FontWeight.bold : FontWeight.w500,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 14),
 
@@ -1224,10 +1357,18 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                   style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                 )
               else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: allCategoryTags.map((tag) {
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: 3.2,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                  ),
+                  itemCount: allCategoryTags.length,
+                  itemBuilder: (ctx, idx) {
+                    final tag = allCategoryTags[idx];
                     final isSelected = _selectedTags.contains(tag);
                     final isExclude = _tagFilterMode == TagFilterMode.exclude;
                     final activeColor = isExclude ? colorScheme.error : accent;
@@ -1244,8 +1385,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                         });
                       },
                       child: Container(
-                        height: 38,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
                           color: isSelected
                               ? activeColor.withValues(alpha: 0.18)
@@ -1257,7 +1397,6 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                           ),
                         ),
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               isSelected
@@ -1267,19 +1406,23 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                               color: isSelected ? activeColor : colorScheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              tag,
-                              style: TextStyle(
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                color: isSelected ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
-                                fontSize: 13,
+                            Expanded(
+                              child: Text(
+                                tag,
+                                style: TextStyle(
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  color: isSelected ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+                                  fontSize: 12,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
                         ),
                       ),
                     );
-                  }).toList(),
+                  },
                 ),
             ],
           ],
@@ -2102,7 +2245,8 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
 
 enum _MetricTokenType {
   metric,
-  target,
+  targetLow,
+  targetHigh,
   text,
 }
 
@@ -2122,13 +2266,20 @@ class _MetricDisplayFormatBuilder extends StatefulWidget {
   final String? initialFormat;
   final ValueChanged<String> onFormatChanged;
   final Color accentColor;
+  final GoalCondition condition;
+  final double? sampleTargetLow;
+  final double? sampleTargetHigh;
   final double? sampleTarget;
   final double? sampleValue;
 
   const _MetricDisplayFormatBuilder({
+    super.key,
     required this.initialFormat,
     required this.onFormatChanged,
     required this.accentColor,
+    this.condition = GoalCondition.atLeast,
+    this.sampleTargetLow,
+    this.sampleTargetHigh,
     this.sampleTarget,
     this.sampleValue,
   });
@@ -2152,8 +2303,18 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
     _disposeControllers();
     _tokens.clear();
 
-    final raw = (format != null && format.trim().isNotEmpty) ? format : '{value} / {target}';
-    final matches = RegExp(r'\{value\}|\{target\}').allMatches(raw);
+    String raw = format?.trim() ?? '';
+    if (raw.isEmpty) {
+      if (widget.condition == GoalCondition.between) {
+        raw = '{value} / {target_low} - {target_high}';
+      } else if (widget.condition == GoalCondition.atMost) {
+        raw = '{value} / ≤ {target_low}';
+      } else {
+        raw = '{value} / ≥ {target_low}';
+      }
+    }
+
+    final matches = RegExp(r'\{value\}|\{target_low\}|\{target_min\}|\{target\}|\{target_high\}|\{target_max\}').allMatches(raw);
     int lastEnd = 0;
     int idCounter = 0;
 
@@ -2171,10 +2332,15 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
           id: 'metric_${idCounter++}_${DateTime.now().microsecondsSinceEpoch}',
           type: _MetricTokenType.metric,
         ));
-      } else if (matchStr == '{target}') {
+      } else if (matchStr == '{target_high}' || matchStr == '{target_max}') {
         _tokens.add(_MetricFormatToken(
-          id: 'target_${idCounter++}_${DateTime.now().microsecondsSinceEpoch}',
-          type: _MetricTokenType.target,
+          id: 'target_high_${idCounter++}_${DateTime.now().microsecondsSinceEpoch}',
+          type: _MetricTokenType.targetHigh,
+        ));
+      } else {
+        _tokens.add(_MetricFormatToken(
+          id: 'target_low_${idCounter++}_${DateTime.now().microsecondsSinceEpoch}',
+          type: _MetricTokenType.targetLow,
         ));
       }
       lastEnd = m.end;
@@ -2217,8 +2383,10 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
       switch (t.type) {
         case _MetricTokenType.metric:
           return '{value}';
-        case _MetricTokenType.target:
-          return '{target}';
+        case _MetricTokenType.targetLow:
+          return '{target_low}';
+        case _MetricTokenType.targetHigh:
+          return '{target_high}';
         case _MetricTokenType.text:
           return t.text;
       }
@@ -2231,9 +2399,15 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
     _notifyChange();
   }
 
-  void _addTargetToken() {
-    final id = 'target_${DateTime.now().microsecondsSinceEpoch}';
-    _tokens.add(_MetricFormatToken(id: id, type: _MetricTokenType.target));
+  void _addTargetLowToken() {
+    final id = 'target_low_${DateTime.now().microsecondsSinceEpoch}';
+    _tokens.add(_MetricFormatToken(id: id, type: _MetricTokenType.targetLow));
+    _notifyChange();
+  }
+
+  void _addTargetHighToken() {
+    final id = 'target_high_${DateTime.now().microsecondsSinceEpoch}';
+    _tokens.add(_MetricFormatToken(id: id, type: _MetricTokenType.targetHigh));
     _notifyChange();
   }
 
@@ -2248,12 +2422,7 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
     final clamped = index.clamp(0, _tokens.length);
     _tokens.insert(clamped, token);
     _notifyChange();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && node.canRequestFocus) {
-        node.requestFocus();
-      }
-    });
+    // Do NOT automatically call node.requestFocus() so keyboard does not unexpectedly open.
   }
 
   void _removeTokenAt(int index) {
@@ -2269,16 +2438,48 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
   void _resetToDefault() {
     _disposeControllers();
     _tokens.clear();
-    final id1 = 'metric_${DateTime.now().microsecondsSinceEpoch}';
-    final id2 = 'text_${DateTime.now().microsecondsSinceEpoch + 1}';
-    final id3 = 'target_${DateTime.now().microsecondsSinceEpoch + 2}';
+    final now = DateTime.now().microsecondsSinceEpoch;
 
-    _tokens.add(_MetricFormatToken(id: id1, type: _MetricTokenType.metric));
-    _tokens.add(_MetricFormatToken(id: id2, type: _MetricTokenType.text, text: ' / '));
-    _tokens.add(_MetricFormatToken(id: id3, type: _MetricTokenType.target));
+    _tokens.add(_MetricFormatToken(id: 'metric_$now', type: _MetricTokenType.metric));
 
-    _controllers[id2] = TextEditingController(text: ' / ');
-    _focusNodes[id2] = FocusNode();
+    if (widget.condition == GoalCondition.between) {
+      final idText1 = 'text_${now + 1}';
+      final idTargetLow = 'target_low_${now + 2}';
+      final idText2 = 'text_${now + 3}';
+      final idTargetHigh = 'target_high_${now + 4}';
+
+      _tokens.add(_MetricFormatToken(id: idText1, type: _MetricTokenType.text, text: ' / '));
+      _controllers[idText1] = TextEditingController(text: ' / ');
+      _focusNodes[idText1] = FocusNode();
+
+      _tokens.add(_MetricFormatToken(id: idTargetLow, type: _MetricTokenType.targetLow));
+
+      _tokens.add(_MetricFormatToken(id: idText2, type: _MetricTokenType.text, text: ' - '));
+      _controllers[idText2] = TextEditingController(text: ' - ');
+      _focusNodes[idText2] = FocusNode();
+
+      _tokens.add(_MetricFormatToken(id: idTargetHigh, type: _MetricTokenType.targetHigh));
+    } else if (widget.condition == GoalCondition.atMost) {
+      final idText = 'text_${now + 1}';
+      final idTargetLow = 'target_low_${now + 2}';
+
+      _tokens.add(_MetricFormatToken(id: idText, type: _MetricTokenType.text, text: ' / ≤ '));
+      _controllers[idText] = TextEditingController(text: ' / ≤ ');
+      _focusNodes[idText] = FocusNode();
+
+      _tokens.add(_MetricFormatToken(id: idTargetLow, type: _MetricTokenType.targetLow));
+    } else {
+      // atLeast
+      final idText = 'text_${now + 1}';
+      final idTargetLow = 'target_low_${now + 2}';
+
+      _tokens.add(_MetricFormatToken(id: idText, type: _MetricTokenType.text, text: ' / ≥ '));
+      _controllers[idText] = TextEditingController(text: ' / ≥ ');
+      _focusNodes[idText] = FocusNode();
+
+      _tokens.add(_MetricFormatToken(id: idTargetLow, type: _MetricTokenType.targetLow));
+    }
+
     _notifyChange();
   }
 
@@ -2290,13 +2491,19 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
 
   String _formatPreview() {
     final val = widget.sampleValue ?? 650;
-    final tgt = widget.sampleTarget ?? 2000;
+    final tLow = widget.sampleTargetLow ?? widget.sampleTarget ?? 2000;
+    final tHigh = widget.sampleTargetHigh ?? 3000;
     final formattedVal = (val % 1 == 0) ? val.toInt().toString() : val.toStringAsFixed(1);
-    final formattedTgt = (tgt % 1 == 0) ? tgt.toInt().toString() : tgt.toStringAsFixed(1);
+    final formattedTLow = (tLow % 1 == 0) ? tLow.toInt().toString() : tLow.toStringAsFixed(1);
+    final formattedTHigh = (tHigh % 1 == 0) ? tHigh.toInt().toString() : tHigh.toStringAsFixed(1);
 
     var res = _serialize();
     res = res.replaceAll('{value}', formattedVal);
-    res = res.replaceAll('{target}', formattedTgt);
+    res = res.replaceAll('{target_low}', formattedTLow);
+    res = res.replaceAll('{target_min}', formattedTLow);
+    res = res.replaceAll('{target}', formattedTLow);
+    res = res.replaceAll('{target_high}', formattedTHigh);
+    res = res.replaceAll('{target_max}', formattedTHigh);
     return res.isEmpty ? '—' : res;
   }
 
@@ -2398,7 +2605,7 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
         ),
         const SizedBox(height: 6),
 
-        // Available Tokens Tray
+        // Available Tokens Tray: Metric, Target Low, Target High
         Padding(
           padding: const EdgeInsets.only(bottom: 8.0),
           child: Row(
@@ -2406,18 +2613,18 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
               Icon(Icons.touch_app_outlined, size: 14, color: accent),
               const SizedBox(width: 4),
               Text(
-                'Available Tokens (tap to add):',
+                'Tokens:',
                 style: textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: accent,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               InkWell(
                 onTap: _addMetricToken,
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(8),
@@ -2426,12 +2633,12 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.add, size: 13, color: accent),
+                      Icon(Icons.add, size: 12, color: accent),
                       const SizedBox(width: 3),
                       Text(
                         'Metric',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: FontWeight.bold,
                           color: accent,
                         ),
@@ -2440,12 +2647,12 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 5),
               InkWell(
-                onTap: _addTargetToken,
+                onTap: _addTargetLowToken,
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                   decoration: BoxDecoration(
                     color: colorScheme.secondaryContainer.withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(8),
@@ -2454,14 +2661,42 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.add, size: 13, color: colorScheme.onSecondaryContainer),
+                      Icon(Icons.add, size: 12, color: colorScheme.onSecondaryContainer),
                       const SizedBox(width: 3),
                       Text(
-                        'Target',
+                        'Target Low',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+              InkWell(
+                onTap: _addTargetHighToken,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: colorScheme.tertiaryContainer.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add, size: 12, color: colorScheme.onTertiaryContainer),
+                      const SizedBox(width: 3),
+                      Text(
+                        'Target High',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onTertiaryContainer,
                         ),
                       ),
                     ],
@@ -2563,17 +2798,38 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
   Widget _buildTokenChip(_MetricFormatToken token, int index) {
     final colorScheme = Theme.of(context).colorScheme;
     final accent = widget.accentColor;
-    final isMetric = token.type == _MetricTokenType.metric;
 
-    final bgColor = isMetric
-        ? accent.withValues(alpha: 0.16)
-        : colorScheme.secondaryContainer.withValues(alpha: 0.5);
-    final borderColor = isMetric
-        ? accent.withValues(alpha: 0.5)
-        : colorScheme.outlineVariant.withValues(alpha: 0.6);
-    final fgColor = isMetric
-        ? accent
-        : colorScheme.onSecondaryContainer;
+    Color bgColor;
+    Color borderColor;
+    Color fgColor;
+    String label;
+    IconData icon;
+
+    switch (token.type) {
+      case _MetricTokenType.metric:
+        bgColor = accent.withValues(alpha: 0.16);
+        borderColor = accent.withValues(alpha: 0.5);
+        fgColor = accent;
+        label = 'Metric';
+        icon = Icons.show_chart_rounded;
+        break;
+      case _MetricTokenType.targetLow:
+        bgColor = colorScheme.secondaryContainer.withValues(alpha: 0.5);
+        borderColor = colorScheme.outlineVariant.withValues(alpha: 0.6);
+        fgColor = colorScheme.onSecondaryContainer;
+        label = 'Target Low';
+        icon = Icons.flag_outlined;
+        break;
+      case _MetricTokenType.targetHigh:
+        bgColor = colorScheme.tertiaryContainer.withValues(alpha: 0.5);
+        borderColor = colorScheme.outlineVariant.withValues(alpha: 0.6);
+        fgColor = colorScheme.onTertiaryContainer;
+        label = 'Target High';
+        icon = Icons.outlined_flag_rounded;
+        break;
+      case _MetricTokenType.text:
+        return const SizedBox.shrink();
+    }
 
     return Container(
       height: 32,
@@ -2588,13 +2844,13 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(
-            isMetric ? Icons.show_chart_rounded : Icons.flag_outlined,
+            icon,
             size: 14,
             color: fgColor,
           ),
           const SizedBox(width: 4),
           Text(
-            isMetric ? 'Metric' : 'Target',
+            label,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,

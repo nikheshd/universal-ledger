@@ -2167,10 +2167,11 @@ class TemplateDetailScreen extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 8.0),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        color: accentColor.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+          color: accentColor.withValues(alpha: 0.35),
+          width: 1.2,
         ),
       ),
       child: Material(
@@ -2298,8 +2299,6 @@ class TemplateDetailScreen extends StatelessWidget {
     final metric = mEval.metric;
     final target = mEval.target;
 
-    final valStr = mEval.evaluatedValue != null ? _formatNum(mEval.evaluatedValue!) : '0';
-    final targetStr = _formatMetricTargetString(target, metric.targetCondition);
     final progressClamp = mEval.progress.clamp(0.0, 1.0);
     final percentStr = '${(mEval.progress * 100).toInt()}%';
 
@@ -2349,7 +2348,7 @@ class TemplateDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      '$valStr / $targetStr',
+                      metric.formatValue(mEval.evaluatedValue, target: target.targetValue, minTarget: target.minTarget, maxTarget: target.maxTarget),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontSize: 11,
@@ -2384,25 +2383,6 @@ class TemplateDetailScreen extends StatelessWidget {
       ),
     );
   }
-
-  String _formatMetricTargetString(GoalMetricTarget target, GoalCondition condition) {
-    if (condition == GoalCondition.between) {
-      final minStr = target.minTarget != null ? _formatNum(target.minTarget!) : '?';
-      final maxStr = target.maxTarget != null ? _formatNum(target.maxTarget!) : '?';
-      return '$minStr – $maxStr';
-    }
-    final prefix = condition == GoalCondition.atMost ? '≤ ' : '≥ ';
-    return '$prefix${target.targetValue != null ? _formatNum(target.targetValue!) : '?'}';
-  }
-
-  String _formatNum(double val) {
-    if (val == val.roundToDouble()) {
-      return val.toInt().toString();
-    }
-    return val.toStringAsFixed(1);
-  }
-
-
 }
 
 class _FieldConfig {

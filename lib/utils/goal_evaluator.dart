@@ -380,8 +380,8 @@ class GoalEvaluator {
           final minT = target.minTarget ?? activeVersion.minTarget ?? 0.0;
           final maxT = target.maxTarget ?? activeVersion.maxTarget ?? 0.0;
           isMet = val >= minT && val <= maxT;
-          if (maxT > minT) {
-            progress = ((val - minT) / (maxT - minT)).clamp(0.0, 1.0);
+          if (minT > 0) {
+            progress = (val / minT).clamp(0.0, 2.0);
           } else {
             progress = isMet ? 1.0 : 0.0;
           }
