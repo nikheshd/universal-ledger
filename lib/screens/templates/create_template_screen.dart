@@ -1493,7 +1493,9 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
             const SizedBox(height: 8),
             TextField(
               controller: _descController,
-              maxLines: 2,
+              minLines: 1,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
                 hintText: 'Notes or description for this category...',
                 border: OutlineInputBorder(),

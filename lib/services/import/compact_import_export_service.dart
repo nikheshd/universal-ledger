@@ -109,6 +109,9 @@ class CompactImportExportService {
     if (templatesToExport.length == 1) {
       final t = templatesToExport.first;
       buffer.writeln('# Universal Ledger: ${t.name} #id:${t.id}');
+      if (t.description != null && t.description!.trim().isNotEmpty) {
+        buffer.writeln('# Description: ${t.description!.trim()}');
+      }
       buffer.writeln('# Template: ${buildCategoryRowTemplate(t)}');
       final tagsStr = formatTagsForTemplate(t.id);
       if (tagsStr.isNotEmpty) {
@@ -119,6 +122,9 @@ class CompactImportExportService {
       for (int i = 0; i < templatesToExport.length; i++) {
         final t = templatesToExport[i];
         buffer.writeln('# Category: ${t.name} #id:${t.id}');
+        if (t.description != null && t.description!.trim().isNotEmpty) {
+          buffer.writeln('# Description: ${t.description!.trim()}');
+        }
         buffer.writeln('# Template: ${buildCategoryRowTemplate(t)}');
         final tagsStr = formatTagsForTemplate(t.id);
         if (tagsStr.isNotEmpty) {

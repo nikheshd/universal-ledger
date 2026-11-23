@@ -29,6 +29,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     on<DeleteChildLogInParentRequested>(_onDeleteChildLogInParentRequested);
     on<BatchImportLogsRequested>(_onBatchImportLogsRequested);
     on<BatchDeleteLogsRequested>(_onBatchDeleteLogsRequested);
+    on<RestoreLogRequested>(_onRestoreLogRequested);
+    on<PermanentlyDeleteLogRequested>(_onPermanentlyDeleteLogRequested);
   }
 
   List<String> _sortTagsWithSpecial(List<String?> tags) {
@@ -517,8 +519,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
             ..where((r) => r.parentLogId.equals(event.logId) | r.childLogId.equals(event.logId)))
           .go();
 
-      // Delete the log entity itself
-      await (_database.delete(_database.logs)..where((l) => l.id.equals(event.logId))).go();
+      // Move log to deleted_logs (trash)
+      await _database.moveToDeletedLogs(event.logId);
 
       // Recalculate remaining parents
       for (final pId in parentIdsToRecalculate) {
@@ -590,12 +592,41 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
               ..where((r) => r.childLogId.isIn(event.logIds) | r.parentLogId.isIn(event.logIds)))
             .go();
 
-        // 2. Delete logs
-        await (_database.delete(_database.logs)
-              ..where((l) => l.id.isIn(event.logIds)))
-            .go();
+        // 2. Move logs to deleted_logs
+        for (final id in event.logIds) {
+          await _database.moveToDeletedLogs(id);
+        }
       });
 
+      emit(state.copyWith(status: LogsStatus.success));
+      add(const LoadLogsRequested());
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  /// Handles restoring a deleted log from trash back to the active ledger.
+  Future<void> _onRestoreLogRequested(
+    RestoreLogRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    emit(state.copyWith(status: LogsStatus.loading));
+    try {
+      await _database.restoreFromDeletedLogs(event.logId);
+      emit(state.copyWith(status: LogsStatus.success));
+      add(const LoadLogsRequested());
+    } catch (e) {
+      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
+    }
+  }
+
+  /// Handles permanently deleting a log from the trash table.
+  Future<void> _onPermanentlyDeleteLogRequested(
+    PermanentlyDeleteLogRequested event,
+    Emitter<LogsState> emit,
+  ) async {
+    try {
+      await _database.permanentlyDeleteFromTrash(event.logId);
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
     } catch (e) {

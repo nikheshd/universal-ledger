@@ -1,0 +1,480 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../blocs/logs/logs_bloc.dart';
+import '../../blocs/logs/logs_event.dart';
+import '../../blocs/logs/logs_state.dart';
+import '../../blocs/preferences/preferences_bloc.dart';
+import '../../blocs/templates/templates_bloc.dart';
+import '../../database/database.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/app_notification.dart';
+import '../logs/edit_log_bottom_sheet.dart';
+
+/// Screen displaying the complete history of user logs, including created/updated dates,
+/// active logs, and soft-deleted logs with the ability to restore.
+class LogHistorySettingsScreen extends StatefulWidget {
+  const LogHistorySettingsScreen({super.key});
+
+  @override
+  State<LogHistorySettingsScreen> createState() => _LogHistorySettingsScreenState();
+}
+
+enum _LogHistoryTab { all, active, deleted }
+
+class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
+  _LogHistoryTab _selectedTab = _LogHistoryTab.all;
+  String? _selectedTemplateId;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  List<DeletedLog> _deletedLogs = [];
+  bool _isLoadingDeleted = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDeletedLogs();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadDeletedLogs() async {
+    try {
+      final db = context.read<LogsBloc>().database;
+      final dLogs = await db.getDeletedLogs();
+      if (mounted) {
+        setState(() {
+          _deletedLogs = dLogs;
+          _isLoadingDeleted = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingDeleted = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Log History'),
+        elevation: 0,
+      ),
+      body: BlocConsumer<LogsBloc, LogsState>(
+        listener: (context, state) {
+          _loadDeletedLogs();
+        },
+        builder: (context, logsState) {
+          final templatesState = context.watch<TemplatesBloc>().state;
+          final templates = templatesState.templates;
+          final templateMap = {for (final t in templates) t.id: t};
+
+          // Combine / sort active logs
+          final activeLogs = List<Log>.from(logsState.logs);
+
+          // Build unified items
+          final items = <_HistoryItem>[];
+
+          if (_selectedTab == _LogHistoryTab.all || _selectedTab == _LogHistoryTab.active) {
+            for (final log in activeLogs) {
+              if (_selectedTemplateId != null && log.templateId != _selectedTemplateId) {
+                continue;
+              }
+              final t = templateMap[log.templateId];
+              final title = (log.name != null && log.name!.trim().isNotEmpty)
+                  ? log.name!
+                  : (t?.name ?? 'Log');
+              if (_searchQuery.isNotEmpty &&
+                  !title.toLowerCase().contains(_searchQuery.toLowerCase())) {
+                continue;
+              }
+              items.add(_HistoryItem(
+                id: log.id,
+                templateId: log.templateId,
+                title: title,
+                template: t,
+                logTime: log.logTime,
+                updatedAt: log.updatedAt,
+                isDeleted: false,
+                activeLog: log,
+              ));
+            }
+          }
+
+          if (_selectedTab == _LogHistoryTab.all || _selectedTab == _LogHistoryTab.deleted) {
+            for (final dLog in _deletedLogs) {
+              if (_selectedTemplateId != null && dLog.templateId != _selectedTemplateId) {
+                continue;
+              }
+              final t = templateMap[dLog.templateId];
+              final title = (dLog.name != null && dLog.name!.trim().isNotEmpty)
+                  ? dLog.name!
+                  : (t?.name ?? 'Log');
+              if (_searchQuery.isNotEmpty &&
+                  !title.toLowerCase().contains(_searchQuery.toLowerCase())) {
+                continue;
+              }
+              items.add(_HistoryItem(
+                id: dLog.id,
+                templateId: dLog.templateId,
+                title: title,
+                template: t,
+                logTime: dLog.logTime,
+                updatedAt: dLog.updatedAt,
+                deletedAt: dLog.deletedAt,
+                isDeleted: true,
+                deletedLog: dLog,
+              ));
+            }
+          }
+
+          // Sort by modified / updatedAt descending
+          items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
+          final prefState = context.watch<PreferencesBloc>().state;
+
+          return Column(
+            children: [
+              // Search & filter header
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  styles.spacingMedium,
+                  styles.spacingSmall,
+                  styles.spacingMedium,
+                  styles.spacingSmall,
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Search history by title...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(styles.radiusMedium),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    isDense: true,
+                  ),
+                  onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                ),
+              ),
+
+              // Status segmented tabs
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: styles.spacingMedium),
+                child: SegmentedButton<_LogHistoryTab>(
+                  segments: [
+                    ButtonSegment(
+                      value: _LogHistoryTab.all,
+                      label: Text('All (${activeLogs.length + _deletedLogs.length})'),
+                    ),
+                    ButtonSegment(
+                      value: _LogHistoryTab.active,
+                      label: Text('Active (${activeLogs.length})'),
+                    ),
+                    ButtonSegment(
+                      value: _LogHistoryTab.deleted,
+                      label: Text('Deleted (${_deletedLogs.length})'),
+                    ),
+                  ],
+                  selected: {_selectedTab},
+                  onSelectionChanged: (newSelection) {
+                    setState(() => _selectedTab = newSelection.first);
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              // Category filter chip bar
+              if (templates.isNotEmpty)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.symmetric(horizontal: styles.spacingMedium),
+                  child: Row(
+                    children: [
+                      FilterChip(
+                        label: const Text('All Categories'),
+                        selected: _selectedTemplateId == null,
+                        onSelected: (selected) {
+                          if (selected) setState(() => _selectedTemplateId = null);
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      ...templates.map((t) {
+                        final isSelected = _selectedTemplateId == t.id;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            avatar: Text(t.icon ?? '📁', style: const TextStyle(fontSize: 14)),
+                            label: Text(t.name),
+                            selected: isSelected,
+                            onSelected: (selected) {
+                              setState(() {
+                                _selectedTemplateId = selected ? t.id : null;
+                              });
+                            },
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+
+              const SizedBox(height: 8),
+
+              // History list
+              Expanded(
+                child: _isLoadingDeleted
+                    ? const Center(child: CircularProgressIndicator())
+                    : items.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24.0),
+                              child: Text(
+                                'No log history found.',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: EdgeInsets.fromLTRB(
+                              styles.spacingMedium,
+                              styles.spacingSmall,
+                              styles.spacingMedium,
+                              styles.spacingLarge,
+                            ),
+                            itemCount: items.length,
+                            separatorBuilder: (_, _) => const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final item = items[index];
+                              return _buildHistoryCard(
+                                context,
+                                item: item,
+                                prefState: prefState,
+                              );
+                            },
+                          ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildHistoryCard(
+    BuildContext context, {
+    required _HistoryItem item,
+    required PreferencesState prefState,
+  }) {
+    final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    final catColor = item.template?.colorSeed != null
+        ? Color(item.template!.colorSeed!)
+        : colorScheme.primary;
+
+    final createdStr = prefState.formatDateTime(item.logTime);
+    final modifiedStr = prefState.formatDateTime(item.updatedAt);
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(styles.radiusMedium),
+      onTap: () {
+        if (!item.isDeleted && item.activeLog != null && item.template != null) {
+          EditLogBottomSheet.show(
+            context,
+            log: item.activeLog!,
+            template: item.template!,
+          );
+        }
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(styles.radiusMedium),
+          border: Border.all(
+            color: item.isDeleted
+                ? colorScheme.error.withValues(alpha: 0.4)
+                : colorScheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+          color: item.isDeleted
+              ? colorScheme.errorContainer.withValues(alpha: 0.1)
+              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Top row: category badge + title + status
+            Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: catColor.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      item.template?.icon ?? '📁',
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        item.template?.name ?? 'Unknown Category',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: catColor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                if (item.isDeleted)
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    ),
+                    icon: const Icon(Icons.restore_rounded, size: 16),
+                    label: const Text('Restore', style: TextStyle(fontSize: 12)),
+                    onPressed: () {
+                      context.read<LogsBloc>().add(RestoreLogRequested(logId: item.id));
+                      AppNotification.show(context, 'Log restored to ledger');
+                    },
+                  )
+                else
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: colorScheme.onSurfaceVariant,
+                    size: 20,
+                  ),
+              ],
+            ),
+
+            const SizedBox(height: 8),
+
+            // Timestamps: Created and Modified
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Created',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        createdStr,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.isDeleted ? 'Deleted' : 'Modified',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        item.isDeleted && item.deletedAt != null
+                            ? prefState.formatDateTime(item.deletedAt!)
+                            : modifiedStr,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryItem {
+  final String id;
+  final String templateId;
+  final String title;
+  final Template? template;
+  final DateTime logTime;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final bool isDeleted;
+  final Log? activeLog;
+  final DeletedLog? deletedLog;
+
+  _HistoryItem({
+    required this.id,
+    required this.templateId,
+    required this.title,
+    required this.template,
+    required this.logTime,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.isDeleted,
+    this.activeLog,
+    this.deletedLog,
+  });
+}

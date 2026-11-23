@@ -431,7 +431,82 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
 
               Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.3), height: 1),
 
-              // Grouped Category List (handles 100+ logs cleanly without breaking view)
+              // Category Count Cards (Horizontal scrollable row on top)
+              if (summaries.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 8.0, bottom: 4.0),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.symmetric(horizontal: styles.spacingMedium),
+                    child: Row(
+                      children: summaries.map((summary) {
+                        final t = summary.template;
+                        final catColor = t?.colorSeed != null
+                            ? Color(t!.colorSeed!)
+                            : colorScheme.primary;
+
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: InkWell(
+                            key: Key('day_inspection_category_${summary.categoryId}'),
+                            borderRadius: BorderRadius.circular(styles.radiusMedium),
+                            onTap: () => _navigateToHistory(categoryId: summary.categoryId),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: catColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(styles.radiusMedium),
+                                border: Border.all(
+                                  color: catColor.withValues(alpha: 0.3),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(t?.icon ?? '📝', style: const TextStyle(fontSize: 16)),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    t?.name ?? 'Category',
+                                    style: textTheme.labelLarge?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: catColor.withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '${summary.count} ${summary.count == 1 ? 'log' : 'logs'}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: catColor,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 14,
+                                    color: catColor,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+                Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.2), height: 1),
+              ],
+
+              // Actual interactable logs list
               if (totalLogs == 0)
                 Padding(
                   padding: EdgeInsets.symmetric(
@@ -465,68 +540,24 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
                       horizontal: styles.spacingMedium,
                       vertical: styles.spacingSmall,
                     ),
-                    itemCount: summaries.length,
-                    separatorBuilder: (_, _) => Divider(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.15),
-                      height: 1,
-                    ),
+                    itemCount: widget.dayLogs.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
-                      final summary = summaries[index];
-                      final template = summary.template;
-                      final trailingText = '${summary.count} ${summary.count == 1 ? 'log' : 'logs'}';
+                      final log = widget.dayLogs[index];
+                      final template = widget.templateMap[log.templateId];
 
-                      return InkWell(
-                        key: Key('day_inspection_category_${summary.categoryId}'),
-                        borderRadius: BorderRadius.circular(styles.radiusMedium),
-                        onTap: () => _navigateToHistory(categoryId: summary.categoryId),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(styles.radiusMedium),
-                          ),
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            leading: CircleAvatar(
-                              radius: 18,
-                              backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.7),
-                              child: Text(
-                                template?.icon ?? '📝',
-                                style: const TextStyle(fontSize: 16),
-                              ),
-                            ),
-                            title: Text(
-                              template?.name ?? 'Category',
-                              style: textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${summary.count} ${summary.count == 1 ? 'entry' : 'entries'} on this day',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  trailingText,
-                                  style: textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.primary,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                IconButton(
-                                  icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                                  tooltip: 'Open in History',
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: () => _navigateToHistory(categoryId: summary.categoryId),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      return LogCard.fromLog(
+                        log: log,
+                        template: template,
+                        onTap: () {
+                          if (template != null) {
+                            EditLogBottomSheet.show(
+                              context,
+                              log: log,
+                              template: template,
+                            );
+                          }
+                        },
                       );
                     },
                   ),

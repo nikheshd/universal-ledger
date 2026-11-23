@@ -237,32 +237,42 @@ class GoalEvaluator {
     }
 
     // Formula with arithmetic operators: substitute each metric token with a temporary variable
-    // e.g. "SUM(num1) / COUNT" -> "v1 / v2" with vars {v1: 2100, v2: 4}
-    String arithmeticExpression = trimmed;
+    // e.g. "SUM(num1) / COUNT" -> "num1 / num2" with vars {1: 2100, 2: 4}
+    // We sort matches in descending order of their start index to replace backwards safely without offset shifting.
+    final sortedMatches = matches.toList()..sort((a, b) => b.start.compareTo(a.start));
+    final tokenToVarIdx = <String, int>{};
     final variableValues = <int, double?>{};
-    int varIdx = 1;
+    var varCounter = 1;
 
     for (final match in matches) {
       final fullToken = match.group(0)!;
-      final isCount = match.group(3) != null;
-      final aggType = isCount ? 'COUNT' : match.group(1)!;
-      final fieldRef = isCount ? null : match.group(2);
-      final fieldIndex = fieldRef != null ? resolveFieldIndex(fieldRef, fieldLabels) : null;
+      if (!tokenToVarIdx.containsKey(fullToken)) {
+        tokenToVarIdx[fullToken] = varCounter;
 
-      final computedVal = computeAggregation(
-        aggType: aggType,
-        fieldIndex: fieldIndex,
-        logs: logs,
-      );
+        final isCount = match.group(3) != null;
+        final aggType = isCount ? 'COUNT' : match.group(1)!;
+        final fieldRef = isCount ? null : match.group(2);
+        final fieldIndex = fieldRef != null ? resolveFieldIndex(fieldRef, fieldLabels) : null;
 
-      if (computedVal != null) {
-        breakdown[fullToken] = computedVal;
+        final computedVal = computeAggregation(
+          aggType: aggType,
+          fieldIndex: fieldIndex,
+          logs: logs,
+        );
+
+        if (computedVal != null) {
+          breakdown[fullToken] = computedVal;
+        }
+        variableValues[varCounter] = computedVal;
+        varCounter++;
       }
+    }
 
-      // Replace in expression with numX variable for FormulaEvaluator
-      arithmeticExpression = arithmeticExpression.replaceAll(fullToken, 'num$varIdx');
-      variableValues[varIdx] = computedVal;
-      varIdx++;
+    var arithmeticExpression = trimmed;
+    for (final match in sortedMatches) {
+      final fullToken = match.group(0)!;
+      final vIdx = tokenToVarIdx[fullToken]!;
+      arithmeticExpression = arithmeticExpression.replaceRange(match.start, match.end, 'num$vIdx');
     }
 
     final evalResult = FormulaEvaluator.evaluate(

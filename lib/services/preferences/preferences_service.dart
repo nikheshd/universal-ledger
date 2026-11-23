@@ -325,6 +325,7 @@ class PreferencesService {
   static const List<String> kDefaultSettingsCardOrder = [
     'goals',
     'automations',
+    'log_history',
     'data_storage',
     'cloud_sync',
     'customization',

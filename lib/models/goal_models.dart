@@ -146,7 +146,7 @@ class GoalMetricDefinition {
   final String id;
   final String name;
   final String formula;
-  final String? unitLabel;
+  final String? displayFormat;
   final GoalCondition targetCondition;
   final int sortOrder;
 
@@ -154,7 +154,7 @@ class GoalMetricDefinition {
     required this.id,
     required this.name,
     required this.formula,
-    this.unitLabel,
+    this.displayFormat,
     this.targetCondition = GoalCondition.atLeast,
     this.sortOrder = 0,
   });
@@ -163,7 +163,7 @@ class GoalMetricDefinition {
     'id': id,
     'name': name,
     'formula': formula,
-    'unitLabel': unitLabel,
+    'displayFormat': displayFormat,
     'targetCondition': targetCondition.name,
     'sortOrder': sortOrder,
   };
@@ -172,14 +172,29 @@ class GoalMetricDefinition {
     id: json['id'] as String? ?? 'metric_0',
     name: json['name'] as String? ?? 'Metric',
     formula: json['formula'] as String? ?? '',
-    unitLabel: json['unitLabel'] as String?,
+    displayFormat: json['displayFormat'] as String?,
     targetCondition: GoalCondition.fromString(json['targetCondition'] as String?),
     sortOrder: json['sortOrder'] as int? ?? 0,
   );
 
+  /// Formats [val] using [displayFormat] if present, otherwise returns string number.
+  String formatValue(double? val, [double? target]) {
+    if (val == null) return '—';
+    final formattedVal = (val % 1 == 0) ? val.toInt().toString() : val.toStringAsFixed(1);
+    if (displayFormat != null && displayFormat!.trim().isNotEmpty) {
+      var res = displayFormat!.replaceAll('{value}', formattedVal);
+      if (target != null) {
+        final formattedTgt = (target % 1 == 0) ? target.toInt().toString() : target.toStringAsFixed(1);
+        res = res.replaceAll('{target}', formattedTgt);
+      }
+      return res;
+    }
+    return formattedVal;
+  }
+
   /// Helper to parse a list of metric definitions from [metricsJson].
   /// If [metricsJson] is null/empty, falls back to a single metric synthesized from
-  /// the goal's top-level [formula], [title], [unitLabel], and [targetCondition].
+  /// the goal's top-level [formula], [title], and [targetCondition].
   static List<GoalMetricDefinition> parseList(String? metricsJson, {
     String? fallbackTitle,
     String? fallbackFormula,
@@ -203,7 +218,6 @@ class GoalMetricDefinition {
         id: 'default',
         name: fallbackTitle ?? 'Target',
         formula: fallbackFormula ?? '',
-        unitLabel: fallbackUnit,
         targetCondition: GoalCondition.fromString(fallbackCondition),
       ),
     ];

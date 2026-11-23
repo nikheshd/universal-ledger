@@ -11,6 +11,7 @@ import '../../utils/formula_evaluator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/category_filter_bar.dart';
+import '../../widgets/category_picker_modal.dart';
 import '../templates/automation_bottom_sheet.dart';
 import '../templates/template_detail_screen.dart';
 
@@ -136,114 +137,14 @@ class _AutomationsSettingsScreenState extends State<AutomationsSettingsScreen> {
     );
   }
 
-  void _showCategoryPickerForNewAutomation(BuildContext context, List<Template> templates) {
-    final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    showModalBottomSheet<void>(
-      context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(styles.radiusLarge)),
-      ),
-      builder: (bottomSheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.all(styles.spacingMedium),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Select Trigger Category',
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.of(bottomSheetContext).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (templates.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24.0),
-                    child: Center(
-                      child: Text(
-                        'No categories found. Create a category first.',
-                        style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: templates.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 6),
-                      itemBuilder: (_, index) {
-                        final template = templates[index];
-                        final catColor = template.colorSeed != null
-                            ? Color(template.colorSeed!)
-                            : colorScheme.primary;
-
-                        return ListTile(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(styles.radiusMedium),
-                            side: BorderSide(
-                              color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                            ),
-                          ),
-                          tileColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                          leading: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: catColor.withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Text(
-                                template.icon ?? '📁',
-                                style: const TextStyle(fontSize: 18),
-                              ),
-                            ),
-                          ),
-                          title: Text(
-                            template.name,
-                            style: textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onSurface,
-                            ),
-                          ),
-                          subtitle: Text(
-                            'Automation triggers on new ${template.name} logs',
-                            style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                          ),
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          onTap: () {
-                            Navigator.of(bottomSheetContext).pop();
-                            _openAutomationModal(context, currentTemplate: template);
-                          },
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+  void _showCategoryPickerForNewAutomation(List<Template> templates) async {
+    final selected = await CategoryPickerModal.show(
+      context,
+      templates: templates,
+      title: 'Select Trigger Category',
     );
+    if (!mounted || selected == null) return;
+    _openAutomationModal(context, currentTemplate: selected);
   }
 
   void _confirmDeleteAutomation(
@@ -348,25 +249,30 @@ class _AutomationsSettingsScreenState extends State<AutomationsSettingsScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    FilledButton.icon(
-                      key: const Key('automations_settings_add_button'),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add'),
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colorScheme.primary,
                       ),
-                      onPressed: () {
-                        if (_selectedTemplateId != null) {
-                          final template = allTemplates.firstWhere(
-                            (t) => t.id == _selectedTemplateId,
-                            orElse: () => allTemplates.first,
-                          );
-                          _openAutomationModal(context, currentTemplate: template);
-                        } else if (allTemplates.isNotEmpty) {
-                          _showCategoryPickerForNewAutomation(context, allTemplates);
-                        }
-                      },
+                      child: IconButton(
+                        key: const Key('automations_settings_add_button'),
+                        icon: Icon(Icons.add, color: colorScheme.onPrimary, size: 20),
+                        tooltip: 'Add Automation',
+                        padding: EdgeInsets.zero,
+                        onPressed: () {
+                          if (_selectedTemplateId != null) {
+                            final template = allTemplates.firstWhere(
+                              (t) => t.id == _selectedTemplateId,
+                              orElse: () => allTemplates.first,
+                            );
+                            _openAutomationModal(context, currentTemplate: template);
+                          } else if (allTemplates.isNotEmpty) {
+                            _showCategoryPickerForNewAutomation(allTemplates);
+                          }
+                        },
+                      ),
                     ),
                   ],
                 ),
@@ -481,7 +387,7 @@ class _AutomationsSettingsScreenState extends State<AutomationsSettingsScreen> {
                   );
                   _openAutomationModal(context, currentTemplate: template);
                 } else if (templates.isNotEmpty) {
-                  _showCategoryPickerForNewAutomation(context, templates);
+                  _showCategoryPickerForNewAutomation(templates);
                 }
               },
             ),

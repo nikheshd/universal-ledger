@@ -15,6 +15,7 @@ import '../../blocs/repetitive_logs/repetitive_logs_state.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/category_picker_modal.dart';
 import '../../services/category_order_service.dart';
 import 'log_card.dart';
 import 'edit_log_bottom_sheet.dart';
@@ -2038,6 +2039,45 @@ class _LogsScreenState extends State<LogsScreen> {
             tooltip: 'Select multiple logs',
             onPressed: () => setState(() => _isMultiSelectMode = true),
           ),
+        if (!widget.isSelectionMode) ...[
+          const SizedBox(width: 4),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: colorScheme.primary,
+            ),
+            child: IconButton(
+              key: const Key('logs_screen_add_button'),
+              icon: Icon(Icons.add, color: colorScheme.onPrimary, size: 20),
+              tooltip: 'Add Log',
+              padding: EdgeInsets.zero,
+              onPressed: () async {
+                Template? template;
+                if (_filterCriteria.selectedCategoryIds.length == 1) {
+                  final catId = _filterCriteria.selectedCategoryIds.first;
+                  template = templateMap[catId];
+                }
+                if (template != null) {
+                  QuickLogBottomSheet.show(context, template: template);
+                } else if (templates.isNotEmpty) {
+                  final sorted = CategoryOrderService.sortTemplates(
+                    templates: templates,
+                    getId: (t) => t.id,
+                  );
+                  final picked = await CategoryPickerModal.show(
+                    context,
+                    templates: sorted,
+                    title: 'Select Category for Log',
+                  );
+                  if (!mounted || picked == null) return;
+                  QuickLogBottomSheet.show(this.context, template: picked);
+                }
+              },
+            ),
+          ),
+        ],
       ],
     );
   }

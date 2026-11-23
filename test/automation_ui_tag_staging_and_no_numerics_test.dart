@@ -639,7 +639,8 @@ void main() {
       final textFieldWidget = tester.widget<TextField>(noteField);
       expect(textFieldWidget.keyboardType, equals(TextInputType.multiline));
       expect(textFieldWidget.textInputAction, equals(TextInputAction.newline));
-      expect(textFieldWidget.maxLines, equals(6));
+      expect(textFieldWidget.maxLines, isNull);
+      expect(textFieldWidget.minLines, equals(1));
 
       await tester.enterText(noteField, diaryContent);
       await tester.pumpAndSettle();

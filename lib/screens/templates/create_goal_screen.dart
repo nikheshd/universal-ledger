@@ -34,7 +34,7 @@ class _MetricStagingItem {
   String id;
   String name;
   String formula;
-  String? unitLabel;
+  String? displayFormat;
   GoalCondition targetCondition;
   double? targetValue;
   double? minTarget;
@@ -45,7 +45,7 @@ class _MetricStagingItem {
     required this.id,
     required this.name,
     required this.formula,
-    this.unitLabel,
+    this.displayFormat,
     required this.targetCondition,
     this.targetValue,
     this.minTarget,
@@ -57,7 +57,7 @@ class _MetricStagingItem {
     String? id,
     String? name,
     String? formula,
-    String? unitLabel,
+    String? displayFormat,
     GoalCondition? targetCondition,
     double? targetValue,
     double? minTarget,
@@ -68,7 +68,7 @@ class _MetricStagingItem {
       id: id ?? this.id,
       name: name ?? this.name,
       formula: formula ?? this.formula,
-      unitLabel: unitLabel ?? this.unitLabel,
+      displayFormat: displayFormat ?? this.displayFormat,
       targetCondition: targetCondition ?? this.targetCondition,
       targetValue: targetValue ?? this.targetValue,
       minTarget: minTarget ?? this.minTarget,
@@ -205,7 +205,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
             id: m.id,
             name: m.name,
             formula: m.formula,
-            unitLabel: m.unitLabel,
+            displayFormat: m.displayFormat,
             targetCondition: m.targetCondition,
             targetValue: target.targetValue,
             minTarget: target.minTarget,
@@ -400,10 +400,9 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
     if (_goalType == GoalType.milestone) {
       final dateStr = _formatDate(_targetDeadline);
       final parts = _stagedMetrics.map((m) {
-        final unitStr = m.unitLabel != null && m.unitLabel!.isNotEmpty ? ' ${m.unitLabel}' : '';
         final start = m.milestoneStartValue != null ? _formatNum(m.milestoneStartValue!) : '0';
         final tgt = m.targetValue != null ? _formatNum(m.targetValue!) : '0';
-        return 'Reach $tgt$unitStr from $start$unitStr (${m.name})';
+        return 'Reach $tgt from $start (${m.name})';
       }).join(', and ');
       return '$parts by $dateStr';
     }
@@ -417,15 +416,14 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
     };
 
     final metricParts = _stagedMetrics.map((m) {
-      final unitStr = m.unitLabel != null && m.unitLabel!.isNotEmpty ? ' ${m.unitLabel}' : '';
       if (m.targetCondition == GoalCondition.between) {
         final min = m.minTarget != null ? _formatNum(m.minTarget!) : '0';
         final max = m.maxTarget != null ? _formatNum(m.maxTarget!) : '0';
-        return '${m.name} (${m.formula}) between $min – $max$unitStr';
+        return '${m.name} (${m.formula}) $min – $max';
       }
       final tgt = m.targetValue != null ? _formatNum(m.targetValue!) : '0';
       final condStr = m.targetCondition == GoalCondition.atLeast ? '≥' : '≤';
-      return '${m.name} (${m.formula}) $condStr $tgt$unitStr';
+      return '${m.name} (${m.formula}) $condStr $tgt';
     }).join(', and ');
 
     return 'Keep $metricParts every $freqStr';
@@ -464,7 +462,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
         id: m.id,
         name: m.name,
         formula: m.formula,
-        unitLabel: m.unitLabel,
+        displayFormat: m.displayFormat,
         targetCondition: m.targetCondition,
       )).toList();
 
@@ -544,7 +542,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
           targetCondition: drift.Value(primary.targetCondition.name),
           frequency: drift.Value(_goalType == GoalType.recurring ? _frequency.name : null),
           formula: primary.formula,
-          unitLabel: drift.Value(primary.unitLabel),
+          unitLabel: const drift.Value(null),
           metricsJson: drift.Value(metricsJson),
           tagFilterMode: drift.Value(_tagFilterMode.name),
           tagFiltersJson: drift.Value(tagsJson),
@@ -597,7 +595,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
         : colorScheme.primary;
 
     final nameCtrl = TextEditingController(text: existingMetric?.name ?? '');
-    final unitCtrl = TextEditingController(text: existingMetric?.unitLabel ?? '');
+    final formatCtrl = TextEditingController(text: existingMetric?.displayFormat ?? '');
     final targetValCtrl = TextEditingController(
       text: existingMetric?.targetValue != null ? _formatNum(existingMetric!.targetValue!) : '',
     );
@@ -673,13 +671,66 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Unit Field
-                    TextField(
-                      controller: unitCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Unit (optional)',
-                        hintText: 'e.g. kcal, g, kg',
-                      ),
+                    // Display Format Field with quick chips
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextField(
+                          controller: formatCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Display Format (optional)',
+                            hintText: 'e.g. {value} kg, \${value}, {value} / {target}',
+                          ),
+                          onChanged: (_) => setModalState(() {}),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            ActionChip(
+                              label: const Text('{value}'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                formatCtrl.text = '{value}';
+                                setModalState(() {});
+                              },
+                            ),
+                            ActionChip(
+                              label: const Text('\${value}'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                formatCtrl.text = '\${value}';
+                                setModalState(() {});
+                              },
+                            ),
+                            ActionChip(
+                              label: const Text('{value} kg'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                formatCtrl.text = '{value} kg';
+                                setModalState(() {});
+                              },
+                            ),
+                            ActionChip(
+                              label: const Text('{value} km'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                formatCtrl.text = '{value} km';
+                                setModalState(() {});
+                              },
+                            ),
+                            ActionChip(
+                              label: const Text('{value} / {target}'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                formatCtrl.text = '{value} / {target}';
+                                setModalState(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
 
@@ -763,10 +814,9 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                       TextField(
                         controller: baselineCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'Milestone Baseline Start Value',
                           hintText: 'Evaluated from latest matching log',
-                          suffixText: unitCtrl.text.trim(),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -804,11 +854,11 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                                 ),
                                 child: Center(
                                   child: Text(
-                                    '${cond.label} (${cond.symbol})',
+                                    cond.symbol,
                                     style: TextStyle(
                                       color: isSelected ? accent : colorScheme.onSurface,
                                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                      fontSize: 12,
+                                      fontSize: 14,
                                     ),
                                   ),
                                 ),
@@ -828,9 +878,8 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                             child: TextField(
                               controller: minTargetCtrl,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: InputDecoration(
+                              decoration: const InputDecoration(
                                 labelText: 'Min Target',
-                                suffixText: unitCtrl.text.trim(),
                               ),
                             ),
                           ),
@@ -839,9 +888,8 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                             child: TextField(
                               controller: maxTargetCtrl,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: InputDecoration(
+                              decoration: const InputDecoration(
                                 labelText: 'Max Target',
-                                suffixText: unitCtrl.text.trim(),
                               ),
                             ),
                           ),
@@ -851,9 +899,8 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                       TextField(
                         controller: targetValCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'Target Value',
-                          suffixText: unitCtrl.text.trim(),
                         ),
                       ),
                     ],
@@ -902,7 +949,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                             id: existingMetric?.id ?? const Uuid().v4(),
                             name: name,
                             formula: formula,
-                            unitLabel: unitCtrl.text.trim().isNotEmpty ? unitCtrl.text.trim() : null,
+                            displayFormat: formatCtrl.text.trim().isNotEmpty ? formatCtrl.text.trim() : null,
                             targetCondition: condition,
                             targetValue: condition == GoalCondition.between ? null : targetVal,
                             minTarget: condition == GoalCondition.between ? minVal : null,
@@ -1163,7 +1210,9 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
             const SizedBox(height: 8),
             TextField(
               controller: _notesController,
-              maxLines: 2,
+              minLines: 1,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
                 hintText: 'Notes or motivation for this goal...',
                 border: OutlineInputBorder(),
@@ -1921,20 +1970,19 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
     final isMilestone = _goalType == GoalType.milestone;
 
     String targetStr = '';
-    final unitStr = metric.unitLabel != null && metric.unitLabel!.isNotEmpty ? ' ${metric.unitLabel}' : '';
 
     if (metric.targetCondition == GoalCondition.between) {
       final minStr = metric.minTarget != null ? _formatNum(metric.minTarget!) : '?';
       final maxStr = metric.maxTarget != null ? _formatNum(metric.maxTarget!) : '?';
-      targetStr = '$minStr – $maxStr$unitStr';
+      targetStr = '$minStr – $maxStr';
     } else {
       final valStr = metric.targetValue != null ? _formatNum(metric.targetValue!) : '?';
-      targetStr = '${metric.targetCondition.symbol} $valStr$unitStr';
+      targetStr = '${metric.targetCondition.symbol} $valStr';
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
@@ -1963,7 +2011,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '${metric.name}${metric.unitLabel != null ? ' (${metric.unitLabel})' : ''}',
+                        metric.name,
                         style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -2024,6 +2072,20 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                 ),
               ),
 
+              // Display format chip if set
+              if (metric.displayFormat != null && metric.displayFormat!.trim().isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    metric.displayFormat!,
+                    style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+                ),
+
               // Milestone baseline start value pill
               if (isMilestone && metric.milestoneStartValue != null)
                 Container(
@@ -2033,7 +2095,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    'Baseline: ${_formatNum(metric.milestoneStartValue!)}$unitStr',
+                    'Baseline: ${_formatNum(metric.milestoneStartValue!)}',
                     style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ),

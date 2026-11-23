@@ -533,8 +533,8 @@ class TemplateDetailScreen extends StatelessWidget {
                           fontSize: 12,
                           height: 1.3,
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: null,
+                        overflow: TextOverflow.visible,
                       ),
                     ],
                   ],
@@ -2294,7 +2294,6 @@ class TemplateDetailScreen extends StatelessWidget {
 
     final valStr = mEval.evaluatedValue != null ? _formatNum(mEval.evaluatedValue!) : '0';
     final targetStr = _formatMetricTargetString(target, metric.targetCondition);
-    final unitStr = metric.unitLabel != null && metric.unitLabel!.isNotEmpty ? ' ${metric.unitLabel}' : '';
     final progressClamp = mEval.progress.clamp(0.0, 1.0);
     final percentStr = '${(mEval.progress * 100).toInt()}%';
 
@@ -2344,7 +2343,7 @@ class TemplateDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      '$valStr / $targetStr$unitStr',
+                      '$valStr / $targetStr',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontSize: 11,

@@ -18,6 +18,7 @@ import 'automations_settings_screen.dart';
 import 'cloud_sync_settings_screen.dart';
 import 'data_storage_settings_screen.dart';
 import 'goals_settings_screen.dart';
+import 'log_history_settings_screen.dart';
 
 /// Compact main Settings hub.
 ///
@@ -300,6 +301,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 );
               },
+            );
+          },
+        );
+
+      case 'log_history':
+        return _buildCompactSectionBox(
+          context,
+          icon: Icons.history_rounded,
+          title: 'Log History',
+          subtitle: 'Active & deleted logs, created & modified audit trail',
+          isReorderMode: isReorderMode,
+          reorderIndex: reorderIndex,
+          onTap: () {
+            if (isReorderMode) return;
+            Navigator.of(context).push(
+              SlidePageRoute(
+                child: const LogHistorySettingsScreen(),
+              ),
             );
           },
         );

@@ -8,9 +8,11 @@ import '../../blocs/goals/goals_bloc.dart';
 import '../../blocs/goals/goals_event.dart';
 import '../../blocs/goals/goals_state.dart';
 import '../../blocs/logs/logs_bloc.dart';
+import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/tags/tags_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
+import '../../models/app_preferences.dart';
 import '../../models/goal_models.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/goal_evaluator.dart';
@@ -51,7 +53,6 @@ class GoalDetailScreen extends StatefulWidget {
 
 class _GoalDetailScreenState extends State<GoalDetailScreen> {
   int _selectedTabIndex = 0; // 0: Status History, 1: Target Versions
-  bool _isDescriptionExpanded = false;
 
   String _formatNumber(double? val) {
     if (val == null) return '—';
@@ -92,15 +93,14 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
   }
 
   String _formatTargetDisplay(GoalMetricTarget target, GoalCondition condition, String? unit) {
-    final unitStr = unit != null && unit.isNotEmpty ? ' $unit' : '';
     if (condition == GoalCondition.between) {
       final minStr = target.minTarget != null ? _formatNumber(target.minTarget) : '?';
       final maxStr = target.maxTarget != null ? _formatNumber(target.maxTarget) : '?';
-      return '$minStr – $maxStr$unitStr';
+      return '$minStr – $maxStr';
     }
     final prefix = condition == GoalCondition.atMost ? '≤ ' : '≥ ';
     final valStr = target.targetValue != null ? _formatNumber(target.targetValue) : '?';
-    return '$prefix$valStr$unitStr';
+    return '$prefix$valStr';
   }
 
   // ==================== UPDATE GOAL TARGET MODAL ====================
@@ -534,7 +534,6 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final condition = metric.targetCondition;
-    final unit = metric.unitLabel != null && metric.unitLabel!.isNotEmpty ? ' (${metric.unitLabel})' : '';
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -549,7 +548,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
           Row(
             children: [
               Text(
-                '#${index + 1} ${metric.name}$unit',
+                '#${index + 1} ${metric.name}',
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: colorScheme.onSurface,
@@ -563,7 +562,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  condition.label,
+                  condition.symbol,
                   style: theme.textTheme.labelSmall?.copyWith(color: accent, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -577,9 +576,8 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   child: TextField(
                     controller: minCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Min Target',
-                      suffixText: metric.unitLabel,
                     ),
                   ),
                 ),
@@ -588,9 +586,8 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   child: TextField(
                     controller: maxCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Max Target',
-                      suffixText: metric.unitLabel,
                     ),
                   ),
                 ),
@@ -600,9 +597,8 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
             TextField(
               controller: targetCtrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 labelText: 'Target Value',
-                suffixText: metric.unitLabel,
               ),
             ),
           ],
@@ -611,9 +607,8 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
             TextField(
               controller: startCtrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 labelText: 'Milestone Baseline Start',
-                suffixText: metric.unitLabel,
               ),
             ),
           ],
@@ -850,6 +845,13 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                         child: LogCard.fromLog(
                           log: log,
                           template: widget.template,
+                          onTap: () {
+                            EditLogBottomSheet.show(
+                              context,
+                              log: log,
+                              template: widget.template,
+                            );
+                          },
                         ),
                       );
                     }),
@@ -947,7 +949,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Value: ${_formatNumber(mEval.evaluatedValue)} / ${_formatTargetDisplay(mEval.target, mEval.metric.targetCondition, mEval.metric.unitLabel)}',
+                  'Value: ${_formatNumber(mEval.evaluatedValue)} / ${_formatTargetDisplay(mEval.target, mEval.metric.targetCondition, null)}',
                   style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 if (mEval.breakdown.isNotEmpty) ...[
@@ -1287,33 +1289,29 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
           ),
           if (hasDescription) ...[
             const SizedBox(height: 12),
-            InkWell(
-              onTap: () => setState(() => _isDescriptionExpanded = !_isDescriptionExpanded),
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.notes_rounded,
-                      size: 16,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        goal.notes!.trim(),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          height: 1.35,
-                        ),
-                        maxLines: _isDescriptionExpanded ? null : 2,
-                        overflow: _isDescriptionExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.notes_rounded,
+                    size: 16,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      goal.notes!.trim(),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        height: 1.35,
                       ),
+                      maxLines: null,
+                      overflow: TextOverflow.visible,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -1432,101 +1430,156 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isRecurring = goal.goalType == 'recurring';
+    final targetDate = activeVersion?.targetDate;
+    final hasEffectiveFrom = activeVersion != null;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    PreferencesState prefState = const PreferencesState();
+    try {
+      prefState = context.watch<PreferencesBloc>().state;
+    } catch (_) {}
+    final defaultSod = prefState.isLoaded ? prefState.startOfDayTime : const TimeOfDay(hour: 0, minute: 0);
+    final defaultFdow = prefState.isLoaded
+        ? (prefState.firstDayOfWeek == FirstDayOfWeek.sunday ? DateTime.sunday : DateTime.monday)
+        : DateTime.monday;
+    final defaultSom = prefState.isLoaded ? prefState.startOfMonthDay : 1;
+    final defaultSoy = prefState.isLoaded ? prefState.startOfYearMonth : 1;
+
+    final resolvedSodStr = goal.customStartOfDay != null
+        ? '${goal.customStartOfDay!.padLeft(2, '0')}:00'
+        : '${defaultSod.hour.toString().padLeft(2, '0')}:${defaultSod.minute.toString().padLeft(2, '0')}';
+    final resolvedFdowStr = goal.customStartOfWeek != null
+        ? _weekdayName(goal.customStartOfWeek!)
+        : _weekdayName(defaultFdow);
+    final resolvedSomStr = goal.customStartOfMonth != null
+        ? 'Day ${goal.customStartOfMonth}'
+        : 'Day $defaultSom';
+    final resolvedSoyStr = goal.customStartOfYear != null
+        ? _monthName(goal.customStartOfYear!)
+        : _monthName(defaultSoy);
+
+    return Column(
+      children: [
+        // Dates Card
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  isRecurring ? Icons.repeat : Icons.schedule_outlined,
-                  size: 18,
-                  color: accentColor,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  isRecurring ? 'Recurring Schedule & Boundaries' : 'Milestone Deadline',
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (isRecurring) ...[
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _buildBoundaryChip(
-                    context,
-                    label: 'Start of Day',
-                    value: goal.customStartOfDay != null
-                        ? '${goal.customStartOfDay!.padLeft(2, '0')}:00'
-                        : 'Default (App)',
-                    isCustom: goal.customStartOfDay != null,
-                  ),
-                  if (goal.frequency == 'weekly')
-                    _buildBoundaryChip(
-                      context,
-                      label: 'Start of Week',
-                      value: goal.customStartOfWeek != null
-                          ? _weekdayName(goal.customStartOfWeek!)
-                          : 'Default (App)',
-                      isCustom: goal.customStartOfWeek != null,
-                    ),
-                  if (goal.frequency == 'monthly' || goal.frequency == 'yearly')
-                    _buildBoundaryChip(
-                      context,
-                      label: 'Start of Month',
-                      value: goal.customStartOfMonth != null
-                          ? 'Day ${goal.customStartOfMonth}'
-                          : 'Default (App)',
-                      isCustom: goal.customStartOfMonth != null,
-                    ),
-                  if (goal.frequency == 'yearly')
-                    _buildBoundaryChip(
-                      context,
-                      label: 'Start of Year',
-                      value: goal.customStartOfYear != null
-                          ? _monthName(goal.customStartOfYear!)
-                          : 'Default (App)',
-                      isCustom: goal.customStartOfYear != null,
-                    ),
-                ],
-              ),
-            ] else ...[
-              if (activeVersion?.targetDate != null) ...[
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Icon(Icons.calendar_today_outlined, size: 18, color: accentColor),
+                    const SizedBox(width: 8),
                     Text(
-                      'Deadline: ${_formatDate(activeVersion!.targetDate!)}',
-                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      activeVersion.targetDate!.isBefore(DateTime.now())
-                          ? 'Past Deadline'
-                          : '${activeVersion.targetDate!.difference(DateTime.now()).inDays} days remaining',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: activeVersion.targetDate!.isBefore(DateTime.now())
-                            ? colorScheme.error
-                            : accentColor,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      'Dates & Timeline',
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
-              ] else
-                Text(
-                  'No target deadline configured.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _buildBoundaryChip(
+                      context,
+                      label: 'Created',
+                      value: _formatDate(goal.createdAt),
+                      isCustom: false,
+                    ),
+                    if (hasEffectiveFrom)
+                      _buildBoundaryChip(
+                        context,
+                        label: 'Effective From',
+                        value: _formatDateTime(activeVersion.effectiveFrom),
+                        isCustom: true,
+                      ),
+                    if (!isRecurring && activeVersion?.targetDate != null)
+                      _buildBoundaryChip(
+                        context,
+                        label: 'Deadline',
+                        value: _formatDate(activeVersion!.targetDate!),
+                        isCustom: true,
+                      ),
+                  ],
                 ),
-            ],
-          ],
+                if (!isRecurring && targetDate != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    targetDate.isBefore(DateTime.now())
+                        ? 'Past Deadline'
+                        : '${targetDate.difference(DateTime.now()).inDays} days remaining',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: targetDate.isBefore(DateTime.now())
+                          ? colorScheme.error
+                          : accentColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
-      ),
+        const SizedBox(height: 14),
+
+        // Boundaries / Goal Type Card
+        if (isRecurring)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.repeat, size: 18, color: accentColor),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Recurring Schedule & Boundaries',
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _buildBoundaryChip(
+                        context,
+                        label: 'Start of Day',
+                        value: resolvedSodStr,
+                        isCustom: goal.customStartOfDay != null,
+                      ),
+                      if (goal.frequency == 'weekly')
+                        _buildBoundaryChip(
+                          context,
+                          label: 'Start of Week',
+                          value: resolvedFdowStr,
+                          isCustom: goal.customStartOfWeek != null,
+                        ),
+                      if (goal.frequency == 'monthly' || goal.frequency == 'yearly')
+                        _buildBoundaryChip(
+                          context,
+                          label: 'Start of Month',
+                          value: resolvedSomStr,
+                          isCustom: goal.customStartOfMonth != null,
+                        ),
+                      if (goal.frequency == 'yearly')
+                        _buildBoundaryChip(
+                          context,
+                          label: 'Start of Year',
+                          value: resolvedSoyStr,
+                          isCustom: goal.customStartOfYear != null,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -1664,11 +1717,10 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
   ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final unit = metric.unitLabel != null && metric.unitLabel!.isNotEmpty ? ' (${metric.unitLabel})' : '';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(10),
@@ -1678,11 +1730,11 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 28,
-            height: 28,
+            width: 24,
+            height: 24,
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Center(
               child: Text(
@@ -1690,12 +1742,12 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: colorScheme.onSurfaceVariant,
-                  fontSize: 11,
+                  fontSize: 10,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1705,7 +1757,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   children: [
                     Flexible(
                       child: Text(
-                        '${metric.name}$unit',
+                        metric.name,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
@@ -1722,11 +1774,11 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        metric.targetCondition.label,
+                        metric.targetCondition.symbol,
                         style: TextStyle(
                           color: accentColor,
                           fontWeight: FontWeight.bold,
-                          fontSize: 9,
+                          fontSize: 10,
                         ),
                       ),
                     ),
@@ -1750,9 +1802,26 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                         ),
                       ),
                     ),
+                    if (metric.displayFormat != null && metric.displayFormat!.trim().isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          metric.displayFormat!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 10,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
                     const Spacer(),
                     Text(
-                      'Target: ${_formatTargetDisplay(target, metric.targetCondition, metric.unitLabel)}',
+                      'Target: ${_formatTargetDisplay(target, metric.targetCondition, null)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
@@ -1882,15 +1951,22 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     final som = GoalPeriodCalculator.resolveStartOfMonthDay(goalCustomStartOfMonth: goal.customStartOfMonth);
     final soy = GoalPeriodCalculator.resolveStartOfYearMonth(goalCustomStartOfYear: goal.customStartOfYear);
 
+    DateTime earliestStart = goal.createdAt;
+    for (final v in allVersions) {
+      if (v.effectiveFrom.isBefore(earliestStart)) {
+        earliestStart = v.effectiveFrom;
+      }
+    }
+
     final windows = GoalPeriodCalculator.computePeriodWindows(
       frequency: freq,
-      startDate: goal.createdAt,
+      startDate: earliestStart,
       endDate: DateTime.now(),
       startOfDay: sod,
       firstDayOfWeek: fdow,
       startOfMonthDay: som,
       startOfYearMonth: soy,
-      maxPeriods: 30,
+      maxPeriods: 1000,
     );
 
     if (windows.isEmpty) {
@@ -2044,7 +2120,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     final target = mEval.target;
 
     final valStr = mEval.evaluatedValue != null ? _formatNumber(mEval.evaluatedValue) : '0';
-    final targetStr = _formatTargetDisplay(target, metric.targetCondition, metric.unitLabel);
+    final targetStr = _formatTargetDisplay(target, metric.targetCondition, null);
     final progressClamp = mEval.progress.clamp(0.0, 1.0);
     final percentStr = '${(mEval.progress * 100).toInt()}%';
 
@@ -2306,7 +2382,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                                 _formatTargetDisplay(
                                   vTargets[m.id] ?? vTargets['default'] ?? const GoalMetricTarget(),
                                   m.targetCondition,
-                                  m.unitLabel,
+                                  null,
                                 ),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   fontWeight: FontWeight.bold,

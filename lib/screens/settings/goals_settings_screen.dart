@@ -15,6 +15,7 @@ import '../../utils/goal_period_calculator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/category_filter_bar.dart';
+import '../../widgets/category_picker_modal.dart';
 import '../templates/create_goal_screen.dart';
 import '../templates/goal_detail_screen.dart';
 import '../templates/template_detail_screen.dart';
@@ -78,110 +79,14 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
     );
   }
 
-  void _showCategoryPickerForNewGoal(BuildContext context, List<Template> templates) {
-    final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    showModalBottomSheet<void>(
-      context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(styles.radiusLarge)),
-      ),
-      builder: (bottomSheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.all(styles.spacingMedium),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Select Category for Goal',
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.of(bottomSheetContext).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (templates.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24.0),
-                    child: Center(
-                      child: Text(
-                        'No categories found. Create a category first.',
-                        style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: templates.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 6),
-                      itemBuilder: (_, index) {
-                        final template = templates[index];
-                        final catColor = template.colorSeed != null
-                            ? Color(template.colorSeed!)
-                            : colorScheme.primary;
-
-                        return ListTile(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(styles.radiusMedium),
-                            side: BorderSide(
-                              color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                            ),
-                          ),
-                          tileColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                          leading: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: catColor.withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Text(
-                                template.icon ?? '📁',
-                                style: const TextStyle(fontSize: 18),
-                              ),
-                            ),
-                          ),
-                          title: Text(
-                            template.name,
-                            style: textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onSurface,
-                            ),
-                          ),
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          onTap: () {
-                            Navigator.of(bottomSheetContext).pop();
-                            _navigateToCreateGoal(context, template);
-                          },
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+  void _showCategoryPickerForNewGoal(List<Template> templates) async {
+    final selected = await CategoryPickerModal.show(
+      context,
+      templates: templates,
+      title: 'Select Category for Goal',
     );
+    if (!mounted || selected == null) return;
+    _navigateToCreateGoal(context, selected);
   }
 
   void _confirmDeleteGoal(BuildContext context, Goal goal) {
@@ -292,25 +197,30 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    FilledButton.icon(
-                      key: const Key('goals_settings_add_button'),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add Goal'),
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colorScheme.primary,
                       ),
-                      onPressed: () {
-                        if (_selectedTemplateId != null) {
-                          final template = templates.firstWhere(
-                            (t) => t.id == _selectedTemplateId,
-                            orElse: () => templates.first,
-                          );
-                          _navigateToCreateGoal(context, template);
-                        } else if (templates.isNotEmpty) {
-                          _showCategoryPickerForNewGoal(context, templates);
-                        }
-                      },
+                      child: IconButton(
+                        key: const Key('goals_settings_add_button'),
+                        icon: Icon(Icons.add, color: colorScheme.onPrimary, size: 20),
+                        tooltip: 'Add Goal',
+                        padding: EdgeInsets.zero,
+                        onPressed: () {
+                          if (_selectedTemplateId != null) {
+                            final template = templates.firstWhere(
+                              (t) => t.id == _selectedTemplateId,
+                              orElse: () => templates.first,
+                            );
+                            _navigateToCreateGoal(context, template);
+                          } else if (templates.isNotEmpty) {
+                            _showCategoryPickerForNewGoal(templates);
+                          }
+                        },
+                      ),
                     ),
                   ],
                 ),
@@ -497,7 +407,7 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
                   );
                   _navigateToCreateGoal(context, template);
                 } else if (templates.isNotEmpty) {
-                  _showCategoryPickerForNewGoal(context, templates);
+                  _showCategoryPickerForNewGoal(templates);
                 }
               },
             ),
@@ -902,7 +812,6 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
 
     final valStr = mEval.evaluatedValue != null ? _formatNum(mEval.evaluatedValue!) : '0';
     final targetStr = _formatMetricTargetString(target, metric.targetCondition);
-    final unitStr = metric.unitLabel != null && metric.unitLabel!.isNotEmpty ? ' ${metric.unitLabel}' : '';
     final progressClamp = mEval.progress.clamp(0.0, 1.0);
     final percentStr = '${(mEval.progress * 100).toInt()}%';
 
@@ -949,7 +858,7 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
               ),
               const SizedBox(width: 6),
               Text(
-                '$valStr / $targetStr$unitStr ($percentStr)',
+                '$valStr / $targetStr ($percentStr)',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: isInactive ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
                   fontWeight: FontWeight.w500,

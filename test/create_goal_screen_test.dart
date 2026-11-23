@@ -100,17 +100,13 @@ void main() {
     expect(metricNameField, findsOneWidget);
     await tester.enterText(metricNameField, 'Calories');
 
-    final unitField = find.widgetWithText(TextField, 'Unit (optional)');
-    await tester.enterText(unitField, 'kcal');
-    await tester.pumpAndSettle();
-
     // Select query formula (starts empty per user instructions)
     await tester.tap(find.text('Tap to select metric query'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Apply Query'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('At most (≤)'));
+    await tester.tap(find.text('≤'));
     await tester.pumpAndSettle();
 
     final targetValField = find.widgetWithText(TextField, 'Target Value');
@@ -123,11 +119,11 @@ void main() {
 
     // Verify staged metric card
     expect(find.text('#1'), findsOneWidget);
-    expect(find.text('Calories (kcal)'), findsOneWidget);
-    expect(find.text('≤ 2000 kcal'), findsOneWidget);
+    expect(find.text('Calories'), findsOneWidget);
+    expect(find.text('≤ 2000'), findsOneWidget);
 
     // Verify live summary updates dynamically
-    expect(find.textContaining('Keep Calories (SUM(Calories)) ≤ 2000 kcal every day'), findsOneWidget);
+    expect(find.textContaining('Keep Calories (SUM(Calories)) ≤ 2000 every day'), findsOneWidget);
 
     // Tap Create Goal button at bottom
     await tester.tap(find.widgetWithText(ElevatedButton, 'Create Goal'));

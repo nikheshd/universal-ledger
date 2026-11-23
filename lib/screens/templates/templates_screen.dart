@@ -95,14 +95,24 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
               },
             )
           else ...[
-            IconButton(
-              key: const Key('add_category_button'),
-              icon: const Icon(Icons.add),
-              tooltip: 'Add Category',
-              onPressed: () {
-                _showAddCategoryOptions(context);
-              },
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colorScheme.primary,
+              ),
+              child: IconButton(
+                key: const Key('add_category_button'),
+                icon: Icon(Icons.add, color: colorScheme.onPrimary, size: 20),
+                tooltip: 'Add Category',
+                padding: EdgeInsets.zero,
+                onPressed: () {
+                  _showAddCategoryOptions(context);
+                },
+              ),
             ),
+            const SizedBox(width: 4),
             IconButton(
               key: const Key('reorder_categories_button'),
               icon: const Icon(Icons.swap_vert),
@@ -764,6 +774,16 @@ class _TemplateCard extends StatelessWidget {
                       ),
                       autoCrawl: true,
                     ),
+                    if (template.description != null && template.description!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      CrawlerText(
+                        text: template.description!.trim(),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        autoCrawl: true,
+                      ),
+                    ],
                   ],
                 ),
               ),

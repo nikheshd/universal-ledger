@@ -10,6 +10,7 @@ import 'package:universal_ledger/models/app_preferences.dart';
 import 'package:universal_ledger/screens/home/day_inspection_sheet.dart';
 import 'package:universal_ledger/screens/home/home_screen.dart';
 import 'package:universal_ledger/screens/home/monthly_heatmap_widget.dart';
+import 'package:universal_ledger/screens/logs/log_card.dart';
 import 'package:universal_ledger/screens/logs/quick_log_bottom_sheet.dart';
 import 'package:universal_ledger/screens/main_navigation_screen.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
@@ -374,7 +375,16 @@ void main() {
       expect(find.text('1 log recorded'), findsOneWidget);
       expect(find.text('Expenses'), findsOneWidget);
       expect(find.text('1 log'), findsOneWidget);
-      expect(find.textContaining('450 ₹'), findsNothing);
+      // Category count card itself does not display numeric aggregates
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('day_inspection_category_cat-expenses')),
+          matching: find.textContaining('450 ₹'),
+        ),
+        findsNothing,
+      );
+      // Actual interactable log card is displayed below
+      expect(find.byType(LogCard), findsOneWidget);
 
       // Tap Open in History
       await tester.tap(find.byKey(const Key('day_inspection_history_button')));
@@ -631,7 +641,16 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('1 log'), findsOneWidget);
-      expect(find.textContaining('120 ₹'), findsNothing);
+      // Category count card itself does not display numeric aggregates
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('day_inspection_category_cat-expenses')),
+          matching: find.textContaining('120 ₹'),
+        ),
+        findsNothing,
+      );
+      // Actual interactable log card is displayed below
+      expect(find.byType(LogCard), findsOneWidget);
 
       // Tap Quick Log button in DayInspectionSheet to open quick log bottom sheet
       await tester.tap(find.byKey(const Key('day_inspection_quick_log_button')));

@@ -501,3 +501,24 @@ class UpdateScheduledLogRequested extends LogsEvent {
   @override
   List<Object?> get props => [id, templateId, scheduledDate, name, repetitiveLogId, installmentIndex];
 }
+
+/// Dispatched when the user restores a previously deleted log back to the active ledger.
+class RestoreLogRequested extends LogsEvent {
+  final String logId;
+
+  const RestoreLogRequested({required this.logId});
+
+  @override
+  List<Object?> get props => [logId];
+}
+
+/// Dispatched when the user permanently removes a log from the trash table.
+class PermanentlyDeleteLogRequested extends LogsEvent {
+  final String logId;
+
+  const PermanentlyDeleteLogRequested({required this.logId});
+
+  @override
+  List<Object?> get props => [logId];
+}
+

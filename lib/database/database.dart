@@ -161,6 +161,65 @@ class Logs extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Represents logs that have been deleted/trashed, preserving full audit history and enabling restoration.
+@TableIndex(name: 'idx_deleted_logs_template', columns: {#templateId})
+@TableIndex(name: 'idx_deleted_logs_deleted_at', columns: {#deletedAt})
+class DeletedLogs extends Table {
+  TextColumn get id => text()();
+  TextColumn get templateId => text().references(Templates, #id)();
+  TextColumn get parentLogId => text().nullable()();
+  TextColumn get repetitiveLogId => text().nullable()();
+  IntColumn get installmentIndex => integer().nullable()();
+  DateTimeColumn get logTime => dateTime()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().clientDefault(() => DateTime.now())();
+
+  TextColumn get tag1 => text().nullable()();
+  TextColumn get tag2 => text().nullable()();
+  TextColumn get tag3 => text().nullable()();
+  TextColumn get tag4 => text().nullable()();
+  TextColumn get tag5 => text().nullable()();
+  TextColumn get tag6 => text().nullable()();
+  TextColumn get tag7 => text().nullable()();
+  TextColumn get tag8 => text().nullable()();
+  TextColumn get tag9 => text().nullable()();
+  TextColumn get tag10 => text().nullable()();
+
+  TextColumn get name => text().nullable()();
+
+  RealColumn get numeric1 => real().nullable()();
+  TextColumn get unit1 => text().nullable()();
+  RealColumn get numeric2 => real().nullable()();
+  TextColumn get unit2 => text().nullable()();
+  RealColumn get numeric3 => real().nullable()();
+  TextColumn get unit3 => text().nullable()();
+  RealColumn get numeric4 => real().nullable()();
+  TextColumn get unit4 => text().nullable()();
+  RealColumn get numeric5 => real().nullable()();
+  TextColumn get unit5 => text().nullable()();
+  RealColumn get numeric6 => real().nullable()();
+  TextColumn get unit6 => text().nullable()();
+  RealColumn get numeric7 => real().nullable()();
+  TextColumn get unit7 => text().nullable()();
+  RealColumn get numeric8 => real().nullable()();
+  TextColumn get unit8 => text().nullable()();
+  RealColumn get numeric9 => real().nullable()();
+  TextColumn get unit9 => text().nullable()();
+  RealColumn get numeric10 => real().nullable()();
+  TextColumn get unit10 => text().nullable()();
+
+  IntColumn get childCount => integer().nullable()();
+
+  TextColumn get string1 => text().nullable()();
+  TextColumn get string2 => text().nullable()();
+  TextColumn get string3 => text().nullable()();
+  TextColumn get metadataJson => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Represents selectable tags mapping to specific templates.
 class Tags extends Table {
   TextColumn get id => text().clientDefault(() => uuid.v4())();
@@ -430,12 +489,12 @@ LazyDatabase _openConnection() {
   });
 }
 
-@DriftDatabase(tables: [Templates, Logs, Tags, LogRelations, RepetitiveLogs, ScheduledLogs, Goals, GoalVersions])
+@DriftDatabase(tables: [Templates, Logs, DeletedLogs, Tags, LogRelations, RepetitiveLogs, ScheduledLogs, Goals, GoalVersions])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// Executes only when the app is installed for the very first time.
   @override
@@ -590,8 +649,16 @@ class AppDatabase extends _$AppDatabase {
           await addColumnSafely(goals, goals.metricsJson);
           await addColumnSafely(goalVersions, goalVersions.metricsTargetsJson);
         }
+        if (from < 11) {
+          try {
+            await m.createTable(deletedLogs);
+          } catch (_) {}
+        }
       },
       beforeOpen: (details) async {
+        try {
+          await customStatement('CREATE TABLE IF NOT EXISTS deleted_logs (id TEXT NOT NULL PRIMARY KEY, template_id TEXT NOT NULL, parent_log_id TEXT, repetitive_log_id TEXT, installment_index INTEGER, log_time INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER NOT NULL, tag1 TEXT, tag2 TEXT, tag3 TEXT, tag4 TEXT, tag5 TEXT, tag6 TEXT, tag7 TEXT, tag8 TEXT, tag9 TEXT, tag10 TEXT, name TEXT, numeric1 REAL, unit1 TEXT, numeric2 REAL, unit2 TEXT, numeric3 REAL, unit3 TEXT, numeric4 REAL, unit4 TEXT, numeric5 REAL, unit5 TEXT, numeric6 REAL, unit6 TEXT, numeric7 REAL, unit7 TEXT, numeric8 REAL, unit8 TEXT, numeric9 REAL, unit9 TEXT, numeric10 REAL, unit10 TEXT, child_count INTEGER, string1 TEXT, string2 TEXT, string3 TEXT, metadata_json TEXT);');
+        } catch (_) {}
         // Runtime safeguards for goals and target versions
         try {
           await customStatement('ALTER TABLE goals ADD COLUMN metrics_json TEXT;');
@@ -1843,5 +1910,131 @@ class AppDatabase extends _$AppDatabase {
   /// Deletes a specific goal version.
   Future<void> deleteGoalVersion(String versionId) async {
     await (delete(goalVersions)..where((v) => v.id.equals(versionId))).go();
+  }
+
+  /// Moves an active log matching [logId] into the [DeletedLogs] recycle bin.
+  Future<void> moveToDeletedLogs(String logId) async {
+    final log = await (select(logs)..where((l) => l.id.equals(logId))).getSingleOrNull();
+    if (log == null) return;
+
+    await into(deletedLogs).insertOnConflictUpdate(DeletedLogsCompanion(
+      id: Value(log.id),
+      templateId: Value(log.templateId),
+      parentLogId: Value(log.parentLogId),
+      repetitiveLogId: Value(log.repetitiveLogId),
+      installmentIndex: Value(log.installmentIndex),
+      logTime: Value(log.logTime),
+      createdAt: Value(log.createdAt),
+      updatedAt: Value(log.updatedAt),
+      deletedAt: Value(DateTime.now()),
+      tag1: Value(log.tag1),
+      tag2: Value(log.tag2),
+      tag3: Value(log.tag3),
+      tag4: Value(log.tag4),
+      tag5: Value(log.tag5),
+      tag6: Value(log.tag6),
+      tag7: Value(log.tag7),
+      tag8: Value(log.tag8),
+      tag9: Value(log.tag9),
+      tag10: Value(log.tag10),
+      name: Value(log.name),
+      numeric1: Value(log.numeric1),
+      unit1: Value(log.unit1),
+      numeric2: Value(log.numeric2),
+      unit2: Value(log.unit2),
+      numeric3: Value(log.numeric3),
+      unit3: Value(log.unit3),
+      numeric4: Value(log.numeric4),
+      unit4: Value(log.unit4),
+      numeric5: Value(log.numeric5),
+      unit5: Value(log.unit5),
+      numeric6: Value(log.numeric6),
+      unit6: Value(log.unit6),
+      numeric7: Value(log.numeric7),
+      unit7: Value(log.unit7),
+      numeric8: Value(log.numeric8),
+      unit8: Value(log.unit8),
+      numeric9: Value(log.numeric9),
+      unit9: Value(log.unit9),
+      numeric10: Value(log.numeric10),
+      unit10: Value(log.unit10),
+      childCount: Value(log.childCount),
+      string1: Value(log.string1),
+      string2: Value(log.string2),
+      string3: Value(log.string3),
+      metadataJson: Value(log.metadataJson),
+    ));
+
+    await (delete(logs)..where((l) => l.id.equals(logId))).go();
+  }
+
+  /// Restores a trashed log matching [logId] from [DeletedLogs] back into active [Logs].
+  Future<void> restoreFromDeletedLogs(String logId) async {
+    final dLog = await (select(deletedLogs)..where((l) => l.id.equals(logId))).getSingleOrNull();
+    if (dLog == null) return;
+
+    await into(logs).insertOnConflictUpdate(LogsCompanion(
+      id: Value(dLog.id),
+      templateId: Value(dLog.templateId),
+      parentLogId: Value(dLog.parentLogId),
+      repetitiveLogId: Value(dLog.repetitiveLogId),
+      installmentIndex: Value(dLog.installmentIndex),
+      logTime: Value(dLog.logTime),
+      createdAt: Value(dLog.createdAt),
+      updatedAt: Value(DateTime.now()),
+      tag1: Value(dLog.tag1),
+      tag2: Value(dLog.tag2),
+      tag3: Value(dLog.tag3),
+      tag4: Value(dLog.tag4),
+      tag5: Value(dLog.tag5),
+      tag6: Value(dLog.tag6),
+      tag7: Value(dLog.tag7),
+      tag8: Value(dLog.tag8),
+      tag9: Value(dLog.tag9),
+      tag10: Value(dLog.tag10),
+      name: Value(dLog.name),
+      numeric1: Value(dLog.numeric1),
+      unit1: Value(dLog.unit1),
+      numeric2: Value(dLog.numeric2),
+      unit2: Value(dLog.unit2),
+      numeric3: Value(dLog.numeric3),
+      unit3: Value(dLog.unit3),
+      numeric4: Value(dLog.numeric4),
+      unit4: Value(dLog.unit4),
+      numeric5: Value(dLog.numeric5),
+      unit5: Value(dLog.unit5),
+      numeric6: Value(dLog.numeric6),
+      unit6: Value(dLog.unit6),
+      numeric7: Value(dLog.numeric7),
+      unit7: Value(dLog.unit7),
+      numeric8: Value(dLog.numeric8),
+      unit8: Value(dLog.unit8),
+      numeric9: Value(dLog.numeric9),
+      unit9: Value(dLog.unit9),
+      numeric10: Value(dLog.numeric10),
+      unit10: Value(dLog.unit10),
+      childCount: Value(dLog.childCount),
+      string1: Value(dLog.string1),
+      string2: Value(dLog.string2),
+      string3: Value(dLog.string3),
+      metadataJson: Value(dLog.metadataJson),
+    ));
+
+    await (delete(deletedLogs)..where((l) => l.id.equals(logId))).go();
+  }
+
+  /// Permanently removes a trashed log record from [DeletedLogs].
+  Future<void> permanentlyDeleteFromTrash(String logId) async {
+    await (delete(deletedLogs)..where((l) => l.id.equals(logId))).go();
+  }
+
+  /// Fetches all trashed logs ordered by deletion time descending.
+  Future<List<DeletedLog>> getDeletedLogs() async {
+    return await (select(deletedLogs)..orderBy([(l) => OrderingTerm.desc(l.deletedAt)])).get();
+  }
+
+  /// Stream of all trashed logs for reactive UI updates.
+  Stream<List<DeletedLog>> watchDeletedLogs() {
+    return (select(deletedLogs)..orderBy([(l) => OrderingTerm.desc(l.deletedAt)])).watch();
   }
 }

@@ -26,6 +26,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/greeting_helper.dart';
 import '../../utils/heatmap_calculator.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/category_picker_modal.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import '../templates/import_logs_modal.dart';
 import 'activity_hub_widget.dart';
@@ -128,87 +129,19 @@ class _HomeScreenState extends State<HomeScreen> {
     _showCategoryPickerForQuickLog(context, templates);
   }
 
-  void _showCategoryPickerForQuickLog(BuildContext context, List<Template> templates) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      enableDrag: false,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (pickerCtx) {
-        final theme = Theme.of(pickerCtx);
-        final colorScheme = theme.colorScheme;
-        final textTheme = theme.textTheme;
-
-        final sorted = CategoryOrderService.sortTemplates(
-          templates: templates,
-          getId: (t) => t.id,
-        );
-
-        return Material(
-          color: colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Select Category for Quick Log',
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(pickerCtx).size.height * 0.45,
-                    ),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: sorted.length,
-                      separatorBuilder: (context, index) => const Divider(height: 1),
-                      itemBuilder: (_, index) {
-                        final template = sorted[index];
-                        final catColor = template.colorSeed != null
-                            ? Color(template.colorSeed!)
-                            : colorScheme.primary;
-
-                        return ListTile(
-                          key: Key('quick_log_cat_option_${template.id}'),
-                          leading: CircleAvatar(
-                            backgroundColor: catColor.withValues(alpha: 0.2),
-                            child: template.icon != null
-                                ? Text(template.icon!, style: const TextStyle(fontSize: 16))
-                                : Icon(
-                                    Icons.category_rounded,
-                                    color: catColor,
-                                    size: 20,
-                                  ),
-                          ),
-                          title: Text(
-                            template.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          onTap: () {
-                            Navigator.of(pickerCtx).pop();
-                            QuickLogBottomSheet.show(context, template: template);
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+  void _showCategoryPickerForQuickLog(BuildContext context, List<Template> templates) async {
+    final sorted = CategoryOrderService.sortTemplates(
+      templates: templates,
+      getId: (t) => t.id,
     );
+    if (!mounted) return;
+    final selected = await CategoryPickerModal.show(
+      context,
+      templates: sorted,
+      title: 'Select Category for Quick Log',
+    );
+    if (!mounted || selected == null) return;
+    QuickLogBottomSheet.show(this.context, template: selected);
   }
 
   void _enterEditMode() {

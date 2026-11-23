@@ -20,6 +20,7 @@ import '../../utils/formula_evaluator.dart';
 import '../../utils/planned_log_helper.dart';
 import '../../utils/repetition_calculator.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/category_picker_modal.dart';
 import '../../widgets/tag_box.dart';
 import '../tags/tag_manager_modal.dart';
 import 'logs_screen.dart';
@@ -3006,8 +3007,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     controller: _notesController,
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,
-                    minLines: 2,
-                    maxLines: 6,
+                    minLines: 1,
+                    maxLines: null,
                     onTap: () {
                       if (_showNumpad) {
                         setState(() => _showNumpad = false);
@@ -3565,37 +3566,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     if (templates.length <= 1) {
       selectedTemplate = templates.first;
     } else {
-      selectedTemplate = await showModalBottomSheet<Template>(
-        context: context,
-        enableDrag: false,
-        useSafeArea: true,
-        builder: (ctx) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Text('Choose Category for Sub-Log', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: templates.length,
-                  itemBuilder: (ctx, idx) {
-                    final t = templates[idx];
-                    return ListTile(
-                      leading: Text(t.icon ?? '📁', style: const TextStyle(fontSize: 22)),
-                      title: Text(t.name),
-                      subtitle: Text(t.description ?? ''),
-                      onTap: () => Navigator.of(ctx).pop(t),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
+      selectedTemplate = await CategoryPickerModal.show(
+        context,
+        templates: templates,
+        title: 'Choose Category for Sub-Log',
       );
     }
 

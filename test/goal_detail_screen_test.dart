@@ -185,7 +185,7 @@ void main() {
 
     expect(find.text('Daily Calories'), findsWidgets);
     expect(find.text('Daily'), findsOneWidget);
-    expect(find.textContaining('650 / ≤ 2000 kcal'), findsOneWidget);
+    expect(find.textContaining('650 / ≤ 2000'), findsOneWidget);
   });
 
   testWidgets('GoalDetailScreen renders status history, drill-down, and target versions', (tester) async {
@@ -280,7 +280,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Update Goal Target'), findsOneWidget);
-    expect(find.text('Effective From'), findsOneWidget);
+    expect(find.text('Effective From'), findsWidgets);
   });
 
   testWidgets('GoalDetailScreen renders milestone goals correctly', (tester) async {
