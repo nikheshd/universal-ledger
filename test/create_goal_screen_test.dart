@@ -87,7 +87,7 @@ void main() {
     expect(find.text('Active From (Goal Version 1)'), findsOneWidget);
 
     // Verify Tag Filter modes
-    expect(find.text('None'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
     expect(find.text('Include'), findsOneWidget);
     expect(find.text('Exclude'), findsOneWidget);
 

@@ -115,10 +115,10 @@ void main() {
 
     expect(result.isSuccess, isTrue);
 
-    // Verify the target database file on disk now has user_version 8 and child_count column
+    // Verify the target database file on disk now has user_version 11 and child_count column
     final restoredSqlite = sqlite.sqlite3.open(targetDbFile.path);
     final userVer = restoredSqlite.select('PRAGMA user_version;').first['user_version'] as int;
-    expect(userVer, equals(8));
+    expect(userVer, equals(11));
 
     final logCols = restoredSqlite.select('PRAGMA table_info(logs);').map((r) => r['name']).toList();
     expect(logCols.contains('child_count'), isTrue);

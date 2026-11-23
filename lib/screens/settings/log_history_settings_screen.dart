@@ -27,6 +27,7 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
   String? _selectedTemplateId;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+  int _displayLimit = 50;
 
   List<DeletedLog> _deletedLogs = [];
   bool _isLoadingDeleted = true;
@@ -166,7 +167,10 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                             icon: const Icon(Icons.clear_rounded),
                             onPressed: () {
                               _searchController.clear();
-                              setState(() => _searchQuery = '');
+                              setState(() {
+                                _searchQuery = '';
+                                _displayLimit = 50;
+                              });
                             },
                           )
                         : null,
@@ -176,7 +180,10 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     isDense: true,
                   ),
-                  onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                  onChanged: (val) => setState(() {
+                    _searchQuery = val.trim();
+                    _displayLimit = 50;
+                  }),
                 ),
               ),
 
@@ -200,7 +207,10 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                   ],
                   selected: {_selectedTab},
                   onSelectionChanged: (newSelection) {
-                    setState(() => _selectedTab = newSelection.first);
+                    setState(() {
+                      _selectedTab = newSelection.first;
+                      _displayLimit = 50;
+                    });
                   },
                 ),
               ),
@@ -218,7 +228,12 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                         label: const Text('All Categories'),
                         selected: _selectedTemplateId == null,
                         onSelected: (selected) {
-                          if (selected) setState(() => _selectedTemplateId = null);
+                          if (selected) {
+                            setState(() {
+                              _selectedTemplateId = null;
+                              _displayLimit = 50;
+                            });
+                          }
                         },
                       ),
                       const SizedBox(width: 8),
@@ -233,6 +248,7 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                             onSelected: (selected) {
                               setState(() {
                                 _selectedTemplateId = selected ? t.id : null;
+                                _displayLimit = 50;
                               });
                             },
                           ),
@@ -260,21 +276,45 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                               ),
                             ),
                           )
-                        : ListView.separated(
-                            padding: EdgeInsets.fromLTRB(
-                              styles.spacingMedium,
-                              styles.spacingSmall,
-                              styles.spacingMedium,
-                              styles.spacingLarge,
-                            ),
-                            itemCount: items.length,
-                            separatorBuilder: (_, _) => const SizedBox(height: 8),
-                            itemBuilder: (context, index) {
-                              final item = items[index];
-                              return _buildHistoryCard(
-                                context,
-                                item: item,
-                                prefState: prefState,
+                        : Builder(
+                            builder: (context) {
+                              final displayedItems = items.take(_displayLimit).toList();
+                              final hasMore = items.length > _displayLimit;
+                              final remaining = items.length - _displayLimit;
+
+                              return ListView.separated(
+                                padding: EdgeInsets.fromLTRB(
+                                  styles.spacingMedium,
+                                  styles.spacingSmall,
+                                  styles.spacingMedium,
+                                  styles.spacingLarge,
+                                ),
+                                itemCount: displayedItems.length + (hasMore ? 1 : 0),
+                                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                                itemBuilder: (context, index) {
+                                  if (index == displayedItems.length) {
+                                    return Center(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                        child: OutlinedButton.icon(
+                                          icon: const Icon(Icons.expand_more_rounded, size: 18),
+                                          label: Text('View More ($remaining remaining)'),
+                                          onPressed: () {
+                                            setState(() {
+                                              _displayLimit += 50;
+                                            });
+                                          },
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  final item = displayedItems[index];
+                                  return _buildHistoryCard(
+                                    context,
+                                    item: item,
+                                    prefState: prefState,
+                                  );
+                                },
                               );
                             },
                           ),

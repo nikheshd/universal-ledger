@@ -167,13 +167,18 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
   }
 
   void _resetAll() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     setState(() {
       _selectedCategoryIds.clear();
       _selectedTags.clear();
-      _selectedDateRange = null;
+      _selectedDateRange = DateTimeRange(
+        start: today.subtract(const Duration(days: 6)),
+        end: today,
+      );
       _selectedSortField = LogSortField.logTime;
       _selectedSortOrder = LogSortOrder.desc;
-      _conciseLogs = false;
+      _conciseLogs = true;
     });
   }
 

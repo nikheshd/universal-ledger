@@ -142,15 +142,21 @@ class TemplateDetailScreen extends StatelessWidget {
       final goalsBloc = _findGoalsBloc(context);
       final templatesBloc = context.read<TemplatesBloc>();
       final logsBloc = context.read<LogsBloc>();
+      final db = context.read<AppDatabase>();
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => MultiBlocProvider(
+          builder: (_) => MultiRepositoryProvider(
             providers: [
-              if (goalsBloc != null) BlocProvider<GoalsBloc>.value(value: goalsBloc),
-              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
-              BlocProvider<LogsBloc>.value(value: logsBloc),
+              RepositoryProvider<AppDatabase>.value(value: db),
             ],
-            child: CreateGoalScreen(template: currentTemplate),
+            child: MultiBlocProvider(
+              providers: [
+                if (goalsBloc != null) BlocProvider<GoalsBloc>.value(value: goalsBloc),
+                BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+                BlocProvider<LogsBloc>.value(value: logsBloc),
+              ],
+              child: CreateGoalScreen(template: currentTemplate),
+            ),
           ),
         ),
       );
@@ -420,12 +426,12 @@ class TemplateDetailScreen extends StatelessWidget {
                   const SizedBox(height: 16),
 
                   if (!isPreview) ...[
-                    // 7. Automations
-                    _buildAutomationsSection(context, currentTemplate, accentColor),
+                    // 7. Goals
+                    _buildGoalsSection(context, currentTemplate, accentColor),
                     const SizedBox(height: 16),
 
-                    // 8. Goals
-                    _buildGoalsSection(context, currentTemplate, accentColor),
+                    // 8. Automations
+                    _buildAutomationsSection(context, currentTemplate, accentColor),
                     const SizedBox(height: 16),
 
                     // 9. Recent Activity / Logs

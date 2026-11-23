@@ -595,7 +595,9 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
         : colorScheme.primary;
 
     final nameCtrl = TextEditingController(text: existingMetric?.name ?? '');
-    final formatCtrl = TextEditingController(text: existingMetric?.displayFormat ?? '');
+    final formatCtrl = TextEditingController(
+      text: existingMetric?.displayFormat ?? '{value} / {target}',
+    );
     final targetValCtrl = TextEditingController(
       text: existingMetric?.targetValue != null ? _formatNum(existingMetric!.targetValue!) : '',
     );
@@ -671,66 +673,15 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Display Format Field with quick chips
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        TextField(
-                          controller: formatCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Display Format (optional)',
-                            hintText: 'e.g. {value} kg, \${value}, {value} / {target}',
-                          ),
-                          onChanged: (_) => setModalState(() {}),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            ActionChip(
-                              label: const Text('{value}'),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                formatCtrl.text = '{value}';
-                                setModalState(() {});
-                              },
-                            ),
-                            ActionChip(
-                              label: const Text('\${value}'),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                formatCtrl.text = '\${value}';
-                                setModalState(() {});
-                              },
-                            ),
-                            ActionChip(
-                              label: const Text('{value} kg'),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                formatCtrl.text = '{value} kg';
-                                setModalState(() {});
-                              },
-                            ),
-                            ActionChip(
-                              label: const Text('{value} km'),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                formatCtrl.text = '{value} km';
-                                setModalState(() {});
-                              },
-                            ),
-                            ActionChip(
-                              label: const Text('{value} / {target}'),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                formatCtrl.text = '{value} / {target}';
-                                setModalState(() {});
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
+                    // Interactive Metric Display Format Builder
+                    _MetricDisplayFormatBuilder(
+                      initialFormat: formatCtrl.text,
+                      accentColor: accent,
+                      sampleTarget: double.tryParse(targetValCtrl.text) ?? (double.tryParse(maxTargetCtrl.text) ?? 2000),
+                      sampleValue: double.tryParse(baselineCtrl.text) ?? 650,
+                      onFormatChanged: (newFormat) {
+                        formatCtrl.text = newFormat;
+                      },
                     ),
                     const SizedBox(height: 16),
 
@@ -949,7 +900,9 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                             id: existingMetric?.id ?? const Uuid().v4(),
                             name: name,
                             formula: formula,
-                            displayFormat: formatCtrl.text.trim().isNotEmpty ? formatCtrl.text.trim() : null,
+                            displayFormat: formatCtrl.text.trim().isNotEmpty
+                                ? formatCtrl.text.trim()
+                                : '{value} / {target}',
                             targetCondition: condition,
                             targetValue: condition == GoalCondition.between ? null : targetVal,
                             minTarget: condition == GoalCondition.between ? minVal : null,
@@ -1252,10 +1205,10 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
             ),
             const SizedBox(height: 10),
 
-            // 3-way toggle: None, Include, Exclude
+            // 3-way toggle: All, Include, Exclude
             Row(
               children: [
-                _buildTagModeOption('None', TagFilterMode.none, accent),
+                _buildTagModeOption('All', TagFilterMode.none, accent),
                 const SizedBox(width: 8),
                 _buildTagModeOption('Include', TagFilterMode.include, accent),
                 const SizedBox(width: 8),
@@ -1276,6 +1229,9 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                   runSpacing: 8,
                   children: allCategoryTags.map((tag) {
                     final isSelected = _selectedTags.contains(tag);
+                    final isExclude = _tagFilterMode == TagFilterMode.exclude;
+                    final activeColor = isExclude ? colorScheme.error : accent;
+
                     return InkWell(
                       borderRadius: BorderRadius.circular(10),
                       onTap: () {
@@ -1292,11 +1248,11 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? accent.withValues(alpha: 0.18)
+                              ? activeColor.withValues(alpha: 0.18)
                               : colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isSelected ? accent : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                            color: isSelected ? activeColor : colorScheme.outlineVariant.withValues(alpha: 0.4),
                             width: isSelected ? 1.5 : 1.0,
                           ),
                         ),
@@ -1304,9 +1260,11 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              isSelected ? Icons.check_circle_rounded : Icons.tag_rounded,
+                              isSelected
+                                  ? (isExclude ? Icons.close_rounded : Icons.check_circle_rounded)
+                                  : Icons.tag_rounded,
                               size: 15,
-                              color: isSelected ? accent : colorScheme.onSurfaceVariant,
+                              color: isSelected ? activeColor : colorScheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -2133,6 +2091,599 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurface,
                 fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _MetricTokenType {
+  metric,
+  target,
+  text,
+}
+
+class _MetricFormatToken {
+  final String id;
+  final _MetricTokenType type;
+  String text;
+
+  _MetricFormatToken({
+    required this.id,
+    required this.type,
+    this.text = '',
+  });
+}
+
+class _MetricDisplayFormatBuilder extends StatefulWidget {
+  final String? initialFormat;
+  final ValueChanged<String> onFormatChanged;
+  final Color accentColor;
+  final double? sampleTarget;
+  final double? sampleValue;
+
+  const _MetricDisplayFormatBuilder({
+    required this.initialFormat,
+    required this.onFormatChanged,
+    required this.accentColor,
+    this.sampleTarget,
+    this.sampleValue,
+  });
+
+  @override
+  State<_MetricDisplayFormatBuilder> createState() => _MetricDisplayFormatBuilderState();
+}
+
+class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder> {
+  final List<_MetricFormatToken> _tokens = [];
+  final Map<String, TextEditingController> _controllers = {};
+  final Map<String, FocusNode> _focusNodes = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _parseInitialTokens(widget.initialFormat);
+  }
+
+  void _parseInitialTokens(String? format) {
+    _disposeControllers();
+    _tokens.clear();
+
+    final raw = (format != null && format.trim().isNotEmpty) ? format : '{value} / {target}';
+    final matches = RegExp(r'\{value\}|\{target\}').allMatches(raw);
+    int lastEnd = 0;
+    int idCounter = 0;
+
+    for (final m in matches) {
+      if (m.start > lastEnd) {
+        final text = raw.substring(lastEnd, m.start);
+        final id = 'text_${idCounter++}_${DateTime.now().microsecondsSinceEpoch}';
+        _tokens.add(_MetricFormatToken(id: id, type: _MetricTokenType.text, text: text));
+        _controllers[id] = TextEditingController(text: text);
+        _focusNodes[id] = FocusNode();
+      }
+      final matchStr = m.group(0);
+      if (matchStr == '{value}') {
+        _tokens.add(_MetricFormatToken(
+          id: 'metric_${idCounter++}_${DateTime.now().microsecondsSinceEpoch}',
+          type: _MetricTokenType.metric,
+        ));
+      } else if (matchStr == '{target}') {
+        _tokens.add(_MetricFormatToken(
+          id: 'target_${idCounter++}_${DateTime.now().microsecondsSinceEpoch}',
+          type: _MetricTokenType.target,
+        ));
+      }
+      lastEnd = m.end;
+    }
+
+    if (lastEnd < raw.length) {
+      final text = raw.substring(lastEnd);
+      final id = 'text_${idCounter++}_${DateTime.now().microsecondsSinceEpoch}';
+      _tokens.add(_MetricFormatToken(id: id, type: _MetricTokenType.text, text: text));
+      _controllers[id] = TextEditingController(text: text);
+      _focusNodes[id] = FocusNode();
+    }
+  }
+
+  void _disposeControllers() {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    for (final f in _focusNodes.values) {
+      f.dispose();
+    }
+    _controllers.clear();
+    _focusNodes.clear();
+  }
+
+  @override
+  void dispose() {
+    _disposeControllers();
+    super.dispose();
+  }
+
+  void _notifyChange() {
+    final serialized = _serialize();
+    widget.onFormatChanged(serialized);
+    setState(() {});
+  }
+
+  String _serialize() {
+    return _tokens.map((t) {
+      switch (t.type) {
+        case _MetricTokenType.metric:
+          return '{value}';
+        case _MetricTokenType.target:
+          return '{target}';
+        case _MetricTokenType.text:
+          return t.text;
+      }
+    }).join('');
+  }
+
+  void _addMetricToken() {
+    final id = 'metric_${DateTime.now().microsecondsSinceEpoch}';
+    _tokens.add(_MetricFormatToken(id: id, type: _MetricTokenType.metric));
+    _notifyChange();
+  }
+
+  void _addTargetToken() {
+    final id = 'target_${DateTime.now().microsecondsSinceEpoch}';
+    _tokens.add(_MetricFormatToken(id: id, type: _MetricTokenType.target));
+    _notifyChange();
+  }
+
+  void _insertTextTokenAt(int index, [String initialText = '']) {
+    final id = 'text_${DateTime.now().microsecondsSinceEpoch}';
+    final token = _MetricFormatToken(id: id, type: _MetricTokenType.text, text: initialText);
+    final ctrl = TextEditingController(text: initialText);
+    final node = FocusNode();
+    _controllers[id] = ctrl;
+    _focusNodes[id] = node;
+
+    final clamped = index.clamp(0, _tokens.length);
+    _tokens.insert(clamped, token);
+    _notifyChange();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && node.canRequestFocus) {
+        node.requestFocus();
+      }
+    });
+  }
+
+  void _removeTokenAt(int index) {
+    if (index < 0 || index >= _tokens.length) return;
+    final token = _tokens.removeAt(index);
+    if (token.type == _MetricTokenType.text) {
+      _controllers.remove(token.id)?.dispose();
+      _focusNodes.remove(token.id)?.dispose();
+    }
+    _notifyChange();
+  }
+
+  void _resetToDefault() {
+    _disposeControllers();
+    _tokens.clear();
+    final id1 = 'metric_${DateTime.now().microsecondsSinceEpoch}';
+    final id2 = 'text_${DateTime.now().microsecondsSinceEpoch + 1}';
+    final id3 = 'target_${DateTime.now().microsecondsSinceEpoch + 2}';
+
+    _tokens.add(_MetricFormatToken(id: id1, type: _MetricTokenType.metric));
+    _tokens.add(_MetricFormatToken(id: id2, type: _MetricTokenType.text, text: ' / '));
+    _tokens.add(_MetricFormatToken(id: id3, type: _MetricTokenType.target));
+
+    _controllers[id2] = TextEditingController(text: ' / ');
+    _focusNodes[id2] = FocusNode();
+    _notifyChange();
+  }
+
+  void _clearAll() {
+    _disposeControllers();
+    _tokens.clear();
+    _notifyChange();
+  }
+
+  String _formatPreview() {
+    final val = widget.sampleValue ?? 650;
+    final tgt = widget.sampleTarget ?? 2000;
+    final formattedVal = (val % 1 == 0) ? val.toInt().toString() : val.toStringAsFixed(1);
+    final formattedTgt = (tgt % 1 == 0) ? tgt.toInt().toString() : tgt.toStringAsFixed(1);
+
+    var res = _serialize();
+    res = res.replaceAll('{value}', formattedVal);
+    res = res.replaceAll('{target}', formattedTgt);
+    return res.isEmpty ? '—' : res;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final accent = widget.accentColor;
+
+    final chips = <Widget>[];
+
+    if (_tokens.isEmpty) {
+      chips.add(
+        _buildInsertButton(
+          atIndex: 0,
+          tooltip: 'Add text',
+        ),
+      );
+    } else {
+      // 1. Insertion button at the beginning if first token is not text
+      if (_tokens.first.type != _MetricTokenType.text) {
+        chips.add(
+          _buildInsertButton(
+            atIndex: 0,
+            tooltip: 'Add text at beginning',
+          ),
+        );
+      }
+
+      // 2. Iterate tokens
+      for (int i = 0; i < _tokens.length; i++) {
+        final token = _tokens[i];
+        if (token.type == _MetricTokenType.text) {
+          chips.add(_buildEditableTextChip(token, i));
+        } else {
+          chips.add(_buildTokenChip(token, i));
+        }
+
+        // Insert "+" button between tokens if not consecutive text tokens
+        if (token.type != _MetricTokenType.text &&
+            i < _tokens.length - 1 &&
+            _tokens[i + 1].type != _MetricTokenType.text) {
+          chips.add(
+            _buildInsertButton(
+              atIndex: i + 1,
+              tooltip: 'Insert text',
+            ),
+          );
+        }
+      }
+
+      // 3. Insertion button at the end if last token is not text
+      if (_tokens.last.type != _MetricTokenType.text) {
+        chips.add(
+          _buildInsertButton(
+            atIndex: _tokens.length,
+            tooltip: 'Add text at end',
+          ),
+        );
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Display Format',
+              style: textTheme.labelMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: _resetToDefault,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                  child: Text('Default', style: TextStyle(fontSize: 12, color: accent)),
+                ),
+                TextButton(
+                  onPressed: _clearAll,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                  child: Text('Clear', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+
+        // Available Tokens Tray
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8.0),
+          child: Row(
+            children: [
+              Icon(Icons.touch_app_outlined, size: 14, color: accent),
+              const SizedBox(width: 4),
+              Text(
+                'Available Tokens (tap to add):',
+                style: textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: accent,
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: _addMetricToken,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: accent.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add, size: 13, color: accent),
+                      const SizedBox(width: 3),
+                      Text(
+                        'Metric',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: _addTargetToken,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: colorScheme.secondaryContainer.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add, size: 13, color: colorScheme.onSecondaryContainer),
+                      const SizedBox(width: 3),
+                      Text(
+                        'Target',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // Format Pattern Card
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: chips,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        // Live Preview Row
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.visibility_outlined, size: 15, color: colorScheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Text(
+                'Preview: ',
+                style: textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  _formatPreview(),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInsertButton({required int atIndex, String? tooltip}) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final accent = widget.accentColor;
+
+    return Tooltip(
+      message: tooltip ?? 'Add text',
+      child: InkWell(
+        onTap: () => _insertTextTokenAt(atIndex),
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              width: 1,
+            ),
+          ),
+          child: Icon(
+            Icons.add,
+            size: 13,
+            color: accent,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTokenChip(_MetricFormatToken token, int index) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final accent = widget.accentColor;
+    final isMetric = token.type == _MetricTokenType.metric;
+
+    final bgColor = isMetric
+        ? accent.withValues(alpha: 0.16)
+        : colorScheme.secondaryContainer.withValues(alpha: 0.5);
+    final borderColor = isMetric
+        ? accent.withValues(alpha: 0.5)
+        : colorScheme.outlineVariant.withValues(alpha: 0.6);
+    final fgColor = isMetric
+        ? accent
+        : colorScheme.onSecondaryContainer;
+
+    return Container(
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: borderColor, width: 1.2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(
+            isMetric ? Icons.show_chart_rounded : Icons.flag_outlined,
+            size: 14,
+            color: fgColor,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            isMetric ? 'Metric' : 'Target',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: fgColor,
+            ),
+          ),
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: () => _removeTokenAt(index),
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.all(2.0),
+              child: Icon(
+                Icons.close,
+                size: 13,
+                color: fgColor.withValues(alpha: 0.8),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEditableTextChip(_MetricFormatToken token, int index) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final controller = _controllers[token.id] ??= TextEditingController(text: token.text);
+    final focusNode = _focusNodes[token.id] ??= FocusNode();
+
+    final textLen = controller.text.length;
+    final estimatedWidth = (textLen * 8.5 + 44.0).clamp(44.0, 200.0);
+
+    return Container(
+      height: 32,
+      constraints: BoxConstraints(minWidth: estimatedWidth),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: focusNode.hasFocus ? widget.accentColor : colorScheme.outlineVariant.withValues(alpha: 0.7),
+          width: focusNode.hasFocus ? 1.5 : 1.0,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          IntrinsicWidth(
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => FocusScope.of(context).unfocus(),
+              style: TextStyle(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+              decoration: InputDecoration(
+                filled: false,
+                fillColor: Colors.transparent,
+                hintText: 'text',
+                hintStyle: TextStyle(
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  fontSize: 12,
+                ),
+                isDense: true,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+              ),
+              onChanged: (val) {
+                token.text = val;
+                _notifyChange();
+              },
+            ),
+          ),
+          const SizedBox(width: 2),
+          InkWell(
+            onTap: () => _removeTokenAt(index),
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.all(2.0),
+              child: Icon(
+                Icons.close,
+                size: 13,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
               ),
             ),
           ),

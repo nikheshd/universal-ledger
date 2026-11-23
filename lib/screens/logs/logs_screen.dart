@@ -124,6 +124,11 @@ class LogsScreen extends StatefulWidget {
     _LogsScreenState.preSelectConcise();
   }
 
+  /// Resets session and active filters to default settings.
+  static void resetToDefaultFilters() {
+    _LogsScreenState.resetToDefaultFilters();
+  }
+
   @override
   State<LogsScreen> createState() => _LogsScreenState();
 }
@@ -173,6 +178,26 @@ class _LogsScreenState extends State<LogsScreen> {
     externalFilterNotifier.value = _sessionFilterCriteria;
   }
 
+  /// Notifier triggered to force resetting filters back to system defaults.
+  static final ValueNotifier<int> resetToDefaultFiltersNotifier = ValueNotifier<int>(0);
+
+  /// Resets session and active filters to default settings:
+  /// Stage 0 date range (Last 7 Days), conciseLogs: true, no category/tag filters.
+  static void resetToDefaultFilters() {
+    final now = DateTime.now();
+    final defaultRange = _getDateRangeForStage(0, now);
+    _sessionFilterCriteria = LogFilterCriteria(
+      dateRange: defaultRange,
+      conciseLogs: true,
+    );
+    _sessionTimeExpansionStage = 0;
+    _sessionSearchQuery = '';
+    _sessionCustomDateRange = null;
+    _sessionLogsDateFilterCleared = false;
+    _sessionSelectedTab = 0;
+    resetToDefaultFiltersNotifier.value++;
+  }
+
   /// Pre-selects concise logs when navigating to Logs screen from category tab or any tab.
   static void preSelectConcise() {
     if (_sessionFilterCriteria != null) {
@@ -194,6 +219,7 @@ class _LogsScreenState extends State<LogsScreen> {
     _sessionLogsDateFilterCleared = false;
     externalFilterNotifier.value = null;
     preSelectConciseNotifier.value = 0;
+    resetToDefaultFiltersNotifier.value = 0;
   }
 
   void _syncSessionFilters() {
@@ -348,6 +374,7 @@ class _LogsScreenState extends State<LogsScreen> {
     if (!widget.isSelectionMode) {
       externalFilterNotifier.addListener(_handleExternalFilterNotification);
       preSelectConciseNotifier.addListener(_handlePreSelectConcise);
+      resetToDefaultFiltersNotifier.addListener(_handleResetToDefaultFilters);
     }
 
     CategoryOrderService.loadOrder().then((_) {
@@ -372,6 +399,27 @@ class _LogsScreenState extends State<LogsScreen> {
       _searchController.clear();
       _isSearchOpen = false;
       _timeExpansionStage = 0;
+    });
+    _syncSessionFilters();
+  }
+
+  void _handleResetToDefaultFilters() {
+    if (!mounted || widget.isSelectionMode) return;
+    final now = DateTime.now();
+    final defaultDateRange = _getDateRangeForStage(0, now);
+    setState(() {
+      _filterCriteria = LogFilterCriteria(
+        dateRange: defaultDateRange,
+        conciseLogs: true,
+      );
+      _timeExpansionStage = 0;
+      _selectedTab = 0;
+      _customDateRange = null;
+      _logsDateFilterCleared = false;
+      _searchController.clear();
+      _isSearchOpen = false;
+      _isMultiSelectMode = false;
+      _selectedLogIds.clear();
     });
     _syncSessionFilters();
   }
@@ -425,6 +473,7 @@ class _LogsScreenState extends State<LogsScreen> {
     if (!widget.isSelectionMode) {
       externalFilterNotifier.removeListener(_handleExternalFilterNotification);
       preSelectConciseNotifier.removeListener(_handlePreSelectConcise);
+      resetToDefaultFiltersNotifier.removeListener(_handleResetToDefaultFilters);
     }
     _searchController.dispose();
     super.dispose();
@@ -2188,14 +2237,7 @@ class _LogsScreenState extends State<LogsScreen> {
                         ),
                         backgroundColor: colorScheme.errorContainer.withValues(alpha: 0.2),
                         side: BorderSide(color: colorScheme.error.withValues(alpha: 0.3)),
-                        onPressed: () {
-                          setState(() {
-                            _logsDateFilterCleared = true;
-                            _customDateRange = null;
-                            _filterCriteria = const LogFilterCriteria();
-                          });
-                          _syncSessionFilters();
-                        },
+                        onPressed: _handleResetToDefaultFilters,
                       ),
                     ),
                   ],
@@ -2295,14 +2337,7 @@ class _LogsScreenState extends State<LogsScreen> {
                               ),
                               backgroundColor: colorScheme.errorContainer.withValues(alpha: 0.2),
                               side: BorderSide(color: colorScheme.error.withValues(alpha: 0.3)),
-                              onPressed: () {
-                                setState(() {
-                                  _logsDateFilterCleared = true;
-                                  _customDateRange = null;
-                                  _filterCriteria = const LogFilterCriteria();
-                                });
-                                _syncSessionFilters();
-                              },
+                              onPressed: _handleResetToDefaultFilters,
                             ),
                           ),
                         ),
@@ -2391,14 +2426,7 @@ class _LogsScreenState extends State<LogsScreen> {
                             ),
                             backgroundColor: colorScheme.errorContainer.withValues(alpha: 0.2),
                             side: BorderSide(color: colorScheme.error.withValues(alpha: 0.3)),
-                            onPressed: () {
-                              setState(() {
-                                _logsDateFilterCleared = true;
-                                _customDateRange = null;
-                                _filterCriteria = const LogFilterCriteria();
-                              });
-                              _syncSessionFilters();
-                            },
+                            onPressed: _handleResetToDefaultFilters,
                           ),
                         ),
                       ),
@@ -2642,12 +2670,7 @@ class _LogsScreenState extends State<LogsScreen> {
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.clear_all, size: 18),
                 label: const Text('Reset Search & Filters'),
-                onPressed: () {
-                  setState(() {
-                    _filterCriteria = const LogFilterCriteria();
-                    _searchController.clear();
-                  });
-                },
+                onPressed: _handleResetToDefaultFilters,
               ),
             ],
           ],

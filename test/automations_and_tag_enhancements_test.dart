@@ -692,7 +692,7 @@ void main() {
       expect(updatedLog.numeric3, 500.0);
     });
 
-    testWidgets('TemplatesScreen header has + button positioned before rearrange button', (tester) async {
+    testWidgets('TemplatesScreen header has + button positioned at far top right', (tester) async {
       final templatesBloc = FakeTemplatesBloc(const TemplatesState());
       final logsBloc = FakeLogsBloc(db);
       final tagsBloc = FakeTagsBloc(const TagsState());
@@ -720,7 +720,7 @@ void main() {
 
       final addBtnX = tester.getTopLeft(addBtnFinder).dx;
       final reorderBtnX = tester.getTopLeft(reorderBtnFinder).dx;
-      expect(addBtnX, lessThan(reorderBtnX));
+      expect(addBtnX, greaterThan(reorderBtnX));
     });
 
     testWidgets('TemplateDetailScreen displays read-only allowed sub-log categories sorted by CategoryOrderService', (tester) async {

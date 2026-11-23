@@ -64,7 +64,7 @@ class AboutSettingsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Versatile Intuitive Data Hub Archive',
+                    'Versatile Intuitive Data Hub & Archive',
                     textAlign: TextAlign.center,
                     style: textTheme.labelMedium?.copyWith(
                       color: colorScheme.primary,
@@ -139,9 +139,11 @@ class AboutSettingsScreen extends StatelessWidget {
                   items: [
                     'Recurring goals (Daily, Weekly, Monthly, Yearly) and Milestone goals with deadline target tracking.',
                     'Target versioning ("Update Goal"): preserve past targets and evaluate historical periods accurately without skewing data.',
-                    'Smart anti-double-counting engine automatically excludes same-category child logs.',
+                    'Interactive Metric Display Format Builder matching category log format: customizable chips for Metric and Target, text insertion "+" buttons, live preview, and default "metric / target" format.',
+                    'Enhanced Goal Tag Filters: All, Include, and Exclude modes with distinct visual indicators (x icon for excluded tags).',
+                    'Direct redirection from Goal Period drill-down ("Show All Logs") to the Logs tab with exact matching tag filters pre-applied.',
+                    'Smart anti-double-counting engine automatically excludes same-category child logs with clear circular info badge.',
                     'Full historical status timeline: shows all periods from earliest effective date without artificial caps.',
-                    'Independent display formats per metric goal with quick token chips ({value}, \${value}, km, etc.).',
                     'Interactive drill-down: tapping contributing logs opens log editor bottom sheet directly.',
                     'Compact metric cards with clean symbol indicators (≥, ≤, ↔) and resolved period boundary chips.',
                     'Dedicated Goals hub in Settings with category filter bar, active/paused/archived filtering, and instant progress status.',
@@ -193,9 +195,11 @@ class AboutSettingsScreen extends StatelessWidget {
                   title: 'Ledger & Logging UX',
                   icon: Icons.edit_note_rounded,
                   items: [
-                    'Dedicated Log History in Settings with created/modified audit timestamps and deleted logs restore/trash system.',
+                    'Dedicated Log History in Settings with audit timestamps, trash restore, and responsive "View More" pagination.',
+                    'Automatic reset to default filters (Last 7 Days, concise mode) on tab clicks and filter resets.',
+                    'Guaranteed top-right circular action button placement across all screen headers.',
+                    'Safe log deletion engine with fail-safe trash retention and schema synchronization.',
                     'Unified category selection modal across Quick Log, Goals, and Automations.',
-                    'Circular device-themed action buttons for adding Categories, Goals, Automations, and Logs.',
                     'Dynamic expanding paragraph fields for category descriptions, goal descriptions, and log notes with single-line initial alignment.',
                     'Auto-scrolling crawler text for category descriptions on category tab cards.',
                     'Activity Calendar inspection sheet: category summary cards on top and interactable log cards below.',

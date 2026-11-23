@@ -33,13 +33,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     super.initState();
     _selectedIndex = widget.initialIndex;
     if (_selectedIndex == 2) {
-      LogsScreen.preSelectConcise();
+      LogsScreen.resetToDefaultFilters();
     }
   }
 
   void _onTabSelected(int index) {
-    if (index == 2 && _selectedIndex != 2) {
-      LogsScreen.preSelectConcise();
+    if (index == 2) {
+      LogsScreen.resetToDefaultFilters();
     }
     setState(() {
       _selectedIndex = index;

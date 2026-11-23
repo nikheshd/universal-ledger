@@ -628,6 +628,19 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
           tags = decoded.map((e) => e.toString().trim()).toSet();
         }
       } catch (_) {}
+    } else if (goal.tagFilterMode == 'exclude' && goal.tagFiltersJson != null && goal.tagFiltersJson!.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(goal.tagFiltersJson!);
+        if (decoded is List) {
+          final excluded = decoded.map((e) => e.toString().trim().toLowerCase()).toSet();
+          TagsBloc? tagsBloc;
+          try {
+            tagsBloc = context.read<TagsBloc>();
+          } catch (_) {}
+          final allCategoryTags = tagsBloc?.state.tagsForTemplate(widget.template.id).map((t) => t.name).toList() ?? const <String>[];
+          tags = allCategoryTags.where((t) => !excluded.contains(t.toLowerCase())).toSet();
+        }
+      } catch (_) {}
     }
     LogsScreen.applyExternalFilter(
       dateRange: DateTimeRange(start: eval.period.start, end: eval.period.end),
@@ -798,10 +811,23 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                       ],
 
                       if (eval.excludedChildLogCount > 0) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          'ℹ️ ${eval.excludedChildLogCount} sub-logs excluded from aggregation to prevent double-counting.',
-                          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                        const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.info_outline_rounded,
+                              size: 16,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${eval.excludedChildLogCount} sub-logs excluded from aggregation to prevent double-counting.',
+                                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
 

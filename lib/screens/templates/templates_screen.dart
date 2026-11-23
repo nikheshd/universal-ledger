@@ -95,6 +95,17 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
               },
             )
           else ...[
+            IconButton(
+              key: const Key('reorder_categories_button'),
+              icon: const Icon(Icons.swap_vert),
+              tooltip: 'Rearrange categories',
+              onPressed: () {
+                setState(() {
+                  _isReorderMode = true;
+                });
+              },
+            ),
+            const SizedBox(width: 4),
             Container(
               width: 36,
               height: 36,
@@ -111,17 +122,6 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                   _showAddCategoryOptions(context);
                 },
               ),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              key: const Key('reorder_categories_button'),
-              icon: const Icon(Icons.swap_vert),
-              tooltip: 'Rearrange categories',
-              onPressed: () {
-                setState(() {
-                  _isReorderMode = true;
-                });
-              },
             ),
           ],
         ],

@@ -661,6 +661,46 @@ class AppDatabase extends _$AppDatabase {
         } catch (_) {}
         // Runtime safeguards for goals and target versions
         try {
+          await customStatement('''CREATE TABLE IF NOT EXISTS goals (
+            id TEXT NOT NULL PRIMARY KEY,
+            template_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            notes TEXT,
+            status TEXT NOT NULL DEFAULT 'active',
+            goal_type TEXT NOT NULL DEFAULT 'recurring',
+            target_condition TEXT NOT NULL DEFAULT 'atLeast',
+            frequency TEXT,
+            formula TEXT NOT NULL,
+            unit_label TEXT,
+            metrics_json TEXT,
+            tag_filter_mode TEXT NOT NULL DEFAULT 'none',
+            tag_filters_json TEXT,
+            custom_start_of_day TEXT,
+            custom_start_of_week INTEGER,
+            custom_start_of_month INTEGER,
+            custom_start_of_year INTEGER,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+          );''');
+        } catch (_) {}
+        try {
+          await customStatement('''CREATE TABLE IF NOT EXISTS goal_versions (
+            id TEXT NOT NULL PRIMARY KEY,
+            goal_id TEXT NOT NULL,
+            effective_from INTEGER NOT NULL,
+            effective_to INTEGER,
+            target_value REAL,
+            min_target REAL,
+            max_target REAL,
+            start_value REAL,
+            target_date INTEGER,
+            metrics_targets_json TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+          );''');
+        } catch (_) {}
+        try {
           await customStatement('ALTER TABLE goals ADD COLUMN metrics_json TEXT;');
         } catch (_) {}
         try {
@@ -1298,7 +1338,56 @@ class AppDatabase extends _$AppDatabase {
       ''');
     } catch (_) {}
     try {
-      await customStatement('PRAGMA user_version = 8;');
+      await customStatement('CREATE TABLE IF NOT EXISTS deleted_logs (id TEXT NOT NULL PRIMARY KEY, template_id TEXT NOT NULL, parent_log_id TEXT, repetitive_log_id TEXT, installment_index INTEGER, log_time INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER NOT NULL, tag1 TEXT, tag2 TEXT, tag3 TEXT, tag4 TEXT, tag5 TEXT, tag6 TEXT, tag7 TEXT, tag8 TEXT, tag9 TEXT, tag10 TEXT, name TEXT, numeric1 REAL, unit1 TEXT, numeric2 REAL, unit2 TEXT, numeric3 REAL, unit3 TEXT, numeric4 REAL, unit4 TEXT, numeric5 REAL, unit5 TEXT, numeric6 REAL, unit6 TEXT, numeric7 REAL, unit7 TEXT, numeric8 REAL, unit8 TEXT, numeric9 REAL, unit9 TEXT, numeric10 REAL, unit10 TEXT, child_count INTEGER, string1 TEXT, string2 TEXT, string3 TEXT, metadata_json TEXT);');
+    } catch (_) {}
+    try {
+      await customStatement('''CREATE TABLE IF NOT EXISTS goals (
+        id TEXT NOT NULL PRIMARY KEY,
+        template_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        notes TEXT,
+        status TEXT NOT NULL DEFAULT 'active',
+        goal_type TEXT NOT NULL DEFAULT 'recurring',
+        target_condition TEXT NOT NULL DEFAULT 'atLeast',
+        frequency TEXT,
+        formula TEXT NOT NULL,
+        unit_label TEXT,
+        metrics_json TEXT,
+        tag_filter_mode TEXT NOT NULL DEFAULT 'none',
+        tag_filters_json TEXT,
+        custom_start_of_day TEXT,
+        custom_start_of_week INTEGER,
+        custom_start_of_month INTEGER,
+        custom_start_of_year INTEGER,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );''');
+    } catch (_) {}
+    try {
+      await customStatement('''CREATE TABLE IF NOT EXISTS goal_versions (
+        id TEXT NOT NULL PRIMARY KEY,
+        goal_id TEXT NOT NULL,
+        effective_from INTEGER NOT NULL,
+        effective_to INTEGER,
+        target_value REAL,
+        min_target REAL,
+        max_target REAL,
+        start_value REAL,
+        target_date INTEGER,
+        metrics_targets_json TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );''');
+    } catch (_) {}
+    try {
+      await customStatement('ALTER TABLE goals ADD COLUMN metrics_json TEXT;');
+    } catch (_) {}
+    try {
+      await customStatement('ALTER TABLE goal_versions ADD COLUMN metrics_targets_json TEXT;');
+    } catch (_) {}
+    try {
+      await customStatement('PRAGMA user_version = 11;');
     } catch (_) {}
   }
 
@@ -1917,53 +2006,55 @@ class AppDatabase extends _$AppDatabase {
     final log = await (select(logs)..where((l) => l.id.equals(logId))).getSingleOrNull();
     if (log == null) return;
 
-    await into(deletedLogs).insertOnConflictUpdate(DeletedLogsCompanion(
-      id: Value(log.id),
-      templateId: Value(log.templateId),
-      parentLogId: Value(log.parentLogId),
-      repetitiveLogId: Value(log.repetitiveLogId),
-      installmentIndex: Value(log.installmentIndex),
-      logTime: Value(log.logTime),
-      createdAt: Value(log.createdAt),
-      updatedAt: Value(log.updatedAt),
-      deletedAt: Value(DateTime.now()),
-      tag1: Value(log.tag1),
-      tag2: Value(log.tag2),
-      tag3: Value(log.tag3),
-      tag4: Value(log.tag4),
-      tag5: Value(log.tag5),
-      tag6: Value(log.tag6),
-      tag7: Value(log.tag7),
-      tag8: Value(log.tag8),
-      tag9: Value(log.tag9),
-      tag10: Value(log.tag10),
-      name: Value(log.name),
-      numeric1: Value(log.numeric1),
-      unit1: Value(log.unit1),
-      numeric2: Value(log.numeric2),
-      unit2: Value(log.unit2),
-      numeric3: Value(log.numeric3),
-      unit3: Value(log.unit3),
-      numeric4: Value(log.numeric4),
-      unit4: Value(log.unit4),
-      numeric5: Value(log.numeric5),
-      unit5: Value(log.unit5),
-      numeric6: Value(log.numeric6),
-      unit6: Value(log.unit6),
-      numeric7: Value(log.numeric7),
-      unit7: Value(log.unit7),
-      numeric8: Value(log.numeric8),
-      unit8: Value(log.unit8),
-      numeric9: Value(log.numeric9),
-      unit9: Value(log.unit9),
-      numeric10: Value(log.numeric10),
-      unit10: Value(log.unit10),
-      childCount: Value(log.childCount),
-      string1: Value(log.string1),
-      string2: Value(log.string2),
-      string3: Value(log.string3),
-      metadataJson: Value(log.metadataJson),
-    ));
+    try {
+      await into(deletedLogs).insertOnConflictUpdate(DeletedLogsCompanion(
+        id: Value(log.id),
+        templateId: Value(log.templateId),
+        parentLogId: Value(log.parentLogId),
+        repetitiveLogId: Value(log.repetitiveLogId),
+        installmentIndex: Value(log.installmentIndex),
+        logTime: Value(log.logTime),
+        createdAt: Value(log.createdAt),
+        updatedAt: Value(log.updatedAt),
+        deletedAt: Value(DateTime.now()),
+        tag1: Value(log.tag1),
+        tag2: Value(log.tag2),
+        tag3: Value(log.tag3),
+        tag4: Value(log.tag4),
+        tag5: Value(log.tag5),
+        tag6: Value(log.tag6),
+        tag7: Value(log.tag7),
+        tag8: Value(log.tag8),
+        tag9: Value(log.tag9),
+        tag10: Value(log.tag10),
+        name: Value(log.name),
+        numeric1: Value(log.numeric1),
+        unit1: Value(log.unit1),
+        numeric2: Value(log.numeric2),
+        unit2: Value(log.unit2),
+        numeric3: Value(log.numeric3),
+        unit3: Value(log.unit3),
+        numeric4: Value(log.numeric4),
+        unit4: Value(log.unit4),
+        numeric5: Value(log.numeric5),
+        unit5: Value(log.unit5),
+        numeric6: Value(log.numeric6),
+        unit6: Value(log.unit6),
+        numeric7: Value(log.numeric7),
+        unit7: Value(log.unit7),
+        numeric8: Value(log.numeric8),
+        unit8: Value(log.unit8),
+        numeric9: Value(log.numeric9),
+        unit9: Value(log.unit9),
+        numeric10: Value(log.numeric10),
+        unit10: Value(log.unit10),
+        childCount: Value(log.childCount),
+        string1: Value(log.string1),
+        string2: Value(log.string2),
+        string3: Value(log.string3),
+        metadataJson: Value(log.metadataJson),
+      ));
+    } catch (_) {}
 
     await (delete(logs)..where((l) => l.id.equals(logId))).go();
   }

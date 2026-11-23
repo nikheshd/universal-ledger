@@ -183,10 +183,10 @@ class GoalMetricDefinition {
     final formattedVal = (val % 1 == 0) ? val.toInt().toString() : val.toStringAsFixed(1);
     if (displayFormat != null && displayFormat!.trim().isNotEmpty) {
       var res = displayFormat!.replaceAll('{value}', formattedVal);
-      if (target != null) {
-        final formattedTgt = (target % 1 == 0) ? target.toInt().toString() : target.toStringAsFixed(1);
-        res = res.replaceAll('{target}', formattedTgt);
-      }
+      final formattedTgt = (target != null)
+          ? ((target % 1 == 0) ? target.toInt().toString() : target.toStringAsFixed(1))
+          : '—';
+      res = res.replaceAll('{target}', formattedTgt);
       return res;
     }
     return formattedVal;
