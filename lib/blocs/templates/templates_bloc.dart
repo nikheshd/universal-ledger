@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import 'package:universal_ledger/database/database.dart';
+import 'package:universal_ledger/models/default_templates.dart';
 import 'package:universal_ledger/services/category_order_service.dart';
 import 'package:universal_ledger/utils/formula_evaluator.dart';
 
@@ -12,13 +13,16 @@ import 'templates_state.dart';
 class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
   final AppDatabase _database;
 
-  TemplatesBloc({required this._database})
-      : super(const TemplatesState()) {
+  TemplatesBloc({required AppDatabase database})
+      // ignore: prefer_initializing_formals
+      : _database = database,
+        super(const TemplatesState()) {
     on<LoadTemplatesRequested>(_onLoadTemplatesRequested);
     on<SaveTemplateRequested>(_onSaveTemplateRequested);
     on<UpdateTemplateRequested>(_onUpdateTemplateRequested);
     on<DeleteTemplateRequested>(_onDeleteTemplateRequested);
     on<SaveDefaultPresetsRequested>(_onSaveDefaultPresetsRequested);
+    on<ResyncDefaultPresetsRequested>(_onResyncDefaultPresetsRequested);
   }
 
   /// Handles querying all templates from the database, ordered alphabetically by name.
@@ -289,6 +293,137 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
       }
 
       // If category order is empty, initialize it with the order of saved presets
+      final currentOrder = await CategoryOrderService.loadOrder();
+      if (currentOrder.isEmpty && savedTemplateIds.isNotEmpty) {
+        await CategoryOrderService.saveOrder(savedTemplateIds);
+      }
+
+      final templates = await (_database.select(_database.templates)
+            ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
+          .get();
+
+      emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
+    } catch (e) {
+      emit(state.copyWith(status: TemplatesStatus.failure, error: e.toString()));
+    }
+  }
+
+  Future<void> _onResyncDefaultPresetsRequested(
+    ResyncDefaultPresetsRequested event,
+    Emitter<TemplatesState> emit,
+  ) async {
+    emit(state.copyWith(status: TemplatesStatus.loading));
+    try {
+      final existingTemplates = await _database.select(_database.templates).get();
+      final existingTags = await _database.select(_database.tags).get();
+      final savedTemplateIds = <String>[];
+
+      for (final preset in DefaultTemplatePreset.presets) {
+        final existingIndex = existingTemplates.indexWhere(
+          (t) => t.id == preset.id || t.name.trim().toLowerCase() == preset.name.trim().toLowerCase(),
+        );
+
+        final fieldsConfigJson = preset.fieldsConfigJson ??
+            (preset.formulas != null && preset.formulas!.isNotEmpty
+                ? FormulaEvaluator.encodeFormulasToConfig(formulas: preset.formulas!)
+                : null);
+
+        String templateId;
+
+        if (existingIndex != -1) {
+          final existing = existingTemplates[existingIndex];
+          templateId = existing.id;
+          // Update existing category with Pixel 11 fields, descriptions, display format, and config
+          await (_database.update(_database.templates)..where((t) => t.id.equals(existing.id))).write(
+            TemplatesCompanion(
+              name: Value(preset.name),
+              description: Value(preset.description),
+              icon: Value(preset.icon),
+              colorSeed: Value(preset.colorSeed),
+              numeric1Label: Value(preset.numeric1Label),
+              unit1Label: Value(preset.unit1Label),
+              numeric2Label: Value(preset.numeric2Label),
+              unit2Label: Value(preset.unit2Label),
+              numeric3Label: Value(preset.numeric3Label),
+              unit3Label: Value(preset.unit3Label),
+              numeric4Label: Value(preset.numeric4Label),
+              unit4Label: Value(preset.unit4Label),
+              numeric5Label: Value(preset.numeric5Label),
+              unit5Label: Value(preset.unit5Label),
+              numeric6Label: Value(preset.numeric6Label),
+              unit6Label: Value(preset.unit6Label),
+              numeric7Label: Value(preset.numeric7Label),
+              unit7Label: Value(preset.unit7Label),
+              numeric8Label: Value(preset.numeric8Label),
+              unit8Label: Value(preset.unit8Label),
+              numeric9Label: Value(preset.numeric9Label),
+              unit9Label: Value(preset.unit9Label),
+              numeric10Label: Value(preset.numeric10Label),
+              unit10Label: Value(preset.unit10Label),
+              fieldsConfigJson: Value(fieldsConfigJson),
+              displayFormat: Value(preset.displayFormat),
+            ),
+          );
+        } else {
+          // Insert new preset
+          templateId = preset.id.isNotEmpty ? preset.id : const Uuid().v4();
+          await _database.into(_database.templates).insert(
+            TemplatesCompanion.insert(
+              id: Value(templateId),
+              name: preset.name,
+              description: Value(preset.description),
+              templateType: Value(preset.templateType),
+              allowsSelfGrouping: Value(preset.allowsSelfGrouping),
+              icon: Value(preset.icon),
+              colorSeed: Value(preset.colorSeed),
+              numeric1Label: Value(preset.numeric1Label),
+              unit1Label: Value(preset.unit1Label),
+              numeric2Label: Value(preset.numeric2Label),
+              unit2Label: Value(preset.unit2Label),
+              numeric3Label: Value(preset.numeric3Label),
+              unit3Label: Value(preset.unit3Label),
+              numeric4Label: Value(preset.numeric4Label),
+              unit4Label: Value(preset.unit4Label),
+              numeric5Label: Value(preset.numeric5Label),
+              unit5Label: Value(preset.unit5Label),
+              numeric6Label: Value(preset.numeric6Label),
+              unit6Label: Value(preset.unit6Label),
+              numeric7Label: Value(preset.numeric7Label),
+              unit7Label: Value(preset.unit7Label),
+              numeric8Label: Value(preset.numeric8Label),
+              unit8Label: Value(preset.unit8Label),
+              numeric9Label: Value(preset.numeric9Label),
+              unit9Label: Value(preset.unit9Label),
+              numeric10Label: Value(preset.numeric10Label),
+              unit10Label: Value(preset.unit10Label),
+              fieldsConfigJson: Value(fieldsConfigJson),
+              displayFormat: Value(preset.displayFormat),
+              isPinnedToDashboard: const Value(false),
+            ),
+          );
+        }
+
+        savedTemplateIds.add(templateId);
+
+        // Add any missing default tags from Pixel 11
+        for (final tag in preset.defaultTags) {
+          final exists = existingTags.any(
+            (t) => t.templateId == templateId && t.name.trim().toLowerCase() == tag.name.trim().toLowerCase(),
+          );
+          if (!exists) {
+            await _database.into(_database.tags).insert(
+              TagsCompanion.insert(
+                id: Value(const Uuid().v4()),
+                templateId: templateId,
+                name: tag.name,
+                icon: Value(tag.icon),
+              ),
+            );
+          }
+        }
+      }
+
+      // If category order is empty, initialize it
       final currentOrder = await CategoryOrderService.loadOrder();
       if (currentOrder.isEmpty && savedTemplateIds.isNotEmpty) {
         await CategoryOrderService.saveOrder(savedTemplateIds);

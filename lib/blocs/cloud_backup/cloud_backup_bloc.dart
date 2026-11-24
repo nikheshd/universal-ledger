@@ -8,6 +8,8 @@ import '../../services/backup/local_backup_service.dart';
 import '../../services/preferences/preferences_service.dart';
 import '../auth/auth_bloc.dart';
 import '../auth/auth_state.dart';
+import '../goals/goals_bloc.dart';
+import '../goals/goals_event.dart';
 import '../logs/logs_bloc.dart';
 import '../logs/logs_event.dart';
 import '../preferences/preferences_bloc.dart';
@@ -33,6 +35,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
   final PreferencesBloc? preferencesBloc;
   final SettingsBloc? settingsBloc;
   final AuthBloc? authBloc;
+  final GoalsBloc? goalsBloc;
   StreamSubscription<AuthState>? _authSubscription;
   String? _lastAutoRestoredBackupId;
 
@@ -46,6 +49,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
     this.preferencesBloc,
     this.settingsBloc,
     this.authBloc,
+    this.goalsBloc,
   }) : super(const CloudBackupInitial()) {
     on<LoadCloudBackupsRequested>(_onLoadCloudBackupsRequested);
     on<UploadCloudBackupRequested>(_onUploadCloudBackupRequested);
@@ -200,6 +204,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
         repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
         preferencesBloc?.add(const LoadPreferencesRequested());
         settingsBloc?.add(const LoadSettingsRequested());
+        goalsBloc?.add(const LoadGoalsRequested());
 
         final enabled = await PreferencesService.getAutoBackupEnabled();
         final freq = await PreferencesService.getAutoBackupFrequencyDays();
@@ -361,6 +366,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
             logsBloc?.add(const LoadLogsRequested());
             tagsBloc?.add(const LoadTagsRequested());
             repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
+            goalsBloc?.add(const LoadGoalsRequested());
             preferencesBloc?.add(const LoadPreferencesRequested());
             settingsBloc?.add(const LoadSettingsRequested());
 

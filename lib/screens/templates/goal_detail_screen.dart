@@ -14,8 +14,10 @@ import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../models/app_preferences.dart';
 import '../../models/goal_models.dart';
+import '../../services/home_layout_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/goal_evaluator.dart';
+import '../../utils/date_header_helper.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
@@ -27,10 +29,12 @@ import 'template_detail_screen.dart';
 class GoalDetailArgs {
   final Goal goal;
   final Template template;
+  final bool openCurrentPeriodHistory;
 
   const GoalDetailArgs({
     required this.goal,
     required this.template,
+    this.openCurrentPeriodHistory = false,
   });
 }
 
@@ -40,11 +44,13 @@ class GoalDetailArgs {
 class GoalDetailScreen extends StatefulWidget {
   final Goal initialGoal;
   final Template template;
+  final bool openCurrentPeriodHistory;
 
   const GoalDetailScreen({
     super.key,
     required this.initialGoal,
     required this.template,
+    this.openCurrentPeriodHistory = false,
   });
 
   @override
@@ -54,6 +60,7 @@ class GoalDetailScreen extends StatefulWidget {
 class _GoalDetailScreenState extends State<GoalDetailScreen> {
   int _selectedTabIndex = 0; // 0: Status History, 1: Target Versions
   int _historyDisplayLimit = 5;
+  bool _hasOpenedCurrentPeriod = false;
 
   String _formatNumber(double? val) {
     if (val == null) return '—';
@@ -127,22 +134,26 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
       fallbackStart: versionToInspect?.startValue,
     );
 
-    // Controllers keyed by metric.id
-    final targetControllers = <String, TextEditingController>{};
+    // Controllers and conditions keyed by metric.id
     final minControllers = <String, TextEditingController>{};
     final maxControllers = <String, TextEditingController>{};
     final startControllers = <String, TextEditingController>{};
+    final conditionsByMetric = <String, GoalCondition>{};
 
     for (final m in metrics) {
       final t = activeTargets[m.id] ?? activeTargets['default'] ?? const GoalMetricTarget();
-      targetControllers[m.id] = TextEditingController(
-        text: t.targetValue != null ? _formatNumber(t.targetValue) : '',
-      );
+      final cond = t.condition ?? m.targetCondition;
+      conditionsByMetric[m.id] = cond;
+
       minControllers[m.id] = TextEditingController(
-        text: t.minTarget != null ? _formatNumber(t.minTarget) : '',
+        text: t.minTarget != null
+            ? _formatNumber(t.minTarget)
+            : (cond == GoalCondition.atLeast && t.targetValue != null ? _formatNumber(t.targetValue) : ''),
       );
       maxControllers[m.id] = TextEditingController(
-        text: t.maxTarget != null ? _formatNumber(t.maxTarget) : '',
+        text: t.maxTarget != null
+            ? _formatNumber(t.maxTarget)
+            : (cond == GoalCondition.atMost && t.targetValue != null ? _formatNumber(t.targetValue) : ''),
       );
       startControllers[m.id] = TextEditingController(
         text: t.startValue != null ? _formatNumber(t.startValue) : '',
@@ -251,7 +262,12 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                       metrics[i],
                       i,
                       isMilestone,
-                      targetControllers[metrics[i].id]!,
+                      conditionsByMetric[metrics[i].id] ?? metrics[i].targetCondition,
+                      (newCond) {
+                        setModalState(() {
+                          conditionsByMetric[metrics[i].id] = newCond;
+                        });
+                      },
                       minControllers[metrics[i].id]!,
                       maxControllers[metrics[i].id]!,
                       startControllers[metrics[i].id]!,
@@ -279,17 +295,37 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
 
                         for (int i = 0; i < metrics.length; i++) {
                           final m = metrics[i];
-                          final tVal = double.tryParse(targetControllers[m.id]?.text.trim() ?? '');
+                          final cond = conditionsByMetric[m.id] ?? m.targetCondition;
                           final minVal = double.tryParse(minControllers[m.id]?.text.trim() ?? '');
                           final maxVal = double.tryParse(maxControllers[m.id]?.text.trim() ?? '');
                           final startVal = isMilestone
                               ? double.tryParse(startControllers[m.id]?.text.trim() ?? '')
                               : null;
 
+                          if (cond == GoalCondition.between) {
+                            if (minVal == null || maxVal == null) {
+                              AppNotification.show(ctx, 'Please enter Target min and Target max for ${m.name}.');
+                              return;
+                            }
+                          } else if (cond == GoalCondition.atLeast) {
+                            if (minVal == null) {
+                              AppNotification.show(ctx, 'Please enter Target min for ${m.name}.');
+                              return;
+                            }
+                          } else if (cond == GoalCondition.atMost) {
+                            if (maxVal == null) {
+                              AppNotification.show(ctx, 'Please enter Target max for ${m.name}.');
+                              return;
+                            }
+                          }
+
                           final tObj = GoalMetricTarget(
-                            targetValue: m.targetCondition == GoalCondition.between ? null : tVal,
-                            minTarget: m.targetCondition == GoalCondition.between ? minVal : null,
-                            maxTarget: m.targetCondition == GoalCondition.between ? maxVal : null,
+                            condition: cond,
+                            targetValue: cond == GoalCondition.between
+                                ? null
+                                : (cond == GoalCondition.atLeast ? minVal : maxVal),
+                            minTarget: cond == GoalCondition.between ? minVal : null,
+                            maxTarget: cond == GoalCondition.between ? maxVal : null,
                             startValue: startVal,
                           );
 
@@ -327,7 +363,15 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                             final newT = newTargetsMap[m.id];
                             if (newT == null) continue;
 
-                            if (m.targetCondition == GoalCondition.between) {
+                            final oldCond = oldT.condition ?? m.targetCondition;
+                            final newCond = newT.condition ?? m.targetCondition;
+
+                            if (oldCond != newCond) {
+                              isUnchanged = false;
+                              break;
+                            }
+
+                            if (newCond == GoalCondition.between) {
                               if (oldT.minTarget != newT.minTarget || oldT.maxTarget != newT.maxTarget) {
                                 isUnchanged = false;
                                 break;
@@ -414,7 +458,8 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     GoalMetricDefinition metric,
     int index,
     bool isMilestone,
-    TextEditingController targetCtrl,
+    GoalCondition condition,
+    ValueChanged<GoalCondition> onConditionChanged,
     TextEditingController minCtrl,
     TextEditingController maxCtrl,
     TextEditingController startCtrl,
@@ -422,7 +467,9 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
   ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final condition = metric.targetCondition;
+    final isBetween = condition == GoalCondition.between;
+    final isMin = condition == GoalCondition.atLeast || isBetween;
+    final isMax = condition == GoalCondition.atMost || isBetween;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -434,30 +481,124 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            '#${index + 1} ${metric.name}',
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Target Condition Toggles: Target min and Target max (no >=, <=, <>)
           Row(
             children: [
-              Text(
-                '#${index + 1} ${metric.name}',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () {
+                    if (isMin && !isMax) {
+                      // Cannot deselect both
+                      return;
+                    }
+                    final newMin = !isMin;
+                    final newCond = (newMin && isMax)
+                        ? GoalCondition.between
+                        : (newMin ? GoalCondition.atLeast : GoalCondition.atMost);
+                    onConditionChanged(newCond);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    decoration: BoxDecoration(
+                      color: isMin
+                          ? accent.withValues(alpha: 0.18)
+                          : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isMin ? accent : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                        width: isMin ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            isMin ? Icons.check_circle_rounded : Icons.circle_outlined,
+                            size: 16,
+                            color: isMin ? accent : colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Target min',
+                            style: TextStyle(
+                              color: isMin ? accent : colorScheme.onSurface,
+                              fontWeight: isMin ? FontWeight.bold : FontWeight.w500,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  condition.symbol,
-                  style: theme.textTheme.labelSmall?.copyWith(color: accent, fontWeight: FontWeight.bold),
+              const SizedBox(width: 8),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () {
+                    if (isMax && !isMin) {
+                      // Cannot deselect both
+                      return;
+                    }
+                    final newMax = !isMax;
+                    final newCond = (isMin && newMax)
+                        ? GoalCondition.between
+                        : (isMin ? GoalCondition.atLeast : GoalCondition.atMost);
+                    onConditionChanged(newCond);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    decoration: BoxDecoration(
+                      color: isMax
+                          ? accent.withValues(alpha: 0.18)
+                          : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isMax ? accent : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                        width: isMax ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            isMax ? Icons.check_circle_rounded : Icons.circle_outlined,
+                            size: 16,
+                            color: isMax ? accent : colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Target max',
+                            style: TextStyle(
+                              color: isMax ? accent : colorScheme.onSurface,
+                              fontWeight: isMax ? FontWeight.bold : FontWeight.w500,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
+
+          // Dynamic Target Inputs
           if (condition == GoalCondition.between) ...[
             Row(
               children: [
@@ -466,7 +607,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     controller: minCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
-                      labelText: 'Min Target',
+                      labelText: 'Target min',
                     ),
                   ),
                 ),
@@ -476,18 +617,26 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     controller: maxCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
-                      labelText: 'Max Target',
+                      labelText: 'Target max',
                     ),
                   ),
                 ),
               ],
             ),
-          ] else ...[
+          ] else if (condition == GoalCondition.atLeast) ...[
             TextField(
-              controller: targetCtrl,
+              controller: minCtrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
-                labelText: 'Target Value',
+                labelText: 'Target min',
+              ),
+            ),
+          ] else ...[
+            TextField(
+              controller: maxCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Target max',
               ),
             ),
           ],
@@ -526,7 +675,19 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
           try {
             tagsBloc = context.read<TagsBloc>();
           } catch (_) {}
-          final allCategoryTags = tagsBloc?.state.tagsForTemplate(widget.template.id).map((t) => t.name).toList() ?? const <String>[];
+          final allCategoryTags = tagsBloc?.state
+                  .tagsForTemplate(widget.template.id)
+                  .where((t) {
+                    final nameLower = t.name.trim().toLowerCase();
+                    return nameLower != 'imported' &&
+                        nameLower != 'repetitive' &&
+                        nameLower != 'automation' &&
+                        nameLower != 'no tag' &&
+                        nameLower != 'notag';
+                  })
+                  .map((t) => t.name)
+                  .toList() ??
+              const <String>[];
           tags = allCategoryTags.where((t) => !excluded.contains(t.toLowerCase())).toSet();
         }
       } catch (_) {}
@@ -570,13 +731,13 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     int initialIndex,
     List<GoalPeriodEvaluation> allEvals,
     Goal goal,
-    Color accent,
-  ) {
+    Color accent, {
+    bool isFromHomeShortcut = false,
+  }) async {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final styles = theme.extension<AppStyles>();
 
-    showModalBottomSheet(
+    final result = await showModalBottomSheet<dynamic>(
       context: context,
       isScrollControlled: true,
       backgroundColor: colorScheme.surface,
@@ -601,12 +762,19 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               statusColor = colorScheme.error;
             }
 
-            return DraggableScrollableSheet(
-              initialChildSize: 0.7,
-              minChildSize: 0.4,
-              maxChildSize: 0.92,
-              expand: false,
-              builder: (ctx, scrollController) {
+            return PopScope(
+              canPop: !isFromHomeShortcut,
+              onPopInvokedWithResult: (didPop, popResult) {
+                if (!didPop && isFromHomeShortcut) {
+                  Navigator.of(ctx).pop('pop_to_home');
+                }
+              },
+              child: DraggableScrollableSheet(
+                  initialChildSize: 0.7,
+                  minChildSize: 0.4,
+                  maxChildSize: 0.92,
+                  expand: false,
+                  builder: (ctx, scrollController) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   child: ListView(
@@ -686,17 +854,32 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                       ),
                       const SizedBox(height: 14),
 
-                      // Metrics Breakdown Cards (Compact with #index badges like Category View)
+                      // Metrics Breakdown Cards (use exact same UI as in goal status history card)
                       if (eval.metricEvaluations.isNotEmpty) ...[
-                        for (int i = 0; i < eval.metricEvaluations.length; i++)
-                          _buildDrillDownMetricCard(
-                            theme,
-                            colorScheme,
-                            styles,
-                            eval.metricEvaluations[i],
-                            i,
-                            accent,
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeOutCubic,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.35)),
                           ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (int mIdx = 0; mIdx < eval.metricEvaluations.length; mIdx++) ...[
+                                if (mIdx > 0) const SizedBox(height: 8),
+                                _buildMetricPeriodRow(
+                                  context,
+                                  eval.metricEvaluations[mIdx],
+                                  statusColor,
+                                  index: eval.metricEvaluations.length > 1 ? mIdx : null,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ],
 
                       if (eval.excludedChildLogCount > 0) ...[
@@ -730,16 +913,15 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                           ),
                           TextButton.icon(
                             onPressed: () {
-                          Navigator.of(ctx).pop();
-                          _viewLogsForPeriod(context, eval, goal);
-                        },
-                        icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                        label: const Text('Show All Logs'),
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          foregroundColor: accent,
-                        ),
-                      ),
+                              _viewLogsForPeriod(context, eval, goal);
+                            },
+                            icon: const Icon(Icons.open_in_new_rounded, size: 14),
+                            label: const Text('Show All Logs'),
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              foregroundColor: accent,
+                            ),
+                          ),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -754,142 +936,64 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                       ),
                     )
                   else
-                    ...eval.contributingLogs.map((log) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8.0),
-                        child: LogCard.fromLog(
-                          log: log,
-                          template: widget.template,
-                          onTap: () {
-                            EditLogBottomSheet.show(
-                              context,
-                              log: log,
-                              template: widget.template,
-                            );
-                          },
-                        ),
-                      );
-                    }),
+                    Builder(
+                      builder: (context) {
+                        final Map<String, List<Log>> grouped = {};
+                        for (final log in eval.contributingLogs) {
+                          final h = DateHeaderHelper.formatDayHeader(log.logTime);
+                          (grouped[h] ??= []).add(log);
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final entry in grouped.entries) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(top: 10.0, bottom: 6.0, left: 4.0),
+                                child: Text(
+                                  entry.key,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: accent,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ),
+                              for (final log in entry.value)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8.0),
+                                  child: LogCard.fromLog(
+                                    log: log,
+                                    template: widget.template,
+                                    onTap: () {
+                                      EditLogBottomSheet.show(
+                                        context,
+                                        log: log,
+                                        template: widget.template,
+                                      );
+                                    },
+                                  ),
+                                ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
                 ],
               ),
             );
           },
-        );
+        ),
+      );
+    },
+  );
       },
     );
-  },
-);
-  }
 
-  Widget _buildDrillDownMetricCard(
-    ThemeData theme,
-    ColorScheme colorScheme,
-    AppStyles? styles,
-    GoalMetricEvaluation mEval,
-    int index,
-    Color accent,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
-        border: Border.all(color: accent.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Center(
-              child: Text(
-                '#${index + 1}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 10,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        mEval.metric.name,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        mEval.status.label,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: accent,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Formula: ${mEval.metric.formula}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    fontFamily: 'monospace',
-                    fontSize: 11,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Value: ${mEval.metric.formatValue(mEval.evaluatedValue, target: mEval.target.targetValue, minTarget: mEval.target.minTarget, maxTarget: mEval.target.maxTarget)}',
-                  style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                if (mEval.breakdown.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 4,
-                    runSpacing: 2,
-                    children: mEval.breakdown.entries.map((entry) {
-                      return Chip(
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        label: Text(
-                          '${entry.key}: ${_formatNumber(entry.value)}',
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    if (!context.mounted) return;
+
+    if (result == 'pop_to_home') {
+      Navigator.of(context).pop();
+    }
   }
 
   void _confirmDeleteGoal(BuildContext context, Goal goal) {
@@ -962,10 +1066,46 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             actions: [
+              ValueListenableBuilder<List<HomeSectionConfig>>(
+                valueListenable: HomeLayoutService.layoutNotifier,
+                builder: (context, sections, _) {
+                  final isPinned = HomeLayoutService.isGoalAdded(goal.id);
+                  return IconButton(
+                    key: const Key('goal_detail_pin_home_button'),
+                    icon: Icon(
+                      isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                      color: isPinned ? accent : colorScheme.onSurfaceVariant,
+                    ),
+                    tooltip: isPinned ? 'Remove from Home' : 'Pin to Home',
+                    onPressed: () async {
+                      if (isPinned) {
+                        await HomeLayoutService.removeGoalSection(goal.id);
+                        if (context.mounted) {
+                          AppNotification.show(context, 'Removed from Home');
+                        }
+                      } else {
+                        await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
+                        if (context.mounted) {
+                          AppNotification.show(context, 'Pinned to Home');
+                        }
+                      }
+                    },
+                  );
+                },
+              ),
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert),
                 onSelected: (val) {
-                  if (val == 'edit') {
+                  if (val == 'toggle_home') {
+                    final isPinned = HomeLayoutService.isGoalAdded(goal.id);
+                    if (isPinned) {
+                      HomeLayoutService.removeGoalSection(goal.id);
+                      AppNotification.show(context, 'Removed from Home');
+                    } else {
+                      HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
+                      AppNotification.show(context, 'Pinned to Home');
+                    }
+                  } else if (val == 'edit') {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -986,48 +1126,64 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     _confirmDeleteGoal(context, goal);
                   }
                 },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_outlined, size: 20),
-                        SizedBox(width: 8),
-                        Text('Edit Metadata'),
-                      ],
+                itemBuilder: (context) {
+                  final isPinned = HomeLayoutService.isGoalAdded(goal.id);
+                  return [
+                    PopupMenuItem(
+                      value: 'toggle_home',
+                      child: Row(
+                        children: [
+                          Icon(
+                            isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(isPinned ? 'Remove from Home' : 'Pin to Home'),
+                        ],
+                      ),
                     ),
-                  ),
-                  PopupMenuItem(
-                    value: 'pause',
-                    child: Row(
-                      children: [
-                        Icon(isPaused ? Icons.play_arrow_outlined : Icons.pause_outlined, size: 20),
-                        SizedBox(width: 8),
-                        Text(isPaused ? 'Resume Goal' : 'Pause Goal'),
-                      ],
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined, size: 20),
+                          SizedBox(width: 8),
+                          Text('Edit Metadata'),
+                        ],
+                      ),
                     ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'archive',
-                    child: Row(
-                      children: [
-                        Icon(Icons.archive_outlined, size: 20),
-                        SizedBox(width: 8),
-                        Text('Archive Goal'),
-                      ],
+                    PopupMenuItem(
+                      value: 'pause',
+                      child: Row(
+                        children: [
+                          Icon(isPaused ? Icons.play_arrow_outlined : Icons.pause_outlined, size: 20),
+                          SizedBox(width: 8),
+                          Text(isPaused ? 'Resume Goal' : 'Pause Goal'),
+                        ],
+                      ),
                     ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_outline, size: 20, color: colorScheme.error),
-                        SizedBox(width: 8),
-                        Text('Delete Goal', style: TextStyle(color: colorScheme.error)),
-                      ],
+                    const PopupMenuItem(
+                      value: 'archive',
+                      child: Row(
+                        children: [
+                          Icon(Icons.archive_outlined, size: 20),
+                          SizedBox(width: 8),
+                          Text('Archive Goal'),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline, size: 20, color: colorScheme.error),
+                          SizedBox(width: 8),
+                          Text('Delete Goal', style: TextStyle(color: colorScheme.error)),
+                        ],
+                      ),
+                    ),
+                  ];
+                },
               ),
             ],
           ),
@@ -1604,7 +1760,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             for (int i = 0; i < metrics.length; i++) ...[
               _buildMetricCardItem(
                 context,
@@ -1613,8 +1769,9 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 activeTargets[metrics[i].id] ?? activeTargets['default'] ?? const GoalMetricTarget(),
                 isMilestone,
                 accentColor,
+                totalMetrics: metrics.length,
               ),
-              if (i < metrics.length - 1) const SizedBox(height: 8),
+              if (i < metrics.length - 1) const SizedBox(height: 5),
             ],
           ],
         ),
@@ -1627,6 +1784,23 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     final colorScheme = theme.colorScheme;
 
     String raw = metric.displayFormat?.trim() ?? '';
+    if (raw.contains('[') || raw.contains(']')) {
+      raw = raw
+          .replaceAll(RegExp(r'\[(?:SUM|AVG|COUNT|MIN|MAX)\([^\]]+\)\]'), '{value}')
+          .replaceAll('[value]', '{value}')
+          .replaceAll('[maxTarget]', '{target_high}')
+          .replaceAll('[minTarget]', '{target_low}')
+          .replaceAll('[target]', '{target_low}')
+          .replaceAll('[target_low]', '{target_low}')
+          .replaceAll('[target_high]', '{target_high}')
+          .replaceAll('<=', '≤')
+          .replaceAll('>=', '≥');
+      raw = raw.replaceAll(RegExp(r'\[[^\]]*\]'), '');
+      raw = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (!raw.contains('{value}')) {
+        raw = '{value} $raw'.trim();
+      }
+    }
     if (raw.isEmpty) {
       if (metric.targetCondition == GoalCondition.between) {
         raw = '{value} / {target_low} - {target_high}';
@@ -1744,8 +1918,9 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     int index,
     GoalMetricTarget target,
     bool isMilestone,
-    Color accentColor,
-  ) {
+    Color accentColor, {
+    required int totalMetrics,
+  }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -1753,46 +1928,47 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     if (isMilestone && target.startValue != null) {
       final baseFormatted = _formatNumber(target.startValue);
       final targetFormatted = _formatTargetDisplay(target, metric.targetCondition, null);
-      targetStr = 'Target: $baseFormatted to $targetFormatted';
+      targetStr = '$baseFormatted to $targetFormatted';
     } else if (metric.targetCondition == GoalCondition.between) {
       final minFormatted = target.minTarget != null ? _formatNumber(target.minTarget) : '—';
       final maxFormatted = target.maxTarget != null ? _formatNumber(target.maxTarget) : '—';
-      targetStr = 'Target: $minFormatted to $maxFormatted';
+      targetStr = '$minFormatted to $maxFormatted';
     } else {
       final targetFormatted = _formatTargetDisplay(target, metric.targetCondition, null);
-      targetStr = 'Target: $targetFormatted';
+      targetStr = targetFormatted;
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(9),
         border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Center(
-              child: Text(
-                '#${index + 1}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurfaceVariant,
-                  fontSize: 10,
+          if (totalMetrics > 1) ...[
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Center(
+                child: Text(
+                  '#${index + 1}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurfaceVariant,
+                    fontSize: 10,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
+            const SizedBox(width: 8),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1832,10 +2008,12 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 3),
 
-                // Row 2: Display pattern cards (left), Target & basevalue (right)
+                // Row 2: Display pattern cards (left), Target & basevalue (bottom right)
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Flexible(
                       child: _buildDisplayPatternCards(context, metric, accentColor),
@@ -1843,6 +2021,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     const SizedBox(width: 8),
                     Text(
                       targetStr,
+                      textAlign: TextAlign.right,
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
@@ -2018,6 +2197,15 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
       allEvals.add(eval);
     }
 
+    if (widget.openCurrentPeriodHistory && !_hasOpenedCurrentPeriod && allEvals.isNotEmpty) {
+      _hasOpenedCurrentPeriod = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _showPeriodDrillDownSheet(context, 0, allEvals, goal, accent, isFromHomeShortcut: true);
+        }
+      });
+    }
+
     final displayedEvals = allEvals.take(_historyDisplayLimit).toList();
 
     return Column(
@@ -2117,6 +2305,47 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 ),
               ],
             ),
+            if (eval.metricEvaluations.length > 1) ...[
+              const SizedBox(height: 8),
+              Builder(
+                builder: (context) {
+                  final inProgressCount = eval.metricEvaluations
+                      .where((m) => m.status == PeriodEvaluationStatus.inProgress)
+                      .length;
+                  final metCount = eval.metricEvaluations
+                      .where((m) => m.status == PeriodEvaluationStatus.met)
+                      .length;
+                  final missedCount = eval.metricEvaluations
+                      .where((m) => m.status == PeriodEvaluationStatus.missed)
+                      .length;
+
+                  return Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      if (inProgressCount > 0)
+                        _buildStatusCountBadge(
+                          count: inProgressCount,
+                          label: 'In Progress',
+                          color: accent,
+                        ),
+                      if (metCount > 0)
+                        _buildStatusCountBadge(
+                          count: metCount,
+                          label: 'Met',
+                          color: colorScheme.primary,
+                        ),
+                      if (missedCount > 0)
+                        _buildStatusCountBadge(
+                          count: missedCount,
+                          label: 'Missed',
+                          color: colorScheme.error,
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
             const SizedBox(height: 10),
 
             // Render each metric in this period
@@ -2131,7 +2360,12 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
             ] else ...[
               for (int i = 0; i < eval.metricEvaluations.length; i++) ...[
                 if (i > 0) const SizedBox(height: 8),
-                _buildMetricPeriodRow(context, eval.metricEvaluations[i], statusColor, index: i),
+                _buildMetricPeriodRow(
+                  context,
+                  eval.metricEvaluations[i],
+                  statusColor,
+                  index: eval.metricEvaluations.length > 1 ? i : null,
+                ),
               ],
             ],
           ],
@@ -2231,6 +2465,29 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     );
   }
 
+  Widget _buildStatusCountBadge({
+    required int count,
+    required String label,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        '$count $label',
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
   Widget _buildMilestoneStatusContent(
     BuildContext context,
     Goal goal,
@@ -2290,7 +2547,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 context,
                 eval.metricEvaluations[i],
                 eval.isCompleted ? colorScheme.primary : accent,
-                index: i,
+                index: eval.metricEvaluations.length > 1 ? i : null,
               ),
             ),
           ],

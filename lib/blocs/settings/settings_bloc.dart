@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../database/database.dart';
 import '../../services/backup/local_backup_service.dart';
+import '../goals/goals_bloc.dart';
+import '../goals/goals_event.dart';
 import '../logs/logs_bloc.dart';
 import '../logs/logs_event.dart';
 import '../preferences/preferences_bloc.dart';
@@ -25,6 +27,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final TagsBloc? tagsBloc;
   final RepetitiveLogsBloc? repetitiveLogsBloc;
   final PreferencesBloc? preferencesBloc;
+  final GoalsBloc? goalsBloc;
 
   SettingsBloc({
     required this.database,
@@ -33,6 +36,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     this.tagsBloc,
     this.repetitiveLogsBloc,
     this.preferencesBloc,
+    this.goalsBloc,
   }) : super(const SettingsState()) {
     on<LoadSettingsRequested>(_onLoadSettingsRequested);
     on<ExportBackupRequested>(_onExportBackupRequested);
@@ -161,6 +165,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         tagsBloc?.add(const LoadTagsRequested());
         repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
         preferencesBloc?.add(const LoadPreferencesRequested());
+        goalsBloc?.add(const LoadGoalsRequested());
 
         emit(state.copyWith(
           isRestoring: false,
@@ -200,6 +205,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       tagsBloc?.add(const LoadTagsRequested());
       repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
       preferencesBloc?.add(const LoadPreferencesRequested());
+      goalsBloc?.add(const LoadGoalsRequested());
 
       final updatedStats = await LocalBackupService.getDatabaseStats(database);
       emit(state.copyWith(

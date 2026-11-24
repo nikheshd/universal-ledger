@@ -21,7 +21,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   late final List<Widget> _pages = [
     HomeScreen(
-      onNavigateToTab: _onTabSelected,
+      onNavigateToTab: _onProgrammaticTabSelected,
     ),
     const TemplatesScreen(),
     const LogsScreen(),
@@ -32,15 +32,27 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void initState() {
     super.initState();
     _selectedIndex = widget.initialIndex;
-    if (_selectedIndex == 2) {
+    if (_selectedIndex == 2 && widget.initialIndex == 2) {
+      // Direct launch on logs tab
       LogsScreen.resetToDefaultFilters();
     }
   }
 
-  void _onTabSelected(int index) {
+  void _onBottomNavDestinationSelected(int index) {
+    if (index == 0) {
+      HomeScreen.resetToHomeDefaults();
+    }
     if (index == 2) {
+      // User tapped the bottom nav logs icon -> show default filters
       LogsScreen.resetToDefaultFilters();
     }
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
+  void _onProgrammaticTabSelected(int index) {
+    // Redirection from activity map, category, etc. -> preserve active filters
     setState(() {
       _selectedIndex = index;
     });
@@ -56,7 +68,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-        onDestinationSelected: _onTabSelected,
+        onDestinationSelected: _onBottomNavDestinationSelected,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),

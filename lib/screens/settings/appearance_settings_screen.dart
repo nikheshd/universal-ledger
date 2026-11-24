@@ -190,10 +190,9 @@ class AppearanceSettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
 
-            // Presets Wrap
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
+            // Presets evenly spread across the row
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: AccentPreset.values.map((preset) {
                 final bool isSelected =
                     !state.useMaterialYou && state.accentPreset == preset;

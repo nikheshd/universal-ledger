@@ -5,6 +5,7 @@ import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_event.dart';
 import '../../database/database.dart';
 import '../../models/automation_rule.dart';
+import '../../models/default_templates.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formula_evaluator.dart';
@@ -262,15 +263,7 @@ class _AutomationsSettingsScreenState extends State<AutomationsSettingsScreen> {
                         tooltip: 'Add Automation',
                         padding: EdgeInsets.zero,
                         onPressed: () {
-                          if (_selectedTemplateId != null) {
-                            final template = allTemplates.firstWhere(
-                              (t) => t.id == _selectedTemplateId,
-                              orElse: () => allTemplates.first,
-                            );
-                            _openAutomationModal(context, currentTemplate: template);
-                          } else if (allTemplates.isNotEmpty) {
-                            _showCategoryPickerForNewAutomation(allTemplates);
-                          }
+                          _showAddAutomationOptions(context, allTemplates);
                         },
                       ),
                     ),
@@ -378,22 +371,242 @@ class _AutomationsSettingsScreenState extends State<AutomationsSettingsScreen> {
             const SizedBox(height: 20),
             FilledButton.icon(
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Create an Automation'),
-              onPressed: () {
-                if (_selectedTemplateId != null) {
-                  final template = templates.firstWhere(
-                    (t) => t.id == _selectedTemplateId,
-                    orElse: () => templates.first,
-                  );
-                  _openAutomationModal(context, currentTemplate: template);
-                } else if (templates.isNotEmpty) {
-                  _showCategoryPickerForNewAutomation(templates);
-                }
-              },
+              label: const Text('Add Automation'),
+              onPressed: () => _showAddAutomationOptions(context, templates),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  void _showAddAutomationOptions(BuildContext context, List<Template> templates) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final styles = theme.extension<AppStyles>();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      useSafeArea: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(styles?.radiusLarge ?? 24.0)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Add Automation',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => Navigator.of(sheetCtx).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Choose a preset automation or build a custom rule:',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ListTile(
+                            key: const Key('custom_automation_option_tile'),
+                            contentPadding: EdgeInsets.zero,
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: colorScheme.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(Icons.add, color: colorScheme.primary),
+                            ),
+                            title: const Text('Custom Automation', style: TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: const Text('Build a custom child-log rule between categories'),
+                            trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+                            onTap: () {
+                              Navigator.of(sheetCtx).pop();
+                              if (_selectedTemplateId != null) {
+                                final template = templates.firstWhere(
+                                  (t) => t.id == _selectedTemplateId,
+                                  orElse: () => templates.first,
+                                );
+                                _openAutomationModal(context, currentTemplate: template);
+                              } else if (templates.isNotEmpty) {
+                                _showCategoryPickerForNewAutomation(templates);
+                              }
+                            },
+                          ),
+                          const Divider(height: 24),
+                          ...DefaultAutomationPreset.presets.map((preset) {
+                            Template? triggerCategory;
+                            Template? targetCategory;
+                            try {
+                              triggerCategory = templates.firstWhere(
+                                (t) =>
+                                    t.id == preset.triggerCategoryId ||
+                                    t.name.trim().toLowerCase() == preset.triggerCategoryName.toLowerCase(),
+                              );
+                            } catch (_) {}
+                            try {
+                              targetCategory = templates.firstWhere(
+                                (t) =>
+                                    t.id == preset.targetCategoryId ||
+                                    t.name.trim().toLowerCase() == preset.targetCategoryName.toLowerCase(),
+                              );
+                            } catch (_) {}
+
+                            final isAvailable = triggerCategory != null && targetCategory != null;
+                            final accentColor = isAvailable && triggerCategory.colorSeed != null
+                                ? Color(triggerCategory.colorSeed!)
+                                : colorScheme.primary;
+
+                            final existingRules = triggerCategory != null
+                                ? FormulaEvaluator.parseAutomationsFromConfig(triggerCategory.fieldsConfigJson)
+                                : <AutomationRule>[];
+                            final isAlreadyAdded = existingRules.any(
+                              (r) => r.id == preset.rule.id || r.name.trim().toLowerCase() == preset.rule.name.toLowerCase(),
+                            );
+
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                  color: isAvailable
+                                      ? accentColor.withValues(alpha: 0.3)
+                                      : colorScheme.outlineVariant.withValues(alpha: 0.3),
+                                ),
+                              ),
+                              color: isAvailable
+                                  ? accentColor.withValues(alpha: 0.05)
+                                  : colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                leading: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: isAvailable
+                                        ? accentColor.withValues(alpha: 0.15)
+                                        : colorScheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      triggerCategory?.icon ?? '⚡',
+                                      style: const TextStyle(fontSize: 20),
+                                    ),
+                                  ),
+                                ),
+                                title: Row(
+                                  children: [
+                                    Text(
+                                      preset.name,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: isAvailable ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    if (isAlreadyAdded) ...[
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: colorScheme.primaryContainer,
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          'Active',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                            color: colorScheme.onPrimaryContainer,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                subtitle: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      preset.description,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    if (!isAvailable) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        "Requires '${preset.triggerCategoryName}' and '${preset.targetCategoryName}' categories",
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: colorScheme.error,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                trailing: isAvailable && !isAlreadyAdded
+                                    ? FilledButton.tonal(
+                                        onPressed: () {
+                                          final ruleWithActualTarget = preset.rule.copyWith(
+                                            targetTemplateId: targetCategory!.id,
+                                          );
+                                          final updatedRules = [...existingRules, ruleWithActualTarget];
+                                          _saveAutomations(context, triggerCategory!, updatedRules);
+                                          Navigator.of(sheetCtx).pop();
+                                          AppNotification.show(context, '${preset.name} added.');
+                                        },
+                                        style: FilledButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        ),
+                                        child: const Text('Add'),
+                                      )
+                                    : null,
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 

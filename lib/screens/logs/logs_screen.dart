@@ -14,6 +14,7 @@ import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_state.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/date_header_helper.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/category_picker_modal.dart';
 import '../../services/category_order_service.dart';
@@ -503,33 +504,9 @@ class _LogsScreenState extends State<LogsScreen> {
     return '$hour:$minute $ampm';
   }
 
-  /// Formats [dt] into relative day group headers (`'Today'`, `'Yesterday'`, or `'Mon, Oct 15'`).
+  /// Formats [dt] into relative day group headers (`'Today (Nov 23)'`, `'Yesterday (Nov 22)'`, etc.).
   String _getDayHeader(DateTime dt) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final tomorrow = today.add(const Duration(days: 1));
-    final yesterday = today.subtract(const Duration(days: 1));
-    final date = DateTime(dt.year, dt.month, dt.day);
-
-    if (date == today) {
-      return 'Today';
-    } else if (date == tomorrow) {
-      return 'Tomorrow';
-    } else if (date == yesterday) {
-      return 'Yesterday';
-    } else {
-      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      const months = [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-      ];
-      final dayName = days[dt.weekday - 1];
-      final monthName = months[dt.month - 1];
-      if (dt.year == now.year) {
-        return '$dayName, $monthName ${dt.day}';
-      } else {
-        return '$monthName ${dt.day}, ${dt.year}';
-      }
-    }
+    return DateHeaderHelper.formatDayHeader(dt);
   }
 
   String _selectedCategoryTitle(Map<String, Template> templateMap) {
@@ -1077,6 +1054,7 @@ class _LogsScreenState extends State<LogsScreen> {
                           colorScheme: colorScheme,
                           styles: styles,
                           templateMap: templateMap,
+                          allTags: allTags,
                           autoScroll: autoScrollHorizontal,
                         ),
 
@@ -1976,12 +1954,16 @@ class _LogsScreenState extends State<LogsScreen> {
           ),
         ),
         IconButton(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           icon: const Icon(Icons.search),
           tooltip: 'Search logs',
           onPressed: () => setState(() => _isSearchOpen = true),
         ),
         IconButton(
           key: const Key('filter_button'),
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           icon: Badge(
             isLabelVisible: _filterCriteria.isActive,
             label: Text('${_filterCriteria.activeCount}'),
@@ -1990,7 +1972,7 @@ class _LogsScreenState extends State<LogsScreen> {
           tooltip: 'Filter logs',
           onPressed: () => _openFilterSheet(templates, allTags),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 8),
         FilledButton.icon(
           icon: const Icon(Icons.check, size: 18),
           label: const Text('Attach'),
@@ -2084,12 +2066,16 @@ class _LogsScreenState extends State<LogsScreen> {
           ),
         ),
         IconButton(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           icon: const Icon(Icons.search),
           tooltip: 'Search logs',
           onPressed: () => setState(() => _isSearchOpen = true),
         ),
         IconButton(
           key: const Key('filter_button'),
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           icon: Badge(
             isLabelVisible: _filterCriteria.isActive,
             label: Text('${_filterCriteria.activeCount}'),
@@ -2098,14 +2084,8 @@ class _LogsScreenState extends State<LogsScreen> {
           tooltip: 'Filter logs',
           onPressed: () => _openFilterSheet(templates, allTags),
         ),
-        if (_selectedTab == 0)
-          IconButton(
-            icon: const Icon(Icons.checklist_rtl),
-            tooltip: 'Select multiple logs',
-            onPressed: () => setState(() => _isMultiSelectMode = true),
-          ),
         if (!widget.isSelectionMode) ...[
-          const SizedBox(width: 4),
+          const SizedBox(width: 8),
           Container(
             width: 36,
             height: 36,
@@ -2157,6 +2137,7 @@ class _LogsScreenState extends State<LogsScreen> {
     required ColorScheme colorScheme,
     required AppStyles? styles,
     required Map<String, Template> templateMap,
+    required List<Tag> allTags,
     required bool autoScroll,
   }) {
     final now = DateTime.now();
@@ -2391,11 +2372,27 @@ class _LogsScreenState extends State<LogsScreen> {
                       final lName = tagName.trim().toLowerCase();
                       final isImported = lName == 'imported' || lName == '⤓' || lName == 'file_download_outlined';
                       final isRepetitive = lName == 'repetitive' || lName == '🔁' || lName == 'repeat_rounded' || lName == 'repeat';
-                      final Widget avatarWidget = isImported
-                          ? Icon(Icons.file_download_outlined, size: 13, color: colorScheme.secondary)
-                          : (isRepetitive
-                              ? Icon(Icons.repeat_rounded, size: 13, color: colorScheme.secondary)
-                              : const Text('🏷️', style: TextStyle(fontSize: 12)));
+
+                      // Find matching tag definition in allTags
+                      Tag? matchedTag;
+                      for (final t in allTags) {
+                        if (t.name.trim().toLowerCase() == lName) {
+                          matchedTag = t;
+                          break;
+                        }
+                      }
+
+                      final iconStr = matchedTag?.icon?.trim();
+                      final Widget avatarWidget;
+                      if (isImported || iconStr == 'file_download_outlined' || iconStr == '⤓') {
+                        avatarWidget = Icon(Icons.file_download_outlined, size: 13, color: colorScheme.secondary);
+                      } else if (isRepetitive || iconStr == 'repeat_rounded' || iconStr == '🔁') {
+                        avatarWidget = Icon(Icons.repeat_rounded, size: 13, color: colorScheme.secondary);
+                      } else if (iconStr != null && iconStr.isNotEmpty) {
+                        avatarWidget = Text(iconStr, style: const TextStyle(fontSize: 12));
+                      } else {
+                        avatarWidget = const Text('🏷️', style: TextStyle(fontSize: 12));
+                      }
 
                       return Padding(
                         padding: const EdgeInsets.only(right: 6.0),

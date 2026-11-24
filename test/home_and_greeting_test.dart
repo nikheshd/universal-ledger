@@ -374,11 +374,17 @@ void main() {
       expect(find.text('Wednesday, Nov 18, 2026'), findsOneWidget);
       expect(find.text('1 log recorded'), findsOneWidget);
       expect(find.text('Expenses'), findsOneWidget);
-      expect(find.text('1 log'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('day_inspection_category_cat-1')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
       // Category count card itself does not display numeric aggregates
       expect(
         find.descendant(
-          of: find.byKey(const Key('day_inspection_category_cat-expenses')),
+          of: find.byKey(const Key('day_inspection_category_cat-1')),
           matching: find.textContaining('450 ₹'),
         ),
         findsNothing,
@@ -640,7 +646,13 @@ void main() {
         find.descendant(of: find.byType(DayInspectionSheet), matching: find.text('Expenses')),
         findsOneWidget,
       );
-      expect(find.text('1 log'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('day_inspection_category_cat-expenses')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
       // Category count card itself does not display numeric aggregates
       expect(
         find.descendant(

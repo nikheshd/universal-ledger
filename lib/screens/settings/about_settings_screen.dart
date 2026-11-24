@@ -74,19 +74,100 @@ class AboutSettingsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Version 1.0.0+7',
+                    'Version 1.0.0+8',
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'A local-first, highly customizable universal ledger and personal tracking OS. Designed for speed, privacy, and full control over your data.',
+                    'A highly customizable universal ledger and personal tracking OS. Designed for speed, privacy, and full control over your data.',
                     textAlign: TextAlign.center,
                     style: textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       height: 1.4,
                     ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: styles.spacingMedium),
+
+          // Key Capabilities Card (Brief Overview)
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: EdgeInsets.all(styles.spacingMedium),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Key Capabilities',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'What you can do with Vidha',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  _buildBriefFeatureRow(
+                    context,
+                    icon: Icons.lock_outline_rounded,
+                    color: colorScheme.primary,
+                    title: '100% Offline-First',
+                    description: 'Local SQLite storage, zero external servers, and complete data privacy.',
+                  ),
+                  const SizedBox(height: 10),
+                  _buildBriefFeatureRow(
+                    context,
+                    icon: Icons.folder_copy_outlined,
+                    color: colorScheme.primary,
+                    title: 'Universal Categories',
+                    description: 'Custom numeric fields, formulas, icons, and dynamic display cards.',
+                  ),
+                  const SizedBox(height: 10),
+                  _buildBriefFeatureRow(
+                    context,
+                    icon: Icons.edit_note_rounded,
+                    color: colorScheme.secondary,
+                    title: 'Fast & Flexible Logging',
+                    description: 'Quick Log, recurring schedules, tag tagging, and multi-select batch actions.',
+                  ),
+                  const SizedBox(height: 10),
+                  _buildBriefFeatureRow(
+                    context,
+                    icon: Icons.track_changes_rounded,
+                    color: colorScheme.tertiary,
+                    title: 'Goals & Multi-Metric Targets',
+                    description: 'Recurring & milestone targets, range conditions, and audit history.',
+                  ),
+                  const SizedBox(height: 10),
+                  _buildBriefFeatureRow(
+                    context,
+                    icon: Icons.bolt_rounded,
+                    color: colorScheme.primary,
+                    title: 'Smart Automations',
+                    description: 'Parent-to-child log triggers that calculate and spawn linked logs automatically.',
+                  ),
+                  const SizedBox(height: 10),
+                  _buildBriefFeatureRow(
+                    context,
+                    icon: Icons.dashboard_outlined,
+                    color: colorScheme.secondary,
+                    title: 'Home Hub & Dashboard',
+                    description: 'Contextual greetings, flame streak tiers, heatmaps, and modular cards.',
                   ),
                 ],
               ),
@@ -126,6 +207,7 @@ class AboutSettingsScreen extends StatelessWidget {
                   icon: Icons.dashboard_outlined,
                   items: [
                     'Dynamic contextual greetings adapting to time of day and holidays.',
+                    'Home Goal Cards: Pin active goals directly to your Home tab with live progress tracking, status badges, and one-tap history.',
                     'Interactive monthly activity heatmap & week view with real-time heat intensity.',
                     'Visual streak tracking powered by customizable flame animations (Calm, Fire, Soguk Seri Atesi) across Low, Medium, and High burn tiers.',
                     'Overview metrics card with switchable Daily, Weekly, Monthly, and Yearly aggregation horizons.',
@@ -137,6 +219,8 @@ class AboutSettingsScreen extends StatelessWidget {
                   title: 'Goals & Target Tracking',
                   icon: Icons.track_changes_rounded,
                   items: [
+                    'Pinned Home Goal Cards: Track goals alongside daily overview and calendar with full progress indicators and period history drill-down.',
+                    'Predefined Metric Card Tokens: Seamless interactive token cards ([Metric], [ / ≥ ], [Target Low]) across creation, edit modals, and goal views.',
                     'Recurring goals (Daily, Weekly, Monthly, Yearly) and Milestone goals with deadline target tracking.',
                     'Seamless flow: automatically navigates straight to Goal View immediately upon goal creation.',
                     'Intuitive condition toggles: easily configure "≥ At Least" and "≤ At Most" conditions independently or combine both for target ranges.',
@@ -228,42 +312,6 @@ class AboutSettingsScreen extends StatelessWidget {
           ),
           SizedBox(height: styles.spacingMedium),
 
-          // Privacy Card
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(styles.spacingMedium),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.lock_outline_rounded, color: colorScheme.primary, size: 20),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '100% Offline-First',
-                          style: textTheme.titleSmall?.copyWith(
-                            color: colorScheme.onSurface,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Your categories and logs are stored strictly on your local device in standard SQLite. No external servers or third-party analytics have access to your ledger.',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SizedBox(height: styles.spacingMedium),
 
           // Contact Email Card
           Builder(
@@ -316,6 +364,56 @@ class AboutSettingsScreen extends StatelessWidget {
           const SizedBox(height: 24),
         ],
       ),
+    );
+  }
+
+  Widget _buildBriefFeatureRow(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String description,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 20, color: color),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                description,
+                style: textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

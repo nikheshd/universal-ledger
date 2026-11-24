@@ -90,6 +90,7 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
         dayOfWeek: event.dayOfWeek,
         dayOfMonth: event.dayOfMonth,
         monthOfYear: event.monthOfYear,
+        daysOfWeek: RepetitionCalculator.parseDaysOfWeek(event.string2),
         scheduledTime: scheduledTime,
       );
 
@@ -151,6 +152,7 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
                 numeric9: Value(event.numeric9),
                 numeric10: Value(event.numeric10),
                 string1: Value(event.string1),
+                string2: Value(event.string2),
                 tag1: Value(repTags[0]),
                 tag2: Value(repTags.length > 1 ? repTags[1] : null),
                 tag3: Value(repTags.length > 2 ? repTags[2] : null),
@@ -245,6 +247,7 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
         dayOfWeek: item.dayOfWeek,
         dayOfMonth: item.dayOfMonth,
         monthOfYear: item.monthOfYear,
+        daysOfWeek: RepetitionCalculator.parseDaysOfWeek(item.string2),
       );
 
       bool isNowFinished = false;
@@ -357,6 +360,7 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
       if (existing == null) return;
 
       final freq = RepetitionFrequency.fromString(event.frequency);
+      final daysOfWeek = RepetitionCalculator.parseDaysOfWeek(event.string2);
       DateTime nextDue = event.nextDueDate ??
           RepetitionCalculator.calculateNextDueDate(
             currentDate: event.startDate,
@@ -364,6 +368,7 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
             dayOfWeek: event.dayOfWeek,
             dayOfMonth: event.dayOfMonth,
             monthOfYear: event.monthOfYear,
+            daysOfWeek: daysOfWeek,
           );
 
       if (event.nextDueDate == null) {
@@ -374,6 +379,7 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
             dayOfWeek: event.dayOfWeek,
             dayOfMonth: event.dayOfMonth,
             monthOfYear: event.monthOfYear,
+            daysOfWeek: daysOfWeek,
           );
         }
       }
@@ -429,6 +435,7 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
           numeric9: Value(event.numeric9),
           numeric10: Value(event.numeric10),
           string1: Value(event.string1),
+          string2: Value(event.string2),
           tag1: Value(repTags[0]),
           tag2: Value(repTags.length > 1 ? repTags[1] : null),
           tag3: Value(repTags.length > 2 ? repTags[2] : null),

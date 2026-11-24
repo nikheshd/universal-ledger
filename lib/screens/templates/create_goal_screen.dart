@@ -9,6 +9,7 @@ import '../../blocs/goals/goals_event.dart';
 import '../../blocs/tags/tags_bloc.dart';
 import '../../database/database.dart';
 import '../../models/app_preferences.dart';
+import '../../models/default_templates.dart';
 import '../../models/goal_models.dart';
 import '../../services/preferences/preferences_service.dart';
 import '../../theme/app_theme.dart';
@@ -22,11 +23,13 @@ class CreateGoalArgs {
   final Template template;
   final Goal? existingGoal;
   final GoalVersion? activeVersion;
+  final DefaultGoalPreset? initialPreset;
 
   const CreateGoalArgs({
     required this.template,
     this.existingGoal,
     this.activeVersion,
+    this.initialPreset,
   });
 }
 
@@ -84,12 +87,14 @@ class CreateGoalScreen extends StatefulWidget {
   final Template template;
   final Goal? existingGoal;
   final GoalVersion? activeVersion;
+  final DefaultGoalPreset? initialPreset;
 
   const CreateGoalScreen({
     super.key,
     required this.template,
     this.existingGoal,
     this.activeVersion,
+    this.initialPreset,
   });
 
   @override
@@ -138,15 +143,17 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
     super.initState();
     final existing = widget.existingGoal;
     final version = widget.activeVersion;
+    final preset = widget.initialPreset;
 
-    _titleController = TextEditingController(text: existing?.title ?? '');
-    _notesController = TextEditingController(text: existing?.notes ?? '');
+    _titleController = TextEditingController(text: existing?.title ?? preset?.title ?? '');
+    _notesController = TextEditingController(text: existing?.notes ?? preset?.description ?? '');
 
-    _showDescription = existing?.notes != null && existing!.notes!.trim().isNotEmpty;
+    _showDescription = (existing?.notes != null && existing!.notes!.trim().isNotEmpty) ||
+        (preset != null && preset.description.isNotEmpty);
     _evaluationFrom = version?.effectiveFrom ?? DateTime.now();
 
     _goalType = GoalType.fromString(existing?.goalType);
-    _frequency = GoalFrequency.fromString(existing?.frequency) ?? GoalFrequency.daily;
+    _frequency = GoalFrequency.fromString(existing?.frequency ?? preset?.frequency) ?? GoalFrequency.daily;
     _tagFilterMode = TagFilterMode.fromString(existing?.tagFilterMode);
 
     if (existing?.tagFiltersJson != null && existing!.tagFiltersJson!.isNotEmpty) {
@@ -174,7 +181,24 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
       _targetDeadline = version!.targetDate!;
     }
 
-    _loadExistingMetrics();
+    if (existing == null && preset != null) {
+      for (final m in preset.metrics) {
+        _stagedMetrics.add(
+          _MetricStagingItem(
+            id: m.id,
+            name: m.name,
+            formula: m.formula,
+            displayFormat: m.displayFormat,
+            targetCondition: GoalCondition.fromString(m.targetCondition),
+            targetValue: m.targetValue,
+            minTarget: m.minTarget,
+            maxTarget: m.maxTarget,
+          ),
+        );
+      }
+    } else {
+      _loadExistingMetrics();
+    }
     _loadPreferences();
   }
 
@@ -642,14 +666,19 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
     final formatCtrl = TextEditingController(
       text: existingMetric?.displayFormat ?? initialDefaultFormat,
     );
-    final targetValCtrl = TextEditingController(
-      text: existingMetric?.targetValue != null ? _formatNum(existingMetric!.targetValue!) : '',
-    );
     final minTargetCtrl = TextEditingController(
-      text: existingMetric?.minTarget != null ? _formatNum(existingMetric!.minTarget!) : '',
+      text: existingMetric?.minTarget != null
+          ? _formatNum(existingMetric!.minTarget!)
+          : (existingMetric?.targetCondition == GoalCondition.atLeast && existingMetric?.targetValue != null
+              ? _formatNum(existingMetric!.targetValue!)
+              : ''),
     );
     final maxTargetCtrl = TextEditingController(
-      text: existingMetric?.maxTarget != null ? _formatNum(existingMetric!.maxTarget!) : '',
+      text: existingMetric?.maxTarget != null
+          ? _formatNum(existingMetric!.maxTarget!)
+          : (existingMetric?.targetCondition == GoalCondition.atMost && existingMetric?.targetValue != null
+              ? _formatNum(existingMetric!.targetValue!)
+              : ''),
     );
     final baselineCtrl = TextEditingController(
       text: existingMetric?.milestoneStartValue != null ? _formatNum(existingMetric!.milestoneStartValue!) : '',
@@ -696,9 +725,23 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                           existingMetric == null ? 'Add Metric' : 'Edit Metric',
                           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.close, size: 20),
-                          onPressed: () => Navigator.pop(modalCtx),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (existingMetric != null)
+                              IconButton(
+                                icon: Icon(Icons.delete_outline, size: 20, color: colorScheme.error),
+                                tooltip: 'Delete Metric',
+                                onPressed: () {
+                                  Navigator.pop(modalCtx);
+                                  setState(() => _stagedMetrics.removeWhere((m) => m.id == existingMetric.id));
+                                },
+                              ),
+                            IconButton(
+                              icon: const Icon(Icons.close, size: 20),
+                              onPressed: () => Navigator.pop(modalCtx),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -711,22 +754,6 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                         labelText: 'Metric Name',
                         hintText: 'e.g. Calories, Protein, Weight',
                       ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Interactive Metric Display Format Builder
-                    _MetricDisplayFormatBuilder(
-                      key: ValueKey('format_builder_${condition.name}_${formatCtrl.text}'),
-                      initialFormat: formatCtrl.text,
-                      accentColor: accent,
-                      condition: condition,
-                      sampleTargetLow: double.tryParse(minTargetCtrl.text) ?? (double.tryParse(targetValCtrl.text) ?? 2000),
-                      sampleTargetHigh: double.tryParse(maxTargetCtrl.text) ?? 3000,
-                      sampleTarget: double.tryParse(targetValCtrl.text) ?? (double.tryParse(maxTargetCtrl.text) ?? 2000),
-                      sampleValue: double.tryParse(baselineCtrl.text) ?? 650,
-                      onFormatChanged: (newFormat) {
-                        formatCtrl.text = newFormat;
-                      },
                     ),
                     const SizedBox(height: 16),
 
@@ -876,7 +903,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      '≥  At Least',
+                                      'Target min',
                                       style: TextStyle(
                                         color: isAtLeast ? accent : colorScheme.onSurface,
                                         fontWeight: isAtLeast ? FontWeight.bold : FontWeight.w500,
@@ -937,7 +964,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      '≤  At Most',
+                                      'Target max',
                                       style: TextStyle(
                                         color: isAtMost ? accent : colorScheme.onSurface,
                                         fontWeight: isAtMost ? FontWeight.bold : FontWeight.w500,
@@ -963,7 +990,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                               controller: minTargetCtrl,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
                               decoration: const InputDecoration(
-                                labelText: 'Min Target',
+                                labelText: 'Target min',
                               ),
                             ),
                           ),
@@ -973,21 +1000,45 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                               controller: maxTargetCtrl,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
                               decoration: const InputDecoration(
-                                labelText: 'Max Target',
+                                labelText: 'Target max',
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ] else ...[
+                    ] else if (condition == GoalCondition.atLeast) ...[
                       TextField(
-                        controller: targetValCtrl,
+                        controller: minTargetCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         decoration: const InputDecoration(
-                          labelText: 'Target Value',
+                          labelText: 'Target min',
+                        ),
+                      ),
+                    ] else ...[
+                      TextField(
+                        controller: maxTargetCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Target max',
                         ),
                       ),
                     ],
+                    const SizedBox(height: 16),
+
+                    // Interactive Metric Display Format Builder
+                    _MetricDisplayFormatBuilder(
+                      key: ValueKey('format_builder_${condition.name}_${formatCtrl.text}'),
+                      initialFormat: formatCtrl.text,
+                      accentColor: accent,
+                      condition: condition,
+                      sampleTargetLow: double.tryParse(minTargetCtrl.text) ?? 2000,
+                      sampleTargetHigh: double.tryParse(maxTargetCtrl.text) ?? 3000,
+                      sampleTarget: (condition == GoalCondition.atMost ? double.tryParse(maxTargetCtrl.text) : double.tryParse(minTargetCtrl.text)) ?? 2000,
+                      sampleValue: double.tryParse(baselineCtrl.text) ?? 650,
+                      onFormatChanged: (newFormat) {
+                        formatCtrl.text = newFormat;
+                      },
+                    ),
                     const SizedBox(height: 20),
 
                     // Confirm Metric Button
@@ -1012,19 +1063,24 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                             return;
                           }
 
-                          final targetVal = double.tryParse(targetValCtrl.text.trim());
                           final minVal = double.tryParse(minTargetCtrl.text.trim());
                           final maxVal = double.tryParse(maxTargetCtrl.text.trim());
+                          final targetVal = condition == GoalCondition.atLeast ? minVal : maxVal;
                           final baseVal = double.tryParse(baselineCtrl.text.trim());
 
                           if (condition == GoalCondition.between) {
                             if (minVal == null || maxVal == null) {
-                              AppNotification.show(modalCtx, 'Please enter min and max targets.');
+                              AppNotification.show(modalCtx, 'Please enter Target min and Target max.');
+                              return;
+                            }
+                          } else if (condition == GoalCondition.atLeast) {
+                            if (minVal == null) {
+                              AppNotification.show(modalCtx, 'Please enter Target min.');
                               return;
                             }
                           } else {
-                            if (targetVal == null) {
-                              AppNotification.show(modalCtx, 'Please enter a target value.');
+                            if (maxVal == null) {
+                              AppNotification.show(modalCtx, 'Please enter Target max.');
                               return;
                             }
                           }
@@ -1315,7 +1371,19 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final tagsBloc = context.watch<TagsBloc?>();
-    final allCategoryTags = tagsBloc?.state.tagsForTemplate(widget.template.id).map((t) => t.name).toList() ?? const <String>[];
+    final allCategoryTags = tagsBloc?.state
+            .tagsForTemplate(widget.template.id)
+            .where((t) {
+              final nameLower = t.name.trim().toLowerCase();
+              return nameLower != 'imported' &&
+                  nameLower != 'repetitive' &&
+                  nameLower != 'automation' &&
+                  nameLower != 'no tag' &&
+                  nameLower != 'notag';
+            })
+            .map((t) => t.name)
+            .toList() ??
+        const <String>[];
 
     return Card(
       child: Padding(
@@ -1361,10 +1429,10 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 3.2,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
+                    crossAxisCount: 3,
+                    childAspectRatio: 2.4,
+                    crossAxisSpacing: 6,
+                    mainAxisSpacing: 6,
                   ),
                   itemCount: allCategoryTags.length,
                   itemBuilder: (ctx, idx) {
@@ -1374,7 +1442,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                     final activeColor = isExclude ? colorScheme.error : accent;
 
                     return InkWell(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(8),
                       onTap: () {
                         setState(() {
                           if (isSelected) {
@@ -1385,12 +1453,12 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                         });
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                         decoration: BoxDecoration(
                           color: isSelected
                               ? activeColor.withValues(alpha: 0.18)
                               : colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: isSelected ? activeColor : colorScheme.outlineVariant.withValues(alpha: 0.4),
                             width: isSelected ? 1.5 : 1.0,
@@ -1402,17 +1470,17 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                               isSelected
                                   ? (isExclude ? Icons.close_rounded : Icons.check_circle_rounded)
                                   : Icons.tag_rounded,
-                              size: 15,
+                              size: 13,
                               color: isSelected ? activeColor : colorScheme.onSurfaceVariant,
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 4),
                             Expanded(
                               child: Text(
                                 tag,
                                 style: TextStyle(
                                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                                   color: isSelected ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
-                                  fontSize: 12,
+                                  fontSize: 11,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -2063,147 +2131,278 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
     );
   }
 
-  /// Builds an individual metric card.
+  /// Builds an individual metric card matching the Goal View layout, tappable for edit/delete.
   Widget _buildMetricCard(BuildContext context, _MetricStagingItem metric, int index, Color accent) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final styles = theme.extension<AppStyles>();
     final isMilestone = _goalType == GoalType.milestone;
 
     String targetStr = '';
-
-    if (metric.targetCondition == GoalCondition.between) {
-      final minStr = metric.minTarget != null ? _formatNum(metric.minTarget!) : '?';
-      final maxStr = metric.maxTarget != null ? _formatNum(metric.maxTarget!) : '?';
-      targetStr = '$minStr – $maxStr';
+    if (isMilestone && metric.milestoneStartValue != null) {
+      final baseFormatted = _formatNum(metric.milestoneStartValue!);
+      final targetFormatted = _formatTargetDisplay(metric);
+      targetStr = '$baseFormatted to $targetFormatted';
+    } else if (metric.targetCondition == GoalCondition.between) {
+      final minFormatted = metric.minTarget != null ? _formatNum(metric.minTarget!) : '—';
+      final maxFormatted = metric.maxTarget != null ? _formatNum(metric.maxTarget!) : '—';
+      targetStr = '$minFormatted to $maxFormatted';
     } else {
-      final valStr = metric.targetValue != null ? _formatNum(metric.targetValue!) : '?';
-      targetStr = '${metric.targetCondition.symbol} $valStr';
+      final targetFormatted = _formatTargetDisplay(metric);
+      targetStr = targetFormatted;
     }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
-        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.35)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => _showAddOrEditMetricModal(metric),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (_stagedMetrics.length > 1) ...[
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Center(
                       child: Text(
                         '#$index',
-                        style: TextStyle(color: accent, fontWeight: FontWeight.bold, fontSize: 11),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 10,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        metric.name,
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _showAddOrEditMetricModal(metric),
                   ),
-                  IconButton(
-                    icon: Icon(Icons.delete_outline, size: 18, color: colorScheme.error),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
-                      setState(() => _stagedMetrics.removeWhere((m) => m.id == metric.id));
-                    },
-                  ),
+                  const SizedBox(width: 8),
                 ],
-              ),
-            ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Row 1: Title (left), Formula (right)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              metric.name,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSurface,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              metric.formula,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontFamily: 'monospace',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+
+                      // Row 2: Display pattern cards (left), Target & basevalue (bottom right)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: _buildDisplayPatternCards(context, metric, accent),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            targetStr,
+                            textAlign: TextAlign.right,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 6),
-
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              // Query Pill
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
-                ),
-                child: Text(
-                  metric.formula,
-                  style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
-                ),
-              ),
-
-              // Target condition & value pill
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: accent.withValues(alpha: 0.3)),
-                ),
-                child: Text(
-                  targetStr,
-                  style: TextStyle(color: accent, fontWeight: FontWeight.bold, fontSize: 11),
-                ),
-              ),
-
-              // Display format chip if set
-              if (metric.displayFormat != null && metric.displayFormat!.trim().isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    metric.displayFormat!,
-                    style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                  ),
-                ),
-
-              // Milestone baseline start value pill
-              if (isMilestone && metric.milestoneStartValue != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    'Baseline: ${_formatNum(metric.milestoneStartValue!)}',
-                    style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                  ),
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
+    );
+  }
+
+  String _formatTargetDisplay(_MetricStagingItem metric) {
+    if (metric.targetCondition == GoalCondition.between) {
+      final minStr = metric.minTarget != null ? _formatNum(metric.minTarget!) : '?';
+      final maxStr = metric.maxTarget != null ? _formatNum(metric.maxTarget!) : '?';
+      return '$minStr – $maxStr';
+    }
+    final prefix = metric.targetCondition == GoalCondition.atMost ? '≤ ' : '≥ ';
+    final val = metric.targetValue ?? (metric.targetCondition == GoalCondition.atMost ? metric.maxTarget : metric.minTarget);
+    final valStr = val != null ? _formatNum(val) : '?';
+    return '$prefix$valStr';
+  }
+
+  Widget _buildDisplayPatternCards(BuildContext context, _MetricStagingItem metric, Color accentColor) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    String raw = metric.displayFormat?.trim() ?? '';
+    if (raw.contains('[') || raw.contains(']')) {
+      raw = raw
+          .replaceAll(RegExp(r'\[(?:SUM|AVG|COUNT|MIN|MAX)\([^\]]+\)\]'), '{value}')
+          .replaceAll('[value]', '{value}')
+          .replaceAll('[maxTarget]', '{target_high}')
+          .replaceAll('[minTarget]', '{target_low}')
+          .replaceAll('[target]', '{target_low}')
+          .replaceAll('[target_low]', '{target_low}')
+          .replaceAll('[target_high]', '{target_high}')
+          .replaceAll('<=', '≤')
+          .replaceAll('>=', '≥');
+      raw = raw.replaceAll(RegExp(r'\[[^\]]*\]'), '');
+      raw = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (!raw.contains('{value}')) {
+        raw = '{value} $raw'.trim();
+      }
+    }
+    if (raw.isEmpty) {
+      if (metric.targetCondition == GoalCondition.between) {
+        raw = '{value} / {target_low} - {target_high}';
+      } else if (metric.targetCondition == GoalCondition.atMost) {
+        raw = '{value} / ≤ {target_low}';
+      } else {
+        raw = '{value} / ≥ {target_low}';
+      }
+    }
+
+    final matches = RegExp(r'\{value\}|\{target_low\}|\{target_min\}|\{target\}|\{target_high\}|\{target_max\}').allMatches(raw);
+    final chips = <Widget>[];
+    int lastEnd = 0;
+
+    for (final m in matches) {
+      if (m.start > lastEnd) {
+        final text = raw.substring(lastEnd, m.start);
+        chips.add(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+            ),
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        );
+      }
+
+      final matchStr = m.group(0);
+      Color bgColor;
+      Color borderColor;
+      Color fgColor;
+      String label;
+
+      if (matchStr == '{value}') {
+        bgColor = accentColor.withValues(alpha: 0.14);
+        borderColor = accentColor.withValues(alpha: 0.4);
+        fgColor = accentColor;
+        label = 'Metric';
+      } else if (matchStr == '{target_high}' || matchStr == '{target_max}') {
+        bgColor = colorScheme.tertiaryContainer.withValues(alpha: 0.4);
+        borderColor = colorScheme.outlineVariant.withValues(alpha: 0.4);
+        fgColor = colorScheme.onTertiaryContainer;
+        label = 'Target High';
+      } else {
+        bgColor = colorScheme.secondaryContainer.withValues(alpha: 0.4);
+        borderColor = colorScheme.outlineVariant.withValues(alpha: 0.4);
+        fgColor = colorScheme.onSecondaryContainer;
+        label = 'Target Low';
+      }
+
+      chips.add(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: borderColor, width: 0.8),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.bold,
+              color: fgColor,
+            ),
+          ),
+        ),
+      );
+      lastEnd = m.end;
+    }
+
+    if (lastEnd < raw.length) {
+      final text = raw.substring(lastEnd);
+      chips.add(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+          ),
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 3,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: chips,
     );
   }
 
@@ -2304,6 +2503,23 @@ class _MetricDisplayFormatBuilderState extends State<_MetricDisplayFormatBuilder
     _tokens.clear();
 
     String raw = format?.trim() ?? '';
+    if (raw.contains('[') || raw.contains(']')) {
+      raw = raw
+          .replaceAll(RegExp(r'\[(?:SUM|AVG|COUNT|MIN|MAX)\([^\]]+\)\]'), '{value}')
+          .replaceAll('[value]', '{value}')
+          .replaceAll('[maxTarget]', '{target_high}')
+          .replaceAll('[minTarget]', '{target_low}')
+          .replaceAll('[target]', '{target_low}')
+          .replaceAll('[target_low]', '{target_low}')
+          .replaceAll('[target_high]', '{target_high}')
+          .replaceAll('<=', '≤')
+          .replaceAll('>=', '≥');
+      raw = raw.replaceAll(RegExp(r'\[[^\]]*\]'), '');
+      raw = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (!raw.contains('{value}')) {
+        raw = '{value} $raw'.trim();
+      }
+    }
     if (raw.isEmpty) {
       if (widget.condition == GoalCondition.between) {
         raw = '{value} / {target_low} - {target_high}';

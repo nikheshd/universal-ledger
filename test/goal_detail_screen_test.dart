@@ -261,7 +261,7 @@ void main() {
     await tester.tap(find.textContaining('750 /').first);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Formula:'), findsWidgets);
+    // Metric card in sheet matches history card UI; contributing logs drop down below
     expect(find.text('Healthy Lunch'), findsOneWidget);
 
     // Close bottom sheet
@@ -492,5 +492,88 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Today'), findsWidgets);
+  });
+
+  testWidgets('Goal Version modal renders Target min and Target max without >=, <=, <> symbols', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final now = DateTime.now();
+
+    await db.createGoalWithInitialVersion(
+      goalCompanion: GoalsCompanion.insert(
+        id: const drift.Value('target-test-goal'),
+        templateId: 'nutrition-cat',
+        title: 'Daily Steps',
+        goalType: const drift.Value('recurring'),
+        frequency: const drift.Value('daily'),
+        targetCondition: const drift.Value('at_least'),
+        formula: 'SUM(Calories)',
+        unitLabel: const drift.Value('steps'),
+        createdAt: drift.Value(now),
+        updatedAt: drift.Value(now),
+      ),
+      versionCompanion: GoalVersionsCompanion.insert(
+        id: const drift.Value('target-v1'),
+        goalId: 'target-test-goal',
+        effectiveFrom: now,
+        targetValue: const drift.Value(10000.0),
+        createdAt: drift.Value(now),
+        updatedAt: drift.Value(now),
+      ),
+    );
+
+    final goal = await (db.select(db.goals)..where((g) => g.id.equals('target-test-goal'))).getSingle();
+
+    final templatesBloc = TemplatesBloc(database: db)..add(LoadTemplatesRequested());
+    final logsBloc = LogsBloc(database: db)..add(const LoadLogsRequested());
+    final goalsBloc = GoalsBloc(database: db)..add(const LoadGoalsRequested());
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(
+      buildGoalDetailScreen(
+        goal: goal,
+        template: nutritionTemplate,
+        goalsBloc: goalsBloc,
+        logsBloc: logsBloc,
+        templatesBloc: templatesBloc,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Switch to Target Versions tab
+    await tester.tap(find.text('Target Versions'));
+    await tester.pumpAndSettle();
+
+    // Tap Update Target button
+    final updateTargetBtn = find.widgetWithText(ElevatedButton, 'Update Target');
+    expect(updateTargetBtn, findsOneWidget);
+    await tester.tap(updateTargetBtn);
+    await tester.pumpAndSettle();
+
+    // Modal is opened
+    expect(find.text('Update Goal Target'), findsOneWidget);
+
+    // Verify Target min and Target max toggles exist
+    expect(find.text('Target min'), findsWidgets);
+    expect(find.text('Target max'), findsWidgets);
+
+    // Verify symbols >=, <=, <> are NOT present
+    expect(find.text('≥'), findsNothing);
+    expect(find.text('≤'), findsNothing);
+    expect(find.text('<>'), findsNothing);
+    expect(find.text('↔'), findsNothing);
+
+    // Initial state for at_least goal has Target min active with Target min field
+    expect(find.widgetWithText(TextField, 'Target min'), findsOneWidget);
+
+    // Tap Target max to enable both (range / between)
+    await tester.tap(find.text('Target max').first);
+    await tester.pumpAndSettle();
+
+    // Now both Target min and Target max text fields exist
+    expect(find.widgetWithText(TextField, 'Target min'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Target max'), findsOneWidget);
   });
 }

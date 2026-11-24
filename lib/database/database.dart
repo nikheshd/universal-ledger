@@ -1707,6 +1707,7 @@ class AppDatabase extends _$AppDatabase {
         dayOfWeek: rep.dayOfWeek,
         dayOfMonth: rep.dayOfMonth,
         monthOfYear: rep.monthOfYear,
+        daysOfWeek: RepetitionCalculator.parseDaysOfWeek(rep.string2),
       );
 
       bool isNowFinished = false;

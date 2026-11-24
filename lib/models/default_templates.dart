@@ -1,5 +1,6 @@
 import '../database/database.dart';
 import '../utils/formula_evaluator.dart';
+import 'automation_rule.dart';
 
 /// Model representing a default preset category that users can select to get started.
 class DefaultTagPreset {
@@ -380,6 +381,173 @@ class DefaultTemplatePreset {
         DefaultTagPreset("Adventure", "🗺️"),
       ],
     ),
+  ];
+}
 
+/// Represents a single metric target inside a [DefaultGoalPreset].
+class DefaultGoalMetricPreset {
+  final String id;
+  final String name;
+  final String formula;
+  final String targetCondition;
+  final double? targetValue;
+  final double? minTarget;
+  final double? maxTarget;
+  final String? displayFormat;
+
+  const DefaultGoalMetricPreset({
+    required this.id,
+    required this.name,
+    required this.formula,
+    required this.targetCondition,
+    this.targetValue,
+    this.minTarget,
+    this.maxTarget,
+    this.displayFormat,
+  });
+}
+
+/// Pre-configured starter goals matching official Pixel 11 setups.
+class DefaultGoalPreset {
+  final String id;
+  final String title;
+  final String description;
+  final String categoryName;
+  final String categoryId;
+  final String frequency; // 'daily', 'monthly', etc.
+  final List<DefaultGoalMetricPreset> metrics;
+
+  const DefaultGoalPreset({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.categoryName,
+    required this.categoryId,
+    required this.frequency,
+    required this.metrics,
+  });
+
+  /// Official preset goals available when underlying categories are added.
+  static const List<DefaultGoalPreset> presets = [
+    DefaultGoalPreset(
+      id: 'preset_goal_all_expenses',
+      title: 'All expenses',
+      description: 'Monthly budget cap across all expenditures.',
+      categoryName: 'Finance',
+      categoryId: 'ed3b2d4d-5835-4825-ad2e-63ffbd9f266d',
+      frequency: 'monthly',
+      metrics: [
+        DefaultGoalMetricPreset(
+          id: 'metric_amount',
+          name: 'Amount',
+          formula: 'SUM(Amount)',
+          targetCondition: '<=',
+          targetValue: 15000.0,
+          maxTarget: 15000.0,
+          displayFormat: '{value} / ≤ {target_low}',
+        ),
+      ],
+    ),
+    DefaultGoalPreset(
+      id: 'preset_goal_macros',
+      title: 'Macros',
+      description: 'Daily targets for protein, carbohydrates, and fats intake.',
+      categoryName: 'Nutrition',
+      categoryId: '322fa7ca-8d7e-4086-bbe1-80653a1af402',
+      frequency: 'daily',
+      metrics: [
+        DefaultGoalMetricPreset(
+          id: 'metric_protein',
+          name: 'Protein',
+          formula: 'SUM(Protein)',
+          targetCondition: '>=',
+          targetValue: 120.0,
+          minTarget: 120.0,
+          displayFormat: '{value} / ≥ {target_low}',
+        ),
+        DefaultGoalMetricPreset(
+          id: 'metric_carbs',
+          name: 'Carbs',
+          formula: 'SUM(Carbs)',
+          targetCondition: '<=',
+          targetValue: 250.0,
+          maxTarget: 250.0,
+          displayFormat: '{value} / ≤ {target_low}',
+        ),
+        DefaultGoalMetricPreset(
+          id: 'metric_fats',
+          name: 'Fats',
+          formula: 'SUM(Fats)',
+          targetCondition: '<=',
+          targetValue: 70.0,
+          maxTarget: 70.0,
+          displayFormat: '{value} / ≤ {target_low}',
+        ),
+      ],
+    ),
+    DefaultGoalPreset(
+      id: 'preset_goal_thread_the_needle',
+      title: 'Thread the needle',
+      description: 'Hit the daily caloric sweet spot between minimum and maximum targets.',
+      categoryName: 'Nutrition',
+      categoryId: '322fa7ca-8d7e-4086-bbe1-80653a1af402',
+      frequency: 'daily',
+      metrics: [
+        DefaultGoalMetricPreset(
+          id: 'metric_calories',
+          name: 'Calories',
+          formula: 'SUM(Calories)',
+          targetCondition: 'between',
+          targetValue: 2100.0,
+          minTarget: 2000.0,
+          maxTarget: 2200.0,
+          displayFormat: '{value} / {target_low} - {target_high}',
+        ),
+      ],
+    ),
+  ];
+}
+
+/// Pre-configured starter automations matching official Pixel 11 setups.
+class DefaultAutomationPreset {
+  final String id;
+  final String name;
+  final String description;
+  final String triggerCategoryName;
+  final String triggerCategoryId;
+  final String targetCategoryName;
+  final String targetCategoryId;
+  final AutomationRule rule;
+
+  const DefaultAutomationPreset({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.triggerCategoryName,
+    required this.triggerCategoryId,
+    required this.targetCategoryName,
+    required this.targetCategoryId,
+    required this.rule,
+  });
+
+  /// Official preset automations available when trigger & target categories exist.
+  static const List<DefaultAutomationPreset> presets = [
+    DefaultAutomationPreset(
+      id: 'preset_auto_fuel',
+      name: 'Fuel automation',
+      description: 'Whenever Fuel is logged, automatically create a linked expense in Finance with the amount paid.',
+      triggerCategoryName: 'Fuel',
+      triggerCategoryId: '5e2726b7-0143-4790-9baa-76e6bd626425',
+      targetCategoryName: 'Finance',
+      targetCategoryId: 'ed3b2d4d-5835-4825-ad2e-63ffbd9f266d',
+      rule: AutomationRule(
+        id: 'auto_1795265221613',
+        name: 'Fuel',
+        targetTemplateId: 'ed3b2d4d-5835-4825-ad2e-63ffbd9f266d',
+        tags: ['Fuel'],
+        numericFormulas: {1: '[Amount paid]'},
+        isEnabled: true,
+      ),
+    ),
   ];
 }

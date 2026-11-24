@@ -20,6 +20,7 @@ class LocalDatabaseStats {
   final int logCount;
   final int tagCount;
   final int repetitiveLogCount;
+  final int goalCount;
   final String dbPath;
 
   const LocalDatabaseStats({
@@ -28,6 +29,7 @@ class LocalDatabaseStats {
     required this.logCount,
     required this.tagCount,
     required this.repetitiveLogCount,
+    this.goalCount = 0,
     required this.dbPath,
   });
 
@@ -51,6 +53,7 @@ class LocalBackupMetadata {
   final int logCount;
   final int tagCount;
   final int repetitiveLogCount;
+  final int goalCount;
   final bool isValid;
   final String? errorMessage;
 
@@ -63,6 +66,7 @@ class LocalBackupMetadata {
     required this.logCount,
     required this.tagCount,
     required this.repetitiveLogCount,
+    this.goalCount = 0,
     required this.isValid,
     this.errorMessage,
   });
@@ -148,12 +152,21 @@ class LocalBackupService {
       debugPrint('Failed to query repetitive logs count: $e');
     }
 
+    int goalCount = 0;
+    try {
+      final goals = await db.select(db.goals).get();
+      goalCount = goals.length;
+    } catch (e) {
+      debugPrint('Failed to query goals count: $e');
+    }
+
     return LocalDatabaseStats(
       fileSizeBytes: size,
       templateCount: templateCount,
       logCount: logCount,
       tagCount: tagCount,
       repetitiveLogCount: repetitiveCount,
+      goalCount: goalCount,
       dbPath: dbFile.path,
     );
   }
@@ -230,6 +243,12 @@ class LocalBackupService {
         if (repResult.isNotEmpty) repetitiveCount = repResult.first['c'] as int;
       } catch (_) {}
 
+      int goalCount = 0;
+      try {
+        final gResult = sqliteDb.select('SELECT COUNT(*) AS c FROM goals;');
+        if (gResult.isNotEmpty) goalCount = gResult.first['c'] as int;
+      } catch (_) {}
+
       return LocalBackupMetadata(
         filePath: filePath,
         fileName: p.basename(filePath),
@@ -239,6 +258,7 @@ class LocalBackupService {
         logCount: logCount,
         tagCount: tagCount,
         repetitiveLogCount: repetitiveCount,
+        goalCount: goalCount,
         isValid: true,
       );
     } catch (e) {
@@ -707,6 +727,9 @@ class LocalBackupService {
     await db.customStatement('PRAGMA foreign_keys = OFF;');
     await db.delete(db.logRelations).go();
     await db.delete(db.logs).go();
+    await db.delete(db.deletedLogs).go();
+    await db.delete(db.goals).go();
+    await db.delete(db.goalVersions).go();
     await db.delete(db.repetitiveLogs).go();
     await db.delete(db.scheduledLogs).go();
     await db.delete(db.tags).go();

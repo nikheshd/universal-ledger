@@ -8,6 +8,7 @@ import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/category_picker_modal.dart';
 import '../logs/logs_screen.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 
@@ -278,92 +279,24 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
     _askCategoryForQuickLog(hostContext, targetDateTime);
   }
 
-  void _askCategoryForQuickLog(BuildContext hostContext, DateTime targetDateTime) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      enableDrag: false,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (pickerCtx) {
-        final theme = Theme.of(pickerCtx);
-        final colorScheme = theme.colorScheme;
-        final textTheme = theme.textTheme;
-
-        final sorted = CategoryOrderService.sortTemplates(
-          templates: widget.templates,
-          getId: (t) => t.id,
-        );
-
-        return Material(
-          color: colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          clipBehavior: Clip.antiAlias,
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Select Category for Log',
-                          style: textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.of(pickerCtx).pop(),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: sorted.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (_, idx) {
-                      final template = sorted[idx];
-                      return ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.7),
-                          child: Text(
-                            template.icon ?? '📝',
-                            style: const TextStyle(fontSize: 16),
-                          ),
-                        ),
-                        title: Text(
-                          template.name,
-                          style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                        onTap: () {
-                          Navigator.of(pickerCtx).pop();
-                          Navigator.of(context).pop();
-                          QuickLogBottomSheet.show(
-                            hostContext,
-                            template: template,
-                            initialDateTime: targetDateTime,
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+  void _askCategoryForQuickLog(BuildContext hostContext, DateTime targetDateTime) async {
+    Navigator.of(context).pop();
+    final sorted = CategoryOrderService.sortTemplates(
+      templates: widget.templates,
+      getId: (t) => t.id,
     );
+    final selected = await CategoryPickerModal.show(
+      hostContext,
+      templates: sorted,
+      title: 'Select Category for Quick Log',
+    );
+    if (selected != null && hostContext.mounted) {
+      QuickLogBottomSheet.show(
+        hostContext,
+        template: selected,
+        initialDateTime: targetDateTime,
+      );
+    }
   }
 
   @override
@@ -480,7 +413,7 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Text(
-                                      '${summary.count} ${summary.count == 1 ? 'log' : 'logs'}',
+                                      '${summary.count}',
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,

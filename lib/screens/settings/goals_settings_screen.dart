@@ -7,8 +7,10 @@ import '../../blocs/goals/goals_state.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
+import '../../models/default_templates.dart';
 import '../../models/goal_models.dart';
 import '../../services/category_order_service.dart';
+import '../../services/home_layout_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
@@ -210,15 +212,7 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
                         tooltip: 'Add Goal',
                         padding: EdgeInsets.zero,
                         onPressed: () {
-                          if (_selectedTemplateId != null) {
-                            final template = templates.firstWhere(
-                              (t) => t.id == _selectedTemplateId,
-                              orElse: () => templates.first,
-                            );
-                            _navigateToCreateGoal(context, template);
-                          } else if (templates.isNotEmpty) {
-                            _showCategoryPickerForNewGoal(templates);
-                          }
+                          _showAddGoalOptions(context, templates);
                         },
                       ),
                     ),
@@ -396,24 +390,228 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
             const SizedBox(height: 20),
             FilledButton.icon(
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Create a Goal'),
+              label: const Text('Add Goal'),
               onPressed: () {
                 final templatesBloc = context.read<TemplatesBloc>();
-                final templates = templatesBloc.state.templates;
-                if (_selectedTemplateId != null) {
-                  final template = templates.firstWhere(
-                    (t) => t.id == _selectedTemplateId,
-                    orElse: () => templates.first,
-                  );
-                  _navigateToCreateGoal(context, template);
-                } else if (templates.isNotEmpty) {
-                  _showCategoryPickerForNewGoal(templates);
-                }
+                _showAddGoalOptions(context, templatesBloc.state.templates);
               },
             ),
           ],
         ),
       ),
+    );
+  }
+
+  void _showAddGoalOptions(BuildContext context, List<Template> templates) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final styles = theme.extension<AppStyles>();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      useSafeArea: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(styles?.radiusLarge ?? 24.0)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Add Goal',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => Navigator.of(sheetCtx).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Choose a preset goal or create a custom one:',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ListTile(
+                            key: const Key('custom_goal_option_tile'),
+                            contentPadding: EdgeInsets.zero,
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: colorScheme.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(Icons.add, color: colorScheme.primary),
+                            ),
+                            title: const Text('Custom Goal', style: TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: const Text('Start from scratch with custom metrics and targets'),
+                            trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+                            onTap: () {
+                              Navigator.of(sheetCtx).pop();
+                              if (_selectedTemplateId != null) {
+                                final template = templates.firstWhere(
+                                  (t) => t.id == _selectedTemplateId,
+                                  orElse: () => templates.first,
+                                );
+                                _navigateToCreateGoal(context, template);
+                              } else if (templates.isNotEmpty) {
+                                _showCategoryPickerForNewGoal(templates);
+                              }
+                            },
+                          ),
+                          const Divider(height: 24),
+                          ...DefaultGoalPreset.presets.map((preset) {
+                            Template? matchingCategory;
+                            try {
+                              matchingCategory = templates.firstWhere(
+                                (t) =>
+                                    t.id == preset.categoryId ||
+                                    t.name.trim().toLowerCase() == preset.categoryName.toLowerCase(),
+                              );
+                            } catch (_) {}
+
+                            final isAvailable = matchingCategory != null;
+                            final accentColor = isAvailable && matchingCategory.colorSeed != null
+                                ? Color(matchingCategory.colorSeed!)
+                                : colorScheme.primary;
+
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                  color: isAvailable
+                                      ? accentColor.withValues(alpha: 0.3)
+                                      : colorScheme.outlineVariant.withValues(alpha: 0.3),
+                                ),
+                              ),
+                              color: isAvailable
+                                  ? accentColor.withValues(alpha: 0.05)
+                                  : colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                leading: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: isAvailable
+                                        ? accentColor.withValues(alpha: 0.15)
+                                        : colorScheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      matchingCategory?.icon ?? '🎯',
+                                      style: const TextStyle(fontSize: 20),
+                                    ),
+                                  ),
+                                ),
+                                title: Row(
+                                  children: [
+                                    Text(
+                                      preset.title,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: isAvailable ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.surfaceContainerHighest,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        preset.frequency.isNotEmpty
+                                            ? '${preset.frequency[0].toUpperCase()}${preset.frequency.substring(1)}'
+                                            : '',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                subtitle: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      preset.description,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    if (!isAvailable) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        "Requires '${preset.categoryName}' category",
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: colorScheme.error,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                trailing: isAvailable
+                                    ? Icon(Icons.arrow_forward_ios, size: 14, color: accentColor)
+                                    : null,
+                                onTap: isAvailable
+                                    ? () {
+                                        Navigator.of(sheetCtx).pop();
+                                        Navigator.of(context).push(
+                                          SlidePageRoute(
+                                            child: CreateGoalScreen(
+                                              template: matchingCategory!,
+                                              initialPreset: preset,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    : null,
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -645,8 +843,22 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
                         ),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                        onSelected: (value) {
+                        onSelected: (value) async {
                           switch (value) {
+                            case 'toggle_home':
+                              final isPinned = HomeLayoutService.isGoalAdded(goal.id);
+                              if (isPinned) {
+                                await HomeLayoutService.removeGoalSection(goal.id);
+                                if (context.mounted) {
+                                  AppNotification.show(context, 'Removed from Home');
+                                }
+                              } else {
+                                await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
+                                if (context.mounted) {
+                                  AppNotification.show(context, 'Pinned to Home');
+                                }
+                              }
+                              break;
                             case 'view':
                               _navigateToGoalDetail(context, goal, template);
                               break;
@@ -669,63 +881,79 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
                               break;
                           }
                         },
-                      itemBuilder: (menuContext) => [
-                        const PopupMenuItem(
-                          value: 'view',
-                          child: Row(
-                            children: [
-                              Icon(Icons.visibility_outlined, size: 18),
-                              SizedBox(width: 8),
-                              Text('View Details'),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'edit',
-                          child: Row(
-                            children: [
-                              Icon(Icons.edit_outlined, size: 18),
-                              SizedBox(width: 8),
-                              Text('Edit Goal'),
-                            ],
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'pause',
-                          child: Row(
-                            children: [
-                              Icon(
-                                isPaused ? Icons.play_arrow_outlined : Icons.pause_outlined,
-                                size: 18,
-                              ),
-                              SizedBox(width: 8),
-                              Text(isPaused ? 'Resume Goal' : 'Pause Goal'),
-                            ],
-                          ),
-                        ),
-                        if (!isArchived)
-                          const PopupMenuItem(
-                            value: 'archive',
+                      itemBuilder: (menuContext) {
+                        final isPinned = HomeLayoutService.isGoalAdded(goal.id);
+                        return [
+                          PopupMenuItem(
+                            value: 'toggle_home',
                             child: Row(
                               children: [
-                                Icon(Icons.archive_outlined, size: 18),
-                                SizedBox(width: 8),
-                                Text('Archive Goal'),
+                                Icon(
+                                  isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(isPinned ? 'Remove from Home' : 'Pin to Home'),
                               ],
                             ),
                           ),
-                        const PopupMenuDivider(),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              Icon(Icons.delete_outline_rounded, size: 18, color: colorScheme.error),
-                              const SizedBox(width: 8),
-                              Text('Delete Goal', style: TextStyle(color: colorScheme.error)),
-                            ],
+                          const PopupMenuItem(
+                            value: 'view',
+                            child: Row(
+                              children: [
+                                Icon(Icons.visibility_outlined, size: 18),
+                                SizedBox(width: 8),
+                                Text('View Details'),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                          const PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                Icon(Icons.edit_outlined, size: 18),
+                                SizedBox(width: 8),
+                                Text('Edit Goal'),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'pause',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isPaused ? Icons.play_arrow_outlined : Icons.pause_outlined,
+                                  size: 18,
+                                ),
+                                SizedBox(width: 8),
+                                Text(isPaused ? 'Resume Goal' : 'Pause Goal'),
+                              ],
+                            ),
+                          ),
+                          if (!isArchived)
+                            const PopupMenuItem(
+                              value: 'archive',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.archive_outlined, size: 18),
+                                  SizedBox(width: 8),
+                                  Text('Archive Goal'),
+                                ],
+                              ),
+                            ),
+                          const PopupMenuDivider(),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(Icons.delete_outline_rounded, size: 18, color: colorScheme.error),
+                                const SizedBox(width: 8),
+                                Text('Delete Goal', style: TextStyle(color: colorScheme.error)),
+                              ],
+                            ),
+                          ),
+                        ];
+                      },
                     ),
                   ),
                 ],
@@ -788,7 +1016,14 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
                 ] else ...[
                   for (int i = 0; i < metricEvals.length; i++) ...[
                     if (i > 0) const SizedBox(height: 6),
-                    _buildMetricRow(context, i, metricEvals[i], isPaused || isArchived, catColor),
+                    _buildMetricRow(
+                      context,
+                      i,
+                      metricEvals[i],
+                      isPaused || isArchived,
+                      catColor,
+                      totalMetrics: metricEvals.length,
+                    ),
                   ],
                 ],
               ],
@@ -804,8 +1039,9 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
     int index,
     GoalMetricEvaluation mEval,
     bool isInactive,
-    Color catColor,
-  ) {
+    Color catColor, {
+    required int totalMetrics,
+  }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final metric = mEval.metric;
@@ -825,25 +1061,27 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
         children: [
           Row(
             children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Center(
-                  child: Text(
-                    '#${index + 1}',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurfaceVariant,
-                      fontSize: 10,
+              if (totalMetrics > 1) ...[
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '#${index + 1}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 10,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Text(
                   metric.name,

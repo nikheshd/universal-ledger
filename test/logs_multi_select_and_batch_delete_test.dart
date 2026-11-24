@@ -123,19 +123,16 @@ void main() {
   }
 
   group('LogsScreen Multi-Select & Batch Delete Tests', () {
-    testWidgets('Tapping multi-select action button enters multi-select mode and displays selection controls', (tester) async {
+    testWidgets('Long-pressing a log card enters multi-select mode and displays selection controls', (tester) async {
       await tester.pumpWidget(buildTestLogsScreen());
       await tester.pumpAndSettle();
 
-      // Normal mode has checklist_rtl icon
-      final multiSelectButton = find.byTooltip('Select multiple logs');
-      expect(multiSelectButton, findsOneWidget);
-
-      await tester.tap(multiSelectButton);
+      // Long press a log to enter multi-select mode
+      await tester.longPress(find.text('Burger King'));
       await tester.pumpAndSettle();
 
       // Multi-select mode is now active
-      expect(find.text('0 selected'), findsOneWidget);
+      expect(find.text('1 selected'), findsOneWidget);
       expect(find.byKey(const Key('multi_select_exit_button')), findsOneWidget);
       expect(find.byKey(const Key('multi_select_all_toggle_button')), findsOneWidget);
       expect(find.byKey(const Key('multi_select_delete_button')), findsOneWidget);
@@ -146,7 +143,7 @@ void main() {
       await tester.tap(find.byKey(const Key('multi_select_exit_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('0 selected'), findsNothing);
+      expect(find.text('1 selected'), findsNothing);
       expect(find.byType(Checkbox), findsNothing);
     });
 
@@ -166,10 +163,10 @@ void main() {
       await tester.pumpWidget(buildTestLogsScreen());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Select multiple logs'));
+      await tester.longPress(find.text('Burger King'));
       await tester.pumpAndSettle();
 
-      expect(find.text('0 selected'), findsOneWidget);
+      expect(find.text('1 selected'), findsOneWidget);
 
       // Tap select all square button
       await tester.tap(find.byKey(const Key('multi_select_all_toggle_button')));
@@ -204,8 +201,12 @@ void main() {
         findsOneWidget,
       );
 
-      // Enter multi-select mode
-      await tester.tap(find.byTooltip('Select multiple logs'));
+      // Enter multi-select mode via long press
+      await tester.longPress(find.text('Burger King'));
+      await tester.pumpAndSettle();
+
+      // Deselect to have 0 selected (delete all filtered logs)
+      await tester.tap(find.byType(Checkbox).first);
       await tester.pumpAndSettle();
 
       expect(find.text('0 selected'), findsOneWidget);
@@ -248,16 +249,13 @@ void main() {
       await tester.pumpWidget(buildTestLogsScreen());
       await tester.pumpAndSettle();
 
-      // Enter multi-select mode
-      await tester.tap(find.byTooltip('Select multiple logs'));
+      // Enter multi-select mode via long press
+      await tester.longPress(find.text('Burger King'));
       await tester.pumpAndSettle();
 
-      // Select all 3 logs by tapping each checkbox
-      final checkboxes = find.byType(Checkbox);
-      for (int i = 0; i < 3; i++) {
-        await tester.tap(checkboxes.at(i));
-        await tester.pumpAndSettle();
-      }
+      // Select all 3 logs
+      await tester.tap(find.byKey(const Key('multi_select_all_toggle_button')));
+      await tester.pumpAndSettle();
 
       expect(find.text('3 selected'), findsOneWidget);
 

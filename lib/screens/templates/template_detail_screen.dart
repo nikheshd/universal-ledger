@@ -16,6 +16,7 @@ import '../../blocs/tags/tags_bloc.dart';
 import '../../database/database.dart';
 import '../../models/goal_models.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/date_header_helper.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
@@ -1294,19 +1295,45 @@ class TemplateDetailScreen extends StatelessWidget {
                     ),
                   );
                 }),
-                ...recentLogs.map((log) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: LogCard.fromLog(
-                      log: log,
-                      template: currentTemplate,
-                      allTags: tags,
-                      formattedTime: _formatTime(log.logTime),
-                      onCategoryTap: () {},
-                      onTap: () => EditLogBottomSheet.show(context, log: log, template: currentTemplate),
-                    ),
-                  );
-                }),
+                Builder(
+                  builder: (context) {
+                    final Map<String, List<Log>> grouped = {};
+                    for (final log in recentLogs) {
+                      final h = DateHeaderHelper.formatDayHeader(log.logTime);
+                      (grouped[h] ??= []).add(log);
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final entry in grouped.entries) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10.0, bottom: 6.0, left: 4.0),
+                            child: Text(
+                              entry.key,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                          for (final log in entry.value)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8.0),
+                              child: LogCard.fromLog(
+                                log: log,
+                                template: currentTemplate,
+                                allTags: tags,
+                                formattedTime: _formatTime(log.logTime),
+                                onCategoryTap: () {},
+                                onTap: () => EditLogBottomSheet.show(context, log: log, template: currentTemplate),
+                              ),
+                            ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
               ],
             ],
           );
@@ -2239,6 +2266,47 @@ class TemplateDetailScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (metricEvals.length > 1) ...[
+                  const SizedBox(height: 6),
+                  Builder(
+                    builder: (context) {
+                      final inProgressCount = metricEvals
+                          .where((m) => m.status == PeriodEvaluationStatus.inProgress)
+                          .length;
+                      final metCount = metricEvals
+                          .where((m) => m.status == PeriodEvaluationStatus.met)
+                          .length;
+                      final missedCount = metricEvals
+                          .where((m) => m.status == PeriodEvaluationStatus.missed)
+                          .length;
+
+                      return Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (inProgressCount > 0)
+                            _buildGoalCountBadge(
+                              count: inProgressCount,
+                              label: 'In Progress',
+                              color: accentColor,
+                            ),
+                          if (metCount > 0)
+                            _buildGoalCountBadge(
+                              count: metCount,
+                              label: 'Met',
+                              color: colorScheme.primary,
+                            ),
+                          if (missedCount > 0)
+                            _buildGoalCountBadge(
+                              count: missedCount,
+                              label: 'Missed',
+                              color: colorScheme.error,
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
                 const SizedBox(height: 10),
 
                 // Metrics Progress Bars
@@ -2276,7 +2344,14 @@ class TemplateDetailScreen extends StatelessWidget {
                 ] else ...[
                   for (int i = 0; i < metricEvals.length; i++) ...[
                     if (i > 0) const SizedBox(height: 6),
-                    _buildMetricSummaryRow(context, i, metricEvals[i], isPaused, accentColor),
+                    _buildMetricSummaryRow(
+                      context,
+                      i,
+                      metricEvals[i],
+                      isPaused,
+                      accentColor,
+                      totalMetrics: metricEvals.length,
+                    ),
                   ],
                 ],
               ],
@@ -2292,8 +2367,9 @@ class TemplateDetailScreen extends StatelessWidget {
     int index,
     GoalMetricEvaluation mEval,
     bool isPaused,
-    Color accentColor,
-  ) {
+    Color accentColor, {
+    required int totalMetrics,
+  }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final metric = mEval.metric;
@@ -2313,25 +2389,27 @@ class TemplateDetailScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Center(
-                  child: Text(
-                    '#${index + 1}',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurfaceVariant,
-                      fontSize: 10,
+              if (totalMetrics > 1) ...[
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '#${index + 1}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 10,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Row(
                   children: [
@@ -2380,6 +2458,29 @@ class TemplateDetailScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildGoalCountBadge({
+    required int count,
+    required String label,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        '$count $label',
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }

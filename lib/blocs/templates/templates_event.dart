@@ -311,3 +311,8 @@ class SaveDefaultPresetsRequested extends TemplatesEvent {
   @override
   List<Object?> get props => [presets];
 }
+
+/// Dispatched to resync categories and tags with official Pixel 11 defaults.
+class ResyncDefaultPresetsRequested extends TemplatesEvent {
+  const ResyncDefaultPresetsRequested();
+}

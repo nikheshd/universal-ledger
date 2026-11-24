@@ -8,6 +8,7 @@ import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/date_header_helper.dart';
 import '../../widgets/app_notification.dart';
 import '../logs/edit_log_bottom_sheet.dart';
 
@@ -309,10 +310,40 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                                     );
                                   }
                                   final item = displayedItems[index];
-                                  return _buildHistoryCard(
+                                  final currentHeader = DateHeaderHelper.formatDayHeader(item.updatedAt);
+                                  final prevHeader = index > 0
+                                      ? DateHeaderHelper.formatDayHeader(displayedItems[index - 1].updatedAt)
+                                      : null;
+                                  final isNewDay = prevHeader != currentHeader;
+
+                                  final card = _buildHistoryCard(
                                     context,
                                     item: item,
                                     prefState: prefState,
+                                  );
+
+                                  if (!isNewDay) return card;
+
+                                  return Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Padding(
+                                        padding: EdgeInsets.only(
+                                          top: index == 0 ? 2.0 : 10.0,
+                                          bottom: 6.0,
+                                          left: 4.0,
+                                        ),
+                                        child: Text(
+                                          currentHeader,
+                                          style: textTheme.labelMedium?.copyWith(
+                                            color: colorScheme.primary,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                      ),
+                                      card,
+                                    ],
                                   );
                                 },
                               );

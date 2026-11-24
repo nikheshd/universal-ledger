@@ -329,6 +329,7 @@ class PreferencesService {
     'data_storage',
     'cloud_sync',
     'customization',
+    'help',
     'about',
   ];
 

@@ -277,6 +277,69 @@ void main() {
         );
         expect(shouldLogNow, isTrue);
       });
+
+      test('Alternate Days advances by 2 days and calculates schedules properly', () {
+        final start = DateTime(2026, 11, 15, 10, 0); // Sun
+        final next = RepetitionCalculator.calculateNextDueDate(
+          currentDate: start,
+          frequency: RepetitionFrequency.alternateDays,
+        );
+        expect(next, DateTime(2026, 11, 17, 10, 0));
+
+        final desc = RepetitionCalculator.formatScheduleDescription(
+          frequency: RepetitionFrequency.alternateDays,
+          time: const TimeOfDay(hour: 10, minute: 0),
+        );
+        expect(desc, 'Alternate days at 10:00 AM');
+
+        final end = RepetitionCalculator.calculateEndDate(
+          startDate: start,
+          frequency: RepetitionFrequency.alternateDays,
+          count: 5,
+        );
+        expect(end, DateTime(2026, 11, 23, 10, 0));
+        expect(
+          RepetitionCalculator.calculateCount(
+            startDate: start,
+            endDate: end,
+            frequency: RepetitionFrequency.alternateDays,
+          ),
+          5,
+        );
+      });
+
+      test('Selected Days of Week advances through days correctly', () {
+        // Mon (1), Wed (3), Fri (5)
+        final days = [1, 3, 5];
+        final start = DateTime(2026, 11, 16, 9, 0); // Mon (1)
+        
+        final next1 = RepetitionCalculator.calculateNextDueDate(
+          currentDate: start,
+          frequency: RepetitionFrequency.selectedDays,
+          daysOfWeek: days,
+        );
+        expect(next1, DateTime(2026, 11, 18, 9, 0)); // Wed (3)
+
+        final next2 = RepetitionCalculator.calculateNextDueDate(
+          currentDate: next1,
+          frequency: RepetitionFrequency.selectedDays,
+          daysOfWeek: days,
+        );
+        expect(next2, DateTime(2026, 11, 20, 9, 0)); // Fri (5)
+
+        final next3 = RepetitionCalculator.calculateNextDueDate(
+          currentDate: next2,
+          frequency: RepetitionFrequency.selectedDays,
+          daysOfWeek: days,
+        );
+        expect(next3, DateTime(2026, 11, 23, 9, 0)); // Next Mon (1)
+
+        final desc = RepetitionCalculator.formatScheduleDescription(
+          frequency: RepetitionFrequency.selectedDays,
+          daysOfWeek: days,
+        );
+        expect(desc, 'On Mon, Wed, Fri');
+      });
     });
   });
 }

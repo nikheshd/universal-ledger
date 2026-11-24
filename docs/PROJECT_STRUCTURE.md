@@ -14,9 +14,13 @@ A Flutter project might look overwhelming at first because it contains files for
     * `logs/`: Manages the chronological history of ledger entries.
     * `goals/`: Manages category goals, targets, versioning history, and evaluations.
     * `preferences/`: Manages user theming, streak flame animations, and visual preferences.
+    * `repetitive_logs/`: Manages scheduled and repetitive recurring log configurations.
+    * `cloud_backup/`: Manages Google Drive backups, auto-backup cadence, and restore.
+    * `settings/`: Manages data imports, local backup files, and database cleanup.
   * **`lib/models/`**: Domain models and cross-cutting enums.
     * `overview_period.dart`: Time periods for overview metrics and streak calculations (`daily`, `weekly`, `monthly`, `yearly`).
     * `app_preferences.dart`: User preference models and enums.
+    * `default_templates.dart`: Pixel 11 starter categories, preset goals (All expenses, Macros, Thread the needle), and preset automations (Fuel).
     * `goal_models.dart`: Goal types, conditions, frequencies, and period/milestone evaluation structures.
     * `automation_rule.dart`: Model for automated child-log generation across categories with dynamic formulas.
   * **`lib/utils/`**: Utilities and calculators.
@@ -29,10 +33,10 @@ A Flutter project might look overwhelming at first because it contains files for
     * `category_picker_modal.dart`: Unified category picker sheet modal used across Add Log, Goals, and Automations.
   * **`lib/screens/`**: Contains the UI layout and visual components.
     * `main_navigation_screen.dart`: The global bottom navigation shell.
-    * `home/`: The Daily Hub including contextual greetings, activity hub, calendar cards, day inspection sheet with category summaries and interactable log cards, and heatmap visualizations.
+    * `home/`: The Daily Hub including contextual greetings, activity hub, customizable section layout (`home_layout_service.dart`), pinned goal progress cards (`home_goal_card.dart`), calendar cards, day inspection sheet with category summaries and interactable log cards, and heatmap visualizations.
     * `templates/`: Contains the templates library, category view, goal creation (`create_goal_screen.dart`), goal performance and target versions (`goal_detail_screen.dart`), and formula builder (`goal_formula_editor_bottom_sheet.dart`).
     * `logs/`: Contains the chronological ledger screens.
-    * `settings/`: Settings screens for Data & Storage, Cloud Sync, Customization & Theming, Goals (`goals_settings_screen.dart`), Automations (`automations_settings_screen.dart`), Log History (`log_history_settings_screen.dart`), and About Vidha (with comprehensive release notes).
+    * `settings/`: Settings screens for Data & Storage, Cloud Sync, Customization & Theming, Goals (`goals_settings_screen.dart`), Automations (`automations_settings_screen.dart`), Log History (`log_history_settings_screen.dart`), Help & Guides (`help_settings_screen.dart` with category filters, step-by-step guides, tips, and clarifications), and About Vidha (with key capabilities and comprehensive release notes).
 * **`pubspec.yaml`**: This is the configuration file for your project. You use this to add external packages (like `drift` for your database or `uuid` for generating IDs), manage your app's version number, and declare assets like custom fonts or images.
 * **`assets/`**: Contains static assets bundled with the app.
   * `animations/`: Lottie vector JSON animations (`Calm Flame.json`, `Fire.json`, `Soguk Seri Atesi.json`).

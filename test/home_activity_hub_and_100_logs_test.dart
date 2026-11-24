@@ -178,15 +178,15 @@ void main() {
 
       // Verify category grouping summaries (shows category and log count only, no numeric aggregations)
       expect(find.text('Expenses'), findsOneWidget);
-      expect(find.text('80 logs'), findsOneWidget);
+      expect(find.text('80'), findsOneWidget);
       expect(find.textContaining('800 ₹'), findsNothing);
 
       expect(find.text('Work'), findsOneWidget);
-      expect(find.text('50 logs'), findsOneWidget);
+      expect(find.text('50'), findsOneWidget);
       expect(find.textContaining('25 hrs'), findsNothing);
 
       expect(find.text('Health'), findsOneWidget);
-      expect(find.text('20 logs'), findsOneWidget);
+      expect(find.text('20'), findsOneWidget);
 
       // Tap the forward arrow for Expenses to filter logs tab
       final expArrow = find.descendant(

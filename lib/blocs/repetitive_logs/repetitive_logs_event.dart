@@ -36,6 +36,7 @@ class CreateRepetitiveLogRequested extends RepetitiveLogsEvent {
   final double? numeric9;
   final double? numeric10;
   final String? string1;
+  final String? string2;
   final String? tag1;
   final String? tag2;
   final String? tag3;
@@ -69,6 +70,7 @@ class CreateRepetitiveLogRequested extends RepetitiveLogsEvent {
     this.numeric9,
     this.numeric10,
     this.string1,
+    this.string2,
     this.tag1,
     this.tag2,
     this.tag3,
@@ -104,6 +106,7 @@ class CreateRepetitiveLogRequested extends RepetitiveLogsEvent {
         numeric9,
         numeric10,
         string1,
+        string2,
         tag1,
         tag2,
         tag3,
@@ -142,6 +145,7 @@ class UpdateRepetitiveLogRequested extends RepetitiveLogsEvent {
   final double? numeric9;
   final double? numeric10;
   final String? string1;
+  final String? string2;
   final String? tag1;
   final String? tag2;
   final String? tag3;
@@ -177,6 +181,7 @@ class UpdateRepetitiveLogRequested extends RepetitiveLogsEvent {
     this.numeric9,
     this.numeric10,
     this.string1,
+    this.string2,
     this.tag1,
     this.tag2,
     this.tag3,
@@ -214,6 +219,7 @@ class UpdateRepetitiveLogRequested extends RepetitiveLogsEvent {
         numeric9,
         numeric10,
         string1,
+        string2,
         tag1,
         tag2,
         tag3,

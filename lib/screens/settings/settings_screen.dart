@@ -18,6 +18,7 @@ import 'automations_settings_screen.dart';
 import 'cloud_sync_settings_screen.dart';
 import 'data_storage_settings_screen.dart';
 import 'goals_settings_screen.dart';
+import 'help_settings_screen.dart';
 import 'log_history_settings_screen.dart';
 
 /// Compact main Settings hub.
@@ -73,7 +74,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _onReorder(int oldIndex, int newIndex) {
     setState(() {
-      if (newIndex > oldIndex) newIndex -= 1;
       final moved = _cardOrder.removeAt(oldIndex);
       _cardOrder.insert(newIndex, moved);
     });
@@ -242,9 +242,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             } catch (_) {}
 
             final activeGoalsCount = goalsBloc?.state.activeGoals.length ?? 0;
-            final subtitle = activeGoalsCount == 0
-                ? 'Targets, habits & milestone tracking'
-                : '$activeGoalsCount active goal${activeGoalsCount == 1 ? '' : 's'}';
+            const subtitle = 'Targets, habits & milestone tracking';
 
             return _buildCompactSectionBox(
               context,
@@ -281,9 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 totalAutomations += rules.length;
               }
             }
-            final subtitle = totalAutomations == 0
-                ? 'Auto-link child logs across categories'
-                : '$totalAutomations configured rule${totalAutomations == 1 ? '' : 's'}';
+            final subtitle = 'Auto-link child logs across categories';
 
             return _buildCompactSectionBox(
               context,
@@ -434,6 +430,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 );
               },
+            );
+          },
+        );
+
+      case 'help':
+        return _buildCompactSectionBox(
+          context,
+          icon: Icons.help_outline_rounded,
+          title: 'Help & Guides',
+          subtitle: 'Step-by-step guides, pointers, tips & clarifications',
+          isReorderMode: isReorderMode,
+          reorderIndex: reorderIndex,
+          onTap: () {
+            if (isReorderMode) return;
+            Navigator.of(context).push(
+              SlidePageRoute(
+                child: const HelpSettingsScreen(),
+              ),
             );
           },
         );

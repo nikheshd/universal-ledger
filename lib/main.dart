@@ -154,6 +154,7 @@ class MyApp extends StatelessWidget {
               template: args.template,
               existingGoal: args.existingGoal,
               activeVersion: args.activeVersion,
+              initialPreset: args.initialPreset,
             );
           } else if (state.extra is Template) {
             return CreateGoalScreen(template: state.extra as Template);
@@ -169,6 +170,7 @@ class MyApp extends StatelessWidget {
             return GoalDetailScreen(
               initialGoal: args.goal,
               template: args.template,
+              openCurrentPeriodHistory: args.openCurrentPeriodHistory,
             );
           }
           throw ArgumentError('Invalid extra for /goal-detail: ${state.extra}');
@@ -244,6 +246,7 @@ class MyApp extends StatelessWidget {
               logsBloc: context.read<LogsBloc>(),
               tagsBloc: context.read<TagsBloc>(),
               repetitiveLogsBloc: context.read<RepetitiveLogsBloc>(),
+              goalsBloc: context.read<GoalsBloc>(),
               preferencesBloc: context.read<PreferencesBloc>(),
             )..add(const LoadSettingsRequested()),
           ),
@@ -261,6 +264,7 @@ class MyApp extends StatelessWidget {
                 logsBloc: context.read<LogsBloc>(),
                 tagsBloc: context.read<TagsBloc>(),
                 repetitiveLogsBloc: context.read<RepetitiveLogsBloc>(),
+                goalsBloc: context.read<GoalsBloc>(),
                 preferencesBloc: context.read<PreferencesBloc>(),
                 settingsBloc: context.read<SettingsBloc>(),
                 authBloc: context.read<AuthBloc>(),

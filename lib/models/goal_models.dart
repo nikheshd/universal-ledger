@@ -183,20 +183,40 @@ class GoalMetricDefinition {
     double? target,
     double? minTarget,
     double? maxTarget,
+    GoalCondition? condition,
   }) {
-    if (val == null) return '—';
-    final formattedVal = (val % 1 == 0) ? val.toInt().toString() : val.toStringAsFixed(1);
+    final formattedVal = val == null
+        ? '-'
+        : ((val % 1 == 0) ? val.toInt().toString() : val.toStringAsFixed(1));
     final targetLow = target ?? minTarget;
     final formattedTLow = (targetLow != null)
         ? ((targetLow % 1 == 0) ? targetLow.toInt().toString() : targetLow.toStringAsFixed(1))
-        : '—';
+        : '-';
     final formattedTHigh = (maxTarget != null)
         ? ((maxTarget % 1 == 0) ? maxTarget.toInt().toString() : maxTarget.toStringAsFixed(1))
-        : '—';
+        : '-';
 
+    final effectiveCond = condition ?? targetCondition;
     var pattern = displayFormat?.trim();
+    if (pattern != null && (pattern.contains('[') || pattern.contains(']'))) {
+      pattern = pattern
+          .replaceAll(RegExp(r'\[(?:SUM|AVG|COUNT|MIN|MAX)\([^\]]+\)\]'), '{value}')
+          .replaceAll('[value]', '{value}')
+          .replaceAll('[maxTarget]', '{target_high}')
+          .replaceAll('[minTarget]', '{target_low}')
+          .replaceAll('[target]', '{target_low}')
+          .replaceAll('[target_low]', '{target_low}')
+          .replaceAll('[target_high]', '{target_high}')
+          .replaceAll('<=', '≤')
+          .replaceAll('>=', '≥');
+      pattern = pattern.replaceAll(RegExp(r'\[[^\]]*\]'), '');
+      pattern = pattern.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (!pattern.contains('{value}')) {
+        pattern = '{value} $pattern'.trim();
+      }
+    }
     if (pattern == null || pattern.isEmpty) {
-      switch (targetCondition) {
+      switch (effectiveCond) {
         case GoalCondition.atMost:
           pattern = '{value} / ≤ {target_low}';
           break;
@@ -257,12 +277,14 @@ class GoalMetricTarget {
   final double? minTarget;
   final double? maxTarget;
   final double? startValue; // Baseline measurement for milestone
+  final GoalCondition? condition;
 
   const GoalMetricTarget({
     this.targetValue,
     this.minTarget,
     this.maxTarget,
     this.startValue,
+    this.condition,
   });
 
   Map<String, dynamic> toJson() => {
@@ -270,6 +292,7 @@ class GoalMetricTarget {
     'minTarget': minTarget,
     'maxTarget': maxTarget,
     'startValue': startValue,
+    if (condition != null) 'condition': condition!.name,
   };
 
   factory GoalMetricTarget.fromJson(Map<String, dynamic> json) => GoalMetricTarget(
@@ -277,6 +300,7 @@ class GoalMetricTarget {
     minTarget: (json['minTarget'] as num?)?.toDouble(),
     maxTarget: (json['maxTarget'] as num?)?.toDouble(),
     startValue: (json['startValue'] as num?)?.toDouble(),
+    condition: json['condition'] != null ? GoalCondition.fromString(json['condition'] as String?) : null,
   );
 
   /// Helper to parse version targets map from [metricsTargetsJson].
@@ -286,6 +310,7 @@ class GoalMetricTarget {
     double? fallbackMin,
     double? fallbackMax,
     double? fallbackStart,
+    GoalCondition? fallbackCondition,
   }) {
     if (metricsTargetsJson != null && metricsTargetsJson.trim().isNotEmpty) {
       try {
@@ -306,6 +331,7 @@ class GoalMetricTarget {
         minTarget: fallbackMin,
         maxTarget: fallbackMax,
         startValue: fallbackStart,
+        condition: fallbackCondition,
       ),
     };
   }

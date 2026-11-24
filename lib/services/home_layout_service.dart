@@ -62,6 +62,10 @@ class HomeSectionConfig {
       if (def.id == id) return def.title;
     }
     if (id.startsWith('spacing')) return 'Spacing';
+    if (id.startsWith('goal_')) {
+      final goalId = id.substring(5);
+      return HomeLayoutService.goalTitles[goalId] ?? 'Goal Card';
+    }
     return id;
   }
 
@@ -170,6 +174,8 @@ class HomeLayoutService {
   static final ValueNotifier<List<HomeSectionConfig>> layoutNotifier =
       ValueNotifier<List<HomeSectionConfig>>(defaultSections);
 
+  static final Map<String, String> goalTitles = <String, String>{};
+
   /// Retrieves metadata definition for a given [id].
   static HomeSectionDefinition? getDefinition(String id) {
     if (id.startsWith('spacing')) {
@@ -180,10 +186,59 @@ class HomeLayoutService {
         icon: Icons.space_bar_rounded,
       );
     }
+    if (id.startsWith('goal_')) {
+      final goalId = id.substring(5);
+      final title = goalTitles[goalId] ?? 'Goal Card';
+      return HomeSectionDefinition(
+        id: id,
+        title: title,
+        description: 'Goal progress card on your home screen.',
+        icon: Icons.track_changes_rounded,
+      );
+    }
     for (final def in definitions) {
       if (def.id == id) return def;
     }
     return null;
+  }
+
+  /// Checks whether a goal is currently pinned/added and visible on Home.
+  static bool isGoalAdded(String goalId) {
+    return layoutNotifier.value.any((s) => s.id == 'goal_$goalId' && s.isVisible);
+  }
+
+  /// Adds or unhides a goal card section on Home.
+  static Future<void> addGoalSection(
+    String goalId, {
+    String? goalTitle,
+    SharedPreferences? prefsOverride,
+  }) async {
+    if (goalTitle != null && goalTitle.isNotEmpty) {
+      goalTitles[goalId] = goalTitle;
+    }
+    final targetId = 'goal_$goalId';
+    final current = List<HomeSectionConfig>.from(layoutNotifier.value);
+    final idx = current.indexWhere((s) => s.id == targetId);
+    if (idx != -1) {
+      current[idx] = current[idx].copyWith(isVisible: true, resetHeight: true);
+    } else {
+      current.add(HomeSectionConfig(id: targetId, isVisible: true));
+    }
+    await saveLayout(current, prefsOverride: prefsOverride);
+  }
+
+  /// Removes a goal card section from Home.
+  static Future<void> removeGoalSection(
+    String goalId, {
+    SharedPreferences? prefsOverride,
+  }) async {
+    final targetId = 'goal_$goalId';
+    final current = List<HomeSectionConfig>.from(layoutNotifier.value);
+    final idx = current.indexWhere((s) => s.id == targetId);
+    if (idx != -1) {
+      current.removeAt(idx);
+      await saveLayout(current, prefsOverride: prefsOverride);
+    }
   }
 
   /// Loads saved layout order and visibility preferences.
@@ -216,6 +271,10 @@ class HomeLayoutService {
               seenIds.add(HomeSectionIds.calendar);
             }
           } else if (config.id.isNotEmpty && getDefinition(config.id) != null) {
+            // Prune any legacy invisible spacing or goal sections
+            if ((config.id.startsWith('spacing') || config.id.startsWith('goal_')) && !config.isVisible) {
+              continue;
+            }
             loaded.add(config);
             seenIds.add(config.id);
           }

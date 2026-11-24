@@ -511,8 +511,8 @@ void main() {
       await tester.tap(find.byKey(const Key('day_inspection_quick_log_button')));
       await tester.pumpAndSettle();
 
-      // Category picker bottom sheet is shown
-      expect(find.text('Select Category for Log'), findsOneWidget);
+      // Category picker bottom sheet is shown with unified CategoryPickerModal
+      expect(find.text('Select Category for Quick Log'), findsOneWidget);
       expect(find.text('Gym'), findsOneWidget);
       expect(find.text('Food'), findsOneWidget);
 

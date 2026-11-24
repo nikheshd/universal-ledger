@@ -37,6 +37,13 @@ enum AccentPreset {
     primarySeed: Color(0xFFE53935),
     emoji: '🔴',
   ),
+  cyanTeal(
+    id: 'cyan_teal',
+    name: 'Cyan Teal',
+    color: Color(0xFF80DEEA),
+    primarySeed: Color(0xFF00ACC1),
+    emoji: '🩵',
+  ),
   slateTitanium(
     id: 'slate_titanium',
     name: 'Slate Titanium',
@@ -60,6 +67,7 @@ enum AccentPreset {
   });
 
   static AccentPreset fromId(String? id) {
+    if (id == 'golden_amber') return AccentPreset.cyanTeal;
     return AccentPreset.values.firstWhere(
       (p) => p.id == id,
       orElse: () => AccentPreset.amethyst,

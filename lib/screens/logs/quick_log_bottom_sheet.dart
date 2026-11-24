@@ -259,6 +259,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   bool _isRepetitive = false;
   RepetitionFrequency _frequency = RepetitionFrequency.monthly;
   int? _dayOfWeek;
+  Set<int> _selectedDaysOfWeek = <int>{};
   int? _dayOfMonth;
   int? _monthOfYear;
   TimeOfDay? _scheduledTime;
@@ -538,6 +539,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       dayOfWeek: _dayOfWeek,
       dayOfMonth: _dayOfMonth,
       monthOfYear: _monthOfYear,
+      daysOfWeek: _frequency == RepetitionFrequency.selectedDays ? _selectedDaysOfWeek.toList() : null,
       scheduledTime: _scheduledTime,
     );
     _recalculateLinkedDuration();
@@ -559,6 +561,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         _dayOfMonth ??= (now.day <= 28 ? now.day : 28);
       } else if (_frequency == RepetitionFrequency.weekly) {
         _dayOfWeek ??= now.weekday;
+      } else if (_frequency == RepetitionFrequency.selectedDays) {
+        if (_selectedDaysOfWeek.isEmpty) {
+          _selectedDaysOfWeek.add(now.weekday);
+        }
       }
       _updateRepetitiveSelectedTime();
     });
@@ -574,6 +580,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         dayOfWeek: _dayOfWeek,
         dayOfMonth: _dayOfMonth,
         monthOfYear: _monthOfYear,
+        daysOfWeek: _frequency == RepetitionFrequency.selectedDays ? _selectedDaysOfWeek.toList() : null,
         time: _scheduledTime,
       );
     } else if (_tillDate != null) {
@@ -584,6 +591,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         dayOfWeek: _dayOfWeek,
         dayOfMonth: _dayOfMonth,
         monthOfYear: _monthOfYear,
+        daysOfWeek: _frequency == RepetitionFrequency.selectedDays ? _selectedDaysOfWeek.toList() : null,
         time: _scheduledTime,
       );
       _countController.text = newCount.toString();
@@ -618,9 +626,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     String scheduleLabel;
     VoidCallback onTap;
 
-    if (_frequency == RepetitionFrequency.daily) {
-      scheduleIcon = Icons.access_time_rounded;
-      scheduleLabel = _scheduledTime?.format(context) ?? TimeOfDay.fromDateTime(_selectedTime).format(context);
+    if (_frequency == RepetitionFrequency.daily || _frequency == RepetitionFrequency.alternateDays) {
+      scheduleIcon = _frequency == RepetitionFrequency.daily ? Icons.access_time_rounded : Icons.sync_alt_rounded;
+      final timeStr = _scheduledTime?.format(context) ?? TimeOfDay.fromDateTime(_selectedTime).format(context);
+      scheduleLabel = _frequency == RepetitionFrequency.daily ? timeStr : 'Alt day ($timeStr)';
       onTap = () async {
         final picked = await showTimePicker(
           context: context,
@@ -639,6 +648,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       final dayIdx = (_dayOfWeek ?? _selectedTime.weekday).clamp(1, 7);
       scheduleLabel = dayNames[dayIdx - 1];
       onTap = () => _showRepetitiveDayOfWeekPicker(context, theme, colorScheme);
+    } else if (_frequency == RepetitionFrequency.selectedDays) {
+      scheduleIcon = Icons.view_week_rounded;
+      scheduleLabel = _selectedDaysOfWeek.isNotEmpty
+          ? RepetitionCalculator.formatDaysOfWeekLabels(_selectedDaysOfWeek.toList()..sort())
+          : 'Select Days';
+      onTap = () => _showRepetitiveSelectedDaysPicker(context, theme, colorScheme);
     } else if (_frequency == RepetitionFrequency.monthly) {
       scheduleIcon = Icons.date_range_rounded;
       final currDay = (_dayOfMonth != null && _dayOfMonth! >= 1 && _dayOfMonth! <= 28)
@@ -746,6 +761,89 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  void _showRepetitiveSelectedDaysPicker(BuildContext context, ThemeData theme, ColorScheme colorScheme) {
+    const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    final tempSelected = Set<int>.from(
+      _selectedDaysOfWeek.isNotEmpty ? _selectedDaysOfWeek : [_selectedTime.weekday],
+    );
+
+    showModalBottomSheet(
+      context: context,
+      enableDrag: false,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (bottomCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Repeat on Days of Week',
+                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              if (tempSelected.isNotEmpty) {
+                                setState(() {
+                                  _selectedDaysOfWeek = Set<int>.from(tempSelected);
+                                  _updateRepetitiveSelectedTime();
+                                });
+                              }
+                              Navigator.of(bottomCtx).pop();
+                            },
+                            child: const Text('Done'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    for (int i = 1; i <= 7; i++) ...[
+                      CheckboxListTile(
+                        dense: true,
+                        key: Key('repetitive_selected_dow_$i'),
+                        value: tempSelected.contains(i),
+                        title: Text(
+                          dayNames[i - 1],
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: tempSelected.contains(i) ? FontWeight.bold : FontWeight.normal,
+                            color: tempSelected.contains(i) ? colorScheme.primary : colorScheme.onSurface,
+                          ),
+                        ),
+                        onChanged: (bool? val) {
+                          setModalState(() {
+                            if (val == true) {
+                              tempSelected.add(i);
+                            } else {
+                              if (tempSelected.length > 1) {
+                                tempSelected.remove(i);
+                              }
+                            }
+                          });
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -1217,6 +1315,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       _isRepetitive = true;
       _selectedTime = existingRep.nextDueDate;
       _frequency = RepetitionFrequency.fromString(existingRep.frequency);
+      if (existingRep.string2 != null && existingRep.string2!.trim().isNotEmpty) {
+        _selectedDaysOfWeek = RepetitionCalculator.parseDaysOfWeek(existingRep.string2).toSet();
+      }
+      if (_selectedDaysOfWeek.isEmpty) {
+        _selectedDaysOfWeek.add(_selectedTime.weekday);
+      }
       _dayOfWeek = existingRep.dayOfWeek ?? _selectedTime.weekday;
       _dayOfMonth = existingRep.dayOfMonth ?? (_selectedTime.day <= 28 ? _selectedTime.day : 28);
       _monthOfYear = existingRep.monthOfYear ?? _selectedTime.month;
@@ -2060,6 +2164,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             numeric9: num9,
             numeric10: num10,
             string1: notes.isNotEmpty ? notes : null,
+            string2: _frequency == RepetitionFrequency.selectedDays
+                ? RepetitionCalculator.formatDaysOfWeek(_selectedDaysOfWeek.toList()..sort())
+                : null,
             tag1: repTag1,
             tag2: repTag2,
             tag3: repTag3,
@@ -2353,6 +2460,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               numeric9: num9,
               numeric10: num10,
               string1: notes.isNotEmpty ? notes : null,
+              string2: _frequency == RepetitionFrequency.selectedDays
+                  ? RepetitionCalculator.formatDaysOfWeek(_selectedDaysOfWeek.toList()..sort())
+                  : null,
               tag1: repTag1,
               tag2: repTag2,
               tag3: repTag3,
@@ -4006,6 +4116,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     _showRepetitionValidation = false;
                     _isRepetitive = true;
                     _dayOfWeek ??= _selectedTime.weekday;
+                    if (_selectedDaysOfWeek.isEmpty) {
+                      _selectedDaysOfWeek.add(_selectedTime.weekday);
+                    }
                     _dayOfMonth ??= (_selectedTime.day <= 28 ? _selectedTime.day : 28);
                     _monthOfYear ??= _selectedTime.month;
                     _scheduledTime ??= TimeOfDay(hour: _selectedTime.hour, minute: _selectedTime.minute);
@@ -4422,6 +4535,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                                 dayOfWeek: _dayOfWeek,
                                 dayOfMonth: _dayOfMonth,
                                 monthOfYear: _monthOfYear,
+                                daysOfWeek: _frequency == RepetitionFrequency.selectedDays
+                                    ? (_selectedDaysOfWeek.toList()..sort())
+                                    : null,
                                 time: _scheduledTime,
                               ),
                               style: theme.textTheme.labelSmall?.copyWith(
@@ -4475,7 +4591,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                             ),
                             items: const [
                               DropdownMenuItem(value: RepetitionFrequency.daily, child: Text('Daily')),
+                              DropdownMenuItem(value: RepetitionFrequency.alternateDays, child: Text('Alternate Days')),
                               DropdownMenuItem(value: RepetitionFrequency.weekly, child: Text('Weekly')),
+                              DropdownMenuItem(value: RepetitionFrequency.selectedDays, child: Text('Selected Days')),
                               DropdownMenuItem(value: RepetitionFrequency.monthly, child: Text('Monthly')),
                               DropdownMenuItem(value: RepetitionFrequency.yearly, child: Text('Yearly')),
                             ],

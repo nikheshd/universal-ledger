@@ -1,5 +1,21 @@
-Google signin popup apppearing again on every app launch, need to get to the root cause
-Repetitive logs with alternate day, selected days of week options
-Set defaults again retrieving data from pixel 11, include goals, automations, dashboards,  home tab..
-Fix auto backup
+Phase 1
+Categories, logs, automations, goals 
+Pending items:
+Fix google sign-in and auto backup
 Push notifications
+Dashboards
+Donate
+---stop adding new features
+Optimizations, bug fixes
+
+---Playstore upload
+
+Phase 2
+App widgets
+---Playstore update
+AI integration: upload snaps and generate logs, chat and get insights
+---Playstore update
+
+Phase 3
+Shared categories - like splitwise
+---Playstore update

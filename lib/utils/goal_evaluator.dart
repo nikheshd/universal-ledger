@@ -353,12 +353,13 @@ class GoalEvaluator {
 
       bool isMet = false;
       double progress = 0.0;
-      switch (metric.targetCondition) {
+      final cond = target.condition ?? metric.targetCondition;
+      switch (cond) {
         case GoalCondition.atLeast:
           final tgt = target.targetValue ?? activeVersion.targetValue;
           if (tgt != null && tgt > 0) {
             isMet = val >= tgt;
-            progress = (val / tgt).clamp(0.0, 2.0);
+            progress = (val / tgt) < 0.0 ? 0.0 : (val / tgt);
           } else {
             isMet = val >= (tgt ?? 0.0);
             progress = isMet ? 1.0 : 0.0;
@@ -369,7 +370,7 @@ class GoalEvaluator {
           final tgt = target.targetValue ?? activeVersion.targetValue;
           if (tgt != null && tgt > 0) {
             isMet = val <= tgt;
-            progress = (val / tgt).clamp(0.0, 2.0);
+            progress = (val / tgt) < 0.0 ? 0.0 : (val / tgt);
           } else {
             isMet = val <= (tgt ?? 0.0);
             progress = isMet ? 1.0 : 0.0;
@@ -381,7 +382,7 @@ class GoalEvaluator {
           final maxT = target.maxTarget ?? activeVersion.maxTarget ?? 0.0;
           isMet = val >= minT && val <= maxT;
           if (minT > 0) {
-            progress = (val / minT).clamp(0.0, 2.0);
+            progress = (val / minT) < 0.0 ? 0.0 : (val / minT);
           } else {
             progress = isMet ? 1.0 : 0.0;
           }

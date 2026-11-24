@@ -106,13 +106,13 @@ void main() {
     await tester.tap(find.textContaining('Apply Query'));
     await tester.pumpAndSettle();
 
-    // Toggle ≤ condition (turn on ≤ and turn off ≥)
-    await tester.tap(find.textContaining('≤'));
+    // Toggle Target max condition (turn on Target max and turn off Target min)
+    await tester.tap(find.descendant(of: find.byType(InkWell), matching: find.text('Target max')));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('≥'));
+    await tester.tap(find.descendant(of: find.byType(InkWell), matching: find.text('Target min')));
     await tester.pumpAndSettle();
 
-    final targetValField = find.widgetWithText(TextField, 'Target Value');
+    final targetValField = find.widgetWithText(TextField, 'Target max');
     expect(targetValField, findsOneWidget);
     await tester.enterText(targetValField, '2000');
     await tester.pumpAndSettle();
@@ -120,8 +120,8 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Add Metric'));
     await tester.pumpAndSettle();
 
-    // Verify staged metric card
-    expect(find.text('#1'), findsOneWidget);
+    // Verify staged metric card (no #1 badge when there's only one metric)
+    expect(find.text('#1'), findsNothing);
     expect(find.text('Calories'), findsOneWidget);
     expect(find.text('≤ 2000'), findsOneWidget);
 
@@ -171,5 +171,69 @@ void main() {
 
     expect(find.text('Target Deadline'), findsOneWidget);
     expect(find.byIcon(Icons.calendar_month_outlined), findsOneWidget);
+  });
+
+  testWidgets('Staged metric card matches goal view layout and is tappable for edit/delete', (tester) async {
+    tester.view.physicalSize = const Size(800, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    const template = Template(
+      id: 'nutrition-cat',
+      name: 'Nutrition',
+      numeric1Label: 'Calories',
+      unit1Label: 'kcal',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      isPinnedToDashboard: false,
+    );
+
+    await tester.pumpWidget(buildTestScreen(template));
+    await tester.pumpAndSettle();
+
+    // Enter goal title
+    await tester.enterText(find.widgetWithText(TextField, 'Goal Title'), 'Daily Protein Target');
+    await tester.pumpAndSettle();
+
+    // Add metric
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Add First Metric'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextField, 'Metric Name'), 'Protein');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tap to select metric query'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Apply Query'));
+    await tester.pumpAndSettle();
+
+    // Set Target min
+    await tester.enterText(find.widgetWithText(TextField, 'Target min'), '150');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Add Metric'));
+    await tester.pumpAndSettle();
+
+    // Verify staged metric card has title, formula, target (no #1 when only one metric)
+    expect(find.text('#1'), findsNothing);
+    expect(find.text('Protein'), findsOneWidget);
+    expect(find.text('SUM(Calories)'), findsOneWidget);
+    expect(find.text('≥ 150'), findsOneWidget);
+
+    // Tap on the staged metric card -> directly opens Edit Goal Target modal
+    await tester.tap(find.text('Protein'));
+    await tester.pumpAndSettle();
+
+    // Directly opens Edit Metric modal with delete trash icon in header
+    expect(find.text('Edit Metric'), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+
+    // Tap Delete (trash) icon
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+
+    // Metric is deleted and empty state button is visible again
+    expect(find.text('Protein'), findsNothing);
+    expect(find.text('Add First Metric'), findsOneWidget);
   });
 }

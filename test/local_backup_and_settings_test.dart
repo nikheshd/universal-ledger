@@ -311,6 +311,13 @@ void main() {
 
   group('SettingsScreen Widget Tests', () {
     testWidgets('renders compact section boxes for Data, Cloud, Customization, and About', (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       final fakeBloc = FakeSettingsBloc();
 
       await tester.pumpWidget(

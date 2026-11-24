@@ -8,6 +8,8 @@ import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/auth/auth_event.dart';
 import '../../blocs/auth/auth_state.dart';
 import '../../blocs/cloud_backup/cloud_backup_bloc.dart';
+import '../../blocs/goals/goals_bloc.dart';
+import '../../blocs/goals/goals_state.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
 import '../../blocs/logs/logs_state.dart';
@@ -25,13 +27,16 @@ import '../../services/overview_config_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/greeting_helper.dart';
 import '../../utils/heatmap_calculator.dart';
+import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/category_picker_modal.dart';
 import '../logs/quick_log_bottom_sheet.dart';
+import '../templates/goal_detail_screen.dart';
 import '../templates/import_logs_modal.dart';
 import 'activity_hub_widget.dart';
 import 'calendar_card.dart';
 import 'day_inspection_sheet.dart';
+import 'home_goal_card.dart';
 import 'overview_card.dart';
 
 /// The Home Screen serves as Vidha's daily hub and front door.
@@ -47,6 +52,14 @@ class HomeScreen extends StatefulWidget {
   final DateTime? testTime;
   final int? greetingSeed;
   final ValueChanged<int>? onNavigateToTab;
+
+  static _HomeScreenState? _activeInstance;
+
+  /// Resets the Home tab to default state: 'All' category filter, not in edit mode,
+  /// and scrolled to the top.
+  static void resetToHomeDefaults() {
+    _activeInstance?.resetToDefaults();
+  }
 
   const HomeScreen({
     super.key,
@@ -69,6 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    HomeScreen._activeInstance = this;
     _greetingSeed = widget.greetingSeed ?? (DateTime.now().millisecondsSinceEpoch % 100000);
     CategoryOrderService.loadOrder().then((_) {
       if (mounted) setState(() {});
@@ -83,8 +97,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    if (HomeScreen._activeInstance == this) {
+      HomeScreen._activeInstance = null;
+    }
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void resetToDefaults() {
+    _isEditMode = false;
+    _selectedTemplateId = null;
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0.0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _refreshHome() {
@@ -161,7 +193,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final current = List<HomeSectionConfig>.from(HomeLayoutService.layoutNotifier.value);
     final idx = current.indexWhere((s) => s.id == sectionId);
     if (idx != -1) {
-      current[idx] = current[idx].copyWith(isVisible: false);
+      if (sectionId.startsWith('spacing') || sectionId.startsWith('goal_')) {
+        current.removeAt(idx);
+      } else {
+        current[idx] = current[idx].copyWith(isVisible: false);
+      }
       HomeLayoutService.saveLayout(current);
     }
   }
@@ -180,7 +216,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _showAddSectionSheet(BuildContext context) {
     final allSections = HomeLayoutService.layoutNotifier.value;
-    final hiddenSections = allSections.where((s) => !s.isVisible).toList();
+
+    GoalsState? goalsState;
+    try {
+      goalsState = context.read<GoalsBloc>().state;
+    } catch (_) {}
+    final templates = context.read<TemplatesBloc>().state.templates;
 
     showModalBottomSheet(
       context: context,
@@ -200,108 +241,280 @@ class _HomeScreenState extends State<HomeScreen> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Add Cards',
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // Goal Card option
+                    ListTile(
+                      key: const Key('add_card_goal'),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: colorScheme.tertiaryContainer,
+                        child: Icon(Icons.track_changes_rounded, color: colorScheme.onTertiaryContainer, size: 18),
+                      ),
+                      title: const Text('Goal Card', style: TextStyle(fontWeight: FontWeight.w600)),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _showSelectGoalToAddSheet(context, goalsState, templates);
+                      },
+                    ),
+                    const Divider(height: 10),
+                    // Spacing Card option (can add any number of spacing cards)
+                    ListTile(
+                      key: const Key('add_card_spacing'),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: colorScheme.secondaryContainer,
+                        child: Icon(Icons.space_bar_rounded, color: colorScheme.onSecondaryContainer, size: 18),
+                      ),
+                      title: const Text('Spacing Card', style: TextStyle(fontWeight: FontWeight.w600)),
+                      trailing: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+                        icon: const Icon(Icons.add_rounded, size: 16),
+                        label: const Text('Add'),
+                        onPressed: () async {
+                          Navigator.of(ctx).pop();
+                          await HomeLayoutService.addSpacingSection();
+                          if (mounted) {
+                            setState(() {});
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (_scrollController.hasClients) {
+                                _scrollController.animateTo(
+                                  _scrollController.position.maxScrollExtent,
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.easeOut,
+                                );
+                              }
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 12),
+                    for (final def in HomeLayoutService.definitions) ...[
+                      Builder(builder: (context) {
+                        final isAdded = allSections.any((s) => s.id == def.id && s.isVisible);
+
+                        return ListTile(
+                          key: Key('add_card_${def.id}'),
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: isAdded
+                                ? colorScheme.surfaceContainerHighest
+                                : colorScheme.primaryContainer,
+                            child: Icon(
+                              def.icon,
+                              color: isAdded
+                                  ? colorScheme.onSurfaceVariant
+                                  : colorScheme.onPrimaryContainer,
+                              size: 18,
+                            ),
+                          ),
+                          title: Text(
+                            def.title,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: isAdded ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
+                            ),
+                          ),
+                          trailing: isAdded
+                              ? Container(
+                                  key: Key('added_badge_${def.id}'),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    'Added',
+                                    style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                                  ),
+                                )
+                              : FilledButton.tonalIcon(
+                                  key: Key('add_button_${def.id}'),
+                                  style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+                                  icon: const Icon(Icons.add_rounded, size: 16),
+                                  label: const Text('Add'),
+                                  onPressed: () {
+                                    final current = List<HomeSectionConfig>.from(HomeLayoutService.layoutNotifier.value);
+                                    final idx = current.indexWhere((s) => s.id == def.id);
+                                    if (idx != -1) {
+                                      final restored = current.removeAt(idx).copyWith(
+                                        isVisible: true,
+                                        resetHeight: true,
+                                      );
+                                      current.add(restored);
+                                      HomeLayoutService.saveLayout(current);
+                                    } else {
+                                      current.add(HomeSectionConfig(id: def.id, isVisible: true));
+                                      HomeLayoutService.saveLayout(current);
+                                    }
+                                    Navigator.of(ctx).pop();
+                                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                                      if (_scrollController.hasClients) {
+                                        _scrollController.animateTo(
+                                          _scrollController.position.maxScrollExtent,
+                                          duration: const Duration(milliseconds: 300),
+                                          curve: Curves.easeOut,
+                                        );
+                                      }
+                                    });
+                                  },
+                                ),
+                        );
+                      }),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showSelectGoalToAddSheet(
+    BuildContext context,
+    GoalsState? goalsState,
+    List<Template> templates,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+
+    final allGoals = goalsState?.goals.where((g) => g.status != 'archived').toList() ?? [];
+    final templateMap = {for (final t in templates) t.id: t};
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Material(
+          color: colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Add Cards',
+                    'Select Goal to Add',
                     style: textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Tap to restore removed cards or add spacing to your home screen',
-                    style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                  ),
                   const SizedBox(height: 12),
-                  // Spacing Card option (can add any number of spacing cards)
-                  ListTile(
-                    key: const Key('add_card_spacing'),
-                    contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      backgroundColor: colorScheme.secondaryContainer,
-                      child: Icon(Icons.space_bar_rounded, color: colorScheme.onSecondaryContainer, size: 20),
-                    ),
-                    title: const Text('Spacing Card', style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text('Add adjustable vertical space between cards', style: textTheme.bodySmall),
-                    trailing: FilledButton.tonalIcon(
-                      icon: const Icon(Icons.add_rounded, size: 16),
-                      label: const Text('Add'),
-                      onPressed: () async {
-                        Navigator.of(ctx).pop();
-                        await HomeLayoutService.addSpacingSection();
-                        if (mounted) {
-                          setState(() {});
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (_scrollController.hasClients) {
-                              _scrollController.animateTo(
-                                _scrollController.position.maxScrollExtent,
-                                duration: const Duration(milliseconds: 300),
-                                curve: Curves.easeOut,
-                              );
-                            }
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                  if (hiddenSections.isNotEmpty) const Divider(height: 16),
-                  if (hiddenSections.isEmpty)
+                  if (allGoals.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 20),
                       child: Center(
                         child: Text(
-                          'All default cards are currently active.',
+                          'No active goals available. Create a goal first in a category.',
                           style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                          textAlign: TextAlign.center,
                         ),
                       ),
                     )
                   else
-                    for (final section in hiddenSections) ...[
-                      Builder(builder: (context) {
-                        final def = HomeLayoutService.getDefinition(section.id);
-                        if (def == null) return const SizedBox.shrink();
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.of(ctx).size.height * 0.5,
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: allGoals.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, index) {
+                          final goal = allGoals[index];
+                          final template = templateMap[goal.templateId];
+                          final isAlreadyAdded = HomeLayoutService.isGoalAdded(goal.id);
+                          final catColor = template?.colorSeed != null
+                              ? Color(template!.colorSeed!)
+                              : colorScheme.primary;
 
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: CircleAvatar(
-                            backgroundColor: colorScheme.primaryContainer,
-                            child: Icon(def.icon, color: colorScheme.onPrimaryContainer, size: 20),
-                          ),
-                          title: Text(def.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text(def.description, style: textTheme.bodySmall),
-                          trailing: FilledButton.tonalIcon(
-                            icon: const Icon(Icons.add_rounded, size: 16),
-                            label: const Text('Add'),
-                            onPressed: () {
-                              final current = List<HomeSectionConfig>.from(HomeLayoutService.layoutNotifier.value);
-                              final idx = current.indexWhere((s) => s.id == section.id);
-                              if (idx != -1) {
-                                final restored = current.removeAt(idx).copyWith(
-                                  isVisible: true,
-                                  resetHeight: true,
-                                );
-                                current.add(restored);
-                                HomeLayoutService.saveLayout(current);
-                              }
-                              Navigator.of(ctx).pop();
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (_scrollController.hasClients) {
-                                  _scrollController.animateTo(
-                                    _scrollController.position.maxScrollExtent,
-                                    duration: const Duration(milliseconds: 300),
-                                    curve: Curves.easeOut,
-                                  );
-                                }
-                              });
-                            },
-                          ),
-                        );
-                      }),
-                    ],
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: catColor.withValues(alpha: 0.15),
+                              child: template?.icon != null
+                                  ? Text(template!.icon!, style: const TextStyle(fontSize: 14))
+                                  : Icon(Icons.track_changes_rounded, color: catColor, size: 16),
+                            ),
+                            title: Text(
+                              goal.title,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: isAlreadyAdded ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
+                              ),
+                            ),
+                            subtitle: Text(
+                              template?.name ?? 'Category',
+                              style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                            ),
+                            trailing: isAlreadyAdded
+                                ? Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      'Added',
+                                      style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                                    ),
+                                  )
+                                : FilledButton.tonalIcon(
+                                    style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+                                    icon: const Icon(Icons.add_rounded, size: 16),
+                                    label: const Text('Add'),
+                                    onPressed: () async {
+                                      Navigator.of(ctx).pop();
+                                      await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
+                                      if (mounted) {
+                                        setState(() {});
+                                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                                          if (_scrollController.hasClients) {
+                                            _scrollController.animateTo(
+                                              _scrollController.position.maxScrollExtent,
+                                              duration: const Duration(milliseconds: 300),
+                                              curve: Curves.easeOut,
+                                            );
+                                          }
+                                        });
+                                      }
+                                    },
+                                  ),
+                          );
+                        },
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -446,6 +659,16 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
     final isBackingUp = cloudBloc?.state is CloudBackupLoading;
     final isLoading = isBackingUp || isSigningIn;
+
+    GoalsState? goalsState;
+    try {
+      goalsState = context.watch<GoalsBloc>().state;
+    } catch (_) {}
+    if (goalsState != null) {
+      for (final g in goalsState.goals) {
+        HomeLayoutService.goalTitles[g.id] = g.title;
+      }
+    }
 
     Widget body = Scaffold(
       body: SafeArea(
@@ -676,6 +899,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               now: now,
                                               firstDayOfWeek: firstDayOfWeek,
                                               autoScrollHorizontalLists: autoScrollHorizontalLists,
+                                              goalsState: goalsState,
                                             ),
                                           ),
                                         );
@@ -688,35 +912,49 @@ class _HomeScreenState extends State<HomeScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: [
                                       for (final section in visibleSections)
-                                        Padding(
+                                        Builder(
                                           key: ValueKey(section.id),
-                                          padding: const EdgeInsets.only(bottom: 16),
-                                          child: GestureDetector(
-                                            onLongPress: _enterEditMode,
-                                            child: _wrapSectionWithDimensions(
+                                          builder: (context) {
+                                            final sectionWidget = _buildSectionWidget(
                                               section: section,
-                                              maxWidth: constraints.maxWidth,
-                                              child: _buildSectionWidget(
-                                                section: section,
-                                                context: context,
-                                                styles: styles,
-                                                colorScheme: colorScheme,
-                                                textTheme: textTheme,
-                                                dashboardTheme: dashboardTheme,
-                                                greeting: greeting,
-                                                dateStr: dateStr,
-                                                templates: templates,
-                                                templateMap: templateMap,
-                                                selectedTemplate: selectedTemplate,
-                                                effectiveSelectedTemplateId: effectiveSelectedTemplateId,
-                                                allLogs: allLogs,
-                                                scheduledLogs: allCalendarScheduled,
-                                                now: now,
-                                                firstDayOfWeek: firstDayOfWeek,
-                                                autoScrollHorizontalLists: autoScrollHorizontalLists,
+                                              context: context,
+                                              styles: styles,
+                                              colorScheme: colorScheme,
+                                              textTheme: textTheme,
+                                              dashboardTheme: dashboardTheme,
+                                              greeting: greeting,
+                                              dateStr: dateStr,
+                                              templates: templates,
+                                              templateMap: templateMap,
+                                              selectedTemplate: selectedTemplate,
+                                              effectiveSelectedTemplateId: effectiveSelectedTemplateId,
+                                              allLogs: allLogs,
+                                              scheduledLogs: allCalendarScheduled,
+                                              now: now,
+                                              firstDayOfWeek: firstDayOfWeek,
+                                              autoScrollHorizontalLists: autoScrollHorizontalLists,
+                                              goalsState: goalsState,
+                                            );
+
+                                            if (!_isEditMode &&
+                                                sectionWidget is SizedBox &&
+                                                sectionWidget.width == 0.0 &&
+                                                sectionWidget.height == 0.0) {
+                                              return const SizedBox.shrink();
+                                            }
+
+                                            return Padding(
+                                              padding: const EdgeInsets.only(bottom: 16),
+                                              child: GestureDetector(
+                                                onLongPress: _enterEditMode,
+                                                child: _wrapSectionWithDimensions(
+                                                  section: section,
+                                                  maxWidth: constraints.maxWidth,
+                                                  child: sectionWidget,
+                                                ),
                                               ),
-                                            ),
-                                          ),
+                                            );
+                                          },
                                         ),
                                     ],
                                   );
@@ -789,7 +1027,17 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    return body;
+    return PopScope(
+      canPop: !_isEditMode,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _isEditMode) {
+          setState(() {
+            _isEditMode = false;
+          });
+        }
+      },
+      child: body,
+    );
   }
 
   Widget _buildSectionWidget({
@@ -810,8 +1058,62 @@ class _HomeScreenState extends State<HomeScreen> {
     required DateTime now,
     required FirstDayOfWeek firstDayOfWeek,
     required bool autoScrollHorizontalLists,
+    GoalsState? goalsState,
   }) {
     final sectionId = section.id;
+
+    if (sectionId.startsWith('goal_')) {
+      final goalId = sectionId.substring(5);
+      Goal? goal;
+      if (goalsState != null) {
+        for (final g in goalsState.goals) {
+          if (g.id == goalId) {
+            goal = g;
+            break;
+          }
+        }
+      }
+      if (goal == null) {
+        return const SizedBox.shrink();
+      }
+      if (!_isEditMode &&
+          effectiveSelectedTemplateId != null &&
+          goal.templateId != effectiveSelectedTemplateId) {
+        return const SizedBox.shrink();
+      }
+      final template = templateMap[goal.templateId];
+      if (template == null) {
+        return const SizedBox.shrink();
+      }
+      return HomeGoalCard(
+        goal: goal,
+        template: template,
+        goalsState: goalsState!,
+        logs: allLogs,
+        nowOverride: now,
+        onTap: () {
+          Navigator.of(context).push(
+            SlidePageRoute(
+              child: GoalDetailScreen(
+                initialGoal: goal!,
+                template: template,
+              ),
+            ),
+          );
+        },
+        onOpenStatusHistory: () {
+          Navigator.of(context).push(
+            SlidePageRoute(
+              child: GoalDetailScreen(
+                initialGoal: goal!,
+                template: template,
+                openCurrentPeriodHistory: true,
+              ),
+            ),
+          );
+        },
+      );
+    }
 
     if (sectionId.startsWith('spacing')) {
       final height = section.customHeight ?? 40.0;
