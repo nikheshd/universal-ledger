@@ -70,61 +70,67 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
         horizontal: styles?.spacingMedium ?? 16.0,
         vertical: styles?.spacingSmall ?? 8.0,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              _isReorderMode ? 'Rearrange Categories' : 'Categories',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
+      child: SizedBox(
+        height: 48.0,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text(
+                _isReorderMode ? 'Rearrange Categories' : 'Categories',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-          if (_isReorderMode)
-            IconButton(
-              key: const Key('category_reorder_done_button'),
-              icon: Icon(Icons.check, color: colorScheme.primary),
-              tooltip: 'Done',
-              onPressed: () {
-                setState(() {
-                  _isReorderMode = false;
-                });
-              },
-            )
-          else ...[
-            IconButton(
-              key: const Key('reorder_categories_button'),
-              icon: const Icon(Icons.swap_vert),
-              tooltip: 'Rearrange categories',
-              onPressed: () {
-                setState(() {
-                  _isReorderMode = true;
-                });
-              },
-            ),
-            const SizedBox(width: 4),
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colorScheme.primary,
-              ),
-              child: IconButton(
-                key: const Key('add_category_button'),
-                icon: Icon(Icons.add, color: colorScheme.onPrimary, size: 20),
-                tooltip: 'Add Category',
-                padding: EdgeInsets.zero,
+            if (_isReorderMode)
+              IconButton(
+                key: const Key('category_reorder_done_button'),
+                icon: Icon(Icons.check, color: colorScheme.primary),
+                tooltip: 'Done',
+                visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
                 onPressed: () {
-                  _showAddCategoryOptions(context);
+                  setState(() {
+                    _isReorderMode = false;
+                  });
+                },
+              )
+            else ...[
+              IconButton(
+                key: const Key('reorder_categories_button'),
+                icon: const Icon(Icons.swap_vert_rounded),
+                tooltip: 'Rearrange categories',
+                visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+                onPressed: () {
+                  setState(() {
+                    _isReorderMode = true;
+                  });
                 },
               ),
-            ),
+              const SizedBox(width: 6),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colorScheme.primary,
+                ),
+                child: IconButton(
+                  key: const Key('add_category_button'),
+                  icon: Icon(Icons.add, color: colorScheme.onPrimary, size: 20),
+                  tooltip: 'Add Category',
+                  padding: EdgeInsets.zero,
+                  onPressed: () {
+                    _showAddCategoryOptions(context);
+                  },
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

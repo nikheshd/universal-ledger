@@ -2,27 +2,23 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../blocs/goals/goals_bloc.dart';
 import '../../blocs/goals/goals_event.dart';
 import '../../blocs/goals/goals_state.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
-import '../../blocs/tags/tags_bloc.dart';
-import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../models/app_preferences.dart';
 import '../../models/goal_models.dart';
 import '../../services/home_layout_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/goal_evaluator.dart';
-import '../../utils/date_header_helper.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
-import '../logs/logs_screen.dart';
 import 'create_goal_screen.dart';
+import 'goal_period_drill_down_sheet.dart';
 import 'template_detail_screen.dart';
 
 /// Arguments for navigating to [GoalDetailScreen].
@@ -657,75 +653,6 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
 
   // ==================== PERIOD DRILL DOWN SHEET ====================
 
-  void _viewLogsForPeriod(BuildContext context, GoalPeriodEvaluation eval, Goal goal) {
-    Set<String>? tags;
-    if (goal.tagFilterMode == 'include' && goal.tagFiltersJson != null && goal.tagFiltersJson!.trim().isNotEmpty) {
-      try {
-        final decoded = jsonDecode(goal.tagFiltersJson!);
-        if (decoded is List) {
-          tags = decoded.map((e) => e.toString().trim()).toSet();
-        }
-      } catch (_) {}
-    } else if (goal.tagFilterMode == 'exclude' && goal.tagFiltersJson != null && goal.tagFiltersJson!.trim().isNotEmpty) {
-      try {
-        final decoded = jsonDecode(goal.tagFiltersJson!);
-        if (decoded is List) {
-          final excluded = decoded.map((e) => e.toString().trim().toLowerCase()).toSet();
-          TagsBloc? tagsBloc;
-          try {
-            tagsBloc = context.read<TagsBloc>();
-          } catch (_) {}
-          final allCategoryTags = tagsBloc?.state
-                  .tagsForTemplate(widget.template.id)
-                  .where((t) {
-                    final nameLower = t.name.trim().toLowerCase();
-                    return nameLower != 'imported' &&
-                        nameLower != 'repetitive' &&
-                        nameLower != 'automation' &&
-                        nameLower != 'no tag' &&
-                        nameLower != 'notag';
-                  })
-                  .map((t) => t.name)
-                  .toList() ??
-              const <String>[];
-          tags = allCategoryTags.where((t) => !excluded.contains(t.toLowerCase())).toSet();
-        }
-      } catch (_) {}
-    }
-    LogsScreen.applyExternalFilter(
-      dateRange: DateTimeRange(start: eval.period.start, end: eval.period.end),
-      categoryId: widget.template.id,
-      selectedTags: tags,
-    );
-    if (GoRouter.maybeOf(context) != null) {
-      context.push('/logs', extra: {
-        'templateId': widget.template.id,
-      });
-    } else {
-      final logsBloc = context.read<LogsBloc>();
-      final templatesBloc = context.read<TemplatesBloc>();
-      TagsBloc? tagsBloc;
-      try {
-        tagsBloc = context.read<TagsBloc>();
-      } catch (_) {}
-
-      Navigator.of(context).push(
-        SlidePageRoute(
-          child: MultiBlocProvider(
-            providers: [
-              BlocProvider<LogsBloc>.value(value: logsBloc),
-              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
-              if (tagsBloc != null) BlocProvider<TagsBloc>.value(value: tagsBloc),
-            ],
-            child: LogsScreen(
-              initialTemplateId: widget.template.id,
-            ),
-          ),
-        ),
-      );
-    }
-  }
-
   void _showPeriodDrillDownSheet(
     BuildContext context,
     int initialIndex,
@@ -734,267 +661,16 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     Color accent, {
     bool isFromHomeShortcut = false,
   }) async {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    final result = await showModalBottomSheet<dynamic>(
+    await GoalPeriodDrillDownSheet.show(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        int currentIndex = initialIndex;
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final eval = allEvals[currentIndex.clamp(0, allEvals.length - 1)];
-            final isMet = eval.status == PeriodEvaluationStatus.met;
-            final isInProgress = eval.status == PeriodEvaluationStatus.inProgress;
-            Color statusColor;
-            if (isMet) {
-              statusColor = colorScheme.primary;
-            } else if (isInProgress) {
-              statusColor = accent;
-            } else if (eval.status == PeriodEvaluationStatus.paused) {
-              statusColor = colorScheme.onSurfaceVariant;
-            } else {
-              statusColor = colorScheme.error;
-            }
-
-            return PopScope(
-              canPop: !isFromHomeShortcut,
-              onPopInvokedWithResult: (didPop, popResult) {
-                if (!didPop && isFromHomeShortcut) {
-                  Navigator.of(ctx).pop('pop_to_home');
-                }
-              },
-              child: DraggableScrollableSheet(
-                  initialChildSize: 0.7,
-                  minChildSize: 0.4,
-                  maxChildSize: 0.92,
-                  expand: false,
-                  builder: (ctx, scrollController) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  child: ListView(
-                    controller: scrollController,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 36,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Navigation Row with < and >
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.chevron_left_rounded),
-                            tooltip: 'Previous Period',
-                            onPressed: currentIndex < allEvals.length - 1
-                                ? () => setSheetState(() => currentIndex++)
-                                : null,
-                          ),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        eval.period.label,
-                                        textAlign: TextAlign.center,
-                                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: statusColor.withValues(alpha: 0.16),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: statusColor.withValues(alpha: 0.4)),
-                                      ),
-                                      child: Text(
-                                        eval.status.label,
-                                        style: TextStyle(
-                                          color: statusColor,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${_formatDate(eval.period.start)} – ${_formatDate(eval.period.end)}',
-                                  style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.chevron_right_rounded),
-                            tooltip: 'Next Period',
-                            onPressed: currentIndex > 0
-                                ? () => setSheetState(() => currentIndex--)
-                                : null,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Metrics Breakdown Cards (use exact same UI as in goal status history card)
-                      if (eval.metricEvaluations.isNotEmpty) ...[
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          curve: Curves.easeOutCubic,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surface,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.35)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (int mIdx = 0; mIdx < eval.metricEvaluations.length; mIdx++) ...[
-                                if (mIdx > 0) const SizedBox(height: 8),
-                                _buildMetricPeriodRow(
-                                  context,
-                                  eval.metricEvaluations[mIdx],
-                                  statusColor,
-                                  index: eval.metricEvaluations.length > 1 ? mIdx : null,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-
-                      if (eval.excludedChildLogCount > 0) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              size: 16,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                '${eval.excludedChildLogCount} sub-logs excluded from aggregation to prevent double-counting.',
-                                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-
-                      const SizedBox(height: 18),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Contributing Logs (${eval.contributingLogs.length})',
-                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          TextButton.icon(
-                            onPressed: () {
-                              _viewLogsForPeriod(context, eval, goal);
-                            },
-                            icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                            label: const Text('Show All Logs'),
-                            style: TextButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              foregroundColor: accent,
-                            ),
-                          ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (eval.contributingLogs.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 20),
-                      child: Center(
-                        child: Text(
-                          'No contributing logs in this window.',
-                          style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    )
-                  else
-                    Builder(
-                      builder: (context) {
-                        final Map<String, List<Log>> grouped = {};
-                        for (final log in eval.contributingLogs) {
-                          final h = DateHeaderHelper.formatDayHeader(log.logTime);
-                          (grouped[h] ??= []).add(log);
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final entry in grouped.entries) ...[
-                              Padding(
-                                padding: const EdgeInsets.only(top: 10.0, bottom: 6.0, left: 4.0),
-                                child: Text(
-                                  entry.key,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: accent,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                              for (final log in entry.value)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8.0),
-                                  child: LogCard.fromLog(
-                                    log: log,
-                                    template: widget.template,
-                                    onTap: () {
-                                      EditLogBottomSheet.show(
-                                        context,
-                                        log: log,
-                                        template: widget.template,
-                                      );
-                                    },
-                                  ),
-                                ),
-                            ],
-                          ],
-                        );
-                      },
-                    ),
-                ],
-              ),
-            );
-          },
-        ),
-      );
-    },
-  );
-      },
+      goal: goal,
+      template: widget.template,
+      allEvals: allEvals,
+      initialIndex: initialIndex,
+      accent: accent,
     );
-
-    if (!context.mounted) return;
-
-    if (result == 'pop_to_home') {
-      Navigator.of(context).pop();
-    }
   }
+
 
   void _confirmDeleteGoal(BuildContext context, Goal goal) {
     final colorScheme = Theme.of(context).colorScheme;

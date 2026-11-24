@@ -32,6 +32,7 @@ import '../../widgets/app_notification.dart';
 import '../../widgets/category_picker_modal.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import '../templates/goal_detail_screen.dart';
+import '../templates/goal_period_drill_down_sheet.dart';
 import '../templates/import_logs_modal.dart';
 import 'activity_hub_widget.dart';
 import 'calendar_card.dart';
@@ -1085,8 +1086,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (template == null) {
         return const SizedBox.shrink();
       }
+      final currentGoal = goal;
       return HomeGoalCard(
-        goal: goal,
+        goal: currentGoal,
         template: template,
         goalsState: goalsState!,
         logs: allLogs,
@@ -1095,21 +1097,20 @@ class _HomeScreenState extends State<HomeScreen> {
           Navigator.of(context).push(
             SlidePageRoute(
               child: GoalDetailScreen(
-                initialGoal: goal!,
+                initialGoal: currentGoal,
                 template: template,
               ),
             ),
           );
         },
         onOpenStatusHistory: () {
-          Navigator.of(context).push(
-            SlidePageRoute(
-              child: GoalDetailScreen(
-                initialGoal: goal!,
-                template: template,
-                openCurrentPeriodHistory: true,
-              ),
-            ),
+          GoalPeriodDrillDownSheet.showFromHome(
+            context: context,
+            goal: currentGoal,
+            template: template,
+            logs: allLogs,
+            allVersions: goalsState.getVersions(currentGoal.id),
+            activeVersion: goalsState.getActiveVersion(currentGoal.id),
           );
         },
       );

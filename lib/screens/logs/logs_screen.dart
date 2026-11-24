@@ -1324,36 +1324,80 @@ class _LogsScreenState extends State<LogsScreen> {
     required List<Tag> allTags,
   }) {
     if (_isSearchOpen) {
-      return Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'Search filtered logs...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
-                  borderSide: BorderSide(color: colorScheme.outlineVariant),
+      return SizedBox(
+        height: 48.0,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: 'Search filtered logs...',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+                    borderSide: BorderSide(color: colorScheme.outlineVariant),
+                  ),
                 ),
+                onChanged: (_) => setState(() {}),
               ),
-              onChanged: (_) => setState(() {}),
+            ),
+            IconButton(
+              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+              icon: const Icon(Icons.close),
+              tooltip: 'Close search',
+              onPressed: () {
+                setState(() {
+                  _isSearchOpen = false;
+                  _searchController.clear();
+                });
+              },
+            ),
+            IconButton(
+              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+              icon: Badge(
+                isLabelVisible: _filterCriteria.isActive,
+                label: Text('${_filterCriteria.activeCount}'),
+                child: const Icon(Icons.tune_rounded),
+              ),
+              tooltip: 'Filter logs',
+              onPressed: () => _openFilterSheet(templates, allTags),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 48.0,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${_selectedLogIds.length} selected',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.close),
-            tooltip: 'Close search',
-            onPressed: () {
-              setState(() {
-                _isSearchOpen = false;
-                _searchController.clear();
-              });
-            },
+            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+            icon: const Icon(Icons.search),
+            tooltip: 'Search logs',
+            onPressed: () => setState(() => _isSearchOpen = true),
           ),
           IconButton(
+            key: const Key('filter_button'),
+            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: Badge(
               isLabelVisible: _filterCriteria.isActive,
               label: Text('${_filterCriteria.activeCount}'),
@@ -1362,51 +1406,20 @@ class _LogsScreenState extends State<LogsScreen> {
             tooltip: 'Filter logs',
             onPressed: () => _openFilterSheet(templates, allTags),
           ),
+          IconButton(
+            key: const Key('multi_select_exit_button'),
+            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+            icon: const Icon(Icons.close),
+            tooltip: 'Exit selection',
+            onPressed: () {
+              setState(() {
+                _isMultiSelectMode = false;
+                _selectedLogIds.clear();
+              });
+            },
+          ),
         ],
-      );
-    }
-
-    return Row(
-      children: [
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            '${_selectedLogIds.length} selected',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.search),
-          tooltip: 'Search logs',
-          onPressed: () => setState(() => _isSearchOpen = true),
-        ),
-        IconButton(
-          key: const Key('filter_button'),
-          icon: Badge(
-            isLabelVisible: _filterCriteria.isActive,
-            label: Text('${_filterCriteria.activeCount}'),
-            child: const Icon(Icons.tune_rounded),
-          ),
-          tooltip: 'Filter logs',
-          onPressed: () => _openFilterSheet(templates, allTags),
-        ),
-        IconButton(
-          key: const Key('multi_select_exit_button'),
-          icon: const Icon(Icons.close),
-          tooltip: 'Exit selection',
-          onPressed: () {
-            setState(() {
-              _isMultiSelectMode = false;
-              _selectedLogIds.clear();
-            });
-          },
-        ),
-      ],
+      ),
     );
   }
 
@@ -1892,36 +1905,85 @@ class _LogsScreenState extends State<LogsScreen> {
     List<Tag> allTags,
   ) {
     if (_isSearchOpen) {
-      return Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'Search by title...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
-                  borderSide: BorderSide(color: colorScheme.outlineVariant),
+      return SizedBox(
+        height: 48.0,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: 'Search by title...',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+                    borderSide: BorderSide(color: colorScheme.outlineVariant),
+                  ),
                 ),
+                onChanged: (_) => setState(() {}),
               ),
-              onChanged: (_) => setState(() {}),
+            ),
+            IconButton(
+              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+              icon: const Icon(Icons.close),
+              tooltip: 'Close search',
+              onPressed: () {
+                setState(() {
+                  _isSearchOpen = false;
+                  _searchController.clear();
+                });
+              },
+            ),
+            IconButton(
+              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+              icon: Badge(
+                isLabelVisible: _filterCriteria.isActive,
+                label: Text('${_filterCriteria.activeCount}'),
+                child: const Icon(Icons.tune_rounded),
+              ),
+              tooltip: 'Filter logs',
+              onPressed: () => _openFilterSheet(templates, allTags),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 48.0,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          IconButton(
+            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+            icon: const Icon(Icons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Select Logs (${_selectedLogIds.length})',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.close),
-            tooltip: 'Close search',
-            onPressed: () {
-              setState(() {
-                _isSearchOpen = false;
-                _searchController.clear();
-              });
-            },
+            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+            icon: const Icon(Icons.search),
+            tooltip: 'Search logs',
+            onPressed: () => setState(() => _isSearchOpen = true),
           ),
           IconButton(
+            key: const Key('filter_button'),
+            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: Badge(
               isLabelVisible: _filterCriteria.isActive,
               label: Text('${_filterCriteria.activeCount}'),
@@ -1930,55 +1992,14 @@ class _LogsScreenState extends State<LogsScreen> {
             tooltip: 'Filter logs',
             onPressed: () => _openFilterSheet(templates, allTags),
           ),
+          const SizedBox(width: 6),
+          FilledButton.icon(
+            icon: const Icon(Icons.check, size: 18),
+            label: const Text('Attach'),
+            onPressed: () => Navigator.of(context).pop(_selectedLogIds),
+          ),
         ],
-      );
-    }
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'Select Logs (${_selectedLogIds.length})',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          icon: const Icon(Icons.search),
-          tooltip: 'Search logs',
-          onPressed: () => setState(() => _isSearchOpen = true),
-        ),
-        IconButton(
-          key: const Key('filter_button'),
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          icon: Badge(
-            isLabelVisible: _filterCriteria.isActive,
-            label: Text('${_filterCriteria.activeCount}'),
-            child: const Icon(Icons.tune_rounded),
-          ),
-          tooltip: 'Filter logs',
-          onPressed: () => _openFilterSheet(templates, allTags),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.icon(
-          icon: const Icon(Icons.check, size: 18),
-          label: const Text('Attach'),
-          onPressed: () => Navigator.of(context).pop(_selectedLogIds),
-        ),
-      ],
+      ),
     );
   }
 
@@ -1992,36 +2013,98 @@ class _LogsScreenState extends State<LogsScreen> {
     List<Tag> allTags,
   ) {
     if (_isSearchOpen) {
-      return Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'Search by title...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
-                  borderSide: BorderSide(color: colorScheme.outlineVariant),
+      return SizedBox(
+        height: 48.0,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: 'Search by title...',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
+                    borderSide: BorderSide(color: colorScheme.outlineVariant),
+                  ),
                 ),
+                onChanged: (_) => setState(() {}),
               ),
-              onChanged: (_) => setState(() {}),
+            ),
+            IconButton(
+              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+              icon: const Icon(Icons.close),
+              tooltip: 'Close search',
+              onPressed: () {
+                setState(() {
+                  _isSearchOpen = false;
+                  _searchController.clear();
+                });
+              },
+            ),
+            IconButton(
+              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+              icon: Badge(
+                isLabelVisible: _filterCriteria.isActive,
+                label: Text('${_filterCriteria.activeCount}'),
+                child: const Icon(Icons.tune_rounded),
+              ),
+              tooltip: 'Filter logs',
+              onPressed: () => _openFilterSheet(templates, allTags),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final canPopRouter = GoRouter.maybeOf(context)?.canPop() ?? false;
+    final canPopNav = Navigator.of(context).canPop();
+    final showBackButton = (widget.initialTemplateId != null || widget.isSelectionMode) && (canPopRouter || canPopNav);
+
+    return SizedBox(
+      height: 48.0,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (showBackButton) ...[
+            IconButton(
+              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+              icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
+              onPressed: () {
+                final router = GoRouter.maybeOf(context);
+                if (router != null && router.canPop()) {
+                  router.pop();
+                } else if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                }
+              },
+            ),
+            const SizedBox(width: 4),
+          ],
+          Expanded(
+            child: Text(
+              _selectedCategoryTitle(templateMap),
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.close),
-            tooltip: 'Close search',
-            onPressed: () {
-              setState(() {
-                _isSearchOpen = false;
-                _searchController.clear();
-              });
-            },
+            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
+            icon: const Icon(Icons.search),
+            tooltip: 'Search logs',
+            onPressed: () => setState(() => _isSearchOpen = true),
           ),
           IconButton(
+            key: const Key('filter_button'),
+            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: Badge(
               isLabelVisible: _filterCriteria.isActive,
               label: Text('${_filterCriteria.activeCount}'),
@@ -2030,75 +2113,21 @@ class _LogsScreenState extends State<LogsScreen> {
             tooltip: 'Filter logs',
             onPressed: () => _openFilterSheet(templates, allTags),
           ),
-        ],
-      );
-    }
-
-    final canPopRouter = GoRouter.maybeOf(context)?.canPop() ?? false;
-    final canPopNav = Navigator.of(context).canPop();
-    final showBackButton = (widget.initialTemplateId != null || widget.isSelectionMode) && (canPopRouter || canPopNav);
-
-    return Row(
-      children: [
-        if (showBackButton) ...[
-          IconButton(
-            icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
-            onPressed: () {
-              final router = GoRouter.maybeOf(context);
-              if (router != null && router.canPop()) {
-                router.pop();
-              } else if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-              }
-            },
-          ),
-          const SizedBox(width: 4),
-        ],
-        Expanded(
-          child: Text(
-            _selectedCategoryTitle(templateMap),
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          icon: const Icon(Icons.search),
-          tooltip: 'Search logs',
-          onPressed: () => setState(() => _isSearchOpen = true),
-        ),
-        IconButton(
-          key: const Key('filter_button'),
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          icon: Badge(
-            isLabelVisible: _filterCriteria.isActive,
-            label: Text('${_filterCriteria.activeCount}'),
-            child: const Icon(Icons.tune_rounded),
-          ),
-          tooltip: 'Filter logs',
-          onPressed: () => _openFilterSheet(templates, allTags),
-        ),
-        if (!widget.isSelectionMode) ...[
-          const SizedBox(width: 8),
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colorScheme.primary,
-            ),
-            child: IconButton(
-              key: const Key('logs_screen_add_button'),
-              icon: Icon(Icons.add, color: colorScheme.onPrimary, size: 20),
-              tooltip: 'Add Log',
-              padding: EdgeInsets.zero,
-              onPressed: () async {
+          if (!widget.isSelectionMode) ...[
+            const SizedBox(width: 6),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colorScheme.primary,
+              ),
+              child: IconButton(
+                key: const Key('logs_screen_add_button'),
+                icon: Icon(Icons.add, color: colorScheme.onPrimary, size: 20),
+                tooltip: 'Add Log',
+                padding: EdgeInsets.zero,
+                onPressed: () async {
                 Template? template;
                 if (_filterCriteria.selectedCategoryIds.length == 1) {
                   final catId = _filterCriteria.selectedCategoryIds.first;
@@ -2124,8 +2153,9 @@ class _LogsScreenState extends State<LogsScreen> {
           ),
         ],
       ],
-    );
-  }
+    ),
+  );
+}
 
   /// Displays separated horizontal scrollable rows for active filters:
   /// Row 1: [date range] (if active)

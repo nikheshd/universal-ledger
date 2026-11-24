@@ -350,6 +350,16 @@ void main() {
 
       expect(find.byKey(const Key('home_goal_card_home-goal-1')), findsOneWidget);
       expect(find.text('Daily Water Intake'), findsWidgets);
+
+      // Tapping the history button opens the bottom sheet directly on HomeScreen without opening GoalDetailScreen
+      final historyBtn = find.byKey(const Key('home_goal_card_status_history_btn'));
+      expect(historyBtn, findsOneWidget);
+      await tester.tap(historyBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Contributing Logs (0)'), findsOneWidget);
+      expect(find.byType(GoalDetailScreen), findsNothing);
     });
   });
 }
