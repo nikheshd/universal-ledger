@@ -333,7 +333,7 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
         if (existingIndex != -1) {
           final existing = existingTemplates[existingIndex];
           templateId = existing.id;
-          // Update existing category with Pixel 11 fields, descriptions, display format, and config
+          // Update existing category with default fields, descriptions, display format, and config
           await (_database.update(_database.templates)..where((t) => t.id.equals(existing.id))).write(
             TemplatesCompanion(
               name: Value(preset.name),
@@ -405,7 +405,7 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
 
         savedTemplateIds.add(templateId);
 
-        // Add any missing default tags from Pixel 11
+        // Add any missing default tags
         for (final tag in preset.defaultTags) {
           final exists = existingTags.any(
             (t) => t.templateId == templateId && t.name.trim().toLowerCase() == tag.name.trim().toLowerCase(),

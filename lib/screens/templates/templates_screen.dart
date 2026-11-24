@@ -96,12 +96,6 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
             )
           else ...[
             IconButton(
-              key: const Key('resync_default_categories_button'),
-              icon: const Icon(Icons.sync_rounded),
-              tooltip: 'Resync with Pixel 11 Defaults',
-              onPressed: () => _confirmResyncDefaults(context),
-            ),
-            IconButton(
               key: const Key('reorder_categories_button'),
               icon: const Icon(Icons.swap_vert),
               tooltip: 'Rearrange categories',
@@ -132,37 +126,6 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
           ],
         ],
       ),
-    );
-  }
-
-  void _confirmResyncDefaults(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Resync with Pixel 11 Defaults?'),
-          content: const Text(
-            'This will update starter categories and default tags with official Pixel 11 configurations, formulas, automations, and units.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                context.read<TemplatesBloc>().add(const ResyncDefaultPresetsRequested());
-                try {
-                  context.read<TagsBloc>().add(const LoadTagsRequested());
-                } catch (_) {}
-                AppNotification.show(context, 'Categories resynced with Pixel 11 defaults');
-              },
-              child: const Text('Resync'),
-            ),
-          ],
-        );
-      },
     );
   }
 

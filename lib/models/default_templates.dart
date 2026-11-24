@@ -11,7 +11,7 @@ class DefaultTagPreset {
 }
 
 /// Defines default starter categories (Nutrition, Weight, Workout, Gym, Runs, Finance, Gaming, Fuel, Dairy)
-/// extracted directly from Pixel 11 with full pre-configured schemas, units, display formats,
+/// with full pre-configured schemas, units, display formats,
 /// aggregations, calculation formulas, editable flags, automations, allowed child categories, and starter tags.
 class DefaultTemplatePreset {
   final String id;
@@ -124,7 +124,7 @@ class DefaultTemplatePreset {
   /// The official default starter categories available in Universal Ledger.
   static const List<DefaultTemplatePreset> presets = [
     // ===========================================================================
-    // Default Starter Categories Extracted From Pixel 11 Device
+    // Default Starter Categories
     // ===========================================================================
     DefaultTemplatePreset(
       id: '322fa7ca-8d7e-4086-bbe1-80653a1af402',
@@ -407,7 +407,7 @@ class DefaultGoalMetricPreset {
   });
 }
 
-/// Pre-configured starter goals matching official Pixel 11 setups.
+/// Pre-configured starter goals matching official default setups.
 class DefaultGoalPreset {
   final String id;
   final String title;
@@ -508,7 +508,7 @@ class DefaultGoalPreset {
   ];
 }
 
-/// Pre-configured starter automations matching official Pixel 11 setups.
+/// Pre-configured starter automations matching official default setups.
 class DefaultAutomationPreset {
   final String id;
   final String name;
