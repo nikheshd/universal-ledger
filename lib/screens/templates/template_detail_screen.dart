@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
 import '../../blocs/logs/logs_state.dart';
+import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/goals/goals_bloc.dart';
 import '../../blocs/goals/goals_state.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
@@ -2106,11 +2107,16 @@ class TemplateDetailScreen extends StatelessWidget {
       statusLabel = 'Paused';
       statusColor = colorScheme.outline;
     } else if (isRecurring) {
+      PreferencesState? prefs;
+      try {
+        prefs = context.watch<PreferencesBloc>().state;
+      } catch (_) {}
       final freq = GoalFrequency.fromString(goal.frequency) ?? GoalFrequency.daily;
-      final sod = GoalPeriodCalculator.resolveStartOfDay(goalCustomStartOfDay: goal.customStartOfDay);
-      final fdow = GoalPeriodCalculator.resolveFirstDayOfWeek(goalCustomStartOfWeek: goal.customStartOfWeek);
-      final som = GoalPeriodCalculator.resolveStartOfMonthDay(goalCustomStartOfMonth: goal.customStartOfMonth);
-      final soy = GoalPeriodCalculator.resolveStartOfYearMonth(goalCustomStartOfYear: goal.customStartOfYear);
+      final bounds = GoalPeriodCalculator.resolveBoundaries(goal, prefs: prefs);
+      final sod = bounds.startOfDay;
+      final fdow = bounds.firstDayOfWeek;
+      final som = bounds.startOfMonthDay;
+      final soy = bounds.startOfYearMonth;
 
       final currentWindow = GoalPeriodCalculator.computeWindowForDate(
         frequency: freq,
@@ -2146,6 +2152,7 @@ class TemplateDetailScreen extends StatelessWidget {
           statusColor = colorScheme.primary;
           break;
         case PeriodEvaluationStatus.missed:
+        case PeriodEvaluationStatus.exceeded:
           statusColor = colorScheme.error;
           break;
         case PeriodEvaluationStatus.inProgress:
@@ -2155,6 +2162,18 @@ class TemplateDetailScreen extends StatelessWidget {
         case PeriodEvaluationStatus.noData:
           statusColor = colorScheme.outline;
           break;
+      }
+
+      if (metricEvals.length > 1) {
+        final metCount = metricEvals.where((m) => m.status == PeriodEvaluationStatus.met).length;
+        statusLabel = '$metCount/${metricEvals.length} Met';
+        if (metCount == metricEvals.length) {
+          statusColor = colorScheme.primary;
+        } else if (metCount > 0 || eval.status == PeriodEvaluationStatus.inProgress) {
+          statusColor = colorScheme.secondary;
+        } else {
+          statusColor = colorScheme.error;
+        }
       }
     } else {
       // Milestone
@@ -2168,15 +2187,27 @@ class TemplateDetailScreen extends StatelessWidget {
         overallProgress = (eval.progressPercentage / 100.0).clamp(0.0, 1.0);
         metricEvals = eval.metricEvaluations;
 
-        if (eval.isCompleted) {
-          statusLabel = 'Achieved';
-          statusColor = colorScheme.primary;
-        } else if (eval.isPastDeadline) {
-          statusLabel = 'Past Deadline';
-          statusColor = colorScheme.error;
+        if (eval.metricEvaluations.length > 1) {
+          final metCount = eval.metricEvaluations.where((m) => m.status == PeriodEvaluationStatus.met).length;
+          statusLabel = '$metCount/${eval.metricEvaluations.length} Met';
+          if (eval.isCompleted) {
+            statusColor = colorScheme.primary;
+          } else if (eval.isPastDeadline) {
+            statusColor = colorScheme.error;
+          } else {
+            statusColor = colorScheme.secondary;
+          }
         } else {
-          statusLabel = '${eval.daysRemaining}d left';
-          statusColor = colorScheme.secondary;
+          if (eval.isCompleted) {
+            statusLabel = 'Achieved';
+            statusColor = colorScheme.primary;
+          } else if (eval.isPastDeadline) {
+            statusLabel = 'Past Deadline';
+            statusColor = colorScheme.error;
+          } else {
+            statusLabel = '${eval.daysRemaining}d left';
+            statusColor = colorScheme.secondary;
+          }
         }
       } else {
         statusLabel = 'No Version';
@@ -2266,47 +2297,6 @@ class TemplateDetailScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (metricEvals.length > 1) ...[
-                  const SizedBox(height: 6),
-                  Builder(
-                    builder: (context) {
-                      final inProgressCount = metricEvals
-                          .where((m) => m.status == PeriodEvaluationStatus.inProgress)
-                          .length;
-                      final metCount = metricEvals
-                          .where((m) => m.status == PeriodEvaluationStatus.met)
-                          .length;
-                      final missedCount = metricEvals
-                          .where((m) => m.status == PeriodEvaluationStatus.missed)
-                          .length;
-
-                      return Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          if (inProgressCount > 0)
-                            _buildGoalCountBadge(
-                              count: inProgressCount,
-                              label: 'In Progress',
-                              color: accentColor,
-                            ),
-                          if (metCount > 0)
-                            _buildGoalCountBadge(
-                              count: metCount,
-                              label: 'Met',
-                              color: colorScheme.primary,
-                            ),
-                          if (missedCount > 0)
-                            _buildGoalCountBadge(
-                              count: missedCount,
-                              label: 'Missed',
-                              color: colorScheme.error,
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
                 const SizedBox(height: 10),
 
                 // Metrics Progress Bars
@@ -2389,42 +2379,23 @@ class TemplateDetailScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              if (totalMetrics > 1) ...[
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Center(
-                    child: Text(
-                      '#${index + 1}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
               Expanded(
                 child: Row(
                   children: [
-                    Flexible(
-                      child: Text(
-                        metric.name,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurface,
+                    if (metric.name.trim().isNotEmpty) ...[
+                      Flexible(
+                        child: Text(
+                          metric.name,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colorScheme.onSurface,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    const SizedBox(width: 6),
+                      const SizedBox(width: 6),
+                    ],
                     Text(
                       metric.formatValue(mEval.evaluatedValue, target: target.targetValue, minTarget: target.minTarget, maxTarget: target.maxTarget),
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -2453,34 +2424,19 @@ class TemplateDetailScreen extends StatelessWidget {
               minHeight: 4,
               backgroundColor: colorScheme.surfaceContainerHighest,
               valueColor: AlwaysStoppedAnimation<Color>(
-                isPaused ? colorScheme.outlineVariant : accentColor,
+                isPaused
+                    ? colorScheme.outlineVariant
+                    : (mEval.status == PeriodEvaluationStatus.met
+                        ? colorScheme.primary
+                        : (mEval.status == PeriodEvaluationStatus.exceeded || mEval.status == PeriodEvaluationStatus.missed
+                            ? colorScheme.error
+                            : ((mEval.target.condition ?? mEval.metric.targetCondition) == GoalCondition.atMost && mEval.progress > 1.0
+                                ? colorScheme.error
+                                : accentColor))),
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildGoalCountBadge({
-    required int count,
-    required String label,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Text(
-        '$count $label',
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
       ),
     );
   }

@@ -184,3 +184,85 @@ enum AppTimeFormat {
     return '$hour12:$minute $amPm';
   }
 }
+
+/// User-selectable numbering system for compact values (e.g., 10K, 30L, 3Cr vs 100K, 3M, 1.5B).
+enum NumberFormatSystem {
+  indian(id: 'indian', label: 'Indian (K, L, Cr)'),
+  international(id: 'international', label: 'International (K, M, B)');
+
+  final String id;
+  final String label;
+
+  const NumberFormatSystem({
+    required this.id,
+    required this.label,
+  });
+
+  static NumberFormatSystem fromId(String? id) {
+    return NumberFormatSystem.values.firstWhere(
+      (s) => s.id == id,
+      orElse: () => NumberFormatSystem.indian,
+    );
+  }
+
+  /// Formats a number compactly based on the selected numbering system.
+  String formatCompact(num? val) {
+    if (val == null) return '-';
+    final isNegative = val < 0;
+    final abs = val.abs().toDouble();
+
+    String result;
+    if (this == NumberFormatSystem.indian) {
+      if (abs < 1000) {
+        result = abs % 1 == 0 ? abs.toInt().toString() : abs.toStringAsFixed(1);
+      } else if (abs < 100000) {
+        // Thousands (K)
+        final v = abs / 1000.0;
+        result = '${_formatValueWithDecimals(v)}K';
+      } else if (abs < 10000000) {
+        // Lakhs (L)
+        final v = abs / 100000.0;
+        result = '${_formatValueWithDecimals(v)}L';
+      } else {
+        // Crores (Cr)
+        final v = abs / 10000000.0;
+        result = '${_formatValueWithDecimals(v)}Cr';
+      }
+    } else {
+      if (abs < 1000) {
+        result = abs % 1 == 0 ? abs.toInt().toString() : abs.toStringAsFixed(1);
+      } else if (abs < 1000000) {
+        // Thousands (K)
+        final v = abs / 1000.0;
+        result = '${_formatValueWithDecimals(v)}K';
+      } else if (abs < 1000000000) {
+        // Millions (M)
+        final v = abs / 1000000.0;
+        result = '${_formatValueWithDecimals(v)}M';
+      } else {
+        // Billions (B)
+        final v = abs / 1000000000.0;
+        result = '${_formatValueWithDecimals(v)}B';
+      }
+    }
+    return isNegative ? '-$result' : result;
+  }
+
+  static String _formatValueWithDecimals(double v) {
+    if (v >= 100) {
+      return v.round().toString();
+    } else if (v >= 10) {
+      final s = v.toStringAsFixed(1);
+      return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
+    } else {
+      // < 10: up to 2 decimal places if needed (e.g. 1.18L or 1.5K)
+      final s = v.toStringAsFixed(2);
+      if (s.endsWith('.00')) {
+        return s.substring(0, s.length - 3);
+      } else if (s.endsWith('0')) {
+        return s.substring(0, s.length - 1);
+      }
+      return s;
+    }
+  }
+}

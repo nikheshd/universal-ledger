@@ -4,10 +4,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
 import '../../database/database.dart';
 import '../../models/app_preferences.dart';
+import '../../models/goal_models.dart';
 import '../../services/overview_config_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/goal_period_calculator.dart';
 import '../../utils/heatmap_calculator.dart';
 import '../../models/overview_period.dart';
+import '../../widgets/bootup_animations.dart';
 import '../../widgets/streak_fire_widget.dart';
 
 export '../../models/overview_period.dart';
@@ -28,6 +31,8 @@ class HomeOverviewCard extends StatefulWidget {
   final FirstDayOfWeek firstDayOfWeek;
   final DateTime? todayOverride;
   final bool isEditMode;
+  final double animationProgress;
+  final bool bootupAnimationsEnabled;
   final VoidCallback? onQuickLog;
   final VoidCallback? onImport;
   final VoidCallback? onOpenInLogs;
@@ -41,6 +46,8 @@ class HomeOverviewCard extends StatefulWidget {
     this.firstDayOfWeek = FirstDayOfWeek.monday,
     this.todayOverride,
     this.isEditMode = false,
+    this.animationProgress = 1.0,
+    this.bootupAnimationsEnabled = true,
     this.onQuickLog,
     this.onImport,
     this.onOpenInLogs,
@@ -50,18 +57,42 @@ class HomeOverviewCard extends StatefulWidget {
   State<HomeOverviewCard> createState() => _HomeOverviewCardState();
 }
 
-class _HomeOverviewCardState extends State<HomeOverviewCard> {
+class _HomeOverviewCardState extends State<HomeOverviewCard>
+    with SingleTickerProviderStateMixin {
   late OverviewPeriod _selectedPeriod;
+  late final AnimationController _freqController;
+  late final Animation<double> _freqCurved;
+  bool _hasFreqAnimated = false;
+
+  bool get _isAutomatedTest =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test') &&
+      !BootupAnimatedCard.debugForceEnableInTests;
 
   @override
   void initState() {
     super.initState();
     _selectedPeriod = OverviewConfigService.defaultPeriod;
+    _freqController = AnimationController(
+      vsync: this,
+      duration: kBootupAnimationDuration,
+    );
+    _freqCurved = CurvedAnimation(
+      parent: _freqController,
+      curve: Curves.easeOutCubic,
+    );
+    _freqController.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() {
+          _hasFreqAnimated = false;
+        });
+      }
+    });
     OverviewConfigService.changeNotifier.addListener(_onConfigChanged);
   }
 
   @override
   void dispose() {
+    _freqController.dispose();
     OverviewConfigService.changeNotifier.removeListener(_onConfigChanged);
     super.dispose();
   }
@@ -72,32 +103,28 @@ class _HomeOverviewCardState extends State<HomeOverviewCard> {
     }
   }
 
-  List<Log> _getFilteredLogs(DateTime now) {
+  List<Log> _getFilteredLogs(DateTime now, PreferencesState? prefs) {
+    final freq = switch (_selectedPeriod) {
+      OverviewPeriod.daily => GoalFrequency.daily,
+      OverviewPeriod.weekly => GoalFrequency.weekly,
+      OverviewPeriod.monthly => GoalFrequency.monthly,
+      OverviewPeriod.yearly => GoalFrequency.yearly,
+    };
+    final window = GoalPeriodCalculator.computeWindowForDate(
+      frequency: freq,
+      targetDate: now,
+      referenceNow: now,
+      startOfDay: prefs?.startOfDayTime ?? const TimeOfDay(hour: 0, minute: 0),
+      firstDayOfWeek: widget.firstDayOfWeek.isoWeekday,
+      startOfMonthDay: prefs?.startOfMonthDay ?? 1,
+      startOfYearMonth: prefs?.startOfYearMonth ?? 1,
+    );
+
     return widget.logs.where((l) {
       if (widget.selectedTemplateId != null && l.templateId != widget.selectedTemplateId) {
         return false;
       }
-
-      switch (_selectedPeriod) {
-        case OverviewPeriod.daily:
-          return l.logTime.year == now.year &&
-              l.logTime.month == now.month &&
-              l.logTime.day == now.day;
-
-        case OverviewPeriod.weekly:
-          final weekStart = HeatmapCalculator.getStartOfWeek(
-            referenceDate: now,
-            firstDayOfWeek: widget.firstDayOfWeek,
-          );
-          final weekEnd = weekStart.add(const Duration(days: 7));
-          return !l.logTime.isBefore(weekStart) && l.logTime.isBefore(weekEnd);
-
-        case OverviewPeriod.monthly:
-          return l.logTime.year == now.year && l.logTime.month == now.month;
-
-        case OverviewPeriod.yearly:
-          return l.logTime.year == now.year;
-      }
+      return !l.logTime.isBefore(window.start) && !l.logTime.isAfter(window.end);
     }).toList();
   }
 
@@ -149,8 +176,13 @@ class _HomeOverviewCardState extends State<HomeOverviewCard> {
     final textTheme = theme.textTheme;
     final styles = theme.extension<AppStyles>() ?? const AppStyles();
 
+    PreferencesState? prefState;
+    try {
+      prefState = context.watch<PreferencesBloc>().state;
+    } catch (_) {}
+
     final now = widget.todayOverride ?? DateTime.now();
-    final periodLogs = _getFilteredLogs(now);
+    final periodLogs = _getFilteredLogs(now, prefState);
     final totalCount = periodLogs.length;
 
     final streak = HeatmapCalculator.calculateStreakForPeriod(
@@ -165,212 +197,229 @@ class _HomeOverviewCardState extends State<HomeOverviewCard> {
         ? widget.templateMap[widget.selectedTemplateId]
         : null;
 
-    bool animateStreakFire = true;
-    try {
-      animateStreakFire = context.watch<PreferencesBloc>().state.animateStreakFire;
-    } catch (_) {}
+    final bool animateStreakFire = prefState?.animateStreakFire ?? true;
+    final bool bootupEnabled = prefState?.bootupAnimations ?? widget.bootupAnimationsEnabled;
 
-    return Card(
-      key: const Key('home_overview_card'),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: EdgeInsets.all(styles.spacingMedium),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header Row: Title & Period Dropdown Selector (+ Edit Config Button in edit mode)
-            Row(
+    return AnimatedBuilder(
+      animation: _freqCurved,
+      builder: (context, _) {
+        final effectiveProgress = _hasFreqAnimated
+            ? _freqCurved.value.clamp(0.0, 1.0)
+            : widget.animationProgress.clamp(0.0, 1.0);
+        final animatedStreak = streak <= 0
+            ? 0
+            : (streak * effectiveProgress).round().clamp(0, streak);
+
+        return Card(
+          key: const Key('home_overview_card'),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: EdgeInsets.all(styles.spacingMedium),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.insights_rounded,
-                  size: 20,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    selectedTemplate != null
-                        ? '${selectedTemplate.name} Overview'
-                        : 'Overview',
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
+                // Header Row: Title & Period Dropdown Selector (+ Edit Config Button in edit mode)
+                Row(
+                  children: [
+                    Icon(
+                      Icons.insights_rounded,
+                      size: 20,
+                      color: colorScheme.primary,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (widget.isEditMode) ...[
-                  IconButton(
-                    key: const Key('edit_overview_card_button'),
-                    icon: const Icon(Icons.tune_rounded, size: 20),
-                    tooltip: 'Configure Overview Card',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _openOverviewConfigDialog(selectedTemplate),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                const SizedBox(width: 4),
-                // Period Dropdown Menu
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(styles.radiusSmall),
-                    border: Border.all(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<OverviewPeriod>(
-                      key: const Key('overview_period_dropdown'),
-                      value: _selectedPeriod,
-                      isDense: true,
-                      icon: Icon(Icons.arrow_drop_down_rounded, color: colorScheme.onSurfaceVariant),
-                      style: textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w600,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        selectedTemplate != null
+                            ? '${selectedTemplate.name} Overview'
+                            : 'Overview',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      borderRadius: BorderRadius.circular(styles.radiusSmall),
-                      dropdownColor: colorScheme.surface,
-                      items: const [
-                        DropdownMenuItem(
-                          value: OverviewPeriod.daily,
-                          child: Text('Daily'),
-                        ),
-                        DropdownMenuItem(
-                          value: OverviewPeriod.weekly,
-                          child: Text('Weekly'),
-                        ),
-                        DropdownMenuItem(
-                          value: OverviewPeriod.monthly,
-                          child: Text('Monthly'),
-                        ),
-                        DropdownMenuItem(
-                          value: OverviewPeriod.yearly,
-                          child: Text('Yearly'),
-                        ),
-                      ],
-                      onChanged: (newVal) {
-                        if (newVal != null) {
-                          setState(() {
-                            _selectedPeriod = newVal;
-                          });
-                        }
-                      },
                     ),
+                    if (widget.isEditMode) ...[
+                      IconButton(
+                        key: const Key('edit_overview_card_button'),
+                        icon: const Icon(Icons.tune_rounded, size: 20),
+                        tooltip: 'Configure Overview Card',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _openOverviewConfigDialog(selectedTemplate),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    const SizedBox(width: 4),
+                    // Period Dropdown Menu
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(styles.radiusSmall),
+                        border: Border.all(
+                          color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<OverviewPeriod>(
+                          key: const Key('overview_period_dropdown'),
+                          value: _selectedPeriod,
+                          isDense: true,
+                          icon: Icon(Icons.arrow_drop_down_rounded, color: colorScheme.onSurfaceVariant),
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colorScheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          borderRadius: BorderRadius.circular(styles.radiusSmall),
+                          dropdownColor: colorScheme.surface,
+                          items: const [
+                            DropdownMenuItem(
+                              value: OverviewPeriod.daily,
+                              child: Text('Daily'),
+                            ),
+                            DropdownMenuItem(
+                              value: OverviewPeriod.weekly,
+                              child: Text('Weekly'),
+                            ),
+                            DropdownMenuItem(
+                              value: OverviewPeriod.monthly,
+                              child: Text('Monthly'),
+                            ),
+                            DropdownMenuItem(
+                              value: OverviewPeriod.yearly,
+                              child: Text('Yearly'),
+                            ),
+                          ],
+                          onChanged: (newVal) {
+                            if (newVal != null && newVal != _selectedPeriod) {
+                              setState(() {
+                                _selectedPeriod = newVal;
+                                if (bootupEnabled && !_isAutomatedTest) {
+                                  _hasFreqAnimated = true;
+                                  _freqController.forward(from: 0.0);
+                                }
+                              });
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 14),
+
+                // Overview Metrics Container (Total Logs & Streak)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(styles.radiusMedium),
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      // 1. Total Logs for chosen period
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Text(
+                              _getPeriodLabel(),
+                              key: const Key('overview_total_logs_label'),
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            SizedBox(
+                              height: 32,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.center,
+                                child: OdometerCountText(
+                                  target: totalCount,
+                                  progress: effectiveProgress,
+                                  textKey: const Key('overview_total_logs_value'),
+                                  style: textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        height: 36,
+                        width: 1,
+                        color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                      // 2. Active Streak
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Text(
+                              _getStreakLabel(),
+                              key: const Key('overview_streak_label'),
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            SizedBox(
+                              height: 32,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.center,
+                                child: Row(
+                                  key: const Key('overview_streak_value'),
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    if (streak > 0) ...[
+                                      StreakFireWidget(
+                                        streak: animatedStreak,
+                                        animate: animateStreakFire,
+                                        bootupProgress: effectiveProgress,
+                                      ),
+                                      const SizedBox(width: 4),
+                                    ],
+                                    OdometerCountText(
+                                      target: streak,
+                                      progress: effectiveProgress,
+                                      style: textTheme.headlineSmall?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: colorScheme.onSurface,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-
-            const SizedBox(height: 14),
-
-            // Overview Metrics Container (Total Logs & Streak)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(styles.radiusMedium),
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.25),
-                ),
-              ),
-              child: Row(
-                children: [
-                  // 1. Total Logs for chosen period
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Text(
-                          _getPeriodLabel(),
-                          key: const Key('overview_total_logs_label'),
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        SizedBox(
-                          height: 32,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.center,
-                            child: Text(
-                              '$totalCount',
-                              key: const Key('overview_total_logs_value'),
-                              style: textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    height: 36,
-                    width: 1,
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                  ),
-                  // 2. Active Streak
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Text(
-                          _getStreakLabel(),
-                          key: const Key('overview_streak_label'),
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        SizedBox(
-                          height: 32,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.center,
-                            child: Row(
-                              key: const Key('overview_streak_value'),
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                if (streak > 0) ...[
-                                  StreakFireWidget(
-                                    streak: streak,
-                                    animate: animateStreakFire,
-                                  ),
-                                  const SizedBox(width: 4),
-                                ],
-                                Text(
-                                  '$streak',
-                                  style: textTheme.headlineSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.onSurface,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

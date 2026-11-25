@@ -110,6 +110,7 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         startValue: event.startValue,
         targetDate: event.targetDate,
         metricsTargetsJson: event.metricsTargetsJson,
+        targetCondition: event.targetCondition,
       );
       final data = await _fetchGoalsData();
       emit(state.copyWith(
@@ -162,6 +163,7 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         effectiveFrom: event.effectiveFrom,
         effectiveTo: event.effectiveTo,
         metricsTargetsJson: event.metricsTargetsJson,
+        targetCondition: event.targetCondition,
       );
       final data = await _fetchGoalsData();
       emit(state.copyWith(

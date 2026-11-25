@@ -1914,6 +1914,7 @@ class AppDatabase extends _$AppDatabase {
     double? startValue,
     DateTime? targetDate,
     String? metricsTargetsJson,
+    String? targetCondition,
   }) async {
     return await transaction(() async {
       final activeVersion = await getActiveVersionForGoal(goalId);
@@ -1955,9 +1956,12 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
 
-      // Refresh parent goal updatedAt to trigger change notifications
+      // Refresh parent goal updatedAt and targetCondition to trigger change notifications
       await (update(goals)..where((g) => g.id.equals(goalId))).write(
-        GoalsCompanion(updatedAt: Value(now)),
+        GoalsCompanion(
+          updatedAt: Value(now),
+          targetCondition: targetCondition != null ? Value(targetCondition) : const Value.absent(),
+        ),
       );
 
       return await (select(goalVersions)..where((v) => v.id.equals(newVersionId))).getSingle();
@@ -1975,11 +1979,15 @@ class AppDatabase extends _$AppDatabase {
     DateTime? effectiveFrom,
     DateTime? effectiveTo,
     String? metricsTargetsJson,
+    String? targetCondition,
   }) async {
     final existingVer = await (select(goalVersions)..where((v) => v.id.equals(versionId))).getSingleOrNull();
     if (existingVer != null) {
       await (update(goals)..where((g) => g.id.equals(existingVer.goalId))).write(
-        GoalsCompanion(updatedAt: Value(DateTime.now())),
+        GoalsCompanion(
+          updatedAt: Value(DateTime.now()),
+          targetCondition: targetCondition != null ? Value(targetCondition) : const Value.absent(),
+        ),
       );
     }
     await (update(goalVersions)..where((v) => v.id.equals(versionId))).write(
@@ -2118,6 +2126,11 @@ class AppDatabase extends _$AppDatabase {
   /// Permanently removes a trashed log record from [DeletedLogs].
   Future<void> permanentlyDeleteFromTrash(String logId) async {
     await (delete(deletedLogs)..where((l) => l.id.equals(logId))).go();
+  }
+
+  /// Permanently removes all trashed log records from [DeletedLogs].
+  Future<void> clearAllDeletedLogs() async {
+    await delete(deletedLogs).go();
   }
 
   /// Fetches all trashed logs ordered by deletion time descending.

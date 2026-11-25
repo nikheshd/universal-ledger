@@ -1833,7 +1833,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         content: Text(
           isEditingRepetitive
               ? 'Are you sure you want to cancel this repetitive schedule?'
-              : 'Are you sure you want to delete this log? This action cannot be undone.',
+              : 'Are you sure you want to delete this log?',
         ),
         actions: [
           TextButton(
@@ -3756,7 +3756,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Delete Sub-Log?'),
         content: const Text(
-          'Are you sure you want to permanently delete this sub-log? This action cannot be undone.',
+          'Are you sure you want to permanently delete this sub-log?',
         ),
         actions: [
           TextButton(

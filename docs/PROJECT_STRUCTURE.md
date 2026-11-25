@@ -29,6 +29,8 @@ A Flutter project might look overwhelming at first because it contains files for
     * `goal_evaluator.dart`: Evaluates metric formulas, smart parent/child anti-double-counting, and tag filters.
   * **`lib/widgets/`**: Reusable standalone presentation components.
     * `streak_fire_widget.dart`: Lottie-animated flame indicating active user streaks with Low, Medium, and High heat tiers.
+    * `bootup_animations.dart`: Viewport-aware 900ms bootup animation coordinator, odometer count-up counter, and heatmap grid shuffler for Home dashboard cards.
+    * `paced_progress_bar.dart`: Reusable progress bar with semantic limit overrides, customizable height, and period elapsed pace marker.
     * `category_filter_bar.dart`: Reusable horizontal category filter bar styled with category icons and accent color seeds.
     * `category_picker_modal.dart`: Unified category picker sheet modal used across Add Log, Goals, and Automations.
   * **`lib/screens/`**: Contains the UI layout and visual components.
@@ -36,7 +38,7 @@ A Flutter project might look overwhelming at first because it contains files for
     * `home/`: The Daily Hub including contextual greetings, activity hub, customizable section layout (`home_layout_service.dart`), pinned goal progress cards (`home_goal_card.dart`), calendar cards, day inspection sheet with category summaries and interactable log cards, and heatmap visualizations.
     * `templates/`: Contains the templates library, category view, goal creation (`create_goal_screen.dart`), goal performance and target versions (`goal_detail_screen.dart`), goal period history drill-down modal (`goal_period_drill_down_sheet.dart`), and formula builder (`goal_formula_editor_bottom_sheet.dart`).
     * `logs/`: Contains the chronological ledger screens.
-    * `settings/`: Settings screens for Data & Storage, Cloud Sync, Customization & Theming, Goals (`goals_settings_screen.dart`), Automations (`automations_settings_screen.dart`), Log History (`log_history_settings_screen.dart`), Help & Guides (`help_settings_screen.dart` with category filters, step-by-step guides, tips, and clarifications), and About Vidha (with key capabilities and comprehensive release notes).
+    * `settings/`: Settings screens for Data & Storage, Cloud Sync, Customization & Theming, Privacy (`privacy_settings_screen.dart`), Goals (`goals_settings_screen.dart`), Automations (`automations_settings_screen.dart`), Log History (`log_history_settings_screen.dart`), Help & Guides (`help_settings_screen.dart` with category filters, step-by-step guides, tips, and clarifications), and About Vidha (with key capabilities and comprehensive release notes).
 * **`pubspec.yaml`**: This is the configuration file for your project. You use this to add external packages (like `drift` for your database or `uuid` for generating IDs), manage your app's version number, and declare assets like custom fonts or images.
 * **`assets/`**: Contains static assets bundled with the app.
   * `animations/`: Lottie vector JSON animations (`Calm Flame.json`, `Fire.json`, `Soguk Seri Atesi.json`).

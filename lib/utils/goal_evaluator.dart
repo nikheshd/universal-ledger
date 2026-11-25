@@ -390,10 +390,24 @@ class GoalEvaluator {
       }
 
       PeriodEvaluationStatus mStatus;
-      if (period.isCurrent) {
-        mStatus = isMet ? PeriodEvaluationStatus.met : PeriodEvaluationStatus.inProgress;
+      if (cond == GoalCondition.atMost) {
+        final tgt = target.targetValue ?? activeVersion.targetValue;
+        if (tgt != null && val > tgt) {
+          // Exceeded spending budget / limit!
+          mStatus = PeriodEvaluationStatus.exceeded;
+        } else if (period.isCurrent) {
+          // Period is still active and currently under limit
+          mStatus = PeriodEvaluationStatus.inProgress;
+        } else {
+          // Period ended and stayed within limit -> Met!
+          mStatus = PeriodEvaluationStatus.met;
+        }
       } else {
-        mStatus = isMet ? PeriodEvaluationStatus.met : PeriodEvaluationStatus.missed;
+        if (period.isCurrent) {
+          mStatus = isMet ? PeriodEvaluationStatus.met : PeriodEvaluationStatus.inProgress;
+        } else {
+          mStatus = isMet ? PeriodEvaluationStatus.met : PeriodEvaluationStatus.missed;
+        }
       }
 
       metricEvals.add(GoalMetricEvaluation(
@@ -408,6 +422,7 @@ class GoalEvaluator {
 
     // Determine overall evaluation
     final primaryEval = metricEvals.isNotEmpty ? metricEvals.first : null;
+    final anyExceeded = metricEvals.any((e) => e.status == PeriodEvaluationStatus.exceeded);
     final allMet = metricEvals.isNotEmpty && metricEvals.every((e) => e.status == PeriodEvaluationStatus.met);
     final anyMissed = metricEvals.any((e) => e.status == PeriodEvaluationStatus.missed);
     final anyNoData = metricEvals.any((e) => e.status == PeriodEvaluationStatus.noData);
@@ -415,6 +430,8 @@ class GoalEvaluator {
     PeriodEvaluationStatus overallStatus;
     if (metricEvals.isEmpty) {
       overallStatus = PeriodEvaluationStatus.noData;
+    } else if (anyExceeded) {
+      overallStatus = PeriodEvaluationStatus.exceeded;
     } else if (allMet) {
       overallStatus = PeriodEvaluationStatus.met;
     } else if (anyMissed) {
@@ -472,8 +489,14 @@ class GoalEvaluator {
       fallbackStart: activeVersion.startValue,
     );
 
-    // Filter logs for this category
-    final catLogs = logs.where((l) => l.templateId == goal.templateId).toList();
+    // Filter logs for this category with anti-double counting & tag filtering
+    final filterResult = filterLogsForGoal(
+      allLogs: logs,
+      goal: goal,
+      windowStart: DateTime.fromMillisecondsSinceEpoch(0),
+      windowEnd: DateTime.now().add(const Duration(days: 36500)),
+    );
+    final catLogs = filterResult.filteredLogs;
     catLogs.sort((a, b) => b.logTime.compareTo(a.logTime));
     final latest = catLogs.isNotEmpty ? catLogs.first : null;
 
@@ -513,11 +536,14 @@ class GoalEvaluator {
       if (!isCompleted) allCompleted = false;
       totalProgressPct += progressPct;
 
+      final isPastDeadline = now.isAfter(targetDate);
       metricEvals.add(GoalMetricEvaluation(
         metric: metric,
         target: target,
         evaluatedValue: currentVal,
-        status: isCompleted ? PeriodEvaluationStatus.met : PeriodEvaluationStatus.inProgress,
+        status: isCompleted
+            ? PeriodEvaluationStatus.met
+            : (isPastDeadline ? PeriodEvaluationStatus.missed : PeriodEvaluationStatus.inProgress),
         progress: progressPct / 100.0,
         breakdown: formulaEval.breakdown,
       ));
@@ -540,6 +566,7 @@ class GoalEvaluator {
       isCompleted: allCompleted,
       isPastDeadline: isPastDeadline,
       latestLog: latest,
+      consideredLogs: catLogs,
       metricEvaluations: metricEvals,
     );
   }

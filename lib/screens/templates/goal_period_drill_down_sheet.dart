@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../blocs/logs/logs_bloc.dart';
+import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/tags/tags_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
@@ -13,6 +14,7 @@ import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/paced_progress_bar.dart';
 import '../logs/logs_screen.dart';
 
 /// Modal bottom sheet displaying detailed periodic evaluations, metric breakdowns,
@@ -42,11 +44,17 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
     required List<GoalVersion> allVersions,
     GoalVersion? activeVersion,
     Color? accent,
+    DateTime? nowOverride,
   }) async {
     final effectiveAccent = accent ??
         (template.colorSeed != null
             ? Color(template.colorSeed!)
             : Theme.of(context).colorScheme.primary);
+
+    PreferencesState? prefs;
+    try {
+      prefs = context.read<PreferencesBloc>().state;
+    } catch (_) {}
 
     final evals = computeEvals(
       goal: goal,
@@ -54,6 +62,8 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
       logs: logs,
       allVersions: allVersions,
       activeVersion: activeVersion,
+      nowOverride: nowOverride,
+      prefs: prefs,
     );
 
     if (evals.isEmpty) {
@@ -99,22 +109,64 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
     );
   }
 
-  /// Computes evaluation windows and evaluates logs for all recurring periods.
+  /// Computes evaluation windows and evaluates logs for all recurring periods or milestone.
   static List<GoalPeriodEvaluation> computeEvals({
     required Goal goal,
     required Template template,
     required List<Log> logs,
     required List<GoalVersion> allVersions,
     GoalVersion? activeVersion,
+    DateTime? nowOverride,
+    PreferencesState? prefs,
   }) {
+    final effectiveNow = nowOverride ?? DateTime.now();
     final isRecurring = goal.goalType == 'recurring';
-    if (!isRecurring) return const [];
+    if (!isRecurring) {
+      final version = activeVersion ?? (allVersions.isNotEmpty ? allVersions.first : null);
+      if (version == null) return const [];
+
+      final eval = GoalEvaluator.evaluateMilestone(
+        goal: goal,
+        activeVersion: version,
+        logs: logs,
+        fieldLabels: GoalEvaluator.extractFieldLabels(template),
+      );
+
+      final filterResult = GoalEvaluator.filterLogsForGoal(
+        allLogs: logs,
+        goal: goal,
+        windowStart: DateTime.fromMillisecondsSinceEpoch(0),
+        windowEnd: effectiveNow.add(const Duration(days: 36500)),
+      );
+
+      return [
+        GoalPeriodEvaluation(
+          period: GoalPeriodWindow(
+            start: version.effectiveFrom,
+            end: version.targetDate ?? effectiveNow,
+            label: 'Milestone',
+            isCurrent: true,
+            isPast: version.targetDate != null && version.targetDate!.isBefore(effectiveNow),
+            isFuture: false,
+          ),
+          status: eval.isCompleted
+              ? PeriodEvaluationStatus.met
+              : (eval.isPastDeadline ? PeriodEvaluationStatus.missed : PeriodEvaluationStatus.inProgress),
+          progress: (eval.progressPercentage / 100.0).clamp(0.0, 1.0),
+          metricBreakdown: const {},
+          metricEvaluations: eval.metricEvaluations,
+          contributingLogs: filterResult.filteredLogs,
+          excludedChildLogCount: filterResult.excludedChildLogCount,
+        ),
+      ];
+    }
 
     final freq = GoalFrequency.fromString(goal.frequency) ?? GoalFrequency.daily;
-    final sod = GoalPeriodCalculator.resolveStartOfDay(goalCustomStartOfDay: goal.customStartOfDay);
-    final fdow = GoalPeriodCalculator.resolveFirstDayOfWeek(goalCustomStartOfWeek: goal.customStartOfWeek);
-    final som = GoalPeriodCalculator.resolveStartOfMonthDay(goalCustomStartOfMonth: goal.customStartOfMonth);
-    final soy = GoalPeriodCalculator.resolveStartOfYearMonth(goalCustomStartOfYear: goal.customStartOfYear);
+    final bounds = GoalPeriodCalculator.resolveBoundaries(goal, prefs: prefs);
+    final sod = bounds.startOfDay;
+    final fdow = bounds.firstDayOfWeek;
+    final som = bounds.startOfMonthDay;
+    final soy = bounds.startOfYearMonth;
 
     DateTime earliestStart = goal.createdAt;
     for (final v in allVersions) {
@@ -126,7 +178,8 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
     final windows = GoalPeriodCalculator.computePeriodWindows(
       frequency: freq,
       startDate: earliestStart,
-      endDate: DateTime.now(),
+      endDate: effectiveNow,
+      referenceNow: effectiveNow,
       startOfDay: sod,
       firstDayOfWeek: fdow,
       startOfMonthDay: som,
@@ -245,8 +298,9 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
   }
 
   static String _formatDate(DateTime d) {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${months[d.month - 1]} ${d.day}';
+    return '${days[d.weekday - 1]}, ${months[d.month - 1]} ${d.day}';
   }
 
   @override
@@ -261,16 +315,42 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
         final eval = allEvals[currentIndex.clamp(0, allEvals.length - 1)];
         final isMet = eval.status == PeriodEvaluationStatus.met;
         final isInProgress = eval.status == PeriodEvaluationStatus.inProgress;
+        final isMulti = eval.metricEvaluations.length > 1;
+        final metCount = eval.metricEvaluations.where((m) => m.status == PeriodEvaluationStatus.met).length;
+        final totalCount = eval.metricEvaluations.length;
 
         Color statusColor;
-        if (isMet) {
-          statusColor = colorScheme.primary;
-        } else if (isInProgress) {
-          statusColor = accent;
-        } else if (eval.status == PeriodEvaluationStatus.paused) {
-          statusColor = colorScheme.onSurfaceVariant;
+        String statusLabel;
+        if (isMulti) {
+          statusLabel = '$metCount/$totalCount Met';
+          if (metCount == totalCount) {
+            statusColor = colorScheme.primary;
+          } else if (metCount > 0 || isInProgress) {
+            statusColor = accent;
+          } else {
+            statusColor = colorScheme.error;
+          }
         } else {
-          statusColor = colorScheme.error;
+          statusLabel = eval.status.label;
+          if (isMet) {
+            statusColor = colorScheme.primary;
+          } else if (isInProgress) {
+            statusColor = accent;
+          } else if (eval.status == PeriodEvaluationStatus.paused) {
+            statusColor = colorScheme.onSurfaceVariant;
+          } else {
+            statusColor = colorScheme.error;
+          }
+        }
+
+        double? periodPace;
+        if (eval.period.isCurrent) {
+          final now = DateTime.now();
+          final totalMs = eval.period.end.difference(eval.period.start).inMilliseconds;
+          if (totalMs > 0) {
+            final elapsedMs = now.difference(eval.period.start).inMilliseconds;
+            periodPace = (elapsedMs / totalMs).clamp(0.0, 1.0);
+          }
         }
 
         return DraggableScrollableSheet(
@@ -329,7 +409,7 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
                                     border: Border.all(color: statusColor.withValues(alpha: 0.4)),
                                   ),
                                   child: Text(
-                                    eval.status.label,
+                                    statusLabel,
                                     style: TextStyle(
                                       color: statusColor,
                                       fontSize: 10,
@@ -377,8 +457,8 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
                             _buildMetricPeriodRow(
                               context,
                               eval.metricEvaluations[mIdx],
-                              statusColor,
-                              index: eval.metricEvaluations.length > 1 ? mIdx : null,
+                              _resolveMetricColor(eval.metricEvaluations[mIdx], accent, colorScheme),
+                              pace: periodPace,
                             ),
                           ],
                         ],
@@ -491,11 +571,34 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
     );
   }
 
+  Color _resolveMetricColor(
+    GoalMetricEvaluation mEval,
+    Color accent,
+    ColorScheme colorScheme,
+  ) {
+    switch (mEval.status) {
+      case PeriodEvaluationStatus.met:
+        return colorScheme.primary;
+      case PeriodEvaluationStatus.exceeded:
+      case PeriodEvaluationStatus.missed:
+        return colorScheme.error;
+      case PeriodEvaluationStatus.inProgress:
+        final cond = mEval.target.condition ?? mEval.metric.targetCondition;
+        if (cond == GoalCondition.atMost && mEval.progress > 1.0) {
+          return colorScheme.error;
+        }
+        return accent;
+      case PeriodEvaluationStatus.paused:
+      case PeriodEvaluationStatus.noData:
+        return colorScheme.outlineVariant;
+    }
+  }
+
   Widget _buildMetricPeriodRow(
     BuildContext context,
     GoalMetricEvaluation mEval,
     Color statusColor, {
-    int? index,
+    double? pace,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -503,85 +606,78 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
     final target = mEval.target;
 
     final progressClamp = mEval.progress.clamp(0.0, 1.0);
-    final percentStr = '${(mEval.progress * 100).toInt()}%';
+    final percentVal = (mEval.progress * 100).toInt();
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    final deltaStr = GoalMetricDefinition.computeDelta(
+      evaluatedValue: mEval.evaluatedValue,
+      condition: target.condition ?? metric.targetCondition,
+      targetValue: target.targetValue ?? target.minTarget ?? target.maxTarget,
+    );
+
+    final percentWithDelta = deltaStr.isNotEmpty
+        ? '$percentVal% • $deltaStr'
+        : '$percentVal%';
+
+    final showName = metric.name.trim().isNotEmpty;
+
+    final String valStr;
+    if (goal.goalType == 'milestone' && target.startValue != null) {
+      final baseStr = GoalMetricDefinition.formatNumber(target.startValue!);
+      final currStr = GoalMetricDefinition.formatNumber(mEval.evaluatedValue);
+      final tgtStr = GoalMetricDefinition.formatNumber(target.targetValue ?? target.minTarget ?? target.maxTarget);
+      valStr = '$baseStr → $currStr / $tgtStr';
+    } else {
+      valStr = metric.formatValue(
+        mEval.evaluatedValue,
+        target: target.targetValue,
+        minTarget: target.minTarget,
+        maxTarget: target.maxTarget,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (index != null) ...[
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Center(
-              child: Text(
-                '#${index + 1}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 10,
-                  color: colorScheme.onSurfaceVariant,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            if (showName) ...[
+              Flexible(
+                child: Text(
+                  metric.name,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: Text(
-                      metric.name,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    metric.formatValue(
-                      mEval.evaluatedValue,
-                      target: target.targetValue,
-                      minTarget: target.minTarget,
-                      maxTarget: target.maxTarget,
-                    ),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontSize: 11,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    percentStr,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: statusColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progressClamp,
-                  minHeight: 4,
-                  backgroundColor: colorScheme.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                ),
-              ),
+              const SizedBox(width: 6),
             ],
-          ),
+            Text(
+              valStr,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              percentWithDelta,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: statusColor,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        PacedProgressBar(
+          progress: progressClamp,
+          pace: pace,
+          color: statusColor,
+          backgroundColor: colorScheme.surfaceContainerHighest,
         ),
       ],
     );

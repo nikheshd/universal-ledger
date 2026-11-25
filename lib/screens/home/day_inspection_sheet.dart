@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
@@ -8,6 +9,7 @@ import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/slide_page_route.dart';
 import '../../widgets/category_picker_modal.dart';
 import '../logs/logs_screen.dart';
 import '../logs/quick_log_bottom_sheet.dart';
@@ -222,14 +224,61 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
       end: DateTime(widget.date.year, widget.date.month, widget.date.day),
     );
 
+    final targetCatId = categoryId ?? widget.initialSelectedCategoryId;
+
     // Apply external filter to LogsScreen (respecting home page selection if none specified)
     LogsScreen.applyExternalFilter(
       dateRange: dayRange,
-      categoryId: categoryId ?? widget.initialSelectedCategoryId,
+      categoryId: targetCatId,
     );
 
-    Navigator.of(context).pop();
-    widget.onOpenInLogs?.call();
+    if (widget.onOpenInLogs != null) {
+      widget.onOpenInLogs!.call();
+      return;
+    }
+
+    // Push LogsScreen directly over the sheet so pressing back naturally returns to this sheet
+    if (GoRouter.maybeOf(context) != null) {
+      context.push(
+        '/logs',
+        extra: targetCatId != null ? {'templateId': targetCatId} : null,
+      );
+    } else {
+      LogsBloc? logsBloc;
+      TemplatesBloc? templatesBloc;
+      TagsBloc? tagsBloc;
+      try {
+        logsBloc = context.read<LogsBloc>();
+      } catch (_) {}
+      try {
+        templatesBloc = context.read<TemplatesBloc>();
+      } catch (_) {}
+      try {
+        tagsBloc = context.read<TagsBloc>();
+      } catch (_) {}
+
+      final providers = <BlocProvider>[
+        if (logsBloc != null) BlocProvider<LogsBloc>.value(value: logsBloc),
+        if (templatesBloc != null) BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+        if (tagsBloc != null) BlocProvider<TagsBloc>.value(value: tagsBloc),
+      ];
+
+      Widget logsWidget = LogsScreen(
+        initialTemplateId: targetCatId,
+      );
+      if (providers.isNotEmpty) {
+        logsWidget = MultiBlocProvider(
+          providers: providers,
+          child: logsWidget,
+        );
+      }
+
+      Navigator.of(context).push(
+        SlidePageRoute(
+          child: logsWidget,
+        ),
+      );
+    }
   }
 
   void _triggerQuickLog() {
@@ -379,56 +428,46 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
                             : colorScheme.primary;
 
                         return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: InkWell(
+                          padding: const EdgeInsets.only(right: 6.0),
+                          child: Container(
                             key: Key('day_inspection_category_${summary.categoryId}'),
-                            borderRadius: BorderRadius.circular(styles.radiusMedium),
-                            onTap: () => _navigateToHistory(categoryId: summary.categoryId),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: catColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(styles.radiusMedium),
-                                border: Border.all(
-                                  color: catColor.withValues(alpha: 0.3),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: catColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(styles.radiusSmall),
+                              border: Border.all(
+                                color: catColor.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(t?.icon ?? '📝', style: const TextStyle(fontSize: 13)),
+                                const SizedBox(width: 5),
+                                Text(
+                                  t?.name ?? 'Category',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: colorScheme.onSurface,
+                                  ),
                                 ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(t?.icon ?? '📝', style: const TextStyle(fontSize: 16)),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    t?.name ?? 'Category',
-                                    style: textTheme.labelLarge?.copyWith(
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: catColor.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '${summary.count}',
+                                    style: TextStyle(
+                                      fontSize: 10,
                                       fontWeight: FontWeight.bold,
-                                      color: colorScheme.onSurface,
+                                      color: catColor,
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: catColor.withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      '${summary.count}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: catColor,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 14,
-                                    color: catColor,
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         );
@@ -503,23 +542,21 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
                 padding: EdgeInsets.all(styles.spacingMedium),
                 child: Row(
                   children: [
-                    if (widget.onOpenInLogs != null) ...[
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const Key('day_inspection_history_button'),
-                          icon: const Icon(Icons.history_rounded, size: 18),
-                          label: Text(
-                            widget.initialSelectedCategoryId != null
-                                ? 'Open ${widget.templateMap[widget.initialSelectedCategoryId]?.name ?? 'Category'} in History'
-                                : 'Open in History',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onPressed: () => _navigateToHistory(categoryId: widget.initialSelectedCategoryId),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('day_inspection_history_button'),
+                        icon: const Icon(Icons.history_rounded, size: 18),
+                        label: Text(
+                          widget.initialSelectedCategoryId != null
+                              ? 'Open ${widget.templateMap[widget.initialSelectedCategoryId]?.name ?? 'Category'} in History'
+                              : 'Open in History',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
+                        onPressed: () => _navigateToHistory(categoryId: widget.initialSelectedCategoryId),
                       ),
-                      const SizedBox(width: 12),
-                    ],
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton.icon(
                         key: const Key('day_inspection_quick_log_button'),

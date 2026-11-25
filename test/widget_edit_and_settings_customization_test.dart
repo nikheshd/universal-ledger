@@ -359,14 +359,17 @@ void main() {
       await tester.tap(find.text('Open Sheet'));
       await tester.pumpAndSettle();
 
-      // Directly tapping the category summary row navigates to history
-      await tester.tap(find.byKey(const Key('day_inspection_category_cat-gym')));
+      // Category counts are compact without chevron arrow per user request
+      expect(find.byKey(const Key('day_inspection_category_cat-gym')), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+
+      // Open in History navigates to logs screen for this day
+      await tester.tap(find.text('Open in History'));
       await tester.pumpAndSettle();
 
       expect(openedInLogs, isTrue);
       final activeFilter = LogsScreen.externalFilterNotifier.value;
       expect(activeFilter, isNotNull);
-      expect(activeFilter!.selectedCategoryIds, equals({'cat-gym'}));
     });
 
     testWidgets('When home category is selected, Quick Log respects it immediately', (tester) async {

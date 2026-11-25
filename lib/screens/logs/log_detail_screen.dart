@@ -67,7 +67,7 @@ class LogDetailScreen extends StatelessWidget {
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Delete Log Entry?'),
         content: const Text(
-          'Are you sure you want to delete this log? This action cannot be undone.',
+          'Are you sure you want to delete this log?',
         ),
         actions: [
           TextButton(

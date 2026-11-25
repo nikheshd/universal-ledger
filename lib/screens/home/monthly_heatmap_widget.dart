@@ -4,6 +4,7 @@ import '../../database/database.dart';
 import '../../models/app_preferences.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/heatmap_calculator.dart';
+import '../../widgets/bootup_animations.dart';
 
 /// A GitHub-style monthly activity heatmap widget.
 ///
@@ -19,6 +20,7 @@ class MonthlyHeatmapWidget extends StatelessWidget {
   final ValueChanged<DateTime>? onMonthChanged;
   final ValueChanged<DateTime>? onDayTapped;
   final DateTime? todayOverride;
+  final double animationProgress;
 
   const MonthlyHeatmapWidget({
     super.key,
@@ -30,6 +32,7 @@ class MonthlyHeatmapWidget extends StatelessWidget {
     this.onMonthChanged,
     this.onDayTapped,
     this.todayOverride,
+    this.animationProgress = 1.0,
   });
 
   static const List<String> _monthNames = [
@@ -239,13 +242,15 @@ class MonthlyHeatmapWidget extends StatelessWidget {
     List<HeatmapDayCell?> matrix,
   ) {
     final rows = <Widget>[];
+    final totalCells = matrix.length;
     for (int i = 0; i < matrix.length; i += 7) {
       final week = matrix.sublist(i, i + 7);
       rows.add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 2.0),
           child: Row(
-            children: week.map((cell) {
+            children: List.generate(week.length, (j) {
+              final cell = week[j];
               return Expanded(
                 child: AspectRatio(
                   aspectRatio: 1.0,
@@ -253,11 +258,18 @@ class MonthlyHeatmapWidget extends StatelessWidget {
                     padding: const EdgeInsets.all(2.0),
                     child: cell == null
                         ? const SizedBox.shrink()
-                        : _buildDayCell(context, colorScheme, textTheme, cell),
+                        : _buildDayCell(
+                            context,
+                            colorScheme,
+                            textTheme,
+                            cell,
+                            cellIndex: i + j,
+                            totalCells: totalCells,
+                          ),
                   ),
                 ),
               );
-            }).toList(),
+            }),
           ),
         ),
       );
@@ -270,11 +282,20 @@ class MonthlyHeatmapWidget extends StatelessWidget {
     BuildContext context,
     ColorScheme colorScheme,
     TextTheme textTheme,
-    HeatmapDayCell cell,
-  ) {
-    final cellColor = _getCellBackgroundColor(colorScheme, cell.level);
-    final textColor = _getCellTextColor(colorScheme, cell.level);
-    final todayBorderColor = _getTodayBorderColor(colorScheme, cell.level);
+    HeatmapDayCell cell, {
+    required int cellIndex,
+    required int totalCells,
+  }) {
+    final displayLevel = resolveShuffledHeatmapLevel(
+      cellIndex: cellIndex,
+      actualLevel: cell.level,
+      totalCells: totalCells,
+      progress: animationProgress,
+      seed: month * 31 + year,
+    );
+    final cellColor = _getCellBackgroundColor(colorScheme, displayLevel);
+    final textColor = _getCellTextColor(colorScheme, displayLevel);
+    final todayBorderColor = _getTodayBorderColor(colorScheme, displayLevel);
 
     return InkWell(
       key: Key('heatmap_day_${cell.day}'),
@@ -293,7 +314,7 @@ class MonthlyHeatmapWidget extends StatelessWidget {
             '${cell.day}',
             style: textTheme.labelSmall?.copyWith(
               color: textColor,
-              fontWeight: cell.isToday || cell.level > 1 ? FontWeight.bold : FontWeight.w500,
+              fontWeight: cell.isToday || displayLevel > 1 ? FontWeight.bold : FontWeight.w500,
               fontSize: 11,
             ),
           ),

@@ -185,7 +185,7 @@ void main() {
 
     expect(find.text('Daily Calories'), findsWidgets);
     expect(find.text('Daily'), findsOneWidget);
-    expect(find.textContaining('650 / ≤ 2000'), findsOneWidget);
+    expect(find.textContaining('650 / 2K'), findsOneWidget);
   });
 
   testWidgets('GoalDetailScreen renders status history, drill-down, and target versions', (tester) async {
@@ -494,7 +494,7 @@ void main() {
     expect(find.textContaining('Today'), findsWidgets);
   });
 
-  testWidgets('Goal Version modal renders Target min and Target max without >=, <=, <> symbols', (tester) async {
+  testWidgets('Goal Version modal renders Target Intent toggle and single Target value without math operators', (tester) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -555,9 +555,9 @@ void main() {
     // Modal is opened
     expect(find.text('Update Goal Target'), findsOneWidget);
 
-    // Verify Target min and Target max toggles exist
-    expect(find.text('Target min'), findsWidgets);
-    expect(find.text('Target max'), findsWidgets);
+    // Verify Goal (reach) and Limit (stay under) toggles exist
+    expect(find.text('Goal (reach)'), findsWidgets);
+    expect(find.text('Limit (stay under)'), findsWidgets);
 
     // Verify symbols >=, <=, <> are NOT present
     expect(find.text('≥'), findsNothing);
@@ -565,15 +565,14 @@ void main() {
     expect(find.text('<>'), findsNothing);
     expect(find.text('↔'), findsNothing);
 
-    // Initial state for at_least goal has Target min active with Target min field
-    expect(find.widgetWithText(TextField, 'Target min'), findsOneWidget);
+    // Single Target Value text field exists
+    expect(find.widgetWithText(TextField, 'Goal Target Value'), findsOneWidget);
 
-    // Tap Target max to enable both (range / between)
-    await tester.tap(find.text('Target max').first);
+    // Tap Limit (stay under)
+    await tester.tap(find.text('Limit (stay under)').first);
     await tester.pumpAndSettle();
 
-    // Now both Target min and Target max text fields exist
-    expect(find.widgetWithText(TextField, 'Target min'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Target max'), findsOneWidget);
+    // Now Limit Max Target Value text field exists
+    expect(find.widgetWithText(TextField, 'Limit Max Target Value'), findsOneWidget);
   });
 }

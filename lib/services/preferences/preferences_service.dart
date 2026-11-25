@@ -19,6 +19,7 @@ class PreferencesService {
   static const String keyStartOfYearMonth = 'pref_start_of_year_month';
   static const String keySettingsCardOrder = 'pref_settings_card_order';
   static const String keyAutoScrollHorizontalLists = 'pref_auto_scroll_horizontal_lists';
+  static const String keyBootupAnimations = 'pref_bootup_animations';
   static const String keyShowToastMessages = 'pref_show_toast_messages';
   static const String keyAnimateStreakFire = 'pref_animate_streak_fire';
   static const String keyStreakMediumThreshold = 'pref_streak_medium_threshold';
@@ -27,6 +28,7 @@ class PreferencesService {
   static const String keyStreakMediumAnimation = 'pref_streak_medium_animation';
   static const String keyStreakHighAnimation = 'pref_streak_high_animation';
   static const String keyConciseAcrossAllCategories = 'pref_concise_across_all_categories';
+  static const String keyNumberFormatSystem = 'pref_number_format_system';
   static const String keyAutoBackupEnabled = 'pref_auto_backup_enabled';
   static const String keyAutoBackupFrequencyDays = 'pref_auto_backup_frequency_days';
   static const String keyMaxCloudBackups = 'pref_max_cloud_backups';
@@ -70,6 +72,7 @@ class PreferencesService {
     keyStartOfYearMonth,
     keySettingsCardOrder,
     keyAutoScrollHorizontalLists,
+    keyBootupAnimations,
     keyShowToastMessages,
     keyAnimateStreakFire,
     keyStreakMediumThreshold,
@@ -78,6 +81,7 @@ class PreferencesService {
     keyStreakMediumAnimation,
     keyStreakHighAnimation,
     keyConciseAcrossAllCategories,
+    keyNumberFormatSystem,
     keyAutoBackupEnabled,
     keyAutoBackupFrequencyDays,
     keyMaxCloudBackups,
@@ -232,6 +236,31 @@ class PreferencesService {
     } catch (_) {}
   }
 
+  /// Currently active in-memory number formatting system.
+  static NumberFormatSystem currentNumberFormatSystem = NumberFormatSystem.indian;
+
+  /// Loads number format system (default: [NumberFormatSystem.indian]).
+  static Future<NumberFormatSystem> getNumberFormatSystem() async {
+    try {
+      final prefs = await _getPrefs();
+      final id = prefs.getString(keyNumberFormatSystem);
+      final system = NumberFormatSystem.fromId(id);
+      currentNumberFormatSystem = system;
+      return system;
+    } catch (_) {
+      return NumberFormatSystem.indian;
+    }
+  }
+
+  /// Persists number format system.
+  static Future<void> setNumberFormatSystem(NumberFormatSystem system) async {
+    try {
+      currentNumberFormatSystem = system;
+      final prefs = await _getPrefs();
+      await prefs.setString(keyNumberFormatSystem, system.id);
+    } catch (_) {}
+  }
+
   /// Loads start of day time (default: 00:00).
   static Future<TimeOfDay> getStartOfDayTime() async {
     try {
@@ -329,6 +358,7 @@ class PreferencesService {
     'data_storage',
     'cloud_sync',
     'customization',
+    'privacy',
     'help',
     'about',
   ];
@@ -374,6 +404,24 @@ class PreferencesService {
     try {
       final prefs = await _getPrefs();
       await prefs.setBool(_keyAutoScrollHorizontalLists, enabled);
+    } catch (_) {}
+  }
+
+  /// Loads whether home bootup animations are enabled (default: true).
+  static Future<bool> getBootupAnimations() async {
+    try {
+      final prefs = await _getPrefs();
+      return prefs.getBool(keyBootupAnimations) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Persists whether home bootup animations are enabled.
+  static Future<void> setBootupAnimations(bool enabled) async {
+    try {
+      final prefs = await _getPrefs();
+      await prefs.setBool(keyBootupAnimations, enabled);
     } catch (_) {}
   }
 

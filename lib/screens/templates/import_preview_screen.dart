@@ -38,6 +38,8 @@ class ImportPreviewScreen extends StatefulWidget {
 class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
   late List<LogImportCandidate> _stagedLogs;
   late List<LogImportTag> _newTagsToCreate;
+  bool _newLogsExpanded = true;
+  bool _modifiedLogsExpanded = true;
 
   @override
   void initState() {
@@ -614,44 +616,88 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
                 : ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
                     children: [
-                      if (modifiedEntries.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4.0, bottom: 8.0),
-                          child: Row(
-                            children: [
-                              Icon(Icons.edit_note_rounded, size: 18, color: colorScheme.secondary),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Modified Logs (${modifiedEntries.length})',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.secondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        buildEntryList(modifiedEntries),
-                        const SizedBox(height: 16),
-                      ],
+                      // New Logs on top (collapsible)
                       if (newEntries.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4.0, bottom: 8.0),
-                          child: Row(
-                            children: [
-                              Icon(Icons.add_circle_outline, size: 18, color: accentColor),
-                              const SizedBox(width: 8),
-                              Text(
-                                'New Logs (${newEntries.length})',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () {
+                            setState(() {
+                              _newLogsExpanded = !_newLogsExpanded;
+                            });
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6.0),
+                            child: Row(
+                              children: [
+                                Icon(Icons.add_circle_outline, size: 18, color: accentColor),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'New Logs (${newEntries.length})',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: accentColor,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  _newLogsExpanded
+                                      ? Icons.expand_less_rounded
+                                      : Icons.expand_more_rounded,
+                                  size: 20,
                                   color: accentColor,
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                        buildEntryList(newEntries),
+                        if (_newLogsExpanded) ...[
+                          const SizedBox(height: 4),
+                          buildEntryList(newEntries),
+                        ],
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Modified Logs on bottom (collapsible)
+                      if (modifiedEntries.isNotEmpty) ...[
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () {
+                            setState(() {
+                              _modifiedLogsExpanded = !_modifiedLogsExpanded;
+                            });
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6.0),
+                            child: Row(
+                              children: [
+                                Icon(Icons.edit_note_rounded, size: 18, color: colorScheme.secondary),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Modified Logs (${modifiedEntries.length})',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.secondary,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  _modifiedLogsExpanded
+                                      ? Icons.expand_less_rounded
+                                      : Icons.expand_more_rounded,
+                                  size: 20,
+                                  color: colorScheme.secondary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (_modifiedLogsExpanded) ...[
+                          const SizedBox(height: 4),
+                          buildEntryList(modifiedEntries),
+                        ],
+                        const SizedBox(height: 16),
                       ],
                     ],
                   ),

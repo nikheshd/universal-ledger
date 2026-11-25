@@ -5,6 +5,7 @@ import '../../blocs/goals/goals_bloc.dart';
 import '../../blocs/goals/goals_event.dart';
 import '../../blocs/goals/goals_state.dart';
 import '../../blocs/logs/logs_bloc.dart';
+import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../models/default_templates.dart';
@@ -647,11 +648,16 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
       statusLabel = 'Paused';
       statusColor = colorScheme.outline;
     } else if (isRecurring) {
+      PreferencesState? prefs;
+      try {
+        prefs = context.watch<PreferencesBloc>().state;
+      } catch (_) {}
       final freq = GoalFrequency.fromString(goal.frequency) ?? GoalFrequency.daily;
-      final sod = GoalPeriodCalculator.resolveStartOfDay(goalCustomStartOfDay: goal.customStartOfDay);
-      final fdow = GoalPeriodCalculator.resolveFirstDayOfWeek(goalCustomStartOfWeek: goal.customStartOfWeek);
-      final som = GoalPeriodCalculator.resolveStartOfMonthDay(goalCustomStartOfMonth: goal.customStartOfMonth);
-      final soy = GoalPeriodCalculator.resolveStartOfYearMonth(goalCustomStartOfYear: goal.customStartOfYear);
+      final bounds = GoalPeriodCalculator.resolveBoundaries(goal, prefs: prefs);
+      final sod = bounds.startOfDay;
+      final fdow = bounds.firstDayOfWeek;
+      final som = bounds.startOfMonthDay;
+      final soy = bounds.startOfYearMonth;
 
       final currentWindow = GoalPeriodCalculator.computeWindowForDate(
         frequency: freq,
@@ -687,6 +693,7 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
           statusColor = colorScheme.primary;
           break;
         case PeriodEvaluationStatus.missed:
+        case PeriodEvaluationStatus.exceeded:
           statusColor = colorScheme.error;
           break;
         case PeriodEvaluationStatus.inProgress:
@@ -696,6 +703,18 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
         case PeriodEvaluationStatus.noData:
           statusColor = colorScheme.outline;
           break;
+      }
+
+      if (metricEvals.length > 1) {
+        final metCount = metricEvals.where((m) => m.status == PeriodEvaluationStatus.met).length;
+        statusLabel = '$metCount/${metricEvals.length} Met';
+        if (metCount == metricEvals.length) {
+          statusColor = colorScheme.primary;
+        } else if (metCount > 0 || eval.status == PeriodEvaluationStatus.inProgress) {
+          statusColor = colorScheme.secondary;
+        } else {
+          statusColor = colorScheme.error;
+        }
       }
     } else {
       // Milestone
@@ -709,15 +728,27 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
         overallProgress = (eval.progressPercentage / 100.0).clamp(0.0, 1.0);
         metricEvals = eval.metricEvaluations;
 
-        if (eval.isCompleted) {
-          statusLabel = 'Achieved';
-          statusColor = colorScheme.primary;
-        } else if (eval.isPastDeadline) {
-          statusLabel = 'Past Deadline';
-          statusColor = colorScheme.error;
+        if (eval.metricEvaluations.length > 1) {
+          final metCount = eval.metricEvaluations.where((m) => m.status == PeriodEvaluationStatus.met).length;
+          statusLabel = '$metCount/${eval.metricEvaluations.length} Met';
+          if (eval.isCompleted) {
+            statusColor = colorScheme.primary;
+          } else if (eval.isPastDeadline) {
+            statusColor = colorScheme.error;
+          } else {
+            statusColor = colorScheme.secondary;
+          }
         } else {
-          statusLabel = '${eval.daysRemaining}d left';
-          statusColor = colorScheme.secondary;
+          if (eval.isCompleted) {
+            statusLabel = 'Achieved';
+            statusColor = colorScheme.primary;
+          } else if (eval.isPastDeadline) {
+            statusLabel = 'Past Deadline';
+            statusColor = colorScheme.error;
+          } else {
+            statusLabel = '${eval.daysRemaining}d left';
+            statusColor = colorScheme.secondary;
+          }
         }
       } else {
         statusLabel = 'No Version';
@@ -1061,39 +1092,22 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
         children: [
           Row(
             children: [
-              if (totalMetrics > 1) ...[
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Center(
-                    child: Text(
-                      '#${index + 1}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 10,
-                      ),
+              if (metric.name.trim().isNotEmpty) ...[
+                Expanded(
+                  child: Text(
+                    metric.name,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
+              ] else ...[
+                const Spacer(),
               ],
-              Expanded(
-                child: Text(
-                  metric.name,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 6),
               Text(
                 '${metric.formatValue(mEval.evaluatedValue, target: target.targetValue, minTarget: target.minTarget, maxTarget: target.maxTarget)} ($percentStr)',
                 style: theme.textTheme.labelSmall?.copyWith(
@@ -1112,7 +1126,15 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
               minHeight: 4,
               backgroundColor: colorScheme.surfaceContainerHighest,
               valueColor: AlwaysStoppedAnimation<Color>(
-                isInactive ? colorScheme.outlineVariant : catColor,
+                isInactive
+                    ? colorScheme.outlineVariant
+                    : (mEval.status == PeriodEvaluationStatus.met
+                        ? colorScheme.primary
+                        : (mEval.status == PeriodEvaluationStatus.exceeded || mEval.status == PeriodEvaluationStatus.missed
+                            ? colorScheme.error
+                            : ((mEval.target.condition ?? mEval.metric.targetCondition) == GoalCondition.atMost && mEval.progress > 1.0
+                                ? colorScheme.error
+                                : catColor))),
               ),
             ),
           ),

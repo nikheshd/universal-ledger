@@ -45,11 +45,15 @@ class AppearanceSettingsScreen extends StatelessWidget {
               _buildScheduleBoundsCard(context, state, bloc),
               SizedBox(height: styles.spacingMedium),
 
-              // 4. Streak & Heat Customization Card
+              // 4. Number Formatting Card (Single Compact Row)
+              _buildNumberFormattingCard(context, state, bloc),
+              SizedBox(height: styles.spacingMedium),
+
+              // 5. Streak & Heat Customization Card
               _buildStreakCard(context, state, bloc),
               SizedBox(height: styles.spacingMedium),
 
-              // 5. Scrolling & Interaction Card
+              // 6. Scrolling & Interaction Card
               _buildScrollingCard(context, state, bloc),
               SizedBox(height: styles.spacingLarge),
             ],
@@ -529,6 +533,75 @@ class AppearanceSettingsScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildNumberFormattingCard(
+    BuildContext context,
+    PreferencesState state,
+    PreferencesBloc bloc,
+  ) {
+    final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      key: const Key('number_formatting_card'),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: styles.spacingMedium,
+          vertical: 10,
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.pin_rounded, color: colorScheme.primary, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Number System',
+                style: textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(styles.radiusSmall),
+                border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<NumberFormatSystem>(
+                  key: const Key('number_format_system_dropdown'),
+                  value: state.numberFormatSystem,
+                  isDense: true,
+                  icon: Icon(Icons.arrow_drop_down, color: colorScheme.primary, size: 20),
+                  dropdownColor: colorScheme.surfaceContainerHigh,
+                  style: textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.primary,
+                  ),
+                  items: NumberFormatSystem.values.map((sys) {
+                    return DropdownMenuItem<NumberFormatSystem>(
+                      key: Key('number_format_option_${sys.id}'),
+                      value: sys,
+                      child: Text(sys.label),
+                    );
+                  }).toList(),
+                  onChanged: (newSys) {
+                    if (newSys != null) {
+                      bloc.add(UpdateNumberFormatSystemRequested(newSys));
+                    }
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showStartOfWeekPicker(
     BuildContext context,
     PreferencesState state,
@@ -885,6 +958,25 @@ class AppearanceSettingsScreen extends StatelessWidget {
               value: state.conciseAcrossAllCategories,
               onChanged: (bool value) {
                 bloc.add(UpdateConciseAcrossAllCategoriesRequested(value));
+              },
+            ),
+            Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.3), height: 16),
+
+            // Bootup Animations toggle
+            SwitchListTile(
+              key: const Key('bootup_animations_switch_tile'),
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(Icons.animation_rounded, color: colorScheme.primary, size: 20),
+              title: Text(
+                'Bootup Animations',
+                style: textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              value: state.bootupAnimations,
+              onChanged: (bool value) {
+                bloc.add(UpdateBootupAnimationsRequested(value));
               },
             ),
           ],

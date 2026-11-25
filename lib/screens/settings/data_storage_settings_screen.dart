@@ -8,7 +8,7 @@ import '../../widgets/app_notification.dart';
 
 /// Full page dedicated to local database storage footprint, backup export,
 /// and safe restoration.
-class DataStorageSettingsScreen extends StatelessWidget {
+class DataStorageSettingsScreen extends StatefulWidget {
   final Future<String?> Function()? pickFileOverride;
   final Future<String?> Function({required String defaultFileName})? savePickerOverride;
 
@@ -17,6 +17,35 @@ class DataStorageSettingsScreen extends StatelessWidget {
     this.pickFileOverride,
     this.savePickerOverride,
   });
+
+  @override
+  State<DataStorageSettingsScreen> createState() => _DataStorageSettingsScreenState();
+}
+
+class _DataStorageSettingsScreenState extends State<DataStorageSettingsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _triggerStorageMetricsRefresh();
+  }
+
+  void _triggerStorageMetricsRefresh() {
+    try {
+      context.read<SettingsBloc>().add(const LoadSettingsRequested());
+    } catch (_) {}
+  }
+
+  Future<void> _refreshStorageMetrics() async {
+    try {
+      final bloc = context.read<SettingsBloc>();
+      bloc.add(const LoadSettingsRequested());
+      try {
+        await bloc.stream
+            .firstWhere((s) => !s.isLoadingStats)
+            .timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    } catch (_) {}
+  }
 
   void _showRestoreConfirmationModal(BuildContext context, LocalBackupMetadata metadata) {
     final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
@@ -279,58 +308,52 @@ class DataStorageSettingsScreen extends StatelessWidget {
             backgroundColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: 'Refresh storage metrics',
-                onPressed: () {
-                  context.read<SettingsBloc>().add(const LoadSettingsRequested());
-                },
-              ),
-            ],
           ),
-          body: ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: styles.spacingMedium,
-              vertical: styles.spacingSmall,
-            ),
-            children: [
-              // Database Metrics Card
-              _buildDatabaseMetricsCard(context, state),
-              SizedBox(height: styles.spacingMedium),
-
-              // Export Tile
-              _buildActionTile(
-                context,
-                icon: Icons.upload_file_rounded,
-                title: 'Export Local Backup',
-                subtitle: 'Save a timestamped SQLite snapshot to your device or share it.',
-                isLoading: state.isExporting,
-                onTap: () {
-                  context.read<SettingsBloc>().add(
-                        ExportBackupRequested(
-                          savePickerOverride: savePickerOverride,
-                        ),
-                      );
-                },
+          body: RefreshIndicator(
+            onRefresh: _refreshStorageMetrics,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.symmetric(
+                horizontal: styles.spacingMedium,
+                vertical: styles.spacingSmall,
               ),
-              SizedBox(height: styles.spacingSmall),
+              children: [
+                // Database Metrics Card
+                _buildDatabaseMetricsCard(context, state),
+                SizedBox(height: styles.spacingMedium),
 
-              // Restore Tile
-              _buildActionTile(
-                context,
-                icon: Icons.settings_backup_restore_rounded,
-                title: 'Restore from Backup',
-                subtitle: 'Restore categories, logs, and tags from a previously saved .sqlite file.',
-                isLoading: state.isRestoring,
-                onTap: () {
-                  context.read<SettingsBloc>().add(
-                        SelectBackupFileForRestoreRequested(
-                          pickFileOverride: pickFileOverride,
-                        ),
-                      );
-                },
-              ),
+                // Export Tile
+                _buildActionTile(
+                  context,
+                  icon: Icons.upload_file_rounded,
+                  title: 'Export Local Backup',
+                  subtitle: 'Save a timestamped SQLite snapshot to your device or share it.',
+                  isLoading: state.isExporting,
+                  onTap: () {
+                    context.read<SettingsBloc>().add(
+                          ExportBackupRequested(
+                            savePickerOverride: widget.savePickerOverride,
+                          ),
+                        );
+                  },
+                ),
+                SizedBox(height: styles.spacingSmall),
+
+                // Restore Tile
+                _buildActionTile(
+                  context,
+                  icon: Icons.settings_backup_restore_rounded,
+                  title: 'Restore from Backup',
+                  subtitle: 'Restore categories, logs, and tags from a previously saved .sqlite file.',
+                  isLoading: state.isRestoring,
+                  onTap: () {
+                    context.read<SettingsBloc>().add(
+                          SelectBackupFileForRestoreRequested(
+                            pickFileOverride: widget.pickFileOverride,
+                          ),
+                        );
+                  },
+                ),
               SizedBox(height: styles.spacingMedium),
 
               // Clear All Data Tile (Danger Zone)
@@ -378,6 +401,7 @@ class DataStorageSettingsScreen extends StatelessWidget {
               SizedBox(height: styles.spacingLarge),
             ],
           ),
+        ),
         );
       },
     );

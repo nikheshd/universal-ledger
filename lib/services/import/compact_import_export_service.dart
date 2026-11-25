@@ -715,6 +715,10 @@ class CompactImportExportService {
         final children = childCandidatesByParent[parent.id];
         if (children != null && children.isNotEmpty) {
           final parentTemplate = templatesById[parent.templateId] ?? template;
+          final sameCategoryChildren = children
+              .where((c) => (c.templateId ?? parentTemplate.id) == parentTemplate.id)
+              .toList();
+
           Map<String, dynamic> aggregations = {};
           final configJson = parentTemplate.fieldsConfigJson;
           if (configJson != null && configJson.trim().isNotEmpty) {
@@ -758,17 +762,17 @@ class CompactImportExportService {
           double? num9 = parent.numeric9;
           double? num10 = parent.numeric10;
 
-          if (aggregations.isNotEmpty) {
-            num1 = aggregateField(1, children.map((c) => c.numeric1).toList()) ?? num1;
-            num2 = aggregateField(2, children.map((c) => c.numeric2).toList()) ?? num2;
-            num3 = aggregateField(3, children.map((c) => c.numeric3).toList()) ?? num3;
-            num4 = aggregateField(4, children.map((c) => c.numeric4).toList()) ?? num4;
-            num5 = aggregateField(5, children.map((c) => c.numeric5).toList()) ?? num5;
-            num6 = aggregateField(6, children.map((c) => c.numeric6).toList()) ?? num6;
-            num7 = aggregateField(7, children.map((c) => c.numeric7).toList()) ?? num7;
-            num8 = aggregateField(8, children.map((c) => c.numeric8).toList()) ?? num8;
-            num9 = aggregateField(9, children.map((c) => c.numeric9).toList()) ?? num9;
-            num10 = aggregateField(10, children.map((c) => c.numeric10).toList()) ?? num10;
+          if (sameCategoryChildren.isNotEmpty && aggregations.isNotEmpty) {
+            num1 = aggregateField(1, sameCategoryChildren.map((c) => c.numeric1).toList()) ?? num1;
+            num2 = aggregateField(2, sameCategoryChildren.map((c) => c.numeric2).toList()) ?? num2;
+            num3 = aggregateField(3, sameCategoryChildren.map((c) => c.numeric3).toList()) ?? num3;
+            num4 = aggregateField(4, sameCategoryChildren.map((c) => c.numeric4).toList()) ?? num4;
+            num5 = aggregateField(5, sameCategoryChildren.map((c) => c.numeric5).toList()) ?? num5;
+            num6 = aggregateField(6, sameCategoryChildren.map((c) => c.numeric6).toList()) ?? num6;
+            num7 = aggregateField(7, sameCategoryChildren.map((c) => c.numeric7).toList()) ?? num7;
+            num8 = aggregateField(8, sameCategoryChildren.map((c) => c.numeric8).toList()) ?? num8;
+            num9 = aggregateField(9, sameCategoryChildren.map((c) => c.numeric9).toList()) ?? num9;
+            num10 = aggregateField(10, sameCategoryChildren.map((c) => c.numeric10).toList()) ?? num10;
           }
 
           stagedLogs[i] = parent.copyWith(

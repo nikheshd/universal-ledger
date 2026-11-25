@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/goals/goals_state.dart';
+import '../../blocs/preferences/preferences_bloc.dart';
 import '../../database/database.dart';
 import '../../models/goal_models.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
+import '../../widgets/bootup_animations.dart';
+import '../../widgets/paced_progress_bar.dart';
 
 /// Card widget displayed on the Home screen to track live progress of an individual pinned goal.
 class HomeGoalCard extends StatelessWidget {
@@ -14,8 +18,15 @@ class HomeGoalCard extends StatelessWidget {
   final GoalsState goalsState;
   final List<Log> logs;
   final VoidCallback? onTap;
+  final VoidCallback? onOpenGoalDetail;
   final VoidCallback? onOpenStatusHistory;
   final DateTime? nowOverride;
+  final double? animationProgress;
+  final int bootupEpoch;
+  final BootupAnimationCoordinator? bootupCoordinator;
+  final ScrollController? scrollController;
+  final bool bootupAnimationsEnabled;
+  final bool bootupDataReady;
 
   const HomeGoalCard({
     super.key,
@@ -24,8 +35,15 @@ class HomeGoalCard extends StatelessWidget {
     required this.goalsState,
     required this.logs,
     this.onTap,
+    this.onOpenGoalDetail,
     this.onOpenStatusHistory,
     this.nowOverride,
+    this.animationProgress,
+    this.bootupEpoch = 0,
+    this.bootupCoordinator,
+    this.scrollController,
+    this.bootupAnimationsEnabled = true,
+    this.bootupDataReady = true,
   });
 
   @override
@@ -48,6 +66,12 @@ class HomeGoalCard extends StatelessWidget {
     String statusLabel = 'In Progress';
     Color statusColor = colorScheme.secondary;
     List<GoalMetricEvaluation> metricEvals = [];
+    double? periodPace; // Pace tick position [0.0..1.0] for period progress marker
+    String? timeLeftStr;
+    double? milestoneBaselineStart;
+    double? milestoneTargetVal;
+
+    final now = nowOverride ?? DateTime.now();
 
     if (isArchived) {
       statusLabel = 'Archived';
@@ -56,19 +80,39 @@ class HomeGoalCard extends StatelessWidget {
       statusLabel = 'Paused';
       statusColor = colorScheme.outline;
     } else if (isRecurring) {
+      PreferencesState? prefs;
+      try {
+        prefs = context.watch<PreferencesBloc>().state;
+      } catch (_) {}
       final freq = GoalFrequency.fromString(goal.frequency) ?? GoalFrequency.daily;
-      final sod = GoalPeriodCalculator.resolveStartOfDay(goalCustomStartOfDay: goal.customStartOfDay);
-      final fdow = GoalPeriodCalculator.resolveFirstDayOfWeek(goalCustomStartOfWeek: goal.customStartOfWeek);
-      final som = GoalPeriodCalculator.resolveStartOfMonthDay(goalCustomStartOfMonth: goal.customStartOfMonth);
-      final soy = GoalPeriodCalculator.resolveStartOfYearMonth(goalCustomStartOfYear: goal.customStartOfYear);
+      final bounds = GoalPeriodCalculator.resolveBoundaries(goal, prefs: prefs);
+      final sod = bounds.startOfDay;
+      final fdow = bounds.firstDayOfWeek;
+      final som = bounds.startOfMonthDay;
+      final soy = bounds.startOfYearMonth;
 
       final currentWindow = GoalPeriodCalculator.computeWindowForDate(
         frequency: freq,
-        targetDate: nowOverride ?? DateTime.now(),
+        targetDate: now,
         startOfDay: sod,
         firstDayOfWeek: fdow,
         startOfMonthDay: som,
         startOfYearMonth: soy,
+      );
+
+      // Compute period pace (e.g., Nov 24 is 80% through the period) for all non-daily recurring goals
+      if (freq != GoalFrequency.daily) {
+        final totalDuration = currentWindow.end.difference(currentWindow.start).inMilliseconds;
+        final elapsed = now.difference(currentWindow.start).inMilliseconds;
+        if (totalDuration > 0) {
+          periodPace = (elapsed / totalDuration).clamp(0.0, 1.0);
+        }
+      }
+
+      timeLeftStr = GoalMetricDefinition.formatTimeLeft(
+        goal: goal,
+        period: currentWindow,
+        nowOverride: now,
       );
 
       final filterResult = GoalEvaluator.filterLogsForGoal(
@@ -88,23 +132,22 @@ class HomeGoalCard extends StatelessWidget {
       );
 
       overallProgress = eval.progress;
-      statusLabel = eval.status.label;
       metricEvals = eval.metricEvaluations;
 
-      switch (eval.status) {
-        case PeriodEvaluationStatus.met:
-          statusColor = colorScheme.primary;
-          break;
-        case PeriodEvaluationStatus.missed:
-          statusColor = colorScheme.error;
-          break;
-        case PeriodEvaluationStatus.inProgress:
-          statusColor = colorScheme.secondary;
-          break;
-        case PeriodEvaluationStatus.paused:
-        case PeriodEvaluationStatus.noData:
-          statusColor = colorScheme.outline;
-          break;
+      // Status pill determination
+      if (eval.status == PeriodEvaluationStatus.exceeded) {
+        statusLabel = 'Exceeded';
+        statusColor = colorScheme.error;
+      } else if (eval.status == PeriodEvaluationStatus.met) {
+        statusLabel = 'Met';
+        statusColor = colorScheme.primary;
+      } else if (eval.status == PeriodEvaluationStatus.missed) {
+        statusLabel = 'Missed';
+        statusColor = colorScheme.error;
+      } else {
+        // In Progress: replace with time left!
+        statusLabel = timeLeftStr.isNotEmpty ? timeLeftStr : 'In Progress';
+        statusColor = colorScheme.secondary;
       }
     } else {
       // Milestone
@@ -118,19 +161,66 @@ class HomeGoalCard extends StatelessWidget {
         overallProgress = (eval.progressPercentage / 100.0).clamp(0.0, 1.0);
         metricEvals = eval.metricEvaluations;
 
+        milestoneBaselineStart = activeVersion.startValue;
+        milestoneTargetVal = activeVersion.targetValue;
+
+        // Compute milestone elapsed pace if targetDate is defined
+        if (activeVersion.targetDate != null) {
+          final milestoneStart = goal.createdAt.isBefore(activeVersion.effectiveFrom)
+              ? goal.createdAt
+              : activeVersion.effectiveFrom;
+          final totalDuration = activeVersion.targetDate!.difference(milestoneStart).inMilliseconds;
+          final elapsed = now.difference(milestoneStart).inMilliseconds;
+          if (totalDuration > 0) {
+            periodPace = (elapsed / totalDuration).clamp(0.0, 1.0);
+          }
+        }
+
+        timeLeftStr = GoalMetricDefinition.formatTimeLeft(
+          goal: goal,
+          period: GoalPeriodWindow(
+            start: activeVersion.effectiveFrom,
+            end: activeVersion.targetDate ?? now,
+            label: 'Milestone',
+            isCurrent: true,
+            isPast: activeVersion.targetDate != null && activeVersion.targetDate!.isBefore(now),
+            isFuture: false,
+          ),
+          nowOverride: now,
+        );
+
         if (eval.isCompleted) {
           statusLabel = 'Achieved';
           statusColor = colorScheme.primary;
         } else if (eval.isPastDeadline) {
-          statusLabel = 'Past Deadline';
+          statusLabel = 'Missed';
           statusColor = colorScheme.error;
         } else {
-          statusLabel = '${eval.daysRemaining}d left';
+          statusLabel = timeLeftStr.isNotEmpty ? timeLeftStr : 'In Progress';
           statusColor = colorScheme.secondary;
         }
       } else {
         statusLabel = 'No Version';
         statusColor = colorScheme.outline;
+      }
+    }
+
+    // For multi-metric cards: clean single summary pill in the top-right
+    String? multiMetricMetLabel;
+    if (metricEvals.length > 1 && !isArchived && !isPaused) {
+      final metCount = metricEvals.where((m) => m.status == PeriodEvaluationStatus.met).length;
+      final anyExceeded = metricEvals.any((m) => m.status == PeriodEvaluationStatus.exceeded);
+      final total = metricEvals.length;
+
+      multiMetricMetLabel = '$metCount/$total Met';
+      statusLabel = multiMetricMetLabel;
+
+      if (anyExceeded) {
+        statusColor = colorScheme.error;
+      } else if (metCount == total) {
+        statusColor = colorScheme.primary;
+      } else {
+        statusColor = colorScheme.secondary;
       }
     }
 
@@ -143,6 +233,7 @@ class HomeGoalCard extends StatelessWidget {
 
     return Container(
       key: Key('home_goal_card_${goal.id}'),
+      width: double.infinity,
       decoration: BoxDecoration(
         color: catColor.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(styles.radiusMedium),
@@ -155,38 +246,67 @@ class HomeGoalCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(styles.radiusMedium),
-          onTap: onTap,
+          onTap: onOpenStatusHistory ?? onTap,
           child: Padding(
             padding: const EdgeInsets.all(12.0),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Top Row: Category Badge + Frequency Badge + Status Badge + Arrow Icon
+                // Top Row: Category Badge + Frequency Badge (Left) and Status Badge (Right)
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Category badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: catColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(styles.radiusSmall),
-                        border: Border.all(color: catColor.withValues(alpha: 0.3)),
-                      ),
+                    Expanded(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (template.icon != null) ...[
-                            Text(template.icon!, style: const TextStyle(fontSize: 12)),
-                            const SizedBox(width: 4),
-                          ],
-                          Text(
-                            template.name,
-                            style: textTheme.labelSmall?.copyWith(
-                              color: catColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: catColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(styles.radiusSmall),
+                                border: Border.all(color: catColor.withValues(alpha: 0.3)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (template.icon != null) ...[
+                                    Text(template.icon!, style: const TextStyle(fontSize: 12)),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      template.name,
+                                      style: textTheme.labelSmall?.copyWith(
+                                        color: catColor,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 11,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(styles.radiusSmall),
+                            ),
+                            child: Text(
+                              freqStr,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
@@ -194,61 +314,59 @@ class HomeGoalCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
 
-                    // Frequency badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(styles.radiusSmall),
-                      ),
-                      child: Text(
-                        freqStr,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
+                    // Status / Met / Time left Pills (Aligned flush top-right)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (timeLeftStr != null && timeLeftStr.isNotEmpty && multiMetricMetLabel != null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              timeLeftStr,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                          ),
+                          child: Text(
+                            statusLabel,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: statusColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    const Spacer(),
-
-                    if (onOpenStatusHistory != null) ...[
-                      IconButton(
-                        key: const Key('home_goal_card_status_history_btn'),
-                        icon: const Icon(Icons.history_rounded, size: 20),
-                        tooltip: 'Current Period History',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: onOpenStatusHistory,
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-
-                    // Status Badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: statusColor.withValues(alpha: 0.3)),
-                      ),
-                      child: Text(
-                        statusLabel,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: statusColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11,
-                        ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
 
-                // Title Row with optional status count badges on the same line
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
+                // Title Row (Clicking title opens Goal Detail)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InkWell(
+                    key: Key('home_goal_card_title_${goal.id}'),
+                    borderRadius: BorderRadius.circular(styles.radiusSmall),
+                    onTap: onOpenGoalDetail ?? onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2.0),
                       child: Text(
                         goal.title,
                         style: textTheme.titleMedium?.copyWith(
@@ -259,107 +377,68 @@ class HomeGoalCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (metricEvals.length > 1) ...[
-                      const SizedBox(width: 8),
-                      Builder(
-                        builder: (context) {
-                          final inProgressCount = metricEvals
-                              .where((m) => m.status == PeriodEvaluationStatus.inProgress)
-                              .length;
-                          final metCount = metricEvals
-                              .where((m) => m.status == PeriodEvaluationStatus.met)
-                              .length;
-                          final missedCount = metricEvals
-                              .where((m) => m.status == PeriodEvaluationStatus.missed)
-                              .length;
-
-                          return Flexible(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    if (inProgressCount > 0) ...[
-                                      _buildCountBadge(
-                                        count: inProgressCount,
-                                        label: 'In Progress',
-                                        color: catColor,
-                                      ),
-                                      const SizedBox(width: 4),
-                                    ],
-                                    if (metCount > 0) ...[
-                                      _buildCountBadge(
-                                        count: metCount,
-                                        label: 'Met',
-                                        color: colorScheme.primary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                    ],
-                                    if (missedCount > 0)
-                                      _buildCountBadge(
-                                        count: missedCount,
-                                        label: 'Missed',
-                                        color: colorScheme.error,
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 10),
 
-                // Metrics Breakdown List (same compact UI as in goal status history view)
+                // Metrics Breakdown List
                 if (metricEvals.isEmpty) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        isPaused
-                            ? 'Goal is paused'
-                            : (isArchived ? 'Goal is archived' : 'No evaluation data'),
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                  _buildPerBarAnimator(
+                    sectionId: '${goal.id}_fallback',
+                    builder: (context, barProgress) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              isPaused
+                                  ? 'Goal is paused'
+                                  : (isArchived ? 'Goal is archived' : 'No evaluation data'),
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            Text(
+                              '${(overallProgress * 100 * barProgress).toInt()}%',
+                              style: TextStyle(
+                                color: isPaused || isArchived ? colorScheme.outlineVariant : statusColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      Text(
-                        '${(overallProgress * 100).toInt()}%',
-                        style: TextStyle(
-                          color: isPaused || isArchived ? colorScheme.outlineVariant : statusColor,
-                          fontWeight: FontWeight.bold,
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: (overallProgress * barProgress).clamp(0.0, 1.0),
+                            minHeight: 4,
+                            backgroundColor: colorScheme.surfaceContainerHighest,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              isPaused || isArchived ? colorScheme.outlineVariant : statusColor,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: overallProgress.clamp(0.0, 1.0),
-                      minHeight: 4,
-                      backgroundColor: colorScheme.surfaceContainerHighest,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        isPaused || isArchived ? colorScheme.outlineVariant : statusColor,
-                      ),
+                      ],
                     ),
                   ),
                 ] else ...[
                   for (int i = 0; i < metricEvals.length; i++) ...[
                     if (i > 0) const SizedBox(height: 8),
-                    _buildMetricPeriodRow(
-                      context,
-                      metricEvals[i],
-                      isPaused || isArchived
-                          ? colorScheme.outlineVariant
-                          : _resolveMetricStatusColor(metricEvals[i], catColor, colorScheme),
-                      index: metricEvals.length > 1 ? i : null,
+                    _buildPerBarAnimator(
+                      sectionId: '${goal.id}_metric_${metricEvals[i].metric.id}',
+                      builder: (context, barProgress) => _buildMetricPeriodRow(
+                        context,
+                        metricEvals[i],
+                        isPaused || isArchived
+                            ? colorScheme.outlineVariant
+                            : _resolveMetricStatusColor(metricEvals[i], catColor, colorScheme),
+                        barProgress: barProgress,
+                        pace: periodPace,
+                        milestoneStart: i == 0 ? milestoneBaselineStart : null,
+                        milestoneTarget: i == 0 ? milestoneTargetVal : null,
+                      ),
                     ),
                   ],
                 ],
@@ -371,97 +450,111 @@ class HomeGoalCard extends StatelessWidget {
     );
   }
 
+  Widget _buildPerBarAnimator({
+    required String sectionId,
+    required Widget Function(BuildContext context, double progress) builder,
+  }) {
+    if (animationProgress != null) {
+      return Builder(builder: (ctx) => builder(ctx, animationProgress!));
+    }
+    return BootupAnimatedCard(
+      sectionId: sectionId,
+      bootupEpoch: bootupEpoch,
+      coordinator: bootupCoordinator,
+      scrollController: scrollController,
+      enabled: bootupAnimationsEnabled,
+      dataReady: bootupDataReady,
+      builder: builder,
+    );
+  }
+
   Widget _buildMetricPeriodRow(
     BuildContext context,
     GoalMetricEvaluation mEval,
     Color metricStatusColor, {
-    int? index,
+    required double barProgress,
+    double? pace,
+    double? milestoneStart,
+    double? milestoneTarget,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final metric = mEval.metric;
     final target = mEval.target;
 
-    final progressClamp = mEval.progress.clamp(0.0, 1.0);
-    final percentStr = '${(mEval.progress * 100).toInt()}%';
+    final progressClamp = (mEval.progress.clamp(0.0, 1.0) * barProgress).clamp(0.0, 1.0);
+    final percentVal = (mEval.progress * 100 * barProgress).toInt();
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    // Compute actionable delta
+    final deltaStr = GoalMetricDefinition.computeDelta(
+      evaluatedValue: mEval.evaluatedValue,
+      condition: target.condition ?? metric.targetCondition,
+      targetValue: target.targetValue ?? target.minTarget ?? target.maxTarget,
+    );
+
+    final percentWithDelta = deltaStr.isNotEmpty
+        ? '$percentVal% • $deltaStr'
+        : '$percentVal%';
+
+    final hasName = metric.name.trim().isNotEmpty;
+    final String metricDisplayStr;
+    if (milestoneStart != null) {
+      final baseStr = GoalMetricDefinition.formatNumber(milestoneStart);
+      final currStr = GoalMetricDefinition.formatNumber(mEval.evaluatedValue);
+      final tgtStr = GoalMetricDefinition.formatNumber(milestoneTarget ?? target.targetValue);
+      metricDisplayStr = '$baseStr → $currStr / $tgtStr';
+    } else {
+      metricDisplayStr = metric.formatValue(
+        mEval.evaluatedValue,
+        target: target.targetValue,
+        minTarget: target.minTarget,
+        maxTarget: target.maxTarget,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (index != null) ...[
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Center(
-              child: Text(
-                '#${index + 1}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 10,
-                  color: colorScheme.onSurfaceVariant,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            if (hasName) ...[
+              Flexible(
+                child: Text(
+                  metric.name,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: Text(
-                      metric.name,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    metric.formatValue(
-                      mEval.evaluatedValue,
-                      target: target.targetValue,
-                      minTarget: target.minTarget,
-                      maxTarget: target.maxTarget,
-                    ),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontSize: 11,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    percentStr,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: metricStatusColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progressClamp,
-                  minHeight: 4,
-                  backgroundColor: colorScheme.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation<Color>(metricStatusColor),
-                ),
-              ),
+              const SizedBox(width: 6),
             ],
-          ),
+            Text(
+              metricDisplayStr,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              percentWithDelta,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: metricStatusColor,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        PacedProgressBar(
+          progress: progressClamp,
+          pace: pace,
+          color: metricStatusColor,
+          backgroundColor: colorScheme.surfaceContainerHighest,
         ),
       ],
     );
@@ -476,35 +569,18 @@ class HomeGoalCard extends StatelessWidget {
       case PeriodEvaluationStatus.met:
         return colorScheme.primary;
       case PeriodEvaluationStatus.missed:
+      case PeriodEvaluationStatus.exceeded:
         return colorScheme.error;
       case PeriodEvaluationStatus.inProgress:
+        // For atMost goals, if progress > 1.0, show error red
+        final cond = mEval.target.condition ?? mEval.metric.targetCondition;
+        if (cond == GoalCondition.atMost && mEval.progress > 1.0) {
+          return colorScheme.error;
+        }
         return catColor;
       case PeriodEvaluationStatus.paused:
       case PeriodEvaluationStatus.noData:
         return colorScheme.outline;
     }
-  }
-
-  Widget _buildCountBadge({
-    required int count,
-    required String label,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Text(
-        '$count $label',
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
   }
 }

@@ -1,5 +1,7 @@
 import 'dart:convert';
 import '../database/database.dart';
+import '../services/preferences/preferences_service.dart';
+import 'app_preferences.dart';
 
 /// The core type of goal: recurring over a frequency or reaching a milestone deadline.
 enum GoalType {
@@ -101,6 +103,7 @@ enum PeriodEvaluationStatus {
   met('Met'),
   missed('Missed'),
   inProgress('In Progress'),
+  exceeded('Exceeded'),
   paused('Paused'),
   noData('No Data');
 
@@ -170,73 +173,116 @@ class GoalMetricDefinition {
 
   factory GoalMetricDefinition.fromJson(Map<String, dynamic> json) => GoalMetricDefinition(
     id: json['id'] as String? ?? 'metric_0',
-    name: json['name'] as String? ?? 'Metric',
+    name: json['name'] as String? ?? '',
     formula: json['formula'] as String? ?? '',
     displayFormat: json['displayFormat'] as String?,
     targetCondition: GoalCondition.fromString(json['targetCondition'] as String?),
     sortOrder: json['sortOrder'] as int? ?? 0,
   );
 
-  /// Formats [val] using [displayFormat] or default condition pattern if null/empty.
+  /// Formats numbers compactly (e.g. 10K, 30L / 100K, 3M) according to the active numbering system.
+  static String formatNumber(num? val, {NumberFormatSystem? system}) {
+    if (val == null) return '-';
+    final sys = system ?? PreferencesService.currentNumberFormatSystem;
+    return sys.formatCompact(val);
+  }
+
+  /// Computes actionable delta string (e.g. "270 over", "82.5 left", "2.6 to go").
+  static String computeDelta({
+    required double? evaluatedValue,
+    required double? targetValue,
+    required GoalCondition condition,
+    double? startValue,
+    NumberFormatSystem? system,
+  }) {
+    if (evaluatedValue == null || targetValue == null) return '';
+    switch (condition) {
+      case GoalCondition.atMost:
+        if (evaluatedValue > targetValue) {
+          final over = evaluatedValue - targetValue;
+          return '${formatNumber(over, system: system)} over';
+        } else {
+          final left = targetValue - evaluatedValue;
+          return '${formatNumber(left, system: system)} left';
+        }
+      case GoalCondition.atLeast:
+      case GoalCondition.between:
+        if (evaluatedValue >= targetValue) {
+          final over = evaluatedValue - targetValue;
+          return over > 0 ? '+${formatNumber(over, system: system)} over' : 'Met';
+        } else {
+          final toGo = targetValue - evaluatedValue;
+          return '${formatNumber(toGo, system: system)} to go';
+        }
+    }
+  }
+
+  /// Formats remaining time for current period (e.g. "6d left", "5d left", "14h left", "Today").
+  static String formatTimeLeft({
+    required Goal goal,
+    required GoalPeriodWindow period,
+    DateTime? nowOverride,
+  }) {
+    final now = nowOverride ?? DateTime.now();
+    if (goal.goalType == 'milestone') {
+      final diff = period.end.difference(now);
+      if (diff.isNegative) {
+        final days = diff.inDays.abs();
+        return days == 0 ? 'Overdue today' : '${days}d overdue';
+      } else if (diff.inDays > 0) {
+        return '${diff.inDays}d left';
+      } else if (diff.inHours > 0) {
+        return '${diff.inHours}h left';
+      } else {
+        return 'Due today';
+      }
+    }
+
+    final diff = period.end.difference(now);
+    final freq = GoalFrequency.fromString(goal.frequency) ?? GoalFrequency.daily;
+    switch (freq) {
+      case GoalFrequency.daily:
+        if (diff.inHours > 0) {
+          return '${diff.inHours}h left';
+        } else if (diff.inMinutes > 0) {
+          return '${diff.inMinutes}m left';
+        }
+        return 'Today';
+      case GoalFrequency.weekly:
+      case GoalFrequency.monthly:
+      case GoalFrequency.yearly:
+        if (diff.inDays > 0) {
+          return '${diff.inDays}d left';
+        } else if (diff.inHours > 0) {
+          return '${diff.inHours}h left';
+        }
+        return 'Ends today';
+    }
+  }
+
+  /// Formats metric value cleanly as `value / target` or `value / limit`.
   String formatValue(
     double? val, {
     double? target,
     double? minTarget,
     double? maxTarget,
     GoalCondition? condition,
+    NumberFormatSystem? system,
   }) {
-    final formattedVal = val == null
-        ? '-'
-        : ((val % 1 == 0) ? val.toInt().toString() : val.toStringAsFixed(1));
-    final targetLow = target ?? minTarget;
-    final formattedTLow = (targetLow != null)
-        ? ((targetLow % 1 == 0) ? targetLow.toInt().toString() : targetLow.toStringAsFixed(1))
-        : '-';
-    final formattedTHigh = (maxTarget != null)
-        ? ((maxTarget % 1 == 0) ? maxTarget.toInt().toString() : maxTarget.toStringAsFixed(1))
-        : '-';
-
+    final formattedVal = formatNumber(val, system: system);
     final effectiveCond = condition ?? targetCondition;
-    var pattern = displayFormat?.trim();
-    if (pattern != null && (pattern.contains('[') || pattern.contains(']'))) {
-      pattern = pattern
-          .replaceAll(RegExp(r'\[(?:SUM|AVG|COUNT|MIN|MAX)\([^\]]+\)\]'), '{value}')
-          .replaceAll('[value]', '{value}')
-          .replaceAll('[maxTarget]', '{target_high}')
-          .replaceAll('[minTarget]', '{target_low}')
-          .replaceAll('[target]', '{target_low}')
-          .replaceAll('[target_low]', '{target_low}')
-          .replaceAll('[target_high]', '{target_high}')
-          .replaceAll('<=', '≤')
-          .replaceAll('>=', '≥');
-      pattern = pattern.replaceAll(RegExp(r'\[[^\]]*\]'), '');
-      pattern = pattern.replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (!pattern.contains('{value}')) {
-        pattern = '{value} $pattern'.trim();
+    if (effectiveCond == GoalCondition.between) {
+      final tLow = target ?? minTarget;
+      final tHigh = maxTarget;
+      if (tLow != null && tHigh != null) {
+        return '$formattedVal / ${formatNumber(tLow, system: system)} - ${formatNumber(tHigh, system: system)}';
       }
     }
-    if (pattern == null || pattern.isEmpty) {
-      switch (effectiveCond) {
-        case GoalCondition.atMost:
-          pattern = '{value} / ≤ {target_low}';
-          break;
-        case GoalCondition.atLeast:
-          pattern = '{value} / ≥ {target_low}';
-          break;
-        case GoalCondition.between:
-          pattern = '{value} / {target_low} - {target_high}';
-          break;
-      }
+    final targetVal = target ?? (effectiveCond == GoalCondition.atMost ? maxTarget ?? minTarget : minTarget ?? maxTarget);
+    if (targetVal != null) {
+      return '$formattedVal / ${formatNumber(targetVal, system: system)}';
     }
-
-    var res = pattern
-        .replaceAll('{value}', formattedVal)
-        .replaceAll('{target_low}', formattedTLow)
-        .replaceAll('{target_min}', formattedTLow)
-        .replaceAll('{target}', formattedTLow)
-        .replaceAll('{target_high}', formattedTHigh)
-        .replaceAll('{target_max}', formattedTHigh);
-    return res;
+    return formattedVal;
   }
 
   /// Helper to parse a list of metric definitions from [metricsJson].
@@ -430,6 +476,9 @@ class MilestoneEvaluation {
   /// The latest contributing log providing [currentValue].
   final Log? latestLog;
 
+  /// The logs considered during milestone evaluation.
+  final List<Log> consideredLogs;
+
   /// Detailed evaluations for all individual metrics under this milestone goal.
   final List<GoalMetricEvaluation> metricEvaluations;
 
@@ -444,6 +493,7 @@ class MilestoneEvaluation {
     required this.isCompleted,
     required this.isPastDeadline,
     this.latestLog,
+    this.consideredLogs = const [],
     this.metricEvaluations = const [],
   });
 }

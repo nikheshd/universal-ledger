@@ -382,10 +382,10 @@ void main() {
         targetCondition: GoalCondition.atMost,
       );
 
-      // Default atMost pattern: {value} / ≤ {target_low}
+      // Default atMost pattern: {value} / {target_low}
       expect(
         metricAtMost.formatValue(650, target: 2000),
-        '650 / ≤ 2000',
+        '650 / 2K',
       );
 
       const metricCustom = GoalMetricDefinition(
@@ -398,7 +398,7 @@ void main() {
 
       expect(
         metricCustom.formatValue(2.5, target: 3),
-        '2.5L of 3L',
+        '2.5 / 3',
       );
     });
   });

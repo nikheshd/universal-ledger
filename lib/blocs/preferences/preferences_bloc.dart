@@ -31,6 +31,8 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     on<UpdateStartOfMonthDayRequested>(_onUpdateStartOfMonthDayRequested);
     on<UpdateStartOfYearMonthRequested>(_onUpdateStartOfYearMonthRequested);
     on<UpdateSettingsCardOrderRequested>(_onUpdateSettingsCardOrderRequested);
+    on<UpdateNumberFormatSystemRequested>(_onUpdateNumberFormatSystemRequested);
+    on<UpdateBootupAnimationsRequested>(_onUpdateBootupAnimationsRequested);
   }
 
   Future<void> _onLoadPreferencesRequested(
@@ -46,6 +48,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     final startOfDayTime = await PreferencesService.getStartOfDayTime();
     final endOfDayTime = await PreferencesService.getEndOfDayTime();
     final autoScroll = await PreferencesService.getAutoScrollHorizontalLists();
+    final bootupAnimations = await PreferencesService.getBootupAnimations();
     final showToastMessages = await PreferencesService.getShowToastMessages();
     final animateStreakFire = await PreferencesService.getAnimateStreakFire();
     final streakMediumThreshold = await PreferencesService.getStreakMediumThreshold();
@@ -57,6 +60,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     final startOfMonthDay = await PreferencesService.getStartOfMonthDay();
     final startOfYearMonth = await PreferencesService.getStartOfYearMonth();
     final settingsCardOrder = await PreferencesService.getSettingsCardOrder();
+    final numberFormatSystem = await PreferencesService.getNumberFormatSystem();
 
     AppNotification.showToasts = showToastMessages;
 
@@ -70,6 +74,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
       startOfDayTime: startOfDayTime,
       endOfDayTime: endOfDayTime,
       autoScrollHorizontalLists: autoScroll,
+      bootupAnimations: bootupAnimations,
       showToastMessages: showToastMessages,
       animateStreakFire: animateStreakFire,
       streakMediumThreshold: streakMediumThreshold,
@@ -81,6 +86,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
       startOfMonthDay: startOfMonthDay,
       startOfYearMonth: startOfYearMonth,
       settingsCardOrder: settingsCardOrder,
+      numberFormatSystem: numberFormatSystem,
       isLoaded: true,
     ));
   }
@@ -247,5 +253,21 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
   ) async {
     emit(state.copyWith(settingsCardOrder: event.cardOrder));
     await PreferencesService.setSettingsCardOrder(event.cardOrder);
+  }
+
+  Future<void> _onUpdateNumberFormatSystemRequested(
+    UpdateNumberFormatSystemRequested event,
+    Emitter<PreferencesState> emit,
+  ) async {
+    emit(state.copyWith(numberFormatSystem: event.numberFormatSystem));
+    await PreferencesService.setNumberFormatSystem(event.numberFormatSystem);
+  }
+
+  Future<void> _onUpdateBootupAnimationsRequested(
+    UpdateBootupAnimationsRequested event,
+    Emitter<PreferencesState> emit,
+  ) async {
+    emit(state.copyWith(bootupAnimations: event.bootupAnimations));
+    await PreferencesService.setBootupAnimations(event.bootupAnimations);
   }
 }

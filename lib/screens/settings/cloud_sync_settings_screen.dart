@@ -11,8 +11,44 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_notification.dart';
 
 /// Full page dedicated to Google Sign-In and Google Drive cloud backup.
-class CloudSyncSettingsScreen extends StatelessWidget {
+class CloudSyncSettingsScreen extends StatefulWidget {
   const CloudSyncSettingsScreen({super.key});
+
+  @override
+  State<CloudSyncSettingsScreen> createState() => _CloudSyncSettingsScreenState();
+}
+
+class _CloudSyncSettingsScreenState extends State<CloudSyncSettingsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _triggerCloudBackupsRefresh();
+  }
+
+  void _triggerCloudBackupsRefresh() {
+    try {
+      final authBloc = context.read<AuthBloc>();
+      final cloudBloc = context.read<CloudBackupBloc>();
+      if (authBloc.state is Authenticated) {
+        cloudBloc.add(const LoadCloudBackupsRequested());
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _refreshCloudBackupsIfAuthenticated() async {
+    try {
+      final authBloc = context.read<AuthBloc>();
+      final cloudBloc = context.read<CloudBackupBloc>();
+      if (authBloc.state is Authenticated) {
+        cloudBloc.add(const LoadCloudBackupsRequested());
+        try {
+          await cloudBloc.stream
+              .firstWhere((s) => s is! CloudBackupLoading)
+              .timeout(const Duration(seconds: 5));
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,60 +97,54 @@ class CloudSyncSettingsScreen extends StatelessWidget {
           backgroundColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
-          actions: [
-            if (cloudBloc != null)
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: 'Refresh cloud backups',
-                onPressed: () {
-                  cloudBloc?.add(const LoadCloudBackupsRequested());
-                },
-              ),
-          ],
         ),
-        body: ListView(
-          padding: EdgeInsets.symmetric(
-            horizontal: styles.spacingMedium,
-            vertical: styles.spacingSmall,
+        body: RefreshIndicator(
+          onRefresh: _refreshCloudBackupsIfAuthenticated,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.symmetric(
+              horizontal: styles.spacingMedium,
+              vertical: styles.spacingSmall,
+            ),
+            children: [
+              // Auth Section
+              if (authBloc == null)
+                _buildStaticFallbackNotice(context, styles, colorScheme, textTheme)
+              else
+                BlocBuilder<AuthBloc, AuthState>(
+                  bloc: authBloc,
+                  builder: (context, authState) {
+                    if (authState is AuthLoading) {
+                      return _buildAuthLoadingCard(context, styles, colorScheme, textTheme, authState.message);
+                    } else if (authState is Authenticated) {
+                      return _buildAuthenticatedProfileCard(context, styles, colorScheme, textTheme, authState.user, authBloc);
+                    } else {
+                      final errorMsg = authState is Unauthenticated ? authState.errorMessage : null;
+                      return _buildSignedOutCard(context, styles, colorScheme, textTheme, authBloc, errorMsg);
+                    }
+                  },
+                ),
+
+              const SizedBox(height: 16),
+
+              // Cloud Backup Section (Visible when authenticated, or shows locked banner when signed out)
+              if (cloudBloc != null && authBloc != null)
+                BlocBuilder<AuthBloc, AuthState>(
+                  bloc: authBloc,
+                  builder: (context, authState) {
+                    if (authState is Authenticated) {
+                      return _buildCloudBackupSection(context, styles, colorScheme, textTheme, cloudBloc!);
+                    } else {
+                      return _buildLockedCloudSection(context, styles, colorScheme, textTheme);
+                    }
+                  },
+                )
+              else
+                _buildLockedCloudSection(context, styles, colorScheme, textTheme),
+
+              const SizedBox(height: 24),
+            ],
           ),
-          children: [
-            // Auth Section
-            if (authBloc == null)
-              _buildStaticFallbackNotice(context, styles, colorScheme, textTheme)
-            else
-              BlocBuilder<AuthBloc, AuthState>(
-                bloc: authBloc,
-                builder: (context, authState) {
-                  if (authState is AuthLoading) {
-                    return _buildAuthLoadingCard(context, styles, colorScheme, textTheme, authState.message);
-                  } else if (authState is Authenticated) {
-                    return _buildAuthenticatedProfileCard(context, styles, colorScheme, textTheme, authState.user, authBloc);
-                  } else {
-                    final errorMsg = authState is Unauthenticated ? authState.errorMessage : null;
-                    return _buildSignedOutCard(context, styles, colorScheme, textTheme, authBloc, errorMsg);
-                  }
-                },
-              ),
-
-            const SizedBox(height: 16),
-
-            // Cloud Backup Section (Visible when authenticated, or shows locked banner when signed out)
-            if (cloudBloc != null && authBloc != null)
-              BlocBuilder<AuthBloc, AuthState>(
-                bloc: authBloc,
-                builder: (context, authState) {
-                  if (authState is Authenticated) {
-                    return _buildCloudBackupSection(context, styles, colorScheme, textTheme, cloudBloc!);
-                  } else {
-                    return _buildLockedCloudSection(context, styles, colorScheme, textTheme);
-                  }
-                },
-              )
-            else
-              _buildLockedCloudSection(context, styles, colorScheme, textTheme),
-
-            const SizedBox(height: 24),
-          ],
         ),
       ),
     );
@@ -243,7 +273,7 @@ class CloudSyncSettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Sign in with Google to automatically back up your encrypted ledger snapshot to your private Google Drive appDataFolder.',
+              'Sign in with Google to automatically back up a full snapshot of your ledger to your private Google Drive appDataFolder.',
               style: textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 height: 1.4,
@@ -261,7 +291,7 @@ class CloudSyncSettingsScreen extends StatelessWidget {
             _buildFeatureBullet(
               icon: Icons.devices_rounded,
               title: 'Zero Third-Party Storage',
-              description: 'Your financial data flows directly between your device and your personal Google account.',
+              description: 'Your data travels directly between your device and your personal Google account — never through the developer.',
               colorScheme: colorScheme,
               textTheme: textTheme,
             ),

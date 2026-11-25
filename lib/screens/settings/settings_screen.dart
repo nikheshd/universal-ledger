@@ -20,6 +20,7 @@ import 'data_storage_settings_screen.dart';
 import 'goals_settings_screen.dart';
 import 'help_settings_screen.dart';
 import 'log_history_settings_screen.dart';
+import 'privacy_settings_screen.dart';
 
 /// Compact main Settings hub.
 ///
@@ -430,6 +431,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 );
               },
+            );
+          },
+        );
+
+      case 'privacy':
+        return _buildCompactSectionBox(
+          context,
+          icon: Icons.privacy_tip_outlined,
+          title: 'Privacy',
+          subtitle: 'How Drive backup works & data protection',
+          isReorderMode: isReorderMode,
+          reorderIndex: reorderIndex,
+          onTap: () {
+            if (isReorderMode) return;
+            Navigator.of(context).push(
+              SlidePageRoute(
+                child: const PrivacySettingsScreen(),
+              ),
             );
           },
         );

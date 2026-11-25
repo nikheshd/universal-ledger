@@ -29,8 +29,10 @@ import '../../utils/greeting_helper.dart';
 import '../../utils/heatmap_calculator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/bootup_animations.dart';
 import '../../widgets/category_picker_modal.dart';
 import '../logs/quick_log_bottom_sheet.dart';
+import '../settings/about_settings_screen.dart';
 import '../templates/goal_detail_screen.dart';
 import '../templates/goal_period_drill_down_sheet.dart';
 import '../templates/import_logs_modal.dart';
@@ -62,6 +64,11 @@ class HomeScreen extends StatefulWidget {
     _activeInstance?.resetToDefaults();
   }
 
+  /// Exits edit mode on the Home tab while preserving category selection and scroll offset.
+  static void exitEditModeIfNeeded() {
+    _activeInstance?._exitEditModeIfNeeded();
+  }
+
   const HomeScreen({
     super.key,
     this.testTime,
@@ -79,12 +86,26 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _interactiveSignInInitiated = false;
   late int _greetingSeed;
   final ScrollController _scrollController = ScrollController();
+  final BootupAnimationCoordinator _bootupCoordinator = BootupAnimationCoordinator();
+  bool _bootupFallbackReady = false;
+  Timer? _bootupFallbackTimer;
 
   @override
   void initState() {
     super.initState();
     HomeScreen._activeInstance = this;
     _greetingSeed = widget.greetingSeed ?? (DateTime.now().millisecondsSinceEpoch % 100000);
+    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      _bootupFallbackTimer = Timer(const Duration(milliseconds: 350), () {
+        if (mounted && !_bootupFallbackReady) {
+          setState(() {
+            _bootupFallbackReady = true;
+          });
+        }
+      });
+    } else {
+      _bootupFallbackReady = true;
+    }
     CategoryOrderService.loadOrder().then((_) {
       if (mounted) setState(() {});
     });
@@ -98,6 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _bootupFallbackTimer?.cancel();
     if (HomeScreen._activeInstance == this) {
       HomeScreen._activeInstance = null;
     }
@@ -120,10 +142,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _exitEditModeIfNeeded() {
+    if (_isEditMode && mounted) {
+      setState(() {
+        _isEditMode = false;
+      });
+    }
+  }
+
   void _refreshHome() {
     HapticFeedback.lightImpact();
     setState(() {
       _greetingSeed = DateTime.now().millisecondsSinceEpoch % 100000;
+      _bootupCoordinator.bumpEpoch();
     });
     CategoryOrderService.loadOrder().then((_) {
       if (mounted) setState(() {});
@@ -640,6 +671,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
     final firstDayOfWeek = preferencesState?.firstDayOfWeek ?? FirstDayOfWeek.monday;
     final autoScrollHorizontalLists = preferencesState?.autoScrollHorizontalLists ?? true;
+    final bootupAnimationsEnabled = preferencesState?.bootupAnimations ?? true;
 
     RepetitiveLogsState? repState;
     try {
@@ -708,6 +740,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     return BlocBuilder<LogsBloc, LogsState>(
                       builder: (context, logsState) {
                         final allLogs = logsState.logs;
+                        final bool isBootupReady = _bootupFallbackReady ||
+                            ((preferencesState?.isLoaded ?? true) &&
+                                logsState.status != LogsStatus.initial &&
+                                logsState.status != LogsStatus.loading);
 
                         // Project virtual repetitive log upcoming installments for the heatmap
                         List<ScheduledLog> allCalendarScheduled = logsState.scheduledLogs;
@@ -738,26 +774,45 @@ class _HomeScreenState extends State<HomeScreen> {
                                 height: 48.0,
                                 child: Row(
                                   children: [
-                                    SizedBox(
-                                      width: 38,
-                                      height: 38,
-                                      child: Image.asset(
-                                        'assets/logo/logo_transparent.png',
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (context, error, stackTrace) => Icon(
-                                          Icons.auto_stories_rounded,
-                                          size: 30,
-                                          color: colorScheme.primary,
+                                    InkWell(
+                                      key: const Key('home_vidha_about_button'),
+                                      borderRadius: BorderRadius.circular(styles.radiusSmall),
+                                      onTap: () {
+                                        Navigator.of(context).push(
+                                          SlidePageRoute(
+                                            child: const AboutSettingsScreen(),
+                                          ),
+                                        );
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            SizedBox(
+                                              width: 38,
+                                              height: 38,
+                                              child: Image.asset(
+                                                'assets/logo/logo_transparent.png',
+                                                fit: BoxFit.contain,
+                                                errorBuilder: (context, error, stackTrace) => Icon(
+                                                  Icons.auto_stories_rounded,
+                                                  size: 30,
+                                                  color: colorScheme.primary,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Text(
+                                              'Vidha',
+                                              style: textTheme.headlineSmall?.copyWith(
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: -0.5,
+                                                color: colorScheme.onSurface,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      'Vidha',
-                                      style: textTheme.headlineSmall?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.5,
-                                        color: colorScheme.onSurface,
                                       ),
                                     ),
                                     const Spacer(),
@@ -900,6 +955,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                               now: now,
                                               firstDayOfWeek: firstDayOfWeek,
                                               autoScrollHorizontalLists: autoScrollHorizontalLists,
+                                              bootupAnimationsEnabled: bootupAnimationsEnabled,
+                                              bootupDataReady: isBootupReady,
                                               goalsState: goalsState,
                                             ),
                                           ),
@@ -934,6 +991,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                               now: now,
                                               firstDayOfWeek: firstDayOfWeek,
                                               autoScrollHorizontalLists: autoScrollHorizontalLists,
+                                              bootupAnimationsEnabled: bootupAnimationsEnabled,
+                                              bootupDataReady: isBootupReady,
                                               goalsState: goalsState,
                                             );
 
@@ -1059,6 +1118,8 @@ class _HomeScreenState extends State<HomeScreen> {
     required DateTime now,
     required FirstDayOfWeek firstDayOfWeek,
     required bool autoScrollHorizontalLists,
+    required bool bootupAnimationsEnabled,
+    required bool bootupDataReady,
     GoalsState? goalsState,
   }) {
     final sectionId = section.id;
@@ -1093,7 +1154,12 @@ class _HomeScreenState extends State<HomeScreen> {
         goalsState: goalsState!,
         logs: allLogs,
         nowOverride: now,
-        onTap: () {
+        bootupEpoch: _bootupCoordinator.epoch,
+        bootupCoordinator: _bootupCoordinator,
+        scrollController: _scrollController,
+        bootupAnimationsEnabled: bootupAnimationsEnabled && !_isEditMode,
+        bootupDataReady: bootupDataReady,
+        onOpenGoalDetail: () {
           Navigator.of(context).push(
             SlidePageRoute(
               child: GoalDetailScreen(
@@ -1101,6 +1167,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 template: template,
               ),
             ),
+          );
+        },
+        onTap: () {
+          GoalPeriodDrillDownSheet.showFromHome(
+            context: context,
+            goal: currentGoal,
+            template: template,
+            logs: allLogs,
+            allVersions: goalsState.getVersions(currentGoal.id),
+            activeVersion: goalsState.getActiveVersion(currentGoal.id),
+            nowOverride: now,
           );
         },
         onOpenStatusHistory: () {
@@ -1111,6 +1188,7 @@ class _HomeScreenState extends State<HomeScreen> {
             logs: allLogs,
             allVersions: goalsState.getVersions(currentGoal.id),
             activeVersion: goalsState.getActiveVersion(currentGoal.id),
+            nowOverride: now,
           );
         },
       );
@@ -1202,49 +1280,65 @@ class _HomeScreenState extends State<HomeScreen> {
       case HomeSectionIds.overview:
         return Theme(
           data: dashboardTheme,
-          child: HomeOverviewCard(
-            logs: allLogs,
-            templates: templates,
-            templateMap: templateMap,
-            selectedTemplateId: effectiveSelectedTemplateId,
-            firstDayOfWeek: firstDayOfWeek,
-            todayOverride: now,
-            isEditMode: _isEditMode,
-            onOpenInLogs: () {
-              widget.onNavigateToTab?.call(2);
-            },
+          child: BootupAnimatedCard(
+            sectionId: sectionId,
+            bootupEpoch: _bootupCoordinator.epoch,
+            coordinator: _bootupCoordinator,
+            scrollController: _scrollController,
+            enabled: bootupAnimationsEnabled && !_isEditMode,
+            dataReady: bootupDataReady,
+            builder: (context, animProgress) => HomeOverviewCard(
+              logs: allLogs,
+              templates: templates,
+              templateMap: templateMap,
+              selectedTemplateId: effectiveSelectedTemplateId,
+              firstDayOfWeek: firstDayOfWeek,
+              todayOverride: now,
+              isEditMode: _isEditMode,
+              animationProgress: animProgress,
+              bootupAnimationsEnabled: bootupAnimationsEnabled,
+              onOpenInLogs: () {
+                widget.onNavigateToTab?.call(2);
+              },
+            ),
           ),
         );
 
       case HomeSectionIds.calendar:
         return Theme(
           data: dashboardTheme,
-          child: HomeCalendarCard(
-            logs: allLogs,
-            scheduledLogs: scheduledLogs,
-            templates: templates,
-            templateMap: templateMap,
-            selectedTemplateId: effectiveSelectedTemplateId,
-            firstDayOfWeek: firstDayOfWeek,
-            todayOverride: now,
-            isEditMode: _isEditMode,
-            onDayOrHourTapped: (date, hour) {
-              DayInspectionSheet.show(
-                context,
-                date: date,
-                selectedHour: hour,
-                allLogs: effectiveSelectedTemplateId != null
-                    ? allLogs.where((l) => l.templateId == effectiveSelectedTemplateId).toList()
-                    : allLogs,
-                scheduledLogs: scheduledLogs,
-                templateMap: templateMap,
-                templates: templates,
-                initialSelectedCategoryId: effectiveSelectedTemplateId,
-                onOpenInLogs: () {
-                  widget.onNavigateToTab?.call(2);
-                },
-              );
-            },
+          child: BootupAnimatedCard(
+            sectionId: sectionId,
+            bootupEpoch: _bootupCoordinator.epoch,
+            coordinator: _bootupCoordinator,
+            scrollController: _scrollController,
+            enabled: bootupAnimationsEnabled && !_isEditMode,
+            dataReady: bootupDataReady,
+            builder: (context, animProgress) => HomeCalendarCard(
+              logs: allLogs,
+              scheduledLogs: scheduledLogs,
+              templates: templates,
+              templateMap: templateMap,
+              selectedTemplateId: effectiveSelectedTemplateId,
+              firstDayOfWeek: firstDayOfWeek,
+              todayOverride: now,
+              isEditMode: _isEditMode,
+              animationProgress: animProgress,
+              onDayOrHourTapped: (date, hour) {
+                DayInspectionSheet.show(
+                  context,
+                  date: date,
+                  selectedHour: hour,
+                  allLogs: effectiveSelectedTemplateId != null
+                      ? allLogs.where((l) => l.templateId == effectiveSelectedTemplateId).toList()
+                      : allLogs,
+                  scheduledLogs: scheduledLogs,
+                  templateMap: templateMap,
+                  templates: templates,
+                  initialSelectedCategoryId: effectiveSelectedTemplateId,
+                );
+              },
+            ),
           ),
         );
 
@@ -1252,47 +1346,53 @@ class _HomeScreenState extends State<HomeScreen> {
       default:
         return Theme(
           data: dashboardTheme,
-          child: ActivityHubWidget(
-            logs: allLogs,
-            scheduledLogs: scheduledLogs,
-            templates: templates,
-            templateMap: templateMap,
-            selectedTemplateId: effectiveSelectedTemplateId,
-            firstDayOfWeek: firstDayOfWeek,
-            todayOverride: now,
-            onQuickLog: () {
-              _handleQuickLog(
-                context: context,
-                templates: templates,
-                selectedTemplate: selectedTemplate,
-              );
-            },
-            onImport: () {
-              ImportLogsModal.show(
-                context,
-                template: selectedTemplate,
-              );
-            },
-            onOpenInLogs: () {
-              widget.onNavigateToTab?.call(2);
-            },
-            onDayOrHourTapped: (date, hour) {
-              DayInspectionSheet.show(
-                context,
-                date: date,
-                selectedHour: hour,
-                allLogs: effectiveSelectedTemplateId != null
-                    ? allLogs.where((l) => l.templateId == effectiveSelectedTemplateId).toList()
-                    : allLogs,
-                scheduledLogs: scheduledLogs,
-                templateMap: templateMap,
-                templates: templates,
-                initialSelectedCategoryId: effectiveSelectedTemplateId,
-                onOpenInLogs: () {
-                  widget.onNavigateToTab?.call(2);
-                },
-              );
-            },
+          child: BootupAnimatedCard(
+            sectionId: sectionId,
+            bootupEpoch: _bootupCoordinator.epoch,
+            coordinator: _bootupCoordinator,
+            scrollController: _scrollController,
+            enabled: bootupAnimationsEnabled && !_isEditMode,
+            dataReady: bootupDataReady,
+            builder: (context, animProgress) => ActivityHubWidget(
+              logs: allLogs,
+              scheduledLogs: scheduledLogs,
+              templates: templates,
+              templateMap: templateMap,
+              selectedTemplateId: effectiveSelectedTemplateId,
+              firstDayOfWeek: firstDayOfWeek,
+              todayOverride: now,
+              animationProgress: animProgress,
+              onQuickLog: () {
+                _handleQuickLog(
+                  context: context,
+                  templates: templates,
+                  selectedTemplate: selectedTemplate,
+                );
+              },
+              onImport: () {
+                ImportLogsModal.show(
+                  context,
+                  template: selectedTemplate,
+                );
+              },
+              onOpenInLogs: () {
+                widget.onNavigateToTab?.call(2);
+              },
+              onDayOrHourTapped: (date, hour) {
+                DayInspectionSheet.show(
+                  context,
+                  date: date,
+                  selectedHour: hour,
+                  allLogs: effectiveSelectedTemplateId != null
+                      ? allLogs.where((l) => l.templateId == effectiveSelectedTemplateId).toList()
+                      : allLogs,
+                  scheduledLogs: scheduledLogs,
+                  templateMap: templateMap,
+                  templates: templates,
+                  initialSelectedCategoryId: effectiveSelectedTemplateId,
+                );
+              },
+            ),
           ),
         );
     }

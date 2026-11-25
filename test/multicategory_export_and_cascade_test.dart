@@ -302,7 +302,7 @@ void main() {
       // Verify bottom export button is present in multi-select mode
       final bottomExport = find.byKey(const Key('multi_select_export_button'));
       expect(bottomExport, findsOneWidget);
-      expect(find.text('Export All (1)'), findsOneWidget);
+      expect(find.text('Export'), findsOneWidget);
     });
   });
 }

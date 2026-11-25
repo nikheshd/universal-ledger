@@ -188,22 +188,26 @@ void main() {
       expect(find.text('Health'), findsOneWidget);
       expect(find.text('20'), findsOneWidget);
 
-      // Tap the forward arrow for Expenses to filter logs tab
-      final expArrow = find.descendant(
-        of: find.byKey(const Key('day_inspection_category_cat-expenses')),
-        matching: find.byIcon(Icons.arrow_forward_rounded),
+      // Category summary chips are compact and do not show > arrow
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('day_inspection_category_cat-expenses')),
+          matching: find.byIcon(Icons.arrow_forward_rounded),
+        ),
+        findsNothing,
       );
-      expect(expArrow, findsOneWidget);
-      await tester.tap(expArrow);
+
+      // Tap Open in History button to filter logs tab
+      await tester.tap(find.text('Open in History'));
       await tester.pumpAndSettle();
 
       // Navigation callback triggered
       expect(logsTabNavigated, isTrue);
 
-      // LogsScreen external filter was properly populated with exact day and category
+      // LogsScreen external filter was properly populated with exact day (all categories)
       final activeFilter = LogsScreen.externalFilterNotifier.value;
       expect(activeFilter, isNotNull);
-      expect(activeFilter!.selectedCategoryIds, equals({'cat-expenses'}));
+      expect(activeFilter!.selectedCategoryIds, isEmpty);
       expect(activeFilter.dateRange, isNotNull);
       expect(activeFilter.dateRange!.start, equals(DateTime(2026, 11, 18)));
       expect(activeFilter.dateRange!.end, equals(DateTime(2026, 11, 18)));

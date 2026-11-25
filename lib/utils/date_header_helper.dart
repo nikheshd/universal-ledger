@@ -17,10 +17,11 @@ class DateHeaderHelper {
     final yesterday = today.subtract(const Duration(days: 1));
     final date = DateTime(dt.year, dt.month, dt.day);
 
+    final dayName = _days[dt.weekday - 1];
     final monthName = _months[dt.month - 1];
     final formattedDate = dt.year == now.year
-        ? '$monthName ${dt.day}'
-        : '$monthName ${dt.day}, ${dt.year}';
+        ? '$dayName, $monthName ${dt.day}'
+        : '$dayName, $monthName ${dt.day}, ${dt.year}';
 
     if (date == today) {
       return 'Today ($formattedDate)';
@@ -29,12 +30,7 @@ class DateHeaderHelper {
     } else if (date == yesterday) {
       return 'Yesterday ($formattedDate)';
     } else {
-      final dayName = _days[dt.weekday - 1];
-      if (dt.year == now.year) {
-        return '$dayName, $monthName ${dt.day}';
-      } else {
-        return '$monthName ${dt.day}, ${dt.year}';
-      }
+      return formattedDate;
     }
   }
 }

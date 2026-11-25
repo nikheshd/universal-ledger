@@ -214,3 +214,23 @@ class UpdateSettingsCardOrderRequested extends PreferencesEvent {
   @override
   List<Object?> get props => [cardOrder];
 }
+
+/// Updates the compact number formatting system (Indian vs International).
+class UpdateNumberFormatSystemRequested extends PreferencesEvent {
+  final NumberFormatSystem numberFormatSystem;
+
+  const UpdateNumberFormatSystemRequested(this.numberFormatSystem);
+
+  @override
+  List<Object?> get props => [numberFormatSystem];
+}
+
+/// Updates whether Home tab bootup card animations are enabled.
+class UpdateBootupAnimationsRequested extends PreferencesEvent {
+  final bool bootupAnimations;
+
+  const UpdateBootupAnimationsRequested(this.bootupAnimations);
+
+  @override
+  List<Object?> get props => [bootupAnimations];
+}

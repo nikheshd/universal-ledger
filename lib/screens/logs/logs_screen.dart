@@ -51,6 +51,9 @@ class LogsScreen extends StatefulWidget {
   /// Whether to open directly in multi-select mode.
   final bool initialMultiSelect;
 
+  /// Optional callback invoked when the user taps the top-bar back button.
+  final VoidCallback? onBackPressed;
+
   /// Creates a [LogsScreen] with an optional [initialTemplateId] filter or selection mode.
   const LogsScreen({
     super.key,
@@ -60,6 +63,7 @@ class LogsScreen extends StatefulWidget {
     this.allowedTemplateIds,
     this.initialSelectedLogIds,
     this.initialMultiSelect = false,
+    this.onBackPressed,
   });
 
   /// Displays [LogsScreen] in a modal sheet for picking existing child logs.
@@ -1487,7 +1491,6 @@ class _LogsScreenState extends State<LogsScreen> {
     required List<Template> templates,
   }) {
     final selectedCount = _selectedLogIds.length;
-    final totalExportCount = selectedCount > 0 ? selectedCount : filteredLogs.length;
     final allSelected = filteredLogs.isNotEmpty && selectedCount == filteredLogs.length;
 
     return Container(
@@ -1567,7 +1570,7 @@ class _LogsScreenState extends State<LogsScreen> {
                   onPressed: selectedCount > 0
                       ? () => _confirmDeleteSelected(context, allLogs, templateMap)
                       : (filteredLogs.isNotEmpty
-                          ? () => _confirmDeleteAll(context, filteredLogs, templateMap)
+                          ? () => _confirmDeleteAll(context, allLogs, filteredLogs, templateMap)
                           : null),
                 ),
               ),
@@ -1586,13 +1589,12 @@ class _LogsScreenState extends State<LogsScreen> {
                     ),
                   ),
                   icon: const Icon(Icons.file_upload_outlined, size: 20),
-                  label: Text(
-                    selectedCount > 0
-                        ? 'Export ($selectedCount)'
-                        : 'Export All ($totalExportCount)',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  label: const Text(
+                    'Export',
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  onPressed: () => _onExportLogs(
+                  onPressed: () => _confirmExport(
+                    context: context,
                     allLogs: allLogs,
                     filteredLogs: filteredLogs,
                     templateMap: templateMap,
@@ -1605,6 +1607,132 @@ class _LogsScreenState extends State<LogsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmExport({
+    required BuildContext context,
+    required List<Log> allLogs,
+    required List<Log> filteredLogs,
+    required Map<String, Template> templateMap,
+    required List<Template> templates,
+  }) async {
+    final targetLogs = _selectedLogIds.isNotEmpty
+        ? allLogs.where((l) => _selectedLogIds.contains(l.id)).toList()
+        : filteredLogs;
+    if (targetLogs.isEmpty) return;
+
+    final Map<String, int> countPerCategory = {};
+    for (final log in targetLogs) {
+      countPerCategory[log.templateId] = (countPerCategory[log.templateId] ?? 0) + 1;
+    }
+
+    final totalCount = targetLogs.length;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.file_upload_outlined, color: colorScheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Export $totalCount ${totalCount == 1 ? 'Log' : 'Logs'}?',
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Are you sure you want to export $totalCount ${totalCount == 1 ? 'log' : 'logs'}?',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Breakdown by category:',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  children: countPerCategory.entries.map((entry) {
+                    final tpl = templateMap[entry.key];
+                    final catName = tpl?.name ?? 'Category';
+                    final catIcon = tpl?.icon ?? '📁';
+                    final count = entry.value;
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                      child: Row(
+                        children: [
+                          Text(catIcon, style: const TextStyle(fontSize: 16)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              catName,
+                              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '$count ${count == 1 ? 'log' : 'logs'}',
+                              style: TextStyle(
+                                color: colorScheme.onPrimaryContainer,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Export'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted && context.mounted) {
+      _onExportLogs(
+        allLogs: allLogs,
+        filteredLogs: targetLogs,
+        templateMap: templateMap,
+        templates: templates,
+      );
+    }
   }
 
   Future<void> _confirmDeleteSelected(
@@ -1626,127 +1754,142 @@ class _LogsScreenState extends State<LogsScreen> {
     final colorScheme = theme.colorScheme;
     final logsBloc = context.read<LogsBloc>();
     final messenger = ScaffoldMessenger.of(context);
+    bool deleteChildLogs = false;
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.delete_outline, color: colorScheme.error),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Delete $totalCount ${totalCount == 1 ? 'Log' : 'Logs'}?',
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: Row(
             children: [
-              Text(
-                'Are you sure you want to permanently delete $totalCount ${totalCount == 1 ? 'log' : 'logs'}?',
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Breakdown by category:',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
-                ),
-                child: Column(
-                  children: countPerCategory.entries.map((entry) {
-                    final tpl = templateMap[entry.key];
-                    final catName = tpl?.name ?? 'Category';
-                    final catIcon = tpl?.icon ?? '📁';
-                    final count = entry.value;
-
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-                      child: Row(
-                        children: [
-                          Text(catIcon, style: const TextStyle(fontSize: 16)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              catName,
-                              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: colorScheme.errorContainer.withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '$count ${count == 1 ? 'log' : 'logs'}',
-                              style: TextStyle(
-                                color: colorScheme.error,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'This action cannot be undone.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colorScheme.error,
-                  fontStyle: FontStyle.italic,
+              Icon(Icons.delete_outline, color: colorScheme.error),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Delete $totalCount ${totalCount == 1 ? 'Log' : 'Logs'}?',
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: colorScheme.error,
-              foregroundColor: colorScheme.onError,
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Are you sure you want to permanently delete $totalCount ${totalCount == 1 ? 'log' : 'logs'}?',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Breakdown by category:',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+                  ),
+                  child: Column(
+                    children: countPerCategory.entries.map((entry) {
+                      final tpl = templateMap[entry.key];
+                      final catName = tpl?.name ?? 'Category';
+                      final catIcon = tpl?.icon ?? '📁';
+                      final count = entry.value;
+
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                        child: Row(
+                          children: [
+                            Text(catIcon, style: const TextStyle(fontSize: 16)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                catName,
+                                style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: colorScheme.errorContainer.withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '$count ${count == 1 ? 'log' : 'logs'}',
+                                style: TextStyle(
+                                  color: colorScheme.error,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                CheckboxListTile(
+                  value: deleteChildLogs,
+                  title: const Text('Also delete attached child logs'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  onChanged: (val) {
+                    setDialogState(() {
+                      deleteChildLogs = val ?? false;
+                    });
+                  },
+                ),
+              ],
             ),
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Delete'),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: colorScheme.error,
+                foregroundColor: colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
       ),
     );
 
     if (confirmed == true && mounted && context.mounted) {
-      final idsToDelete = List<String>.from(_selectedLogIds);
-      logsBloc.add(BatchDeleteLogsRequested(logIds: idsToDelete));
+      final idsToDelete = Set<String>.from(_selectedLogIds);
+      if (deleteChildLogs) {
+        for (final l in allLogs) {
+          if (l.parentLogId != null && _selectedLogIds.contains(l.parentLogId)) {
+            idsToDelete.add(l.id);
+          }
+        }
+      }
+      logsBloc.add(BatchDeleteLogsRequested(logIds: idsToDelete.toList()));
 
       setState(() {
         _selectedLogIds.clear();
         _isMultiSelectMode = false;
       });
 
+      final deletedCount = idsToDelete.length;
       AppNotification.show(
         context,
-        '$totalCount ${totalCount == 1 ? 'log' : 'logs'} deleted',
+        '$deletedCount ${deletedCount == 1 ? 'log' : 'logs'} deleted',
         messenger: messenger,
       );
     }
@@ -1754,6 +1897,7 @@ class _LogsScreenState extends State<LogsScreen> {
 
   Future<void> _confirmDeleteAll(
     BuildContext context,
+    List<Log> allLogs,
     List<Log> filteredLogs,
     Map<String, Template> templateMap,
   ) async {
@@ -1770,127 +1914,142 @@ class _LogsScreenState extends State<LogsScreen> {
     final colorScheme = theme.colorScheme;
     final logsBloc = context.read<LogsBloc>();
     final messenger = ScaffoldMessenger.of(context);
+    bool deleteChildLogs = false;
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.delete_sweep_outlined, color: colorScheme.error),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Delete All $totalCount ${totalCount == 1 ? 'Log' : 'Logs'}?',
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: Row(
             children: [
-              Text(
-                'Are you sure you want to permanently delete all $totalCount ${totalCount == 1 ? 'log' : 'logs'} matching the current view?',
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Breakdown by category:',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
-                ),
-                child: Column(
-                  children: countPerCategory.entries.map((entry) {
-                    final tpl = templateMap[entry.key];
-                    final catName = tpl?.name ?? 'Category';
-                    final catIcon = tpl?.icon ?? '📁';
-                    final count = entry.value;
-
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-                      child: Row(
-                        children: [
-                          Text(catIcon, style: const TextStyle(fontSize: 16)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              catName,
-                              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: colorScheme.errorContainer.withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '$count ${count == 1 ? 'log' : 'logs'}',
-                              style: TextStyle(
-                                color: colorScheme.error,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'This action cannot be undone.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colorScheme.error,
-                  fontStyle: FontStyle.italic,
+              Icon(Icons.delete_sweep_outlined, color: colorScheme.error),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Delete All $totalCount ${totalCount == 1 ? 'Log' : 'Logs'}?',
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: colorScheme.error,
-              foregroundColor: colorScheme.onError,
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Are you sure you want to permanently delete all $totalCount ${totalCount == 1 ? 'log' : 'logs'} matching the current view?',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Breakdown by category:',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+                  ),
+                  child: Column(
+                    children: countPerCategory.entries.map((entry) {
+                      final tpl = templateMap[entry.key];
+                      final catName = tpl?.name ?? 'Category';
+                      final catIcon = tpl?.icon ?? '📁';
+                      final count = entry.value;
+
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                        child: Row(
+                          children: [
+                            Text(catIcon, style: const TextStyle(fontSize: 16)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                catName,
+                                style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: colorScheme.errorContainer.withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '$count ${count == 1 ? 'log' : 'logs'}',
+                                style: TextStyle(
+                                  color: colorScheme.error,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                CheckboxListTile(
+                  value: deleteChildLogs,
+                  title: const Text('Also delete attached child logs'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  onChanged: (val) {
+                    setDialogState(() {
+                      deleteChildLogs = val ?? false;
+                    });
+                  },
+                ),
+              ],
             ),
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Delete All'),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: colorScheme.error,
+                foregroundColor: colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Delete All'),
+            ),
+          ],
+        ),
       ),
     );
 
     if (confirmed == true && mounted && context.mounted) {
-      final allIds = filteredLogs.map((l) => l.id).toList();
-      logsBloc.add(BatchDeleteLogsRequested(logIds: allIds));
+      final allIds = Set<String>.from(filteredLogs.map((l) => l.id));
+      if (deleteChildLogs) {
+        for (final l in allLogs) {
+          if (l.parentLogId != null && allIds.contains(l.parentLogId)) {
+            allIds.add(l.id);
+          }
+        }
+      }
+      logsBloc.add(BatchDeleteLogsRequested(logIds: allIds.toList()));
 
       setState(() {
         _selectedLogIds.clear();
         _isMultiSelectMode = false;
       });
 
+      final deletedCount = allIds.length;
       AppNotification.show(
         context,
-        '$totalCount ${totalCount == 1 ? 'log' : 'logs'} deleted',
+        '$deletedCount ${deletedCount == 1 ? 'log' : 'logs'} deleted',
         messenger: messenger,
       );
     }
@@ -2063,7 +2222,8 @@ class _LogsScreenState extends State<LogsScreen> {
 
     final canPopRouter = GoRouter.maybeOf(context)?.canPop() ?? false;
     final canPopNav = Navigator.of(context).canPop();
-    final showBackButton = (widget.initialTemplateId != null || widget.isSelectionMode) && (canPopRouter || canPopNav);
+    final showBackButton = widget.onBackPressed != null ||
+        ((widget.initialTemplateId != null || widget.isSelectionMode) && (canPopRouter || canPopNav));
 
     return SizedBox(
       height: 48.0,
@@ -2075,6 +2235,10 @@ class _LogsScreenState extends State<LogsScreen> {
               visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
               icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
               onPressed: () {
+                if (widget.onBackPressed != null) {
+                  widget.onBackPressed!();
+                  return;
+                }
                 final router = GoRouter.maybeOf(context);
                 if (router != null && router.canPop()) {
                   router.pop();

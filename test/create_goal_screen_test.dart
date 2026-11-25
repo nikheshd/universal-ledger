@@ -106,13 +106,11 @@ void main() {
     await tester.tap(find.textContaining('Apply Query'));
     await tester.pumpAndSettle();
 
-    // Toggle Target max condition (turn on Target max and turn off Target min)
-    await tester.tap(find.descendant(of: find.byType(InkWell), matching: find.text('Target max')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byType(InkWell), matching: find.text('Target min')));
+    // Toggle Limit (stay under) condition
+    await tester.tap(find.text('Limit (stay under)'));
     await tester.pumpAndSettle();
 
-    final targetValField = find.widgetWithText(TextField, 'Target max');
+    final targetValField = find.widgetWithText(TextField, 'Limit Max Target Value');
     expect(targetValField, findsOneWidget);
     await tester.enterText(targetValField, '2000');
     await tester.pumpAndSettle();
@@ -207,8 +205,8 @@ void main() {
     await tester.tap(find.textContaining('Apply Query'));
     await tester.pumpAndSettle();
 
-    // Set Target min
-    await tester.enterText(find.widgetWithText(TextField, 'Target min'), '150');
+    // Set Goal Target Value
+    await tester.enterText(find.widgetWithText(TextField, 'Goal Target Value'), '150');
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(ElevatedButton, 'Add Metric'));

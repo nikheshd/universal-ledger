@@ -713,5 +713,47 @@ void main() {
 
       expect(find.text('Categories'), findsOneWidget);
     });
+
+    testWidgets('Programmatic navigation from Home to Logs allows returning to Home on back', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final fakeTemplatesBloc = FakeTemplatesBloc();
+      final fakeLogsBloc = FakeLogsBloc();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: fakeTemplatesBloc),
+              BlocProvider<LogsBloc>.value(value: fakeLogsBloc),
+            ],
+            child: const MainNavigationScreen(initialIndex: 0),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      // Simulate programmatic navigation to Logs tab (tab index 2) as triggered by Activity Map
+      tester.widget<HomeScreen>(find.byType(HomeScreen)).onNavigateToTab?.call(2);
+      await tester.pumpAndSettle();
+
+      // Now on LogsScreen with back button shown
+      expect(find.byIcon(Icons.arrow_back_ios_new), findsOneWidget);
+
+      // Tapping back button returns to HomeScreen (tab 0)
+      await tester.tap(find.byIcon(Icons.arrow_back_ios_new));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+    });
   });
 }

@@ -43,6 +43,7 @@ class UpdateGoalTargetRequested extends GoalsEvent {
   final double? startValue;
   final DateTime? targetDate;
   final String? metricsTargetsJson;
+  final String? targetCondition;
 
   const UpdateGoalTargetRequested({
     required this.goalId,
@@ -53,6 +54,7 @@ class UpdateGoalTargetRequested extends GoalsEvent {
     this.startValue,
     this.targetDate,
     this.metricsTargetsJson,
+    this.targetCondition,
   });
 
   @override
@@ -65,6 +67,7 @@ class UpdateGoalTargetRequested extends GoalsEvent {
         startValue,
         targetDate,
         metricsTargetsJson,
+        targetCondition,
       ];
 }
 
@@ -90,6 +93,7 @@ class EditGoalVersionRequested extends GoalsEvent {
   final DateTime? effectiveFrom;
   final DateTime? effectiveTo;
   final String? metricsTargetsJson;
+  final String? targetCondition;
 
   const EditGoalVersionRequested({
     required this.versionId,
@@ -102,6 +106,7 @@ class EditGoalVersionRequested extends GoalsEvent {
     this.effectiveFrom,
     this.effectiveTo,
     this.metricsTargetsJson,
+    this.targetCondition,
   });
 
   @override
@@ -116,6 +121,7 @@ class EditGoalVersionRequested extends GoalsEvent {
         effectiveFrom,
         effectiveTo,
         metricsTargetsJson,
+        targetCondition,
       ];
 }
 

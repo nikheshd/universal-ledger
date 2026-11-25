@@ -11,6 +11,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/date_header_helper.dart';
 import '../../widgets/app_notification.dart';
 import '../logs/edit_log_bottom_sheet.dart';
+import '../logs/log_card.dart';
 
 /// Screen displaying the complete history of user logs, including created/updated dates,
 /// active logs, and soft-deleted logs with the ability to restore.
@@ -64,6 +65,41 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
     }
   }
 
+  Future<void> _confirmClearDeletedLogs() async {
+    final colorScheme = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Clear Deleted Logs?'),
+        content: Text(
+          'Permanently remove all ${_deletedLogs.length} deleted ${_deletedLogs.length == 1 ? 'log' : 'logs'} from trash?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      final db = context.read<LogsBloc>().database;
+      await db.clearAllDeletedLogs();
+      await _loadDeletedLogs();
+      if (mounted) {
+        AppNotification.show(context, 'Deleted logs cleared');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
@@ -74,6 +110,18 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
       appBar: AppBar(
         title: const Text('Log History'),
         elevation: 0,
+        actions: [
+          if (_deletedLogs.isNotEmpty)
+            TextButton.icon(
+              key: const Key('clear_deleted_logs_button'),
+              onPressed: _confirmClearDeletedLogs,
+              icon: Icon(Icons.delete_sweep_outlined, size: 18, color: colorScheme.error),
+              label: Text(
+                'Clear Deleted',
+                style: TextStyle(color: colorScheme.error),
+              ),
+            ),
+        ],
       ),
       body: BlocConsumer<LogsBloc, LogsState>(
         listener: (context, state) {
@@ -108,6 +156,7 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                 templateId: log.templateId,
                 title: title,
                 template: t,
+                createdAt: log.createdAt,
                 logTime: log.logTime,
                 updatedAt: log.updatedAt,
                 isDeleted: false,
@@ -134,6 +183,7 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                 templateId: dLog.templateId,
                 title: title,
                 template: t,
+                createdAt: dLog.createdAt,
                 logTime: dLog.logTime,
                 updatedAt: dLog.updatedAt,
                 deletedAt: dLog.deletedAt,
@@ -370,7 +420,8 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
         ? Color(item.template!.colorSeed!)
         : colorScheme.primary;
 
-    final createdStr = prefState.formatDateTime(item.logTime);
+    final logDateStr = prefState.formatDateTime(item.logTime);
+    final createdStr = prefState.formatDateTime(item.createdAt);
     final modifiedStr = prefState.formatDateTime(item.updatedAt);
 
     return InkWell(
@@ -467,9 +518,30 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
 
             const SizedBox(height: 8),
 
-            // Timestamps: Created and Modified
+            // Timestamps: Entry Date (Log Date), Created, and Modified/Deleted
             Row(
               children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Log Date',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      CrawlerText(
+                        text: logDateStr,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
+                        autoCrawl: true,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -480,18 +552,17 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      Text(
-                        createdStr,
+                      CrawlerText(
+                        text: createdStr,
                         style: textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurface,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        autoCrawl: true,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,15 +573,14 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      Text(
-                        item.isDeleted && item.deletedAt != null
+                      CrawlerText(
+                        text: item.isDeleted && item.deletedAt != null
                             ? prefState.formatDateTime(item.deletedAt!)
                             : modifiedStr,
                         style: textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurface,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        autoCrawl: true,
                       ),
                     ],
                   ),
@@ -529,6 +599,7 @@ class _HistoryItem {
   final String templateId;
   final String title;
   final Template? template;
+  final DateTime createdAt;
   final DateTime logTime;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -541,6 +612,7 @@ class _HistoryItem {
     required this.templateId,
     required this.title,
     required this.template,
+    required this.createdAt,
     required this.logTime,
     required this.updatedAt,
     this.deletedAt,

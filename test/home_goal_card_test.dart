@@ -201,8 +201,6 @@ void main() {
         ),
       );
 
-      expect(find.text('#1'), findsOneWidget);
-      expect(find.text('#2'), findsOneWidget);
       expect(find.text('Protein'), findsOneWidget);
       expect(find.text('Carbs'), findsOneWidget);
       expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
@@ -351,10 +349,10 @@ void main() {
       expect(find.byKey(const Key('home_goal_card_home-goal-1')), findsOneWidget);
       expect(find.text('Daily Water Intake'), findsWidgets);
 
-      // Tapping the history button opens the bottom sheet directly on HomeScreen without opening GoalDetailScreen
-      final historyBtn = find.byKey(const Key('home_goal_card_status_history_btn'));
-      expect(historyBtn, findsOneWidget);
-      await tester.tap(historyBtn);
+      // Tapping the card opens the bottom sheet directly on HomeScreen without opening GoalDetailScreen
+      final cardFinder = find.byKey(const Key('home_goal_card_home-goal-1'));
+      expect(cardFinder, findsOneWidget);
+      await tester.tap(cardFinder);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 

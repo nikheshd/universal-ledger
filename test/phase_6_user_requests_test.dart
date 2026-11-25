@@ -8,6 +8,7 @@ import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_event.dart';
 import 'package:universal_ledger/blocs/templates/templates_state.dart';
 import 'package:universal_ledger/blocs/goals/goals_bloc.dart';
+import 'package:universal_ledger/blocs/goals/goals_state.dart';
 import 'package:universal_ledger/screens/settings/goals_settings_screen.dart';
 import 'package:universal_ledger/screens/settings/automations_settings_screen.dart';
 import 'package:universal_ledger/screens/settings/help_settings_screen.dart';
@@ -21,6 +22,8 @@ import 'package:universal_ledger/blocs/repetitive_logs/repetitive_logs_bloc.dart
 import 'package:universal_ledger/blocs/settings/settings_bloc.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 import 'package:drift/native.dart';
+import 'package:universal_ledger/services/import/compact_import_export_service.dart';
+import 'package:universal_ledger/screens/home/home_goal_card.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -60,9 +63,7 @@ void main() {
 
       final threadNeedle = DefaultGoalPreset.presets.firstWhere((g) => g.title == 'Thread the needle');
       expect(threadNeedle.frequency, equals('daily'));
-      expect(threadNeedle.metrics.first.targetCondition, equals('between'));
-      expect(threadNeedle.metrics.first.minTarget, equals(2000.0));
-      expect(threadNeedle.metrics.first.maxTarget, equals(2200.0));
+      expect(threadNeedle.metrics.first.targetValue, equals(2100.0));
     });
 
     test('Default automation presets contain Fuel automation', () {
@@ -324,13 +325,194 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Metric card in CreateGoalScreen should show "Metric" and "Target Low" chips
-      expect(find.text('Metric'), findsOneWidget);
-      expect(find.text('Target Low'), findsOneWidget);
+      // Metric card in CreateGoalScreen shows simplified value / target layout
+      expect(find.textContaining('value /'), findsWidgets);
 
       // Must not display unsightly raw bracket tokens like [maxTarget] or [SUM(Amount)]
       expect(find.textContaining('['), findsNothing);
       expect(find.textContaining(']'), findsNothing);
+    });
+
+    test('User snippet import: Nutrition parent with Finance child preserves 590 kcal', () {
+      const nutritionTemplate = Template(
+        id: '322fa7ca-8d7e-4086-bbe1-80653a1af402',
+        name: 'Nutrition',
+        templateType: 'standard',
+        allowsSelfGrouping: true,
+        numeric1Label: 'Calories',
+        unit1Label: 'kcal',
+        numeric2Label: 'Protein',
+        unit2Label: 'g',
+        numeric3Label: 'Carbs',
+        unit3Label: 'g',
+        numeric4Label: 'Fats',
+        unit4Label: 'g',
+        numeric5Label: 'Fibre',
+        unit5Label: 'g',
+        fieldsConfigJson: '{"aggregations":{"numeric1":"SUM","numeric2":"SUM","numeric3":"SUM","numeric4":"SUM","numeric5":"SUM"}}',
+        isPinnedToDashboard: false,
+      );
+
+      const financeTemplate = Template(
+        id: 'ed3b2d4d-5835-4825-ad2e-63ffbd9f266d',
+        name: 'Finance',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        numeric1Label: 'Amount',
+        unit1Label: '₹',
+        isPinnedToDashboard: false,
+      );
+
+      const snippet = '''
+# Universal Ledger
+# Category: Nutrition #id:322fa7ca-8d7e-4086-bbe1-80653a1af402
+# Template: Date [HH:MM]|Title|Calories|Protein|Carbs|Fats|Fibre|Tags|Notes
+@tags: Airfryer 🍳, Biryani 🍛, Breakfast 🍳, Chana 🫘, Cheat 🍬, Chicken 🍗, Cookies 🍪, Dairy 🥛, Dal 🍲, Dinner 🍲, Dosa 🥞, Eggs 🥚, Fish 🐟, Fries 🍟, Fruit 🍐, Homemade 🏠, Lunch 🥪, Makhana 🍿, Nuts 🥜, Parotta 🫓, Pre-Workout ⚡, Protein 💪, Raita 🥣, Rice 🍚, Sabzi 🥘, Salad 🥗, Snack 🍎, South Indian 🥘, Supplement 🥤
+
+# Category: Finance #id:ed3b2d4d-5835-4825-ad2e-63ffbd9f266d
+# Template: Date [HH:MM]|Title|Amount|Tags|Notes
+@tags: Bike 🏍️, Bills & Fees 🧾, Charity 🤝, Cheat 🍬, Dining 🍽️, Entertainment 🍿, Fitness 🏋️, Food 🍔, Fuel ⛽, Gear 🧢, Gifts 🎁, Groceries 🛒, Maintenance 🔧, Medical 🏥, Parties 🎉, Salary 💵, Shopping 🛍️, Transit 🚇, Transport 🚕, Travel ✈️, Vacation 🏖️
+---
+2026-11-24 14:01|California Burrito Paneer Mini Bowl|590|21|78|22|7.5|Lunch,Protein,Rice,Dairy|Grilled paneer, black beans, corn, fajita veggies, pico de gallo, sour cream, rice #category:Nutrition #catId:322fa7ca-8d7e-4086-bbe1-80653a1af402
+  -> 2026-11-24 14:01|California Burrito Paneer Mini Bowl|250|Dining|Lunch order #category:Finance #catId:ed3b2d4d-5835-4825-ad2e-63ffbd9f266d
+''';
+
+      final result = CompactImportExportService.parseCompressedFormat(
+        rawText: snippet,
+        template: nutritionTemplate,
+        availableTemplates: [nutritionTemplate, financeTemplate],
+      );
+
+      expect(result.isValid, isTrue);
+      expect(result.stagedLogs.length, equals(2));
+      final parent = result.stagedLogs[0];
+      final child = result.stagedLogs[1];
+
+      expect(parent.numeric1, equals(590.0));
+      expect(parent.numeric2, equals(21.0));
+      expect(parent.numeric3, equals(78.0));
+      expect(parent.numeric4, equals(22.0));
+      expect(parent.numeric5, equals(7.5));
+      expect(parent.childCount, equals(1));
+
+      expect(child.numeric1, equals(250.0));
+      expect(child.isChild, isTrue);
+      expect(child.parentCandidateId, equals(parent.id));
+    });
+
+    test('Parent with both same and different category children: only same category is aggregated', () {
+      const nutritionTemplate = Template(
+        id: '322fa7ca-8d7e-4086-bbe1-80653a1af402',
+        name: 'Nutrition',
+        templateType: 'standard',
+        allowsSelfGrouping: true,
+        numeric1Label: 'Calories',
+        unit1Label: 'kcal',
+        numeric2Label: 'Protein',
+        unit2Label: 'g',
+        fieldsConfigJson: '{"aggregations":{"numeric1":"SUM","numeric2":"SUM"}}',
+        isPinnedToDashboard: false,
+      );
+
+      const financeTemplate = Template(
+        id: 'ed3b2d4d-5835-4825-ad2e-63ffbd9f266d',
+        name: 'Finance',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        numeric1Label: 'Amount',
+        unit1Label: '₹',
+        isPinnedToDashboard: false,
+      );
+
+      const snippet = '''
+# Universal Ledger
+# Category: Nutrition #id:322fa7ca-8d7e-4086-bbe1-80653a1af402
+# Template: Date [HH:MM]|Title|Calories|Protein|Carbs|Fats|Fibre|Tags|Notes
+# Category: Finance #id:ed3b2d4d-5835-4825-ad2e-63ffbd9f266d
+# Template: Date [HH:MM]|Title|Amount|Tags|Notes
+---
+2026-11-24 14:00|Lunch Combo|0|0 #category:Nutrition #catId:322fa7ca-8d7e-4086-bbe1-80653a1af402
+  -> 2026-11-24 14:01|Rice Bowl|300|10 #category:Nutrition #catId:322fa7ca-8d7e-4086-bbe1-80653a1af402
+  -> 2026-11-24 14:01|Paneer Side|290|15 #category:Nutrition #catId:322fa7ca-8d7e-4086-bbe1-80653a1af402
+  -> 2026-11-24 14:02|Bill Payment|250|Dining|Order bill #category:Finance #catId:ed3b2d4d-5835-4825-ad2e-63ffbd9f266d
+''';
+
+      final result = CompactImportExportService.parseCompressedFormat(
+        rawText: snippet,
+        template: nutritionTemplate,
+        availableTemplates: [nutritionTemplate, financeTemplate],
+      );
+
+      expect(result.isValid, isTrue);
+      expect(result.stagedLogs.length, equals(4));
+
+      final parent = result.stagedLogs[0];
+      // Total children: 3 (2 Nutrition + 1 Finance)
+      expect(parent.childCount, equals(3));
+      // Aggregates ONLY the 2 Nutrition children: 300 + 290 = 590 (NOT 590 + 250)
+      expect(parent.numeric1, equals(590.0));
+      // Protein: 10 + 15 = 25
+      expect(parent.numeric2, equals(25.0));
+
+      final childFinance = result.stagedLogs[3];
+      expect(childFinance.numeric1, equals(250.0));
+      expect(childFinance.templateId, equals(financeTemplate.id));
+    });
+
+    testWidgets('HomeGoalCard renders History button at top right as a button with text and icon', (tester) async {
+      const template = Template(
+        id: 't-water',
+        name: 'Health',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        isPinnedToDashboard: false,
+      );
+
+      final goal = Goal(
+        id: 'g-water',
+        templateId: template.id,
+        title: 'Daily Water',
+        goalType: 'recurring',
+        frequency: 'daily',
+        status: 'active',
+        formula: 'SUM(numeric1)',
+        targetCondition: 'atLeast',
+        tagFilterMode: 'all',
+        sortOrder: 0,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      bool historyTapped = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: HomeGoalCard(
+              goal: goal,
+              template: template,
+              goalsState: GoalsState(
+                status: GoalsStatus.success,
+                goals: [goal],
+              ),
+              logs: const [],
+              onOpenStatusHistory: () {
+                historyTapped = true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tapping the card opens the status history bottom sheet
+      final cardFinder = find.byKey(const Key('home_goal_card_g-water'));
+      expect(cardFinder, findsOneWidget);
+
+      await tester.tap(cardFinder);
+      await tester.pumpAndSettle();
+      expect(historyTapped, isTrue);
     });
   });
 }

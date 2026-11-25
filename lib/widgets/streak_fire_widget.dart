@@ -25,6 +25,7 @@ enum StreakHeatLevel {
 class StreakFireWidget extends StatelessWidget {
   final int streak;
   final bool? animate;
+  final double? bootupProgress;
   final double size;
   final int? mediumThreshold;
   final int? highThreshold;
@@ -36,6 +37,7 @@ class StreakFireWidget extends StatelessWidget {
     super.key,
     required this.streak,
     this.animate,
+    this.bootupProgress,
     this.size = 44.0,
     this.mediumThreshold,
     this.highThreshold,
@@ -143,40 +145,61 @@ class StreakFireWidget extends StatelessWidget {
     final effectiveSize = size == 44.0 ? tierBaseSize : tierBaseSize * (size / 44.0);
 
     // Render per-tier sized Lottie flame anchored to the bottom/base of the count next to it,
-    // allowing the flame to extend upwards without expanding the parent UI element sizing.
+    // scaling smoothly during bootup so the fire grows larger as streak counts up.
+    final growthScale = bootupProgress != null && bootupProgress! < 1.0
+        ? (0.45 + 0.55 * bootupProgress!.clamp(0.0, 1.0))
+        : 1.0;
+
     return Container(
       key: Key('streak_fire_${heatLevel.name}'),
       width: 24.0,
       height: 24.0,
       margin: EdgeInsets.only(right: tierRightMargin),
       alignment: Alignment.bottomCenter,
-      child: OverflowBox(
+      child: Transform.scale(
+        scale: growthScale,
         alignment: Alignment.bottomCenter,
-        minWidth: 0,
-        minHeight: 0,
-        maxWidth: effectiveSize,
-        maxHeight: effectiveSize,
-        child: Transform.translate(
-          offset: tierOffset,
-          child: Lottie.asset(
-            assetPath,
-            width: effectiveSize,
-            height: effectiveSize,
-            fit: BoxFit.contain,
-            animate: true,
-            repeat: true,
-            errorBuilder: (context, error, stackTrace) {
-              return Transform.translate(
-                offset: const Offset(0, -3.5),
-                child: const Text(
-                  '🔥',
-                  style: TextStyle(
-                    fontSize: 22.0,
-                    height: 1.1,
-                  ),
+        child: OverflowBox(
+          alignment: Alignment.bottomCenter,
+          minWidth: 0,
+          minHeight: 0,
+          maxWidth: effectiveSize,
+          maxHeight: effectiveSize,
+          child: Transform.translate(
+            offset: tierOffset,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutBack,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.78, end: 1.0).animate(anim),
+                  alignment: Alignment.bottomCenter,
+                  child: child,
                 ),
-              );
-            },
+              ),
+              child: Lottie.asset(
+                assetPath,
+                key: ValueKey(assetPath),
+                width: effectiveSize,
+                height: effectiveSize,
+                fit: BoxFit.contain,
+                animate: true,
+                repeat: true,
+                errorBuilder: (context, error, stackTrace) {
+                  return Transform.translate(
+                    offset: const Offset(0, -3.5),
+                    child: const Text(
+                      '🔥',
+                      style: TextStyle(
+                        fontSize: 22.0,
+                        height: 1.1,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),

@@ -394,10 +394,11 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
           HelpStep(
             badge: 'STEP 4',
             title: 'Google Drive Cloud Sync',
-            description: 'Secure, private cloud backups via Google Sign-In.',
+            description: 'Direct device-to-Google backups via Google Sign-In.',
             pointers: [
               'Sign in with Google in Settings > Cloud & Account.',
-              'Backups are saved exclusively to your private Google Drive AppData folder.',
+              'Vidha exports a clean snapshot of your local SQLite ledger and preferences directly from your device to Google Drive\'s hidden appDataFolder over HTTPS.',
+              'Backups stay isolated from your regular Drive files and never pass through or become accessible to the developer.',
             ],
           ),
         ],
@@ -405,7 +406,7 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
           'Export a manual backup file before switching phones or major OS upgrades.',
         ],
         clarifications: [
-          'Vidha does not run cloud servers; your cloud backups are accessible only by your Google account.',
+          'Google Sign-In tokens and Drive backups communicate strictly between your device and your own Google account, so the developer cannot view, intercept, or access your backups.',
         ],
       ),
     ];

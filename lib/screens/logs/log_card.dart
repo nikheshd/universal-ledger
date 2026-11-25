@@ -676,13 +676,20 @@ class LogCard extends StatelessWidget {
                         else
                           const Spacer(),
                         const SizedBox(width: 8),
-                        Text(
-                          timeText,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 11,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: (effectiveTags.isNotEmpty || childCount > 0)
+                                ? (totalWidth * 0.45)
+                                : (totalWidth - 8.0).clamp(0.0, totalWidth),
                           ),
-                          maxLines: 1,
+                          child: CrawlerText(
+                            text: timeText,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 11,
+                            ),
+                            autoCrawl: true,
+                          ),
                         ),
                       ],
                     ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../database/database.dart';
 import '../../models/app_preferences.dart';
 import '../../utils/heatmap_calculator.dart';
+import '../../widgets/bootup_animations.dart';
 
 /// Standalone Activity Calendar card providing:
 /// - Week & Month view toggle (Month mode is default).
@@ -21,6 +22,7 @@ class HomeCalendarCard extends StatefulWidget {
   final FirstDayOfWeek firstDayOfWeek;
   final DateTime? todayOverride;
   final bool isEditMode;
+  final double animationProgress;
   final void Function(DateTime date, int? hour)? onDayOrHourTapped;
 
   const HomeCalendarCard({
@@ -33,6 +35,7 @@ class HomeCalendarCard extends StatefulWidget {
     this.firstDayOfWeek = FirstDayOfWeek.monday,
     this.todayOverride,
     this.isEditMode = false,
+    this.animationProgress = 1.0,
     this.onDayOrHourTapped,
   });
 
@@ -460,13 +463,16 @@ class _HomeCalendarCardState extends State<HomeCalendarCard> {
     rows.add(SizedBox(height: spacerHeight));
 
     // Calendar grid
+    final totalCells = matrix.length;
     for (int i = 0; i < matrix.length; i += 7) {
       final week = matrix.sublist(i, i + 7);
       rows.add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 1.0),
           child: Row(
-            children: week.map((cell) {
+            children: List.generate(week.length, (j) {
+              final cell = week[j];
+              final cellIndex = i + j;
               return Expanded(
                 child: AspectRatio(
                   aspectRatio: 1.0,
@@ -474,11 +480,18 @@ class _HomeCalendarCardState extends State<HomeCalendarCard> {
                     padding: const EdgeInsets.all(1.5),
                     child: cell == null
                         ? const SizedBox.shrink()
-                        : _buildMonthDayCell(context, colorScheme, textTheme, cell),
+                        : _buildMonthDayCell(
+                            context,
+                            colorScheme,
+                            textTheme,
+                            cell,
+                            cellIndex: cellIndex,
+                            totalCells: totalCells,
+                          ),
                   ),
                 ),
               );
-            }).toList(),
+            }),
           ),
         ),
       );
@@ -494,10 +507,19 @@ class _HomeCalendarCardState extends State<HomeCalendarCard> {
     BuildContext context,
     ColorScheme colorScheme,
     TextTheme textTheme,
-    HeatmapDayCell cell,
-  ) {
-    final cellColor = _getCellBackgroundColor(colorScheme, cell.level);
-    final textColor = _getCellTextColor(colorScheme, cell.level);
+    HeatmapDayCell cell, {
+    required int cellIndex,
+    required int totalCells,
+  }) {
+    final displayLevel = resolveShuffledHeatmapLevel(
+      cellIndex: cellIndex,
+      actualLevel: cell.level,
+      totalCells: totalCells,
+      progress: widget.animationProgress,
+      seed: _displayedDate.month * 31 + _displayedDate.year,
+    );
+    final cellColor = _getCellBackgroundColor(colorScheme, displayLevel);
+    final textColor = _getCellTextColor(colorScheme, displayLevel);
 
     return InkWell(
       key: Key('heatmap_day_${cell.day}'),
@@ -518,7 +540,7 @@ class _HomeCalendarCardState extends State<HomeCalendarCard> {
                 '${cell.day}',
                 style: textTheme.labelSmall?.copyWith(
                   color: textColor,
-                  fontWeight: cell.isToday || cell.level > 1 ? FontWeight.bold : FontWeight.w500,
+                  fontWeight: cell.isToday || displayLevel > 1 ? FontWeight.bold : FontWeight.w500,
                   fontSize: 11,
                 ),
               ),
@@ -530,7 +552,7 @@ class _HomeCalendarCardState extends State<HomeCalendarCard> {
                   margin: const EdgeInsets.only(top: 1.5),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: cell.level >= 3 ? colorScheme.onPrimary : colorScheme.primary,
+                    color: displayLevel >= 3 ? colorScheme.onPrimary : colorScheme.primary,
                   ),
                 ),
             ],
@@ -661,7 +683,14 @@ class _HomeCalendarCardState extends State<HomeCalendarCard> {
     required String weekdayName,
     required double height,
   }) {
-    final dayLevel = HeatmapCalculator.getIntensityLevel(dayData.totalCount);
+    final rawDayLevel = HeatmapCalculator.getIntensityLevel(dayData.totalCount);
+    final dayLevel = resolveShuffledHeatmapLevel(
+      cellIndex: dayIndex,
+      actualLevel: rawDayLevel,
+      totalCells: 7,
+      progress: widget.animationProgress,
+      seed: _displayedDate.day + 11,
+    );
     final cellBgColor = _getCellBackgroundColor(colorScheme, dayLevel);
     final cellTextColor = _getCellTextColor(colorScheme, dayLevel);
 
@@ -730,7 +759,14 @@ class _HomeCalendarCardState extends State<HomeCalendarCard> {
     required double height,
   }) {
     final count = dayData.hourlyCounts[hour];
-    final level = dayData.hourlyLevels[hour];
+    final rawLevel = dayData.hourlyLevels[hour];
+    final level = resolveShuffledHeatmapLevel(
+      cellIndex: dayIndex * 24 + hour,
+      actualLevel: rawLevel,
+      totalCells: 7 * 24,
+      progress: widget.animationProgress,
+      seed: _displayedDate.day + _displayedDate.month * 31,
+    );
     final bgColor = _getCellBackgroundColor(colorScheme, level);
     final now = widget.todayOverride ?? DateTime.now();
     final isCurrentDayHour = dayData.isToday && hour == now.hour;

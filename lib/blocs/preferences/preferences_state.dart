@@ -14,6 +14,7 @@ class PreferencesState extends Equatable {
   final TimeOfDay startOfDayTime;
   final TimeOfDay endOfDayTime;
   final bool autoScrollHorizontalLists;
+  final bool bootupAnimations;
   final bool showToastMessages;
   final bool animateStreakFire;
   final int streakMediumThreshold;
@@ -25,6 +26,7 @@ class PreferencesState extends Equatable {
   final int startOfMonthDay;
   final int startOfYearMonth;
   final List<String> settingsCardOrder;
+  final NumberFormatSystem numberFormatSystem;
   final bool isLoaded;
 
   const PreferencesState({
@@ -37,6 +39,7 @@ class PreferencesState extends Equatable {
     this.startOfDayTime = const TimeOfDay(hour: 0, minute: 0),
     this.endOfDayTime = const TimeOfDay(hour: 23, minute: 59),
     this.autoScrollHorizontalLists = true,
+    this.bootupAnimations = true,
     this.showToastMessages = true,
     this.animateStreakFire = true,
     this.streakMediumThreshold = PreferencesService.defaultStreakMediumThreshold,
@@ -48,6 +51,7 @@ class PreferencesState extends Equatable {
     this.startOfMonthDay = 1,
     this.startOfYearMonth = 1,
     this.settingsCardOrder = PreferencesService.kDefaultSettingsCardOrder,
+    this.numberFormatSystem = NumberFormatSystem.indian,
     this.isLoaded = false,
   });
 
@@ -61,6 +65,7 @@ class PreferencesState extends Equatable {
     TimeOfDay? startOfDayTime,
     TimeOfDay? endOfDayTime,
     bool? autoScrollHorizontalLists,
+    bool? bootupAnimations,
     bool? showToastMessages,
     bool? animateStreakFire,
     int? streakMediumThreshold,
@@ -72,6 +77,7 @@ class PreferencesState extends Equatable {
     int? startOfMonthDay,
     int? startOfYearMonth,
     List<String>? settingsCardOrder,
+    NumberFormatSystem? numberFormatSystem,
     bool? isLoaded,
   }) {
     return PreferencesState(
@@ -84,6 +90,7 @@ class PreferencesState extends Equatable {
       startOfDayTime: startOfDayTime ?? this.startOfDayTime,
       endOfDayTime: endOfDayTime ?? this.endOfDayTime,
       autoScrollHorizontalLists: autoScrollHorizontalLists ?? this.autoScrollHorizontalLists,
+      bootupAnimations: bootupAnimations ?? this.bootupAnimations,
       showToastMessages: showToastMessages ?? this.showToastMessages,
       animateStreakFire: animateStreakFire ?? this.animateStreakFire,
       streakMediumThreshold: streakMediumThreshold ?? this.streakMediumThreshold,
@@ -95,6 +102,7 @@ class PreferencesState extends Equatable {
       startOfMonthDay: startOfMonthDay ?? this.startOfMonthDay,
       startOfYearMonth: startOfYearMonth ?? this.startOfYearMonth,
       settingsCardOrder: settingsCardOrder ?? this.settingsCardOrder,
+      numberFormatSystem: numberFormatSystem ?? this.numberFormatSystem,
       isLoaded: isLoaded ?? this.isLoaded,
     );
   }
@@ -119,6 +127,7 @@ class PreferencesState extends Equatable {
         startOfDayTime,
         endOfDayTime,
         autoScrollHorizontalLists,
+        bootupAnimations,
         showToastMessages,
         animateStreakFire,
         streakMediumThreshold,
@@ -130,6 +139,7 @@ class PreferencesState extends Equatable {
         startOfMonthDay,
         startOfYearMonth,
         settingsCardOrder,
+        numberFormatSystem,
         isLoaded,
       ];
 }

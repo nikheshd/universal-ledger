@@ -18,15 +18,7 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   late int _selectedIndex;
-
-  late final List<Widget> _pages = [
-    HomeScreen(
-      onNavigateToTab: _onProgrammaticTabSelected,
-    ),
-    const TemplatesScreen(),
-    const LogsScreen(),
-    const SettingsScreen(),
-  ];
+  final List<int> _tabHistory = [];
 
   @override
   void initState() {
@@ -40,12 +32,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   void _onBottomNavDestinationSelected(int index) {
     if (index == 0) {
-      HomeScreen.resetToHomeDefaults();
+      if (_selectedIndex == 0) {
+        HomeScreen.resetToHomeDefaults();
+      } else {
+        HomeScreen.exitEditModeIfNeeded();
+      }
     }
     if (index == 2) {
       // User tapped the bottom nav logs icon -> show default filters
       LogsScreen.resetToDefaultFilters();
     }
+    _tabHistory.clear();
     setState(() {
       _selectedIndex = index;
     });
@@ -53,44 +50,75 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   void _onProgrammaticTabSelected(int index) {
     // Redirection from activity map, category, etc. -> preserve active filters
+    if (_selectedIndex != index) {
+      _tabHistory.add(_selectedIndex);
+    }
     setState(() {
       _selectedIndex = index;
     });
   }
 
+  bool _handleBack() {
+    if (_tabHistory.isNotEmpty) {
+      final previousIndex = _tabHistory.removeLast();
+      setState(() {
+        _selectedIndex = previousIndex;
+      });
+      return true;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-        onDestinationSelected: _onBottomNavDestinationSelected,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: '',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.folder_copy_outlined),
-            selectedIcon: Icon(Icons.folder_copy_rounded),
-            label: '',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_outlined),
-            selectedIcon: Icon(Icons.history_rounded),
-            label: '',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: '',
-          ),
-        ],
+    return PopScope(
+      canPop: _tabHistory.isEmpty,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _handleBack();
+        }
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _selectedIndex,
+          children: [
+            HomeScreen(
+              onNavigateToTab: _onProgrammaticTabSelected,
+            ),
+            const TemplatesScreen(),
+            LogsScreen(
+              onBackPressed: _tabHistory.isNotEmpty ? _handleBack : null,
+            ),
+            const SettingsScreen(),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _selectedIndex,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+          onDestinationSelected: _onBottomNavDestinationSelected,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: '',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.folder_copy_outlined),
+              selectedIcon: Icon(Icons.folder_copy_rounded),
+              label: '',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.history_outlined),
+              selectedIcon: Icon(Icons.history_rounded),
+              label: '',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              selectedIcon: Icon(Icons.settings_rounded),
+              label: '',
+            ),
+          ],
+        ),
       ),
     );
   }

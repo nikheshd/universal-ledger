@@ -5,6 +5,7 @@ import '../../models/app_preferences.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/heatmap_calculator.dart';
+import '../../widgets/bootup_animations.dart';
 import '../../widgets/streak_fire_widget.dart';
 
 /// Bundled Activity and Calendar Hub widget combining:
@@ -22,6 +23,7 @@ class ActivityHubWidget extends StatefulWidget {
   final String? selectedTemplateId;
   final FirstDayOfWeek firstDayOfWeek;
   final DateTime? todayOverride;
+  final double animationProgress;
   final void Function(DateTime date, int? hour)? onDayOrHourTapped;
   final VoidCallback? onQuickLog;
   final VoidCallback? onImport;
@@ -36,6 +38,7 @@ class ActivityHubWidget extends StatefulWidget {
     this.selectedTemplateId,
     this.firstDayOfWeek = FirstDayOfWeek.monday,
     this.todayOverride,
+    this.animationProgress = 1.0,
     this.onDayOrHourTapped,
     this.onQuickLog,
     this.onImport,
@@ -326,9 +329,10 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              '$totalLogs',
-                              key: const Key('activity_hub_total_logs_value'),
+                            OdometerCountText(
+                              target: totalLogs,
+                              progress: widget.animationProgress,
+                              textKey: const Key('activity_hub_total_logs_value'),
                               style: textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.primary,
@@ -365,12 +369,16 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
                                 children: [
                                   if (streak > 0) ...[
                                     StreakFireWidget(
-                                      streak: streak,
+                                      streak: (streak * widget.animationProgress)
+                                          .round()
+                                          .clamp(0, streak),
+                                      bootupProgress: widget.animationProgress,
                                     ),
                                     const SizedBox(width: 4),
                                   ],
-                                  Text(
-                                    '$streak',
+                                  OdometerCountText(
+                                    target: streak,
+                                    progress: widget.animationProgress,
                                     style: textTheme.headlineSmall?.copyWith(
                                       fontWeight: FontWeight.bold,
                                       color: colorScheme.onSurface,
@@ -658,13 +666,15 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
     rows.add(const SizedBox(height: 6));
 
     // Calendar grid
+    final totalCells = matrix.length;
     for (int i = 0; i < matrix.length; i += 7) {
       final week = matrix.sublist(i, i + 7);
       rows.add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 2.0),
           child: Row(
-            children: week.map((cell) {
+            children: List.generate(week.length, (j) {
+              final cell = week[j];
               return Expanded(
                 child: AspectRatio(
                   aspectRatio: 1.0,
@@ -672,11 +682,18 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
                     padding: const EdgeInsets.all(2.0),
                     child: cell == null
                         ? const SizedBox.shrink()
-                        : _buildMonthDayCell(context, colorScheme, textTheme, cell),
+                        : _buildMonthDayCell(
+                            context,
+                            colorScheme,
+                            textTheme,
+                            cell,
+                            cellIndex: i + j,
+                            totalCells: totalCells,
+                          ),
                   ),
                 ),
               );
-            }).toList(),
+            }),
           ),
         ),
       );
@@ -689,10 +706,19 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
     BuildContext context,
     ColorScheme colorScheme,
     TextTheme textTheme,
-    HeatmapDayCell cell,
-  ) {
-    final cellColor = _getCellBackgroundColor(colorScheme, cell.level);
-    final textColor = _getCellTextColor(colorScheme, cell.level);
+    HeatmapDayCell cell, {
+    required int cellIndex,
+    required int totalCells,
+  }) {
+    final displayLevel = resolveShuffledHeatmapLevel(
+      cellIndex: cellIndex,
+      actualLevel: cell.level,
+      totalCells: totalCells,
+      progress: widget.animationProgress,
+      seed: _displayedDate.month * 31 + _displayedDate.year,
+    );
+    final cellColor = _getCellBackgroundColor(colorScheme, displayLevel);
+    final textColor = _getCellTextColor(colorScheme, displayLevel);
 
     return InkWell(
       key: Key('heatmap_day_${cell.day}'),
@@ -705,7 +731,7 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
           // Prominent Today Border Highlighting: primary ring with shadow
           border: cell.isToday
               ? Border.all(
-                  color: cell.level >= 3 ? colorScheme.onPrimary : colorScheme.primary,
+                  color: displayLevel >= 3 ? colorScheme.onPrimary : colorScheme.primary,
                   width: 2.2,
                 )
               : Border.all(color: Colors.transparent),
@@ -727,7 +753,7 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
                 '${cell.day}',
                 style: textTheme.labelSmall?.copyWith(
                   color: textColor,
-                  fontWeight: cell.isToday || cell.level > 1 ? FontWeight.bold : FontWeight.w500,
+                  fontWeight: cell.isToday || displayLevel > 1 ? FontWeight.bold : FontWeight.w500,
                   fontSize: 11,
                 ),
               ),
@@ -741,7 +767,7 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
                   height: 4,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: cell.level >= 3 ? colorScheme.onPrimary : colorScheme.primary,
+                    color: displayLevel >= 3 ? colorScheme.onPrimary : colorScheme.primary,
                   ),
                 ),
               ),
@@ -866,7 +892,14 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
                 height: 18,
                 child: Row(
                   children: List.generate(24, (hour) {
-                    final level = dayData.hourlyLevels[hour];
+                    final rawLevel = dayData.hourlyLevels[hour];
+                    final level = resolveShuffledHeatmapLevel(
+                      cellIndex: (dayData.date.weekday - 1) * 24 + hour,
+                      actualLevel: rawLevel,
+                      totalCells: 7 * 24,
+                      progress: widget.animationProgress,
+                      seed: _displayedDate.day + _displayedDate.month * 31,
+                    );
                     final count = dayData.hourlyCounts[hour];
                     final color = _getCellBackgroundColor(colorScheme, level);
 

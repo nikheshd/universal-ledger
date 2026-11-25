@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../blocs/preferences/preferences_state.dart';
 import '../models/goal_models.dart';
 import 'repetition_calculator.dart';
 
@@ -11,6 +12,9 @@ class GoalPeriodCalculator {
   static const List<String> _monthNames = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  static const List<String> _dayNames = [
+    'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
   ];
 
   /// Resolves the effective start-of-day time:
@@ -61,6 +65,37 @@ class GoalPeriodCalculator {
       return goalCustomStartOfYear;
     }
     return defaultStartOfYearMonth;
+  }
+
+  /// Resolves all period boundaries for [goal] using global [prefs] defaults when
+  /// the goal does not define custom overrides.
+  static ({
+    TimeOfDay startOfDay,
+    int firstDayOfWeek,
+    int startOfMonthDay,
+    int startOfYearMonth,
+  }) resolveBoundaries(
+    dynamic goal, {
+    PreferencesState? prefs,
+  }) {
+    return (
+      startOfDay: resolveStartOfDay(
+        goalCustomStartOfDay: goal.customStartOfDay as String?,
+        defaultStartOfDay: prefs?.startOfDayTime ?? const TimeOfDay(hour: 0, minute: 0),
+      ),
+      firstDayOfWeek: resolveFirstDayOfWeek(
+        goalCustomStartOfWeek: goal.customStartOfWeek as int?,
+        defaultFirstDayOfWeek: prefs?.firstDayOfWeek.isoWeekday ?? DateTime.monday,
+      ),
+      startOfMonthDay: resolveStartOfMonthDay(
+        goalCustomStartOfMonth: goal.customStartOfMonth as int?,
+        defaultStartOfMonthDay: prefs?.startOfMonthDay ?? 1,
+      ),
+      startOfYearMonth: resolveStartOfYearMonth(
+        goalCustomStartOfYear: goal.customStartOfYear as int?,
+        defaultStartOfYearMonth: prefs?.startOfYearMonth ?? 1,
+      ),
+    );
   }
 
   /// Computes the [GoalPeriodWindow] containing [targetDate] based on [frequency] and boundary rules.
@@ -130,11 +165,18 @@ class GoalPeriodCalculator {
         break;
 
       case GoalFrequency.monthly:
-        final day = targetDate.day;
         int startYear = targetDate.year;
         int startMonth = targetDate.month;
+        final initialClampedDay = RepetitionCalculator.clampDay(startYear, startMonth, startOfMonthDay);
+        final candidateMonthStart = DateTime(
+          startYear,
+          startMonth,
+          initialClampedDay,
+          startOfDay.hour,
+          startOfDay.minute,
+        );
 
-        if (day < startOfMonthDay) {
+        if (targetDate.isBefore(candidateMonthStart)) {
           startMonth -= 1;
           if (startMonth < 1) {
             startMonth = 12;
@@ -169,7 +211,14 @@ class GoalPeriodCalculator {
 
       case GoalFrequency.yearly:
         int startYear = targetDate.year;
-        if (targetDate.month < startOfYearMonth) {
+        final candidateYearStart = DateTime(
+          startYear,
+          startOfYearMonth,
+          1,
+          startOfDay.hour,
+          startOfDay.minute,
+        );
+        if (targetDate.isBefore(candidateYearStart)) {
           startYear -= 1;
         }
         start = DateTime(
@@ -226,21 +275,24 @@ class GoalPeriodCalculator {
     switch (frequency) {
       case GoalFrequency.daily:
         final m = _monthNames[start.month - 1];
+        final d = _dayNames[start.weekday - 1];
         if (isCurrent) {
-          return 'Today · $m ${start.day}';
+          return 'Today · $d, $m ${start.day}';
         }
         final yesterday = now.subtract(const Duration(days: 1));
         if (start.year == yesterday.year && start.month == yesterday.month && start.day == yesterday.day) {
-          return 'Yesterday · $m ${start.day}';
+          return 'Yesterday · $d, $m ${start.day}';
         }
-        return '$m ${start.day}';
+        return '$d, $m ${start.day}';
 
       case GoalFrequency.weekly:
         final sm = _monthNames[start.month - 1];
         final em = _monthNames[end.month - 1];
+        final sd = _dayNames[start.weekday - 1];
+        final ed = _dayNames[end.weekday - 1];
         final rangeStr = sm == em
-            ? '$sm ${start.day} – ${end.day}'
-            : '$sm ${start.day} – $em ${end.day}';
+            ? '$sd, $sm ${start.day} – $ed, ${end.day}'
+            : '$sd, $sm ${start.day} – $ed, $em ${end.day}';
         if (isCurrent) {
           return 'This Week · $rangeStr';
         }

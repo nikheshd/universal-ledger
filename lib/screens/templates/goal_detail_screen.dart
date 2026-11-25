@@ -17,9 +17,13 @@ import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/paced_progress_bar.dart';
 import 'create_goal_screen.dart';
 import 'goal_period_drill_down_sheet.dart';
 import 'template_detail_screen.dart';
+import '../logs/edit_log_bottom_sheet.dart';
+import '../logs/log_card.dart';
+import '../../utils/date_header_helper.dart';
 
 /// Arguments for navigating to [GoalDetailScreen].
 class GoalDetailArgs {
@@ -64,9 +68,11 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     return val.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
   }
 
+  static const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
   String _formatDate(DateTime dt) {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+    return '${_days[dt.weekday - 1]}, ${months[dt.month - 1]} ${dt.day}, ${dt.year}';
   }
 
   String _formatDateTime(DateTime dt) {
@@ -74,7 +80,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     final hour = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
     final minute = dt.minute.toString().padLeft(2, '0');
     final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-    return '${months[dt.month - 1]} ${dt.day}, ${dt.year} $hour:$minute $ampm';
+    return '${_days[dt.weekday - 1]}, ${months[dt.month - 1]} ${dt.day}, ${dt.year} $hour:$minute $ampm';
   }
 
   Future<DateTime?> _pickDateTime(BuildContext context, DateTime current, {DateTime? firstDate, DateTime? lastDate}) async {
@@ -131,25 +137,18 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     );
 
     // Controllers and conditions keyed by metric.id
-    final minControllers = <String, TextEditingController>{};
-    final maxControllers = <String, TextEditingController>{};
+    final targetControllers = <String, TextEditingController>{};
     final startControllers = <String, TextEditingController>{};
     final conditionsByMetric = <String, GoalCondition>{};
 
     for (final m in metrics) {
       final t = activeTargets[m.id] ?? activeTargets['default'] ?? const GoalMetricTarget();
-      final cond = t.condition ?? m.targetCondition;
+      final cond = t.condition ?? GoalCondition.fromString(goal.targetCondition);
       conditionsByMetric[m.id] = cond;
 
-      minControllers[m.id] = TextEditingController(
-        text: t.minTarget != null
-            ? _formatNumber(t.minTarget)
-            : (cond == GoalCondition.atLeast && t.targetValue != null ? _formatNumber(t.targetValue) : ''),
-      );
-      maxControllers[m.id] = TextEditingController(
-        text: t.maxTarget != null
-            ? _formatNumber(t.maxTarget)
-            : (cond == GoalCondition.atMost && t.targetValue != null ? _formatNumber(t.targetValue) : ''),
+      final initialTarget = t.targetValue ?? (cond == GoalCondition.atMost ? t.maxTarget ?? t.minTarget : t.minTarget ?? t.maxTarget);
+      targetControllers[m.id] = TextEditingController(
+        text: initialTarget != null ? _formatNumber(initialTarget) : '',
       );
       startControllers[m.id] = TextEditingController(
         text: t.startValue != null ? _formatNumber(t.startValue) : '',
@@ -169,6 +168,37 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          bool hasChanges() {
+            for (final m in metrics) {
+              final oldT = activeTargets[m.id] ?? activeTargets['default'] ?? const GoalMetricTarget();
+              final oldCond = oldT.condition ?? GoalCondition.fromString(goal.targetCondition);
+              final newCond = conditionsByMetric[m.id] ?? m.targetCondition;
+              if (oldCond != newCond) return true;
+
+              final oldVal = oldT.targetValue ?? (oldCond == GoalCondition.atMost ? oldT.maxTarget ?? oldT.minTarget : oldT.minTarget ?? oldT.maxTarget);
+              final newVal = double.tryParse(targetControllers[m.id]?.text.trim() ?? '');
+              if (oldVal != newVal) return true;
+
+              if (isMilestone) {
+                final oldStart = oldT.startValue ?? versionToInspect?.startValue;
+                final newStart = double.tryParse(startControllers[m.id]?.text.trim() ?? '');
+                if (oldStart != newStart) return true;
+              }
+            }
+
+            if (isMilestone) {
+              final oldTargetDate = existingVersionToEdit?.targetDate ?? activeVersion?.targetDate;
+              if (oldTargetDate != null && !milestoneTargetDate.isAtSameMomentAs(oldTargetDate)) {
+                return true;
+              }
+            }
+
+            if (existingVersionToEdit != null && !effectiveDate.isAtSameMomentAs(existingVersionToEdit.effectiveFrom)) {
+              return true;
+            }
+
+            return false;
+          }
           return Padding(
             padding: EdgeInsets.only(
               top: 20,
@@ -264,10 +294,10 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                           conditionsByMetric[metrics[i].id] = newCond;
                         });
                       },
-                      minControllers[metrics[i].id]!,
-                      maxControllers[metrics[i].id]!,
+                      targetControllers[metrics[i].id]!,
                       startControllers[metrics[i].id]!,
                       accent,
+                      onChanged: () => setModalState(() {}),
                     ),
                     if (i < metrics.length - 1) const SizedBox(height: 12),
                   ],
@@ -282,139 +312,84 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                         foregroundColor: colorScheme.onPrimary,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      onPressed: () {
-                        final newTargetsMap = <String, GoalMetricTarget>{};
-                        double? primaryTarget;
-                        double? primaryMin;
-                        double? primaryMax;
-                        double? primaryStart;
+                      onPressed: hasChanges()
+                          ? () {
+                              final newTargetsMap = <String, GoalMetricTarget>{};
+                              double? primaryTarget;
+                              double? primaryMin;
+                              double? primaryMax;
+                              double? primaryStart;
 
-                        for (int i = 0; i < metrics.length; i++) {
-                          final m = metrics[i];
-                          final cond = conditionsByMetric[m.id] ?? m.targetCondition;
-                          final minVal = double.tryParse(minControllers[m.id]?.text.trim() ?? '');
-                          final maxVal = double.tryParse(maxControllers[m.id]?.text.trim() ?? '');
-                          final startVal = isMilestone
-                              ? double.tryParse(startControllers[m.id]?.text.trim() ?? '')
-                              : null;
+                              for (int i = 0; i < metrics.length; i++) {
+                                final m = metrics[i];
+                                final cond = conditionsByMetric[m.id] ?? m.targetCondition;
+                                final targetVal = double.tryParse(targetControllers[m.id]?.text.trim() ?? '');
+                                final startVal = isMilestone
+                                    ? double.tryParse(startControllers[m.id]?.text.trim() ?? '')
+                                    : null;
 
-                          if (cond == GoalCondition.between) {
-                            if (minVal == null || maxVal == null) {
-                              AppNotification.show(ctx, 'Please enter Target min and Target max for ${m.name}.');
-                              return;
-                            }
-                          } else if (cond == GoalCondition.atLeast) {
-                            if (minVal == null) {
-                              AppNotification.show(ctx, 'Please enter Target min for ${m.name}.');
-                              return;
-                            }
-                          } else if (cond == GoalCondition.atMost) {
-                            if (maxVal == null) {
-                              AppNotification.show(ctx, 'Please enter Target max for ${m.name}.');
-                              return;
-                            }
-                          }
+                                if (targetVal == null) {
+                                  AppNotification.show(ctx, m.name.isNotEmpty ? 'Please enter a target value for ${m.name}.' : 'Please enter a target value.');
+                                  return;
+                                }
 
-                          final tObj = GoalMetricTarget(
-                            condition: cond,
-                            targetValue: cond == GoalCondition.between
-                                ? null
-                                : (cond == GoalCondition.atLeast ? minVal : maxVal),
-                            minTarget: cond == GoalCondition.between ? minVal : null,
-                            maxTarget: cond == GoalCondition.between ? maxVal : null,
-                            startValue: startVal,
-                          );
+                                final tObj = GoalMetricTarget(
+                                  condition: cond,
+                                  targetValue: targetVal,
+                                  minTarget: cond == GoalCondition.atLeast ? targetVal : null,
+                                  maxTarget: cond == GoalCondition.atMost ? targetVal : null,
+                                  startValue: startVal,
+                                );
 
-                          newTargetsMap[m.id] = tObj;
+                                newTargetsMap[m.id] = tObj;
 
-                          if (i == 0) {
-                            primaryTarget = tObj.targetValue;
-                            primaryMin = tObj.minTarget;
-                            primaryMax = tObj.maxTarget;
-                            primaryStart = tObj.startValue;
-                          }
-                        }
-
-                        if (existingVersionToEdit != null) {
-                          context.read<GoalsBloc>().add(
-                                EditGoalVersionRequested(
-                                  versionId: existingVersionToEdit.id,
-                                  goalId: goal.id,
-                                  targetValue: primaryTarget,
-                                  minTarget: primaryMin,
-                                  maxTarget: primaryMax,
-                                  startValue: primaryStart,
-                                  effectiveFrom: effectiveDate,
-                                  metricsTargetsJson: jsonEncode(newTargetsMap),
-                                ),
-                              );
-
-                          Navigator.pop(ctx);
-                          AppNotification.show(context, 'Goal target updated successfully.');
-                        } else {
-                          // Check if any target value actually changed compared to active version
-                          bool isUnchanged = true;
-                          for (final m in metrics) {
-                            final oldT = activeTargets[m.id] ?? activeTargets['default'] ?? const GoalMetricTarget();
-                            final newT = newTargetsMap[m.id];
-                            if (newT == null) continue;
-
-                            final oldCond = oldT.condition ?? m.targetCondition;
-                            final newCond = newT.condition ?? m.targetCondition;
-
-                            if (oldCond != newCond) {
-                              isUnchanged = false;
-                              break;
-                            }
-
-                            if (newCond == GoalCondition.between) {
-                              if (oldT.minTarget != newT.minTarget || oldT.maxTarget != newT.maxTarget) {
-                                isUnchanged = false;
-                                break;
+                                if (i == 0) {
+                                  primaryTarget = tObj.targetValue;
+                                  primaryMin = tObj.minTarget;
+                                  primaryMax = tObj.maxTarget;
+                                  primaryStart = tObj.startValue;
+                                }
                               }
-                            } else {
-                              if (oldT.targetValue != newT.targetValue) {
-                                isUnchanged = false;
-                                break;
+
+                              final primaryCond = conditionsByMetric[metrics.first.id] ?? metrics.first.targetCondition;
+
+                              if (existingVersionToEdit != null) {
+                                context.read<GoalsBloc>().add(
+                                      EditGoalVersionRequested(
+                                        versionId: existingVersionToEdit.id,
+                                        goalId: goal.id,
+                                        targetValue: primaryTarget,
+                                        minTarget: primaryMin,
+                                        maxTarget: primaryMax,
+                                        startValue: primaryStart,
+                                        effectiveFrom: effectiveDate,
+                                        metricsTargetsJson: jsonEncode(newTargetsMap),
+                                        targetCondition: primaryCond.name,
+                                      ),
+                                    );
+
+                                Navigator.pop(ctx);
+                                AppNotification.show(context, 'Goal target updated successfully.');
+                              } else {
+                                context.read<GoalsBloc>().add(
+                                      UpdateGoalTargetRequested(
+                                        goalId: goal.id,
+                                        effectiveFrom: effectiveDate,
+                                        targetValue: primaryTarget,
+                                        minTarget: primaryMin,
+                                        maxTarget: primaryMax,
+                                        startValue: primaryStart,
+                                        targetDate: isMilestone ? milestoneTargetDate : null,
+                                        metricsTargetsJson: jsonEncode(newTargetsMap),
+                                        targetCondition: primaryCond.name,
+                                      ),
+                                    );
+
+                                Navigator.pop(ctx);
+                                AppNotification.show(context, 'Goal target updated successfully.');
                               }
                             }
-                            if (isMilestone && oldT.startValue != newT.startValue) {
-                              isUnchanged = false;
-                              break;
-                            }
-                          }
-
-                          if (isMilestone && activeVersion?.targetDate != null) {
-                            if (!milestoneTargetDate.isAtSameMomentAs(activeVersion!.targetDate!)) {
-                              isUnchanged = false;
-                            }
-                          }
-
-                          if (isUnchanged) {
-                            AppNotification.showError(
-                              context,
-                              'No changes made. Target values must be modified to create a new version.',
-                            );
-                            return;
-                          }
-
-                          context.read<GoalsBloc>().add(
-                                UpdateGoalTargetRequested(
-                                  goalId: goal.id,
-                                  effectiveFrom: effectiveDate,
-                                  targetValue: primaryTarget,
-                                  minTarget: primaryMin,
-                                  maxTarget: primaryMax,
-                                  startValue: primaryStart,
-                                  targetDate: isMilestone ? milestoneTargetDate : null,
-                                  metricsTargetsJson: jsonEncode(newTargetsMap),
-                                ),
-                              );
-
-                          Navigator.pop(ctx);
-                          AppNotification.show(context, 'Goal target updated successfully.');
-                        }
-                      },
+                          : null,
                       child: Text(
                         existingVersionToEdit != null ? 'Save Target' : 'Update Target',
                         style: const TextStyle(fontWeight: FontWeight.bold),
@@ -456,16 +431,13 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     bool isMilestone,
     GoalCondition condition,
     ValueChanged<GoalCondition> onConditionChanged,
-    TextEditingController minCtrl,
-    TextEditingController maxCtrl,
+    TextEditingController targetCtrl,
     TextEditingController startCtrl,
-    Color accent,
-  ) {
+    Color accent, {
+    VoidCallback? onChanged,
+  }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isBetween = condition == GoalCondition.between;
-    final isMin = condition == GoalCondition.atLeast || isBetween;
-    final isMax = condition == GoalCondition.atMost || isBetween;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -477,42 +449,37 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '#${index + 1} ${metric.name}',
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
+          if (metric.name.trim().isNotEmpty) ...[
+            Text(
+              metric.name,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
+          ],
 
-          // Target Condition Toggles: Target min and Target max (no >=, <=, <>)
+          // Target Intent Toggle: Goal (reach this number) vs Limit (stay under this number)
           Row(
             children: [
               Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: () {
-                    if (isMin && !isMax) {
-                      // Cannot deselect both
-                      return;
-                    }
-                    final newMin = !isMin;
-                    final newCond = (newMin && isMax)
-                        ? GoalCondition.between
-                        : (newMin ? GoalCondition.atLeast : GoalCondition.atMost);
-                    onConditionChanged(newCond);
+                    onConditionChanged(GoalCondition.atLeast);
+                    onChanged?.call();
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     decoration: BoxDecoration(
-                      color: isMin
+                      color: condition == GoalCondition.atLeast
                           ? accent.withValues(alpha: 0.18)
                           : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isMin ? accent : colorScheme.outlineVariant.withValues(alpha: 0.4),
-                        width: isMin ? 1.5 : 1,
+                        color: condition == GoalCondition.atLeast ? accent : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                        width: condition == GoalCondition.atLeast ? 1.5 : 1,
                       ),
                     ),
                     child: Center(
@@ -520,16 +487,16 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            isMin ? Icons.check_circle_rounded : Icons.circle_outlined,
+                            condition == GoalCondition.atLeast ? Icons.check_circle_rounded : Icons.circle_outlined,
                             size: 16,
-                            color: isMin ? accent : colorScheme.onSurfaceVariant,
+                            color: condition == GoalCondition.atLeast ? accent : colorScheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Target min',
+                            'Goal (reach)',
                             style: TextStyle(
-                              color: isMin ? accent : colorScheme.onSurface,
-                              fontWeight: isMin ? FontWeight.bold : FontWeight.w500,
+                              color: condition == GoalCondition.atLeast ? accent : colorScheme.onSurface,
+                              fontWeight: condition == GoalCondition.atLeast ? FontWeight.bold : FontWeight.w500,
                               fontSize: 13,
                             ),
                           ),
@@ -544,26 +511,19 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: () {
-                    if (isMax && !isMin) {
-                      // Cannot deselect both
-                      return;
-                    }
-                    final newMax = !isMax;
-                    final newCond = (isMin && newMax)
-                        ? GoalCondition.between
-                        : (isMin ? GoalCondition.atLeast : GoalCondition.atMost);
-                    onConditionChanged(newCond);
+                    onConditionChanged(GoalCondition.atMost);
+                    onChanged?.call();
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     decoration: BoxDecoration(
-                      color: isMax
+                      color: condition == GoalCondition.atMost
                           ? accent.withValues(alpha: 0.18)
                           : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isMax ? accent : colorScheme.outlineVariant.withValues(alpha: 0.4),
-                        width: isMax ? 1.5 : 1,
+                        color: condition == GoalCondition.atMost ? accent : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                        width: condition == GoalCondition.atMost ? 1.5 : 1,
                       ),
                     ),
                     child: Center(
@@ -571,16 +531,16 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            isMax ? Icons.check_circle_rounded : Icons.circle_outlined,
+                            condition == GoalCondition.atMost ? Icons.check_circle_rounded : Icons.circle_outlined,
                             size: 16,
-                            color: isMax ? accent : colorScheme.onSurfaceVariant,
+                            color: condition == GoalCondition.atMost ? accent : colorScheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Target max',
+                            'Limit (stay under)',
                             style: TextStyle(
-                              color: isMax ? accent : colorScheme.onSurface,
-                              fontWeight: isMax ? FontWeight.bold : FontWeight.w500,
+                              color: condition == GoalCondition.atMost ? accent : colorScheme.onSurface,
+                              fontWeight: condition == GoalCondition.atMost ? FontWeight.bold : FontWeight.w500,
                               fontSize: 13,
                             ),
                           ),
@@ -594,52 +554,21 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Dynamic Target Inputs
-          if (condition == GoalCondition.between) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: minCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Target min',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: maxCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Target max',
-                    ),
-                  ),
-                ),
-              ],
+          // Single Target Value Input
+          TextField(
+            controller: targetCtrl,
+            onChanged: (val) => onChanged?.call(),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: condition == GoalCondition.atLeast ? 'Goal Target Value' : 'Limit Max Target Value',
+              hintText: 'Enter target number',
             ),
-          ] else if (condition == GoalCondition.atLeast) ...[
-            TextField(
-              controller: minCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Target min',
-              ),
-            ),
-          ] else ...[
-            TextField(
-              controller: maxCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Target max',
-              ),
-            ),
-          ],
+          ),
           if (isMilestone) ...[
             const SizedBox(height: 8),
             TextField(
               controller: startCtrl,
+              onChanged: (val) => onChanged?.call(),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
                 labelText: 'Milestone Baseline Start',
@@ -1455,139 +1384,6 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     );
   }
 
-  Widget _buildDisplayPatternCards(BuildContext context, GoalMetricDefinition metric, Color accentColor) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    String raw = metric.displayFormat?.trim() ?? '';
-    if (raw.contains('[') || raw.contains(']')) {
-      raw = raw
-          .replaceAll(RegExp(r'\[(?:SUM|AVG|COUNT|MIN|MAX)\([^\]]+\)\]'), '{value}')
-          .replaceAll('[value]', '{value}')
-          .replaceAll('[maxTarget]', '{target_high}')
-          .replaceAll('[minTarget]', '{target_low}')
-          .replaceAll('[target]', '{target_low}')
-          .replaceAll('[target_low]', '{target_low}')
-          .replaceAll('[target_high]', '{target_high}')
-          .replaceAll('<=', '≤')
-          .replaceAll('>=', '≥');
-      raw = raw.replaceAll(RegExp(r'\[[^\]]*\]'), '');
-      raw = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (!raw.contains('{value}')) {
-        raw = '{value} $raw'.trim();
-      }
-    }
-    if (raw.isEmpty) {
-      if (metric.targetCondition == GoalCondition.between) {
-        raw = '{value} / {target_low} - {target_high}';
-      } else if (metric.targetCondition == GoalCondition.atMost) {
-        raw = '{value} / ≤ {target_low}';
-      } else {
-        raw = '{value} / ≥ {target_low}';
-      }
-    }
-
-    final matches = RegExp(r'\{value\}|\{target_low\}|\{target_min\}|\{target\}|\{target_high\}|\{target_max\}').allMatches(raw);
-    final chips = <Widget>[];
-    int lastEnd = 0;
-
-    for (final m in matches) {
-      if (m.start > lastEnd) {
-        final text = raw.substring(lastEnd, m.start);
-        chips.add(
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
-            ),
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        );
-      }
-
-      final matchStr = m.group(0);
-      Color bgColor;
-      Color borderColor;
-      Color fgColor;
-      String label;
-
-      if (matchStr == '{value}') {
-        bgColor = accentColor.withValues(alpha: 0.14);
-        borderColor = accentColor.withValues(alpha: 0.4);
-        fgColor = accentColor;
-        label = 'Metric';
-      } else if (matchStr == '{target_high}' || matchStr == '{target_max}') {
-        bgColor = colorScheme.tertiaryContainer.withValues(alpha: 0.4);
-        borderColor = colorScheme.outlineVariant.withValues(alpha: 0.4);
-        fgColor = colorScheme.onTertiaryContainer;
-        label = 'Target High';
-      } else {
-        bgColor = colorScheme.secondaryContainer.withValues(alpha: 0.4);
-        borderColor = colorScheme.outlineVariant.withValues(alpha: 0.4);
-        fgColor = colorScheme.onSecondaryContainer;
-        label = 'Target Low';
-      }
-
-      chips.add(
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: borderColor, width: 0.8),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.bold,
-              color: fgColor,
-            ),
-          ),
-        ),
-      );
-      lastEnd = m.end;
-    }
-
-    if (lastEnd < raw.length) {
-      final text = raw.substring(lastEnd);
-      chips.add(
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
-          ),
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Wrap(
-      spacing: 3,
-      runSpacing: 2,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: chips,
-    );
-  }
-
   Widget _buildMetricCardItem(
     BuildContext context,
     GoalMetricDefinition metric,
@@ -1621,93 +1417,68 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
         borderRadius: BorderRadius.circular(9),
         border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.35)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (totalMetrics > 1) ...[
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Center(
+          // Row 1: Title (left), Formula (right if title is present)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (metric.name.trim().isNotEmpty)
+                Flexible(
+                  child: Text(
+                    metric.name,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(4),
+                ),
                 child: Text(
-                  '#${index + 1}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurfaceVariant,
+                  metric.formula,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFamily: 'monospace',
                     fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Row 1: Title (left), Formula (right)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        metric.name,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        metric.formula,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontFamily: 'monospace',
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
+            ],
+          ),
+          const SizedBox(height: 3),
 
-                // Row 2: Display pattern cards (left), Target & basevalue (bottom right)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: _buildDisplayPatternCards(context, metric, accentColor),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      targetStr,
-                      textAlign: TextAlign.right,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+          // Row 2: Format & Target
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                'value / $targetStr',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontSize: 11,
                 ),
-              ],
-            ),
+              ),
+              Text(
+                targetStr,
+                textAlign: TextAlign.right,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                  fontSize: 11,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1810,12 +1581,17 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     }
 
     final logs = context.watch<LogsBloc>().state.logs;
+    PreferencesState? prefs;
+    try {
+      prefs = context.watch<PreferencesBloc>().state;
+    } catch (_) {}
     final freq = GoalFrequency.fromString(goal.frequency) ?? GoalFrequency.daily;
 
-    final sod = GoalPeriodCalculator.resolveStartOfDay(goalCustomStartOfDay: goal.customStartOfDay);
-    final fdow = GoalPeriodCalculator.resolveFirstDayOfWeek(goalCustomStartOfWeek: goal.customStartOfWeek);
-    final som = GoalPeriodCalculator.resolveStartOfMonthDay(goalCustomStartOfMonth: goal.customStartOfMonth);
-    final soy = GoalPeriodCalculator.resolveStartOfYearMonth(goalCustomStartOfYear: goal.customStartOfYear);
+    final bounds = GoalPeriodCalculator.resolveBoundaries(goal, prefs: prefs);
+    final sod = bounds.startOfDay;
+    final fdow = bounds.firstDayOfWeek;
+    final som = bounds.startOfMonthDay;
+    final soy = bounds.startOfYearMonth;
 
     DateTime earliestStart = goal.createdAt;
     for (final v in allVersions) {
@@ -1928,16 +1704,42 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
 
     final isMet = eval.status == PeriodEvaluationStatus.met;
     final isInProgress = eval.status == PeriodEvaluationStatus.inProgress;
+    final isMulti = eval.metricEvaluations.length > 1;
+    final metCount = eval.metricEvaluations.where((m) => m.status == PeriodEvaluationStatus.met).length;
+    final totalCount = eval.metricEvaluations.length;
 
     Color statusColor;
-    if (isMet) {
-      statusColor = colorScheme.primary;
-    } else if (isInProgress) {
-      statusColor = accent;
-    } else if (eval.status == PeriodEvaluationStatus.paused) {
-      statusColor = colorScheme.onSurfaceVariant;
+    String statusLabel;
+    if (isMulti) {
+      statusLabel = '$metCount/$totalCount Met';
+      if (metCount == totalCount) {
+        statusColor = colorScheme.primary;
+      } else if (metCount > 0 || isInProgress) {
+        statusColor = accent;
+      } else {
+        statusColor = colorScheme.error;
+      }
     } else {
-      statusColor = colorScheme.error;
+      statusLabel = eval.status.label;
+      if (isMet) {
+        statusColor = colorScheme.primary;
+      } else if (isInProgress) {
+        statusColor = accent;
+      } else if (eval.status == PeriodEvaluationStatus.paused) {
+        statusColor = colorScheme.onSurfaceVariant;
+      } else {
+        statusColor = colorScheme.error;
+      }
+    }
+
+    double? periodPace;
+    if (eval.period.isCurrent) {
+      final now = DateTime.now();
+      final totalMs = eval.period.end.difference(eval.period.start).inMilliseconds;
+      if (totalMs > 0) {
+        final elapsedMs = now.difference(eval.period.start).inMilliseconds;
+        periodPace = (elapsedMs / totalMs).clamp(0.0, 1.0);
+      }
     }
 
     return InkWell(
@@ -1971,7 +1773,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     border: Border.all(color: statusColor.withValues(alpha: 0.4)),
                   ),
                   child: Text(
-                    eval.status.label,
+                    statusLabel,
                     style: TextStyle(
                       color: statusColor,
                       fontSize: 11,
@@ -1981,47 +1783,6 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 ),
               ],
             ),
-            if (eval.metricEvaluations.length > 1) ...[
-              const SizedBox(height: 8),
-              Builder(
-                builder: (context) {
-                  final inProgressCount = eval.metricEvaluations
-                      .where((m) => m.status == PeriodEvaluationStatus.inProgress)
-                      .length;
-                  final metCount = eval.metricEvaluations
-                      .where((m) => m.status == PeriodEvaluationStatus.met)
-                      .length;
-                  final missedCount = eval.metricEvaluations
-                      .where((m) => m.status == PeriodEvaluationStatus.missed)
-                      .length;
-
-                  return Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      if (inProgressCount > 0)
-                        _buildStatusCountBadge(
-                          count: inProgressCount,
-                          label: 'In Progress',
-                          color: accent,
-                        ),
-                      if (metCount > 0)
-                        _buildStatusCountBadge(
-                          count: metCount,
-                          label: 'Met',
-                          color: colorScheme.primary,
-                        ),
-                      if (missedCount > 0)
-                        _buildStatusCountBadge(
-                          count: missedCount,
-                          label: 'Missed',
-                          color: colorScheme.error,
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ],
             const SizedBox(height: 10),
 
             // Render each metric in this period
@@ -2039,8 +1800,8 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 _buildMetricPeriodRow(
                   context,
                   eval.metricEvaluations[i],
-                  statusColor,
-                  index: eval.metricEvaluations.length > 1 ? i : null,
+                  _resolveMetricColor(eval.metricEvaluations[i], accent, colorScheme),
+                  pace: periodPace,
                 ),
               ],
             ],
@@ -2054,7 +1815,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     BuildContext context,
     GoalMetricEvaluation mEval,
     Color statusColor, {
-    int? index,
+    double? pace,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -2062,106 +1823,104 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     final target = mEval.target;
 
     final progressClamp = mEval.progress.clamp(0.0, 1.0);
-    final percentStr = '${(mEval.progress * 100).toInt()}%';
+    final percentVal = (mEval.progress * 100).toInt();
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    final deltaStr = GoalMetricDefinition.computeDelta(
+      evaluatedValue: mEval.evaluatedValue,
+      condition: target.condition ?? metric.targetCondition,
+      targetValue: target.targetValue ?? target.minTarget ?? target.maxTarget,
+    );
+
+    final percentWithDelta = deltaStr.isNotEmpty
+        ? '$percentVal% • $deltaStr'
+        : '$percentVal%';
+
+    final showName = metric.name.trim().isNotEmpty;
+
+    final String valStr;
+    if (widget.initialGoal.goalType == 'milestone' && target.startValue != null) {
+      final baseStr = GoalMetricDefinition.formatNumber(target.startValue!);
+      final currStr = GoalMetricDefinition.formatNumber(mEval.evaluatedValue);
+      final tgtStr = GoalMetricDefinition.formatNumber(target.targetValue ?? target.minTarget ?? target.maxTarget);
+      valStr = '$baseStr → $currStr / $tgtStr';
+    } else {
+      valStr = metric.formatValue(
+        mEval.evaluatedValue,
+        target: target.targetValue,
+        minTarget: target.minTarget,
+        maxTarget: target.maxTarget,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (index != null) ...[
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Center(
-              child: Text(
-                '#${index + 1}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 10,
-                  color: colorScheme.onSurfaceVariant,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            if (showName) ...[
+              Flexible(
+                child: Text(
+                  metric.name,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: Text(
-                      metric.name,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    metric.formatValue(mEval.evaluatedValue, target: target.targetValue, minTarget: target.minTarget, maxTarget: target.maxTarget),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontSize: 11,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    percentStr,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: statusColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progressClamp,
-                  minHeight: 4,
-                  backgroundColor: colorScheme.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                ),
-              ),
+              const SizedBox(width: 6),
             ],
-          ),
+            Text(
+              valStr,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              percentWithDelta,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: statusColor,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        PacedProgressBar(
+          progress: progressClamp,
+          pace: pace,
+          color: statusColor,
+          backgroundColor: colorScheme.surfaceContainerHighest,
         ),
       ],
     );
   }
 
-  Widget _buildStatusCountBadge({
-    required int count,
-    required String label,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Text(
-        '$count $label',
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
+  Color _resolveMetricColor(
+    GoalMetricEvaluation mEval,
+    Color accent,
+    ColorScheme colorScheme,
+  ) {
+    switch (mEval.status) {
+      case PeriodEvaluationStatus.met:
+        return colorScheme.primary;
+      case PeriodEvaluationStatus.exceeded:
+      case PeriodEvaluationStatus.missed:
+        return colorScheme.error;
+      case PeriodEvaluationStatus.inProgress:
+        final cond = mEval.target.condition ?? mEval.metric.targetCondition;
+        if (cond == GoalCondition.atMost && mEval.progress > 1.0) {
+          return colorScheme.error;
+        }
+        return accent;
+      case PeriodEvaluationStatus.paused:
+      case PeriodEvaluationStatus.noData:
+        return colorScheme.outlineVariant;
+    }
   }
 
   Widget _buildMilestoneStatusContent(
@@ -2186,49 +1945,164 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
       fieldLabels: GoalEvaluator.extractFieldLabels(widget.template),
     );
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
-        border: Border.all(color: accent.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final consideredLogs = eval.consideredLogs;
+
+    double? periodPace;
+    final milestoneTargetDate = activeVersion.targetDate;
+    if (milestoneTargetDate != null) {
+      final now = DateTime.now();
+      final effectiveFrom = activeVersion.effectiveFrom;
+      final milestoneStart = goal.createdAt.isBefore(effectiveFrom) ? goal.createdAt : effectiveFrom;
+      final totalMs = milestoneTargetDate.difference(milestoneStart).inMilliseconds;
+      if (totalMs > 0) {
+        final elapsedMs = now.difference(milestoneStart).inMilliseconds;
+        periodPace = (elapsedMs / totalMs).clamp(0.0, 1.0);
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+            border: Border.all(color: accent.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Milestone Progress',
-                style: theme.textTheme.labelMedium?.copyWith(color: accent, fontWeight: FontWeight.bold),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Milestone Progress',
+                    style: theme.textTheme.labelMedium?.copyWith(color: accent, fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    eval.metricEvaluations.length > 1
+                        ? '${eval.metricEvaluations.where((m) => m.status == PeriodEvaluationStatus.met).length}/${eval.metricEvaluations.length} Met'
+                        : (eval.isCompleted
+                            ? 'COMPLETED 🎉'
+                            : (eval.isPastDeadline ? 'DEADLINE PASSED' : '${eval.daysRemaining} days left')),
+                    style: TextStyle(
+                      color: eval.isCompleted ? colorScheme.primary : (eval.isPastDeadline ? colorScheme.error : accent),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                eval.isCompleted
-                    ? 'COMPLETED 🎉'
-                    : (eval.isPastDeadline ? 'DEADLINE PASSED' : '${eval.daysRemaining} days left'),
-                style: TextStyle(
-                  color: eval.isCompleted ? colorScheme.primary : (eval.isPastDeadline ? colorScheme.error : accent),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11,
+              const SizedBox(height: 12),
+              for (int i = 0; i < eval.metricEvaluations.length; i++) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _buildMetricPeriodRow(
+                    context,
+                    eval.metricEvaluations[i],
+                    _resolveMetricColor(eval.metricEvaluations[i], accent, colorScheme),
+                    pace: periodPace,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
-          const SizedBox(height: 12),
-          for (int i = 0; i < eval.metricEvaluations.length; i++) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _buildMetricPeriodRow(
-                context,
-                eval.metricEvaluations[i],
-                eval.isCompleted ? colorScheme.primary : accent,
-                index: eval.metricEvaluations.length > 1 ? i : null,
+        ),
+        const SizedBox(height: 18),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Considered Logs (${consideredLogs.length})',
+              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            if (consideredLogs.isNotEmpty)
+              TextButton.icon(
+                onPressed: () {
+                  final dummyPeriod = GoalPeriodEvaluation(
+                    period: GoalPeriodWindow(
+                      start: activeVersion.effectiveFrom,
+                      end: DateTime.now().add(const Duration(days: 36500)),
+                      label: 'Milestone',
+                      isCurrent: true,
+                      isPast: false,
+                      isFuture: false,
+                    ),
+                    status: eval.isCompleted
+                        ? PeriodEvaluationStatus.met
+                        : (eval.isPastDeadline ? PeriodEvaluationStatus.missed : PeriodEvaluationStatus.inProgress),
+                    progress: (eval.progressPercentage / 100.0).clamp(0.0, 1.0),
+                    metricBreakdown: const {},
+                    contributingLogs: consideredLogs,
+                    metricEvaluations: eval.metricEvaluations,
+                  );
+                  GoalPeriodDrillDownSheet.viewLogsForPeriod(context, dummyPeriod, goal, widget.template);
+                },
+                icon: const Icon(Icons.open_in_new_rounded, size: 14),
+                label: const Text('Show All Logs'),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: accent,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (consideredLogs.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                'No logs recorded for this milestone yet.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ),
-          ],
-        ],
-      ),
+          )
+        else
+          Builder(
+            builder: (context) {
+              final Map<String, List<Log>> grouped = {};
+              for (final log in consideredLogs) {
+                final h = DateHeaderHelper.formatDayHeader(log.logTime);
+                (grouped[h] ??= []).add(log);
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final entry in grouped.entries) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10.0, bottom: 6.0, left: 4.0),
+                      child: Text(
+                        entry.key,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                    for (final log in entry.value)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8.0),
+                        child: LogCard.fromLog(
+                          log: log,
+                          template: widget.template,
+                          onTap: () {
+                            EditLogBottomSheet.show(
+                              context,
+                              log: log,
+                              template: widget.template,
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ],
+              );
+            },
+          ),
+      ],
     );
   }
 
