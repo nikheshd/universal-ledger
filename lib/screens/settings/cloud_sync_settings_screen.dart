@@ -481,6 +481,46 @@ class _CloudSyncSettingsScreenState extends State<CloudSyncSettingsScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (state.needsDriveReauth) ...[
+              Card(
+                color: colorScheme.secondaryContainer,
+                child: Padding(
+                  padding: EdgeInsets.all(styles.spacingMedium),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.sync_problem_rounded,
+                        color: colorScheme.onSecondaryContainer,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Background Drive Sync Needs Reconnection',
+                              style: textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSecondaryContainer,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Sign in once more or tap "Backup to Google Drive Now" to store a background sync token.',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSecondaryContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             // Backup Now Card
             Card(
               child: Padding(

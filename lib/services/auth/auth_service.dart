@@ -7,9 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:googleapis_auth/googleapis_auth.dart' as gapis;
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/auth_user.dart';
+import 'drive_token_service.dart';
 
 /// Contract for authentication operations in Vidha.
 abstract class AuthService {
@@ -22,34 +24,45 @@ abstract class AuthService {
   /// Checks for an existing active session without prompting the user.
   Future<AuthUser?> checkCurrentUser();
 
-  /// Starts an interactive Google sign-in flow.
+  /// Starts an interactive Google sign-in flow and exchanges server auth code
+  /// for a background-capable Drive refresh token.
   Future<AuthUser> signInWithGoogle();
 
-  /// Signs the user out from Google and Firebase.
+  /// Signs the user out from Google, Firebase, and clears stored Drive tokens.
   Future<void> signOut();
 
   /// Obtains an authenticated [gapis.AuthClient] scoped for Google Drive AppData.
-  Future<gapis.AuthClient?> getDriveAuthClient();
+  ///
+  /// When [allowInteractive] is `false` (default, used for startup & background sync),
+  /// this never triggers any Google Sign-In or consent popup.
+  Future<gapis.AuthClient?> getDriveAuthClient({bool allowInteractive = false});
 }
 
-/// Production implementation of [AuthService] using `google_sign_in` and `firebase_auth`.
+/// Production implementation of [AuthService] using `google_sign_in`, `firebase_auth`,
+/// and [DriveTokenService] (Firebase Cloud Functions + [FlutterSecureStorage]).
 class GoogleAuthService implements AuthService {
   final GoogleSignIn _googleSignIn;
+  final DriveTokenService _tokenService;
   AuthUser? _currentUser;
   GoogleSignInAccount? _googleAccount;
   bool _initialized = false;
 
-  /// The scopes required for Vidha: AppData private cloud sync and user identity.
+  /// The scopes required for Vidha: AppData private cloud sync.
   static const List<String> driveScopes = [
     drive.DriveApi.driveAppdataScope,
   ];
 
-  /// Web Client ID from google-services.json for CredentialManager on Android.
+  /// Web Client ID from google-services.json for CredentialManager and OAuth code exchange.
   static const String serverClientId =
       '392990192143-sm1jn93dcf5ul4t2hutqs66ptb4la69l.apps.googleusercontent.com';
 
-  GoogleAuthService({GoogleSignIn? googleSignIn})
-      : _googleSignIn = googleSignIn ?? GoogleSignIn.instance;
+  static const String _userPrefKey = 'auth_persisted_user_v1';
+
+  GoogleAuthService({
+    GoogleSignIn? googleSignIn,
+    DriveTokenService? tokenService,
+  })  : _googleSignIn = googleSignIn ?? GoogleSignIn.instance,
+        _tokenService = tokenService ?? DriveTokenService();
 
   @override
   AuthUser? get currentUser => _currentUser;
@@ -66,8 +79,6 @@ class GoogleAuthService implements AuthService {
       debugPrint('GoogleAuthService initialization notice: $e');
     }
   }
-
-  static const String _userPrefKey = 'auth_persisted_user_v1';
 
   Future<void> _saveUserToPrefs(AuthUser user) async {
     try {
@@ -87,17 +98,18 @@ class GoogleAuthService implements AuthService {
     }
   }
 
+  /// Checks for a persisted session without invoking `attemptLightweightAuthentication()`,
+  /// preventing Android Credential Manager from showing a popup on every app launch.
   @override
   Future<AuthUser?> checkCurrentUser() async {
     if (_currentUser != null) return _currentUser;
 
-    // 1. SharedPreferences cached user session checked FIRST for instant startup persistence
+    // 1. SharedPreferences cached user session
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_userPrefKey);
       if (raw != null && raw.trim().isNotEmpty) {
         _currentUser = AuthUser.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-        unawaited(_silentBackgroundRefresh());
         return _currentUser;
       }
     } catch (e) {
@@ -116,7 +128,6 @@ class GoogleAuthService implements AuthService {
             photoUrl: fbUser.photoURL,
           );
           await _saveUserToPrefs(_currentUser!);
-          unawaited(_silentBackgroundRefresh());
           return _currentUser;
         }
       }
@@ -124,37 +135,7 @@ class GoogleAuthService implements AuthService {
       debugPrint('Firebase Auth check notice: $e');
     }
 
-    // 3. Silent Google Credential Manager check
-    await initialize();
-    try {
-      final attemptFuture = _googleSignIn.attemptLightweightAuthentication();
-      final account = attemptFuture != null ? await attemptFuture : null;
-      if (account != null) {
-        _googleAccount = account;
-        _currentUser = _mapAccount(account);
-        await _saveUserToPrefs(_currentUser!);
-        return _currentUser;
-      }
-    } catch (e) {
-      debugPrint('Silent Google sign-in check failed: $e');
-    }
-
     return null;
-  }
-
-  Future<void> _silentBackgroundRefresh() async {
-    try {
-      await initialize();
-      final attemptFuture = _googleSignIn.attemptLightweightAuthentication();
-      final account = attemptFuture != null ? await attemptFuture : null;
-      if (account != null) {
-        _googleAccount = account;
-        _currentUser = _mapAccount(account);
-        await _saveUserToPrefs(_currentUser!);
-      }
-    } catch (e) {
-      debugPrint('Silent background auth refresh notice: $e');
-    }
   }
 
   @override
@@ -179,19 +160,24 @@ class GoogleAuthService implements AuthService {
       _currentUser = _mapAccount(account);
       await _saveUserToPrefs(_currentUser!);
 
-      // Link with Firebase Auth if Firebase is initialized
+      // Link with Firebase Auth so Cloud Functions can verify Firebase ID tokens
+      String? firebaseIdToken;
       if (Firebase.apps.isNotEmpty) {
         try {
           final authTokens = account.authentication;
           final idToken = authTokens.idToken;
           if (idToken != null) {
             final credential = fb.GoogleAuthProvider.credential(idToken: idToken);
-            await fb.FirebaseAuth.instance.signInWithCredential(credential);
+            final userCred = await fb.FirebaseAuth.instance.signInWithCredential(credential);
+            firebaseIdToken = await userCred.user?.getIdToken();
           }
         } catch (fbErr) {
           debugPrint('Firebase Auth link notice: $fbErr');
         }
       }
+
+      // Request serverAuthCode and exchange for long-lived refresh_token via Cloud Function
+      await _obtainAndExchangeServerAuthCode(account, firebaseIdToken: firebaseIdToken);
 
       return _currentUser!;
     } catch (e) {
@@ -200,9 +186,44 @@ class GoogleAuthService implements AuthService {
     }
   }
 
+  Future<void> _obtainAndExchangeServerAuthCode(
+    GoogleSignInAccount account, {
+    String? firebaseIdToken,
+  }) async {
+    try {
+      final serverAuth = await account.authorizationClient.authorizeServer(driveScopes);
+      final serverAuthCode = serverAuth?.serverAuthCode;
+      final idToken = firebaseIdToken ?? await _getFirebaseIdToken();
+
+      if (serverAuthCode != null && serverAuthCode.isNotEmpty && idToken != null) {
+        await _tokenService.exchangeServerAuthCode(
+          firebaseIdToken: idToken,
+          serverAuthCode: serverAuthCode,
+        );
+        return;
+      }
+    } catch (e) {
+      debugPrint('Cloud Function serverAuthCode exchange notice: $e');
+    }
+
+    // Fallback: ensure foreground Drive scope token is cached for immediate use
+    try {
+      GoogleSignInClientAuthorization? authz =
+          await account.authorizationClient.authorizationForScopes(driveScopes);
+      authz ??= await account.authorizationClient.authorizeScopes(driveScopes);
+      await _tokenService.saveAccessToken(
+        accessToken: authz.accessToken,
+        expiresInSeconds: 3300,
+      );
+    } catch (fallbackErr) {
+      debugPrint('Drive client scope authorization notice: $fallbackErr');
+    }
+  }
+
   @override
   Future<void> signOut() async {
     try {
+      await initialize();
       await _googleSignIn.signOut();
     } catch (e) {
       debugPrint('Google sign-out notice: $e');
@@ -216,30 +237,96 @@ class GoogleAuthService implements AuthService {
       }
     }
 
+    await _tokenService.clearTokens();
     await _clearUserFromPrefs();
     _googleAccount = null;
     _currentUser = null;
   }
 
   @override
-  Future<gapis.AuthClient?> getDriveAuthClient() async {
-    if (_googleAccount == null) {
-      await checkCurrentUser();
+  Future<gapis.AuthClient?> getDriveAuthClient({bool allowInteractive = false}) async {
+    final user = _currentUser ?? await checkCurrentUser();
+    if (user == null) {
+      throw StateError('No Google user currently authenticated.');
     }
+
+    // 1. Try cached access token or Cloud Function refresh using stored refresh_token.
+    //    This works in both foreground and closed-app WorkManager isolates with zero UI.
+    try {
+      final token = await _tokenService.getOrRefreshAccessToken(
+        getFirebaseIdToken: _getFirebaseIdToken,
+      );
+      final credentials = gapis.AccessCredentials(
+        gapis.AccessToken('Bearer', token.accessToken, token.expiryUtc),
+        null,
+        driveScopes,
+      );
+      return gapis.authenticatedClient(
+        http.Client(),
+        credentials,
+        closeUnderlyingClient: true,
+      );
+    } on DriveReauthRequiredException catch (reauthErr) {
+      if (!allowInteractive) {
+        // Check if an in-memory GoogleSignInAccount already has non-interactive authz
+        if (_googleAccount != null) {
+          final silentAuthz =
+              await _googleAccount!.authorizationClient.authorizationForScopes(driveScopes);
+          if (silentAuthz != null) {
+            return silentAuthz.authClient(scopes: driveScopes);
+          }
+        }
+        rethrow;
+      }
+      debugPrint('Drive re-auth triggered by user action: $reauthErr');
+    } catch (e) {
+      if (!allowInteractive) rethrow;
+      debugPrint('Silent Drive token refresh failed, attempting interactive fallback: $e');
+    }
+
+    // 2. Interactive fallback (ONLY when allowInteractive == true, e.g. user tapped Backup/Restore)
+    await initialize();
+    if (_googleAccount == null) {
+      await signInWithGoogle();
+      // Re-try token store first after fresh signInWithGoogle()
+      final cached = await _tokenService.getCachedAccessToken();
+      if (cached != null) {
+        final credentials = gapis.AccessCredentials(
+          gapis.AccessToken('Bearer', cached.accessToken, cached.expiryUtc),
+          null,
+          driveScopes,
+        );
+        return gapis.authenticatedClient(
+          http.Client(),
+          credentials,
+          closeUnderlyingClient: true,
+        );
+      }
+    }
+
     if (_googleAccount == null) {
       throw StateError('No Google user currently authenticated.');
     }
 
-    try {
-      // Check existing authorization or request scopes if needed
-      GoogleSignInClientAuthorization? authz =
-          await _googleAccount!.authorizationClient.authorizationForScopes(driveScopes);
-      authz ??= await _googleAccount!.authorizationClient.authorizeScopes(driveScopes);
+    GoogleSignInClientAuthorization? authz =
+        await _googleAccount!.authorizationClient.authorizationForScopes(driveScopes);
+    authz ??= await _googleAccount!.authorizationClient.authorizeScopes(driveScopes);
+    await _tokenService.saveAccessToken(
+      accessToken: authz.accessToken,
+      expiresInSeconds: 3300,
+    );
+    return authz.authClient(scopes: driveScopes);
+  }
 
-      return authz.authClient(scopes: driveScopes);
+  Future<String?> _getFirebaseIdToken() async {
+    try {
+      if (Firebase.apps.isEmpty) return null;
+      final fbUser = fb.FirebaseAuth.instance.currentUser;
+      if (fbUser == null) return null;
+      return await fbUser.getIdToken();
     } catch (e) {
-      debugPrint('Error getting Google Drive auth client: $e');
-      throw Exception('Failed to obtain Google Drive authorization: $e');
+      debugPrint('Failed to get Firebase ID token: $e');
+      return null;
     }
   }
 

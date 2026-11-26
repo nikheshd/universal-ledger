@@ -22,11 +22,13 @@ class GoogleDriveBackupService {
   });
 
   /// Obtains an authenticated [drive.DriveApi] instance.
-  Future<drive.DriveApi> _getDriveApi() async {
+  Future<drive.DriveApi> _getDriveApi({bool allowInteractive = false}) async {
     if (driveApiOverride != null) {
       return driveApiOverride!();
     }
-    final client = await authService.getDriveAuthClient();
+    final client = await authService.getDriveAuthClient(
+      allowInteractive: allowInteractive,
+    );
     if (client == null) {
       throw StateError('User is not authorized with Google Drive permissions.');
     }
@@ -34,7 +36,10 @@ class GoogleDriveBackupService {
   }
 
   /// Uploads a new SQLite snapshot of [db] into Google Drive's hidden `appDataFolder`.
-  Future<DriveBackupFile> uploadBackup({required AppDatabase db}) async {
+  Future<DriveBackupFile> uploadBackup({
+    required AppDatabase db,
+    bool allowInteractive = false,
+  }) async {
     // 0. Export settings, layouts, and category order into the database
     await LocalBackupService.exportSettingsToDatabase(db);
 
@@ -86,7 +91,7 @@ class GoogleDriveBackupService {
     }
 
     // 4. Construct Drive File metadata
-    final driveApi = await _getDriveApi();
+    final driveApi = await _getDriveApi(allowInteractive: allowInteractive);
     final driveFile = drive.File();
     driveFile.name = backupFileName;
     driveFile.parents = ['appDataFolder'];
@@ -144,8 +149,8 @@ class GoogleDriveBackupService {
   }
 
   /// Lists all Vidha backup snapshots stored in Google Drive's hidden `appDataFolder`.
-  Future<List<DriveBackupFile>> listBackups() async {
-    final driveApi = await _getDriveApi();
+  Future<List<DriveBackupFile>> listBackups({bool allowInteractive = false}) async {
+    final driveApi = await _getDriveApi(allowInteractive: allowInteractive);
 
     final fileList = await driveApi.files.list(
       spaces: 'appDataFolder',
@@ -200,8 +205,9 @@ class GoogleDriveBackupService {
   Future<RestoreResult> restoreBackup({
     required String fileId,
     required AppDatabase db,
+    bool allowInteractive = false,
   }) async {
-    final driveApi = await _getDriveApi();
+    final driveApi = await _getDriveApi(allowInteractive: allowInteractive);
 
     // 1. Download file stream
     final media = await driveApi.files.get(
@@ -247,17 +253,23 @@ class GoogleDriveBackupService {
   }
 
   /// Deletes a cloud backup snapshot from Google Drive.
-  Future<void> deleteBackup({required String fileId}) async {
-    final driveApi = await _getDriveApi();
+  Future<void> deleteBackup({
+    required String fileId,
+    bool allowInteractive = false,
+  }) async {
+    final driveApi = await _getDriveApi(allowInteractive: allowInteractive);
     await driveApi.files.delete(fileId);
   }
 
   /// Prunes older cloud backups so that at most [maxBackupsToKeep] remain in Drive.
   ///
   /// Returns the number of excess backup files deleted.
-  Future<int> pruneBackups({required int maxBackupsToKeep}) async {
+  Future<int> pruneBackups({
+    required int maxBackupsToKeep,
+    bool allowInteractive = false,
+  }) async {
     if (maxBackupsToKeep <= 0) return 0;
-    final backups = await listBackups();
+    final backups = await listBackups(allowInteractive: allowInteractive);
     // listBackups is sorted createdTime desc (newest first)
     if (backups.length <= maxBackupsToKeep) return 0;
 
@@ -265,7 +277,7 @@ class GoogleDriveBackupService {
     int deletedCount = 0;
     for (final file in toDelete) {
       try {
-        await deleteBackup(fileId: file.id);
+        await deleteBackup(fileId: file.id, allowInteractive: allowInteractive);
         deletedCount++;
       } catch (e) {
         debugPrint('Failed to prune old cloud backup ${file.id}: $e');

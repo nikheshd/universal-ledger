@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../database/database.dart';
 import '../../models/drive_backup_file.dart';
+import '../../services/auth/drive_token_service.dart';
+import '../../services/backup/auto_backup_scheduler.dart';
 import '../../services/backup/google_drive_backup_service.dart';
 import '../../services/backup/local_backup_service.dart';
 import '../../services/preferences/preferences_service.dart';
@@ -102,7 +105,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
       ),
     );
     try {
-      final backups = await driveBackupService.listBackups();
+      final backups = await driveBackupService.listBackups(allowInteractive: true);
       final enabled = await PreferencesService.getAutoBackupEnabled();
       final freq = await PreferencesService.getAutoBackupFrequencyDays();
       final maxB = await PreferencesService.getMaxCloudBackups();
@@ -114,6 +117,18 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
           autoBackupEnabled: enabled,
           autoBackupFrequencyDays: freq,
           maxCloudBackups: maxB,
+          needsDriveReauth: false,
+        ),
+      );
+    } on DriveReauthRequiredException catch (e) {
+      emit(
+        CloudBackupError(
+          message: e.message,
+          cachedBackups: _currentBackups(),
+          autoBackupEnabled: state.autoBackupEnabled,
+          autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+          maxCloudBackups: state.maxCloudBackups,
+          needsDriveReauth: true,
         ),
       );
     } catch (e) {
@@ -143,14 +158,20 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
       ),
     );
     try {
-      final newBackup = await driveBackupService.uploadBackup(db: database);
+      final newBackup = await driveBackupService.uploadBackup(
+        db: database,
+        allowInteractive: true,
+      );
 
       // Auto-prune older backups beyond max limit
       final maxBackups = await PreferencesService.getMaxCloudBackups();
-      await driveBackupService.pruneBackups(maxBackupsToKeep: maxBackups);
+      await driveBackupService.pruneBackups(
+        maxBackupsToKeep: maxBackups,
+        allowInteractive: true,
+      );
       await PreferencesService.setLastAutoBackupTime(DateTime.now());
 
-      final updatedBackups = await driveBackupService.listBackups();
+      final updatedBackups = await driveBackupService.listBackups(allowInteractive: true);
       final enabled = await PreferencesService.getAutoBackupEnabled();
       final freq = await PreferencesService.getAutoBackupFrequencyDays();
 
@@ -162,6 +183,18 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
           autoBackupEnabled: enabled,
           autoBackupFrequencyDays: freq,
           maxCloudBackups: maxBackups,
+          needsDriveReauth: false,
+        ),
+      );
+    } on DriveReauthRequiredException catch (e) {
+      emit(
+        CloudBackupError(
+          message: e.message,
+          cachedBackups: previousBackups,
+          autoBackupEnabled: state.autoBackupEnabled,
+          autoBackupFrequencyDays: state.autoBackupFrequencyDays,
+          maxCloudBackups: state.maxCloudBackups,
+          needsDriveReauth: true,
         ),
       );
     } catch (e) {
@@ -194,6 +227,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
       final result = await driveBackupService.restoreBackup(
         fileId: event.backup.id,
         db: database,
+        allowInteractive: true,
       );
 
       if (result.isSuccess) {
@@ -219,6 +253,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
             autoBackupEnabled: enabled,
             autoBackupFrequencyDays: freq,
             maxCloudBackups: maxB,
+            needsDriveReauth: false,
           ),
         );
       } else {
@@ -259,7 +294,10 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
       ),
     );
     try {
-      await driveBackupService.deleteBackup(fileId: event.fileId);
+      await driveBackupService.deleteBackup(
+        fileId: event.fileId,
+        allowInteractive: true,
+      );
       final updated = currentBackups.where((b) => b.id != event.fileId).toList();
       final enabled = await PreferencesService.getAutoBackupEnabled();
       final freq = await PreferencesService.getAutoBackupFrequencyDays();
@@ -273,6 +311,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
           autoBackupEnabled: enabled,
           autoBackupFrequencyDays: freq,
           maxCloudBackups: maxB,
+          needsDriveReauth: false,
         ),
       );
     } catch (e) {
@@ -293,7 +332,8 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
     Emitter<CloudBackupState> emit,
   ) async {
     try {
-      final user = driveBackupService.authService.currentUser;
+      final user = driveBackupService.authService.currentUser ??
+          await driveBackupService.authService.checkCurrentUser();
       if (user == null) return;
 
       final enabled = await PreferencesService.getAutoBackupEnabled();
@@ -303,16 +343,26 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
       final lastTime = await PreferencesService.getLastAutoBackupTime();
       final now = DateTime.now();
 
-      final bool isDue = lastTime == null || now.difference(lastTime).inDays >= freq;
+      final bool isDue = AutoBackupScheduler.isBackupDue(
+        lastBackupTime: lastTime,
+        frequencyDays: freq,
+        now: now,
+      );
       if (!isDue) return;
 
-      // Execute auto backup silently
-      final newBackup = await driveBackupService.uploadBackup(db: database);
+      // Execute auto backup silently (never triggers interactive sign-in popup)
+      final newBackup = await driveBackupService.uploadBackup(
+        db: database,
+        allowInteractive: false,
+      );
       final maxBackups = await PreferencesService.getMaxCloudBackups();
-      await driveBackupService.pruneBackups(maxBackupsToKeep: maxBackups);
+      await driveBackupService.pruneBackups(
+        maxBackupsToKeep: maxBackups,
+        allowInteractive: false,
+      );
       await PreferencesService.setLastAutoBackupTime(now);
 
-      final updatedBackups = await driveBackupService.listBackups();
+      final updatedBackups = await driveBackupService.listBackups(allowInteractive: false);
       emit(
         CloudBackupLoaded(
           backups: updatedBackups,
@@ -321,25 +371,44 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
           autoBackupEnabled: enabled,
           autoBackupFrequencyDays: freq,
           maxCloudBackups: maxBackups,
+          needsDriveReauth: false,
         ),
       );
-    } catch (_) {}
+    } on DriveReauthRequiredException catch (e) {
+      debugPrint('Silent auto backup skipped (re-auth needed): $e');
+      final enabled = await PreferencesService.getAutoBackupEnabled();
+      final freq = await PreferencesService.getAutoBackupFrequencyDays();
+      final maxB = await PreferencesService.getMaxCloudBackups();
+      emit(
+        CloudBackupLoaded(
+          backups: _currentBackups(),
+          lastBackupTime: _latestBackupTime(_currentBackups()),
+          autoBackupEnabled: enabled,
+          autoBackupFrequencyDays: freq,
+          maxCloudBackups: maxB,
+          needsDriveReauth: true,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Silent auto backup notice: $e');
+    }
   }
 
   Future<void> _onCheckAutoRestoreAfterLoginRequested(
     CheckAutoRestoreAfterLoginRequested event,
     Emitter<CloudBackupState> emit,
   ) async {
+    final enabled = await PreferencesService.getAutoBackupEnabled();
+    final freq = await PreferencesService.getAutoBackupFrequencyDays();
+    final maxB = await PreferencesService.getMaxCloudBackups();
+
     try {
       // 1. Inspect local database
       final stats = await LocalBackupService.getDatabaseStats(database);
       final bool isLocalEmpty = (stats.logCount == 0 && stats.repetitiveLogCount == 0);
 
-      // 2. Fetch cloud backups
-      final backups = await driveBackupService.listBackups();
-      final enabled = await PreferencesService.getAutoBackupEnabled();
-      final freq = await PreferencesService.getAutoBackupFrequencyDays();
-      final maxB = await PreferencesService.getMaxCloudBackups();
+      // 2. Fetch cloud backups silently (no sign-in popup on cold start)
+      final backups = await driveBackupService.listBackups(allowInteractive: false);
 
       // 3. If local database has no data and cloud backups exist, auto restore from latest!
       if (isLocalEmpty && backups.isNotEmpty) {
@@ -359,6 +428,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
           final result = await driveBackupService.restoreBackup(
             fileId: latestBackup.id,
             db: database,
+            allowInteractive: false,
           );
 
           if (result.isSuccess) {
@@ -379,6 +449,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
                 autoBackupEnabled: enabled,
                 autoBackupFrequencyDays: freq,
                 maxCloudBackups: maxB,
+                needsDriveReauth: false,
               ),
             );
             return;
@@ -394,19 +465,33 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
           autoBackupEnabled: enabled,
           autoBackupFrequencyDays: freq,
           maxCloudBackups: maxB,
+          needsDriveReauth: false,
         ),
       );
 
-      // Check if auto backup is due
+      // Check if foreground catch-up auto backup is due
       add(const CheckAutoBackupRequested());
+    } on DriveReauthRequiredException catch (e) {
+      debugPrint('Startup cloud sync needs Drive re-authorization: $e');
+      emit(
+        CloudBackupLoaded(
+          backups: _currentBackups(),
+          lastBackupTime: _latestBackupTime(_currentBackups()),
+          autoBackupEnabled: enabled,
+          autoBackupFrequencyDays: freq,
+          maxCloudBackups: maxB,
+          needsDriveReauth: true,
+        ),
+      );
     } catch (e) {
+      debugPrint('Startup cloud sync notice: $e');
       emit(
         CloudBackupError(
           message: 'Failed to sync with cloud: $e',
           cachedBackups: _currentBackups(),
-          autoBackupEnabled: state.autoBackupEnabled,
-          autoBackupFrequencyDays: state.autoBackupFrequencyDays,
-          maxCloudBackups: state.maxCloudBackups,
+          autoBackupEnabled: enabled,
+          autoBackupFrequencyDays: freq,
+          maxCloudBackups: maxB,
         ),
       );
     }
@@ -425,11 +510,18 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
     if (event.maxBackups != null) {
       await PreferencesService.setMaxCloudBackups(event.maxBackups!);
       try {
-        await driveBackupService.pruneBackups(maxBackupsToKeep: event.maxBackups!);
+        await driveBackupService.pruneBackups(
+          maxBackupsToKeep: event.maxBackups!,
+          allowInteractive: true,
+        );
       } catch (_) {}
     }
 
-    final backups = await driveBackupService.listBackups();
+    await AutoBackupScheduler.syncSchedule(
+      isAuthenticated: driveBackupService.authService.currentUser != null,
+    );
+
+    final backups = await driveBackupService.listBackups(allowInteractive: true);
     final enabled = await PreferencesService.getAutoBackupEnabled();
     final freq = await PreferencesService.getAutoBackupFrequencyDays();
     final maxB = await PreferencesService.getMaxCloudBackups();
@@ -441,6 +533,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
         autoBackupEnabled: enabled,
         autoBackupFrequencyDays: freq,
         maxCloudBackups: maxB,
+        needsDriveReauth: false,
       ),
     );
   }

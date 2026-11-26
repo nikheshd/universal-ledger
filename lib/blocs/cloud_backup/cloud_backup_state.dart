@@ -7,11 +7,13 @@ abstract class CloudBackupState extends Equatable {
   final bool? rawAutoBackupEnabled;
   final int? rawAutoBackupFrequencyDays;
   final int? rawMaxCloudBackups;
+  final bool needsDriveReauth;
 
   const CloudBackupState({
     this.rawAutoBackupEnabled,
     this.rawAutoBackupFrequencyDays,
     this.rawMaxCloudBackups,
+    this.needsDriveReauth = false,
   });
 
   bool get autoBackupEnabled => rawAutoBackupEnabled ?? true;
@@ -23,6 +25,7 @@ abstract class CloudBackupState extends Equatable {
         autoBackupEnabled,
         autoBackupFrequencyDays,
         maxCloudBackups,
+        needsDriveReauth,
       ];
 }
 
@@ -40,6 +43,7 @@ class CloudBackupLoading extends CloudBackupState {
     bool? autoBackupEnabled,
     int? autoBackupFrequencyDays,
     int? maxCloudBackups,
+    super.needsDriveReauth,
   }) : super(
           rawAutoBackupEnabled: autoBackupEnabled,
           rawAutoBackupFrequencyDays: autoBackupFrequencyDays,
@@ -52,6 +56,7 @@ class CloudBackupLoading extends CloudBackupState {
         autoBackupEnabled,
         autoBackupFrequencyDays,
         maxCloudBackups,
+        needsDriveReauth,
       ];
 }
 
@@ -70,6 +75,7 @@ class CloudBackupLoaded extends CloudBackupState {
     bool? autoBackupEnabled,
     int? autoBackupFrequencyDays,
     int? maxCloudBackups,
+    super.needsDriveReauth,
   }) : super(
           rawAutoBackupEnabled: autoBackupEnabled,
           rawAutoBackupFrequencyDays: autoBackupFrequencyDays,
@@ -85,6 +91,7 @@ class CloudBackupLoaded extends CloudBackupState {
         autoBackupEnabled,
         autoBackupFrequencyDays,
         maxCloudBackups,
+        needsDriveReauth,
       ];
 }
 
@@ -99,6 +106,7 @@ class CloudBackupError extends CloudBackupState {
     bool? autoBackupEnabled,
     int? autoBackupFrequencyDays,
     int? maxCloudBackups,
+    super.needsDriveReauth,
   }) : super(
           rawAutoBackupEnabled: autoBackupEnabled,
           rawAutoBackupFrequencyDays: autoBackupFrequencyDays,
@@ -112,5 +120,6 @@ class CloudBackupError extends CloudBackupState {
         autoBackupEnabled,
         autoBackupFrequencyDays,
         maxCloudBackups,
+        needsDriveReauth,
       ];
 }

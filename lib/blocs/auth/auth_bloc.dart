@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../services/auth/auth_service.dart';
+import '../../services/backup/auto_backup_scheduler.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
 
@@ -20,8 +21,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       final user = await authService.checkCurrentUser();
       if (user != null) {
+        await AutoBackupScheduler.syncSchedule(isAuthenticated: true);
         emit(Authenticated(user: user));
       } else {
+        await AutoBackupScheduler.syncSchedule(isAuthenticated: false);
         emit(const Unauthenticated());
       }
     } catch (e) {
@@ -36,6 +39,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(const AuthLoading(message: 'Signing in with Google...'));
     try {
       final user = await authService.signInWithGoogle();
+      await AutoBackupScheduler.syncSchedule(isAuthenticated: true);
       emit(Authenticated(user: user));
     } catch (e) {
       final errorStr = e.toString().replaceFirst('Exception: ', '');
@@ -53,6 +57,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     emit(const AuthLoading(message: 'Signing out...'));
     try {
+      await AutoBackupScheduler.cancel();
       await authService.signOut();
       emit(const Unauthenticated());
     } catch (e) {

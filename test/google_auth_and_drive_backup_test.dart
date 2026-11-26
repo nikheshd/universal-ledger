@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:googleapis_auth/googleapis_auth.dart' as gapis;
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ledger/blocs/auth/auth_bloc.dart';
 import 'package:universal_ledger/blocs/auth/auth_event.dart';
@@ -25,6 +28,8 @@ import 'package:universal_ledger/screens/home/home_screen.dart';
 import 'package:universal_ledger/screens/settings/cloud_sync_settings_screen.dart';
 import 'package:universal_ledger/screens/settings/settings_screen.dart';
 import 'package:universal_ledger/services/auth/auth_service.dart';
+import 'package:universal_ledger/services/auth/drive_token_service.dart';
+import 'package:universal_ledger/services/backup/auto_backup_scheduler.dart';
 import 'package:universal_ledger/services/backup/google_drive_backup_service.dart';
 import 'package:universal_ledger/services/backup/local_backup_service.dart';
 import 'package:universal_ledger/services/preferences/preferences_service.dart';
@@ -69,8 +74,25 @@ class FakeAuthService implements AuthService {
   }
 
   @override
-  Future<gapis.AuthClient?> getDriveAuthClient() async {
+  Future<gapis.AuthClient?> getDriveAuthClient({bool allowInteractive = false}) async {
     return null;
+  }
+}
+
+class InMemorySecureTokenStore implements SecureTokenStore {
+  final Map<String, String> _data = {};
+
+  @override
+  Future<String?> read(String key) async => _data[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    _data[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    _data.remove(key);
   }
 }
 
@@ -80,6 +102,7 @@ class FakeGoogleDriveBackupService extends Fake implements GoogleDriveBackupServ
   List<DriveBackupFile> backups;
   bool shouldFailUpload = false;
   bool shouldFailRestore = false;
+  bool shouldThrowReauthOnList = false;
   String? lastDeletedId;
   String? lastRestoredId;
   int? lastPrunedMaxKeep;
@@ -98,12 +121,18 @@ class FakeGoogleDriveBackupService extends Fake implements GoogleDriveBackupServ
         backups = initialBackups ?? [];
 
   @override
-  Future<List<DriveBackupFile>> listBackups() async {
+  Future<List<DriveBackupFile>> listBackups({bool allowInteractive = false}) async {
+    if (shouldThrowReauthOnList) {
+      throw const DriveReauthRequiredException('Reauth required');
+    }
     return List.from(backups);
   }
 
   @override
-  Future<DriveBackupFile> uploadBackup({required AppDatabase db}) async {
+  Future<DriveBackupFile> uploadBackup({
+    required AppDatabase db,
+    bool allowInteractive = false,
+  }) async {
     if (shouldFailUpload) {
       throw Exception('Drive quota exceeded');
     }
@@ -123,6 +152,7 @@ class FakeGoogleDriveBackupService extends Fake implements GoogleDriveBackupServ
   Future<RestoreResult> restoreBackup({
     required String fileId,
     required AppDatabase db,
+    bool allowInteractive = false,
   }) async {
     lastRestoredId = fileId;
     if (shouldFailRestore) {
@@ -148,13 +178,19 @@ class FakeGoogleDriveBackupService extends Fake implements GoogleDriveBackupServ
   }
 
   @override
-  Future<void> deleteBackup({required String fileId}) async {
+  Future<void> deleteBackup({
+    required String fileId,
+    bool allowInteractive = false,
+  }) async {
     lastDeletedId = fileId;
     backups.removeWhere((b) => b.id == fileId);
   }
 
   @override
-  Future<int> pruneBackups({required int maxBackupsToKeep}) async {
+  Future<int> pruneBackups({
+    required int maxBackupsToKeep,
+    bool allowInteractive = false,
+  }) async {
     lastPrunedMaxKeep = maxBackupsToKeep;
     if (backups.length <= maxBackupsToKeep) return 0;
     final toDelete = backups.sublist(maxBackupsToKeep);
@@ -1229,6 +1265,159 @@ void main() {
 
       expect(find.byType(CloudSyncSettingsScreen), findsOneWidget);
       expect(fakeAuthBloc.lastEvent, isNull);
+    });
+  });
+
+  group('DriveTokenService & Background Auto-Backup Scheduler', () {
+    test('exchangeServerAuthCode stores refresh token and returns access token', () async {
+      final tokenStore = InMemorySecureTokenStore();
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, endsWith('/exchangeDriveAuthCode'));
+        expect(request.headers['Authorization'], 'Bearer fb-id-token');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['serverAuthCode'], 'server-code-123');
+
+        return http.Response(
+          jsonEncode({
+            'accessToken': 'access-abc',
+            'refreshToken': 'refresh-xyz',
+            'expiresIn': 3600,
+          }),
+          200,
+        );
+      });
+
+      final service = DriveTokenService(
+        tokenStore: tokenStore,
+        httpClient: mockClient,
+        functionsBaseUrl: 'https://us-central1-vidha-bc947.cloudfunctions.net',
+      );
+
+      final token = await service.exchangeServerAuthCode(
+        firebaseIdToken: 'fb-id-token',
+        serverAuthCode: 'server-code-123',
+      );
+
+      expect(token.accessToken, 'access-abc');
+      expect(await service.hasRefreshToken(), isTrue);
+      final cached = await service.getCachedAccessToken();
+      expect(cached?.accessToken, 'access-abc');
+    });
+
+    test('getOrRefreshAccessToken refreshes via Cloud Function and clears tokens on 401 invalid_grant', () async {
+      final tokenStore = InMemorySecureTokenStore();
+      await tokenStore.write('drive_oauth_refresh_token_v1', 'stored-refresh-token');
+
+      var returnInvalidGrant = false;
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, endsWith('/refreshDriveAccessToken'));
+        if (returnInvalidGrant) {
+          return http.Response(
+            jsonEncode({'error': 'invalid_grant', 'message': 'Token revoked'}),
+            401,
+          );
+        }
+        return http.Response(
+          jsonEncode({'accessToken': 'fresh-access-1', 'expiresIn': 3600}),
+          200,
+        );
+      });
+
+      final service = DriveTokenService(
+        tokenStore: tokenStore,
+        httpClient: mockClient,
+        functionsBaseUrl: 'https://us-central1-vidha-bc947.cloudfunctions.net',
+      );
+
+      final refreshed = await service.getOrRefreshAccessToken(
+        getFirebaseIdToken: () async => 'fb-id-token',
+      );
+      expect(refreshed.accessToken, 'fresh-access-1');
+
+      // Expire cached token manually and simulate Google revocation
+      await tokenStore.write(
+        'drive_oauth_access_expiry_v1',
+        DateTime.now().toUtc().subtract(const Duration(minutes: 5)).toIso8601String(),
+      );
+      returnInvalidGrant = true;
+
+      await expectLater(
+        () => service.getOrRefreshAccessToken(
+          getFirebaseIdToken: () async => 'fb-id-token',
+        ),
+        throwsA(isA<DriveReauthRequiredException>()),
+      );
+      expect(await service.hasRefreshToken(), isFalse);
+    });
+
+    test('GoogleAuthService.checkCurrentUser restores cached user without invoking GoogleSignIn popup', () async {
+      SharedPreferences.setMockInitialValues({
+        'auth_persisted_user_v1': jsonEncode(
+          const AuthUser(
+            id: 'uid-99',
+            email: 'persisted@vidha.app',
+            displayName: 'Persisted User',
+          ).toJson(),
+        ),
+      });
+
+      final authService = GoogleAuthService(
+        tokenService: DriveTokenService(tokenStore: InMemorySecureTokenStore()),
+      );
+      final user = await authService.checkCurrentUser();
+      expect(user, isNotNull);
+      expect(user!.email, 'persisted@vidha.app');
+    });
+
+    test('AutoBackupScheduler.isBackupDue checks elapsed interval accurately', () {
+      final now = DateTime(2026, 11, 26, 12, 0);
+      expect(
+        AutoBackupScheduler.isBackupDue(lastBackupTime: null, frequencyDays: 7, now: now),
+        isTrue,
+      );
+      expect(
+        AutoBackupScheduler.isBackupDue(
+          lastBackupTime: now.subtract(const Duration(days: 6, hours: 23)),
+          frequencyDays: 7,
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        AutoBackupScheduler.isBackupDue(
+          lastBackupTime: now.subtract(const Duration(days: 3)),
+          frequencyDays: 7,
+          now: now,
+        ),
+        isFalse,
+      );
+    });
+
+    test('CloudBackupBloc sets needsDriveReauth without emitting error toast on silent startup check', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await db.into(db.templates).insert(TemplatesCompanion.insert(name: 'Habit'));
+      await db.into(db.logs).insert(
+        LogsCompanion.insert(templateId: 'Habit', logTime: DateTime.now()),
+      );
+
+      final fakeDrive = FakeGoogleDriveBackupService()..shouldThrowReauthOnList = true;
+      final cloudBloc = CloudBackupBloc(
+        driveBackupService: fakeDrive,
+        database: db,
+      );
+
+      final states = <CloudBackupState>[];
+      final sub = cloudBloc.stream.listen(states.add);
+
+      cloudBloc.add(const CheckAutoRestoreAfterLoginRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(states.last, isA<CloudBackupLoaded>());
+      expect(states.last.needsDriveReauth, isTrue);
+
+      await sub.cancel();
+      await cloudBloc.close();
+      await db.close();
     });
   });
 }

@@ -17,6 +17,10 @@ A Flutter project might look overwhelming at first because it contains files for
     * `repetitive_logs/`: Manages scheduled and repetitive recurring log configurations.
     * `cloud_backup/`: Manages Google Drive backups, auto-backup cadence, and restore.
     * `settings/`: Manages data imports, local backup files, and database cleanup.
+  * **`lib/services/`**: Core platform and business services.
+    * `auth/`: `auth_service.dart` (zero-popup Google/Firebase session management) and `drive_token_service.dart` (Cloud Function OAuth exchange/refresh + `FlutterSecureStorage`).
+    * `backup/`: `google_drive_backup_service.dart` (`appDataFolder` sync), `local_backup_service.dart` (SQLite snapshot/restore), and `auto_backup_scheduler.dart` (`WorkManager` periodic background backup).
+* **`functions/`**: TypeScript Firebase Cloud Functions (`exchangeDriveAuthCode`, `refreshDriveAccessToken`) for stateless Google Drive OAuth token exchange/refresh.
   * **`lib/models/`**: Domain models and cross-cutting enums.
     * `overview_period.dart`: Time periods for overview metrics and streak calculations (`daily`, `weekly`, `monthly`, `yearly`).
     * `app_preferences.dart`: User preference models and enums.

@@ -62,7 +62,25 @@ class PrivacySettingsScreen extends StatelessWidget {
                     icon: Icons.sync_lock_rounded,
                     title: 'Direct Device-to-Google Transfer',
                     description:
-                        'Your device signs in with Google OAuth and exchanges backups directly with Google Drive over HTTPS using your account\'s private permission token. Your data and backups never pass through, touch, or become accessible to the developer.',
+                        'Your ledger data and backup files travel directly between your device and your personal Google Drive over HTTPS. Your ledger entries and backup snapshots never pass through, touch, or get stored on any developer server.',
+                    colorScheme: colorScheme,
+                    textTheme: textTheme,
+                  ),
+                  const SizedBox(height: 12),
+                  _buildInfoRow(
+                    icon: Icons.vpn_key_outlined,
+                    title: 'Stateless OAuth Token Exchange',
+                    description:
+                        'When you sign in or when scheduled auto-backup refreshes an expired Drive access token, Vidha uses a stateless Firebase Cloud Function solely to exchange OAuth permission codes without embedding client secrets in the app. No user data or tokens are logged or stored on any server.',
+                    colorScheme: colorScheme,
+                    textTheme: textTheme,
+                  ),
+                  const SizedBox(height: 12),
+                  _buildInfoRow(
+                    icon: Icons.schedule_rounded,
+                    title: 'Background Auto-Backup & Keystore Encryption',
+                    description:
+                        'When automatic cloud backup is enabled, Android WorkManager runs periodically while connected to the internet so backups stay up to date even if you have not opened the app. Your refresh token is encrypted on-device in Android Keystore and deleted immediately if you sign out.',
                     colorScheme: colorScheme,
                     textTheme: textTheme,
                   ),

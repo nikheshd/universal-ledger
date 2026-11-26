@@ -1,0 +1,147 @@
+import 'dart:io';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:workmanager/workmanager.dart';
+
+import '../../database/database.dart';
+import '../auth/auth_service.dart';
+import '../auth/drive_token_service.dart';
+import '../preferences/preferences_service.dart';
+import 'google_drive_backup_service.dart';
+
+const String kAutoBackupUniqueName = 'vidha_auto_backup_periodic';
+const String kAutoBackupTaskName = 'vidhaAutoBackupTask';
+
+/// Top-level background dispatcher invoked by Android WorkManager even when the app is closed.
+@pragma('vm:entry-point')
+void autoBackupCallbackDispatcher() {
+  Workmanager().executeTask((taskName, inputData) async {
+    if (taskName != kAutoBackupTaskName) {
+      return true;
+    }
+
+    WidgetsFlutterBinding.ensureInitialized();
+
+    AppDatabase? db;
+    try {
+      if (!Platform.isWindows && !Platform.isLinux && Firebase.apps.isEmpty) {
+        await Firebase.initializeApp();
+      }
+
+      final enabled = await PreferencesService.getAutoBackupEnabled();
+      if (!enabled) return true;
+
+      final authService = GoogleAuthService();
+      final user = await authService.checkCurrentUser();
+      if (user == null) return true;
+
+      final freqDays = await PreferencesService.getAutoBackupFrequencyDays();
+      final lastTime = await PreferencesService.getLastAutoBackupTime();
+      final now = DateTime.now();
+
+      if (!AutoBackupScheduler.isBackupDue(
+        lastBackupTime: lastTime,
+        frequencyDays: freqDays,
+        now: now,
+      )) {
+        return true;
+      }
+
+      db = AppDatabase();
+      final driveService = GoogleDriveBackupService(authService: authService);
+      await driveService.uploadBackup(db: db, allowInteractive: false);
+
+      final maxBackups = await PreferencesService.getMaxCloudBackups();
+      await driveService.pruneBackups(
+        maxBackupsToKeep: maxBackups,
+        allowInteractive: false,
+      );
+      await PreferencesService.setLastAutoBackupTime(now);
+      return true;
+    } on DriveReauthRequiredException catch (e) {
+      debugPrint('Background auto backup skipped (re-auth needed): $e');
+      // Return true so WorkManager does not spin on a revoked grant.
+      return true;
+    } catch (e) {
+      debugPrint('Background auto backup failed, will retry: $e');
+      return false;
+    } finally {
+      await db?.close();
+    }
+  });
+}
+
+/// Manages registration and cancellation of periodic background cloud backups via [Workmanager].
+class AutoBackupScheduler {
+  static bool get _isSupportedPlatform =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  static bool _initialized = false;
+
+  /// Initializes [Workmanager] on supported mobile platforms.
+  static Future<void> initialize() async {
+    if (!_isSupportedPlatform || _initialized) return;
+    try {
+      await Workmanager().initialize(autoBackupCallbackDispatcher);
+      _initialized = true;
+    } catch (e) {
+      debugPrint('AutoBackupScheduler initialization notice: $e');
+    }
+  }
+
+  /// Evaluates whether enough time has elapsed since [lastBackupTime] for [frequencyDays].
+  static bool isBackupDue({
+    required DateTime? lastBackupTime,
+    required int frequencyDays,
+    DateTime? now,
+  }) {
+    if (lastBackupTime == null) return true;
+    final current = now ?? DateTime.now();
+    // Use exact Duration comparison so 6d 23h doesn't truncate prematurely,
+    // while giving a small 1-hour grace window for periodic Doze jitter.
+    final requiredInterval = Duration(days: frequencyDays) - const Duration(hours: 1);
+    return current.difference(lastBackupTime) >= requiredInterval;
+  }
+
+  /// Registers or cancels the periodic background task based on current user & settings.
+  static Future<void> syncSchedule({required bool isAuthenticated}) async {
+    if (!_isSupportedPlatform) return;
+    await initialize();
+
+    try {
+      final enabled = await PreferencesService.getAutoBackupEnabled();
+      if (!isAuthenticated || !enabled) {
+        await Workmanager().cancelByUniqueName(kAutoBackupUniqueName);
+        return;
+      }
+
+      // Check every 12 hours when connected to internet; inside the worker,
+      // `isBackupDue` enforces the user's configured `frequencyDays` (1, 3, 7, etc.).
+      await Workmanager().registerPeriodicTask(
+        kAutoBackupUniqueName,
+        kAutoBackupTaskName,
+        frequency: const Duration(hours: 12),
+        initialDelay: const Duration(minutes: 15),
+        constraints: Constraints(
+          networkType: NetworkType.connected,
+        ),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+        backoffPolicy: BackoffPolicy.exponential,
+        backoffPolicyDelay: const Duration(minutes: 15),
+      );
+    } catch (e) {
+      debugPrint('Failed syncing auto-backup WorkManager schedule: $e');
+    }
+  }
+
+  /// Cancels any scheduled background backups (e.g. on sign-out).
+  static Future<void> cancel() async {
+    if (!_isSupportedPlatform) return;
+    try {
+      await Workmanager().cancelByUniqueName(kAutoBackupUniqueName);
+    } catch (e) {
+      debugPrint('Failed cancelling auto-backup schedule: $e');
+    }
+  }
+}

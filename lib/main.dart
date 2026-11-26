@@ -23,6 +23,7 @@ import 'blocs/auth/auth_bloc.dart';
 import 'blocs/auth/auth_event.dart';
 import 'blocs/cloud_backup/cloud_backup_bloc.dart';
 import 'services/auth/auth_service.dart';
+import 'services/backup/auto_backup_scheduler.dart';
 import 'services/backup/google_drive_backup_service.dart';
 import 'services/category_order_service.dart';
 import 'screens/main_navigation_screen.dart';
@@ -62,6 +63,7 @@ void main() async {
     } catch (e) {
       debugPrint('Firebase initialization failed: $e');
     }
+    await AutoBackupScheduler.initialize();
   }
 
   // Initialize the database singleton
