@@ -106,6 +106,7 @@ class FakeGoogleDriveBackupService extends Fake implements GoogleDriveBackupServ
   String? lastDeletedId;
   String? lastRestoredId;
   int? lastPrunedMaxKeep;
+  int listBackupsCallCount = 0;
 
   FakeGoogleDriveBackupService({
     AuthService? authService,
@@ -122,6 +123,7 @@ class FakeGoogleDriveBackupService extends Fake implements GoogleDriveBackupServ
 
   @override
   Future<List<DriveBackupFile>> listBackups({bool allowInteractive = false}) async {
+    listBackupsCallCount++;
     if (shouldThrowReauthOnList) {
       throw const DriveReauthRequiredException('Reauth required');
     }
@@ -707,6 +709,7 @@ void main() {
     });
 
     test('CheckAutoRestoreAfterLoginRequested does NOT auto-restore when local database has existing records', () async {
+      await PreferencesService.setLastAutoBackupTime(DateTime.now());
       final db = AppDatabase(NativeDatabase.memory());
       await db.into(db.templates).insert(
         TemplatesCompanion.insert(name: 'Existing Habit'),
@@ -737,13 +740,14 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       expect(fakeDrive.lastRestoredId, isNull);
+      expect(fakeDrive.listBackupsCallCount, 0);
       expect(
         states.any((s) => s is CloudBackupLoaded && s.successMessage == 'Restored from cloud backup'),
         isFalse,
       );
       final initialLoaded = states.first as CloudBackupLoaded;
       expect(initialLoaded.successMessage, isNull);
-      expect(initialLoaded.backups.length, 1);
+      expect(initialLoaded.backups, isEmpty);
 
       await sub.cancel();
       await cloudBloc.close();
@@ -1395,10 +1399,6 @@ void main() {
 
     test('CloudBackupBloc sets needsDriveReauth without emitting error toast on silent startup check', () async {
       final db = AppDatabase(NativeDatabase.memory());
-      await db.into(db.templates).insert(TemplatesCompanion.insert(name: 'Habit'));
-      await db.into(db.logs).insert(
-        LogsCompanion.insert(templateId: 'Habit', logTime: DateTime.now()),
-      );
 
       final fakeDrive = FakeGoogleDriveBackupService()..shouldThrowReauthOnList = true;
       final cloudBloc = CloudBackupBloc(

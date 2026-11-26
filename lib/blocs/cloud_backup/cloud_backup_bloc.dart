@@ -407,11 +407,30 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
       final stats = await LocalBackupService.getDatabaseStats(database);
       final bool isLocalEmpty = (stats.logCount == 0 && stats.repetitiveLogCount == 0);
 
-      // 2. Fetch cloud backups silently (no sign-in popup on cold start)
+      // 2. Skip querying Google Drive on startup when local data already exists
+      //    to avoid unnecessary Cloud Function token refreshes on every app open.
+      if (!isLocalEmpty) {
+        final cached = _currentBackups();
+        final lastBackupTime =
+            _latestBackupTime(cached) ?? await PreferencesService.getLastAutoBackupTime();
+        emit(
+          CloudBackupLoaded(
+            backups: cached,
+            lastBackupTime: lastBackupTime,
+            autoBackupEnabled: enabled,
+            autoBackupFrequencyDays: freq,
+            maxCloudBackups: maxB,
+            needsDriveReauth: false,
+          ),
+        );
+        add(const CheckAutoBackupRequested());
+        return;
+      }
+
+      // 3. Local database is empty — fetch cloud backups silently and auto-restore if present
       final backups = await driveBackupService.listBackups(allowInteractive: false);
 
-      // 3. If local database has no data and cloud backups exist, auto restore from latest!
-      if (isLocalEmpty && backups.isNotEmpty) {
+      if (backups.isNotEmpty) {
         final latestBackup = backups.first;
         if (_lastAutoRestoredBackupId != latestBackup.id) {
           _lastAutoRestoredBackupId = latestBackup.id;
