@@ -627,6 +627,7 @@ void main() {
 
       final PacedProgressBar bar = tester.widget(find.byType(PacedProgressBar));
       expect(bar.progress, closeTo(0.4, 0.01)); // 0.8 * 0.5
+      expect(bar.pace, closeTo(0.5, 0.01)); // 12:00 PM is 50% through the daily window
       expect(find.textContaining('40%'), findsOneWidget);
     });
 

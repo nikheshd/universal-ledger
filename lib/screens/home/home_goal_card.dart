@@ -100,13 +100,11 @@ class HomeGoalCard extends StatelessWidget {
         startOfYearMonth: soy,
       );
 
-      // Compute period pace (e.g., Nov 24 is 80% through the period) for all non-daily recurring goals
-      if (freq != GoalFrequency.daily) {
-        final totalDuration = currentWindow.end.difference(currentWindow.start).inMilliseconds;
-        final elapsed = now.difference(currentWindow.start).inMilliseconds;
-        if (totalDuration > 0) {
-          periodPace = (elapsed / totalDuration).clamp(0.0, 1.0);
-        }
+      // Compute period pace across all recurring goals (including daily) so UI matches goal history cards.
+      final totalDuration = currentWindow.end.difference(currentWindow.start).inMilliseconds;
+      final elapsed = now.difference(currentWindow.start).inMilliseconds;
+      if (totalDuration > 0) {
+        periodPace = (elapsed / totalDuration).clamp(0.0, 1.0);
       }
 
       timeLeftStr = GoalMetricDefinition.formatTimeLeft(
