@@ -1419,6 +1419,100 @@ void main() {
       await cloudBloc.close();
       await db.close();
     });
+
+    test('PreferencesService.shouldShowSignInPrompt enforces 7-day cooldown', () async {
+      SharedPreferences.setMockInitialValues({});
+      final now = DateTime(2026, 11, 27, 12, 0);
+
+      expect(await PreferencesService.shouldShowSignInPrompt(now: now), isTrue);
+
+      await PreferencesService.setLastSignInPromptTime(now);
+      expect(
+        await PreferencesService.shouldShowSignInPrompt(
+          now: now.add(const Duration(days: 6)),
+        ),
+        isFalse,
+      );
+      expect(
+        await PreferencesService.shouldShowSignInPrompt(
+          now: now.add(const Duration(days: 7)),
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('HomeScreen shows sign-in prompt on first launch when unauthenticated and respects 7-day cooldown on dismiss', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final now = DateTime(2026, 11, 27, 12, 0);
+      final fakeAuthBloc = FakeAuthBloc(state: const Unauthenticated());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<AuthBloc>.value(value: fakeAuthBloc),
+              BlocProvider<CloudBackupBloc>.value(value: FakeCloudBackupBloc()),
+              BlocProvider<TemplatesBloc>.value(value: FakeTemplatesBloc()),
+              BlocProvider<LogsBloc>.value(value: FakeLogsBloc()),
+              BlocProvider<RepetitiveLogsBloc>.value(value: FakeRepetitiveLogsBloc()),
+              BlocProvider<PreferencesBloc>.value(value: FakePreferencesBloc()),
+            ],
+            child: HomeScreen(
+              testTime: now,
+              enableSignInPromptOverride: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Back up your ledger to Google Drive'), findsOneWidget);
+      expect(find.byKey(const Key('signin_prompt_continue_button')), findsOneWidget);
+      expect(find.byKey(const Key('signin_prompt_later_button')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('signin_prompt_later_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Back up your ledger to Google Drive'), findsNothing);
+      expect(fakeAuthBloc.lastEvent, isNull);
+      expect(
+        await PreferencesService.shouldShowSignInPrompt(
+          now: now.add(const Duration(days: 3)),
+        ),
+        isFalse,
+      );
+    });
+
+    testWidgets('HomeScreen sign-in prompt Continue button dispatches AuthSignInRequested', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final fakeAuthBloc = FakeAuthBloc(state: const Unauthenticated());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<AuthBloc>.value(value: fakeAuthBloc),
+              BlocProvider<CloudBackupBloc>.value(value: FakeCloudBackupBloc()),
+              BlocProvider<TemplatesBloc>.value(value: FakeTemplatesBloc()),
+              BlocProvider<LogsBloc>.value(value: FakeLogsBloc()),
+              BlocProvider<RepetitiveLogsBloc>.value(value: FakeRepetitiveLogsBloc()),
+              BlocProvider<PreferencesBloc>.value(value: FakePreferencesBloc()),
+            ],
+            child: const HomeScreen(
+              enableSignInPromptOverride: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('signin_prompt_continue_button')));
+      await tester.pumpAndSettle();
+
+      expect(fakeAuthBloc.lastEvent, isA<AuthSignInRequested>());
+    });
   });
 }
 

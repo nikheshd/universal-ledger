@@ -245,7 +245,9 @@ void main() {
       await tester.tap(find.byIcon(Icons.tune_rounded));
       await tester.pumpAndSettle();
 
-      // Select 'No Tag' chip in filter bottom sheet
+      // Select a category first so Tags section is shown, then select 'No Tag' chip
+      await tester.tap(find.widgetWithText(FilterChip, 'Food & Dining').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilterChip, 'No Tag'));
       await tester.pumpAndSettle();
 
@@ -260,7 +262,7 @@ void main() {
       expect(find.text('Burger Joint'), findsNothing);
       expect(find.text('Pizza Dinner'), findsNothing);
       expect(find.text('Bench Press'), findsNothing);
-      expect(find.text('Food & Dining'), findsOneWidget); // log3
+      expect(find.text('Food & Dining'), findsWidgets); // log3 + active category filter chip
     });
 
     testWidgets('Date filter "Today" shows only logs recorded today', (tester) async {

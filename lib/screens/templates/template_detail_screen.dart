@@ -27,6 +27,7 @@ import '../logs/quick_log_bottom_sheet.dart';
 import '../tags/tag_manager_modal.dart';
 import '../../widgets/edit_tag_modal.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/info_tooltip_icon.dart';
 import '../../widgets/tag_box.dart';
 import 'create_template_screen.dart';
 import 'create_goal_screen.dart';
@@ -55,7 +56,7 @@ class TemplateDetailArgs {
 /// Displays category metadata, configured tracking schema, formulas,
 /// recent activity/logs, quick-log entry triggers, and modular placeholder
 /// sections for upcoming Goals and Dashboards.
-class TemplateDetailScreen extends StatelessWidget {
+class TemplateDetailScreen extends StatefulWidget {
   /// The initial template entity to display.
   final Template template;
 
@@ -72,6 +73,23 @@ class TemplateDetailScreen extends StatelessWidget {
     this.isPreview = false,
     this.previewTags,
   });
+
+  @override
+  State<TemplateDetailScreen> createState() => _TemplateDetailScreenState();
+}
+
+class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
+  late bool _showMore;
+
+  bool get isPreview => widget.isPreview;
+  Template get template => widget.template;
+  List<DefaultTagPreset>? get previewTags => widget.previewTags;
+
+  @override
+  void initState() {
+    super.initState();
+    _showMore = widget.isPreview;
+  }
 
   /// Formats [dt] into human-readable 12-hour time (e.g. `'2:30 PM'`).
   String _formatTime(DateTime dt) {
@@ -401,7 +419,7 @@ class TemplateDetailScreen extends StatelessWidget {
                   vertical: styles?.spacingSmall ?? 8.0,
                 ),
                 children: [
-                  // 1. Hero Category Banner
+                  // 1. Hero Category Banner (Category, Description, Log Entry)
                   _buildHeroBanner(context, currentTemplate, accentColor),
                   const SizedBox(height: 14),
 
@@ -409,34 +427,60 @@ class TemplateDetailScreen extends StatelessWidget {
                     // 2. Import & Export Cards
                     _buildImportExportSection(context, currentTemplate, accentColor),
                     const SizedBox(height: 16),
+
+                    // 3. Goals
+                    _buildGoalsSection(context, currentTemplate, accentColor),
+                    const SizedBox(height: 12),
+
+                    // View More / View Less Toggle
+                    Center(
+                      child: OutlinedButton.icon(
+                        key: const Key('category_view_more_button'),
+                        onPressed: () => setState(() => _showMore = !_showMore),
+                        icon: Icon(
+                          _showMore ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                          size: 18,
+                        ),
+                        label: Text(_showMore ? 'View Less' : 'View More'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: accentColor,
+                          side: BorderSide(color: accentColor.withValues(alpha: 0.35)),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                   ],
 
-                  // 3. Category Tags
-                  _buildTagsSection(context, currentTemplate, accentColor),
-                  const SizedBox(height: 16),
+                  if (_showMore) ...[
+                    // 4. Configured Fields & Log Display Pattern
+                    _buildSchemaSection(context, currentTemplate, accentColor),
+                    const SizedBox(height: 16),
 
-                  // 4. Configured Fields & Schema
-                  _buildSchemaSection(context, currentTemplate, accentColor),
-                  const SizedBox(height: 16),
+                    // 5. Allowed Sub-Log Categories
+                    _buildAllowedSubLogsSection(context, currentTemplate, accentColor),
+                    const SizedBox(height: 16),
 
-                  // 5. Allowed Sub-Log Categories (Read-Only)
-                  _buildAllowedSubLogsSection(context, currentTemplate, accentColor),
-                  const SizedBox(height: 16),
+                    // 6. Category Tags
+                    _buildTagsSection(context, currentTemplate, accentColor),
+                    const SizedBox(height: 16),
 
-                  // 6. Tag Slot Guidelines
-                  _buildTagDescriptionsSection(context, currentTemplate, accentColor),
-                  const SizedBox(height: 16),
+                    // 7. Tag Slot Guidelines
+                    _buildTagDescriptionsSection(context, currentTemplate, accentColor),
+                    const SizedBox(height: 16),
+
+                    if (!isPreview) ...[
+                      // 8. Automations
+                      _buildAutomationsSection(context, currentTemplate, accentColor),
+                      const SizedBox(height: 16),
+                    ],
+                  ],
 
                   if (!isPreview) ...[
-                    // 7. Goals
-                    _buildGoalsSection(context, currentTemplate, accentColor),
-                    const SizedBox(height: 16),
-
-                    // 8. Automations
-                    _buildAutomationsSection(context, currentTemplate, accentColor),
-                    const SizedBox(height: 16),
-
-                    // 9. Recent Activity / Logs
+                    // 9. Recent Activity / Logs (Always at the end)
                     _buildRecentLogsSection(context, currentTemplate),
                     const SizedBox(height: 24),
                   ],
@@ -1373,19 +1417,28 @@ class TemplateDetailScreen extends StatelessWidget {
               children: [
                 Icon(Icons.account_tree_outlined, size: 20, color: accentColor),
                 const SizedBox(width: 8),
-                Text(
-                  'Allowed Sub-Log Categories',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Allowed Sub-Log Categories',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const InfoTooltipIcon(
+                        title: 'Allowed Sub-Log Categories',
+                        message:
+                            'Sub-log categories permitted under this category. Configurable in edit category.',
+                      ),
+                    ],
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Sub-log categories permitted under this category. Configurable in edit category.',
-              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
             if (allowedIds == null)
@@ -1450,18 +1503,28 @@ class TemplateDetailScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.label_outlined, size: 20, color: accentColor),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Tag Slot Guidelines',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(Icons.label_outlined, size: 20, color: accentColor),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Tag Slot Guidelines',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      const InfoTooltipIcon(
+                        title: 'Tag Slot Guidelines',
+                        message:
+                            'Describe what each tag slot (1 to 5) represents in this category. Used for AI log parsing.',
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.edit_outlined, size: 18),
@@ -1472,11 +1535,6 @@ class TemplateDetailScreen extends StatelessWidget {
                   onPressed: () => _openTagDescriptionsModal(context, currentTemplate, accentColor),
                 ),
               ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Describe what each tag slot (1 to 5) represents in this category. Used for AI log parsing.',
-              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
             if (tagDescriptions.isEmpty)
@@ -1720,18 +1778,28 @@ class TemplateDetailScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.bolt_rounded, size: 20, color: accentColor),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Automations',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(Icons.bolt_rounded, size: 20, color: accentColor),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Automations',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      InfoTooltipIcon(
+                        title: 'Automations',
+                        message:
+                            'Automatically create and link a child log whenever a log is saved under ${currentTemplate.name}.',
+                      ),
+                    ],
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: () => _openAutomationModal(context, currentTemplate: currentTemplate),
@@ -1743,11 +1811,6 @@ class TemplateDetailScreen extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Automatically create and link a child log whenever a log is saved under ${currentTemplate.name}.',
-              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             if (automations.isEmpty)
@@ -1990,6 +2053,12 @@ class TemplateDetailScreen extends StatelessWidget {
                             color: colorScheme.onSurface,
                           ),
                         ),
+                        const SizedBox(width: 4),
+                        const InfoTooltipIcon(
+                          title: 'Goals',
+                          message:
+                              'Track recurring targets or milestones evaluated against your logs.',
+                        ),
                         if (goals.isNotEmpty) ...[
                           const SizedBox(width: 6),
                           Container(
@@ -2019,11 +2088,6 @@ class TemplateDetailScreen extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Track recurring targets or milestones evaluated against your logs.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 12),
                 if (goals.isEmpty) ...[

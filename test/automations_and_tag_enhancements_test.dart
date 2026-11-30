@@ -779,6 +779,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const Key('category_view_more_button')));
+      await tester.pumpAndSettle();
+
       expect(find.text('Allowed Sub-Log Categories'), findsOneWidget);
       expect(find.text('Alpha Sublog'), findsOneWidget);
       expect(find.text('Beta Sublog'), findsOneWidget);
@@ -821,6 +824,9 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('category_view_more_button')));
       await tester.pumpAndSettle();
 
       // Tag Slot Guidelines exists on category view
@@ -900,6 +906,9 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('category_view_more_button')));
       await tester.pumpAndSettle();
 
       // Verify card elements

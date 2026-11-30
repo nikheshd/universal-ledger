@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import '../services/logging/app_logger.dart';
 import '../utils/formula_evaluator.dart';
 import '../utils/repetition_calculator.dart';
 
@@ -501,10 +502,12 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration {
     return MigrationStrategy(
       onCreate: (Migrator m) async {
+        AppLogger.info('Database', 'Creating database schema v$schemaVersion');
         await m.createAll();
         await _seedInitialData();
       },
       onUpgrade: (Migrator m, int from, int to) async {
+        AppLogger.info('Database', 'Upgrading database schema from v$from to v$to');
         Future<void> addColumnSafely(TableInfo<Table, dynamic> table, GeneratedColumn column) async {
           try {
             await m.addColumn(table, column);
@@ -656,6 +659,10 @@ class AppDatabase extends _$AppDatabase {
         }
       },
       beforeOpen: (details) async {
+        AppLogger.info(
+          'Database',
+          'Opening database (wasCreated=${details.wasCreated}, versionBefore=${details.versionBefore}, versionNow=${details.versionNow})',
+        );
         try {
           await customStatement('CREATE TABLE IF NOT EXISTS deleted_logs (id TEXT NOT NULL PRIMARY KEY, template_id TEXT NOT NULL, parent_log_id TEXT, repetitive_log_id TEXT, installment_index INTEGER, log_time INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER NOT NULL, tag1 TEXT, tag2 TEXT, tag3 TEXT, tag4 TEXT, tag5 TEXT, tag6 TEXT, tag7 TEXT, tag8 TEXT, tag9 TEXT, tag10 TEXT, name TEXT, numeric1 REAL, unit1 TEXT, numeric2 REAL, unit2 TEXT, numeric3 REAL, unit3 TEXT, numeric4 REAL, unit4 TEXT, numeric5 REAL, unit5 TEXT, numeric6 REAL, unit6 TEXT, numeric7 REAL, unit7 TEXT, numeric8 REAL, unit8 TEXT, numeric9 REAL, unit9 TEXT, numeric10 REAL, unit10 TEXT, child_count INTEGER, string1 TEXT, string2 TEXT, string3 TEXT, metadata_json TEXT);');
         } catch (_) {}
@@ -1040,9 +1047,12 @@ class AppDatabase extends _$AppDatabase {
   }) async {
     if (formulas.isEmpty) return;
 
-    // 1. Populate standard logs
-    final existingLogs = await (select(logs)..where((l) => l.templateId.equals(templateId))).get();
-    for (final log in existingLogs) {
+    // 1. Populate standard logs in chronological order so historical functions (LAST, MAX, MIN, AVG) work
+    final existingLogs = await (select(logs)..where((l) => l.templateId.equals(templateId))).get()
+      ..sort((a, b) => a.logTime.compareTo(b.logTime));
+    for (int i = 0; i < existingLogs.length; i++) {
+      final log = existingLogs[i];
+      final previousLogs = existingLogs.sublist(0, i);
       final currentValues = <int, double?>{
         1: log.numeric1,
         2: log.numeric2,
@@ -1065,6 +1075,7 @@ class AppDatabase extends _$AppDatabase {
             formula: formula,
             numericValues: currentValues,
             fieldLabels: fieldLabels,
+            previousLogs: previousLogs,
           );
           currentValues[slot] = val;
           updatedValues[slot] = val;

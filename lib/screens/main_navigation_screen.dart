@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../blocs/notifications/notifications_bloc.dart';
+import '../blocs/notifications/notifications_event.dart';
+import '../blocs/notifications/notifications_state.dart';
 import 'home/home_screen.dart';
 import 'templates/templates_screen.dart';
 import 'logs/logs_screen.dart';
@@ -28,6 +32,31 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       // Direct launch on logs tab
       LogsScreen.resetToDefaultFilters();
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        final notifBloc = context.read<NotificationsBloc>();
+        if (notifBloc.state.pendingQuickLogNavigation) {
+          _handleNotificationQuickLogNavigation(notifBloc);
+        }
+      } catch (_) {}
+    });
+  }
+
+  void _handleNotificationQuickLogNavigation(NotificationsBloc notifBloc) {
+    notifBloc.add(const ConsumeQuickLogNavigationRequested());
+    HomeScreen.exitEditModeIfNeeded();
+    _tabHistory.clear();
+    if (_selectedIndex != 0) {
+      setState(() {
+        _selectedIndex = 0;
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        HomeScreen.openQuickLogFromNotification();
+      }
+    });
   }
 
   void _onBottomNavDestinationSelected(int index) {
@@ -71,7 +100,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
+    NotificationsBloc? notificationsBloc;
+    try {
+      notificationsBloc = context.read<NotificationsBloc>();
+    } catch (_) {
+      notificationsBloc = null;
+    }
+
+    final scaffold = PopScope(
       canPop: _tabHistory.isEmpty,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) {
@@ -120,6 +156,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ],
         ),
       ),
+    );
+
+    if (notificationsBloc == null) {
+      return scaffold;
+    }
+
+    return BlocListener<NotificationsBloc, NotificationsState>(
+      listenWhen: (prev, curr) =>
+          !prev.pendingQuickLogNavigation && curr.pendingQuickLogNavigation,
+      listener: (context, state) {
+        _handleNotificationQuickLogNavigation(
+          context.read<NotificationsBloc>(),
+        );
+      },
+      child: scaffold,
     );
   }
 }

@@ -35,12 +35,23 @@ class PrivacySettingsScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.cloud_done_outlined, color: colorScheme.primary, size: 20),
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.cloud_done_outlined,
+                          color: colorScheme.primary,
+                          size: 18,
+                        ),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'How Google Drive Backup Works',
-                          style: textTheme.titleSmall?.copyWith(
+                          style: textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
@@ -48,41 +59,60 @@ class PrivacySettingsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  _buildInfoRow(
-                    icon: Icons.backup_outlined,
-                    title: 'Isolated AppData Snapshots',
-                    description:
-                        'When you enable cloud backup, Vidha creates a snapshot of your local SQLite ledger (categories, logs, tags, schedules, goals, and preferences) and stores it in your personal Google Drive\'s hidden appDataFolder. It remains completely separate from your regular Drive files and folders.',
-                    colorScheme: colorScheme,
-                    textTheme: textTheme,
+                  Divider(
+                    height: 22,
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
                   ),
-                  const SizedBox(height: 12),
-                  _buildInfoRow(
-                    icon: Icons.sync_lock_rounded,
-                    title: 'Direct Device-to-Google Transfer',
-                    description:
-                        'Your ledger data and backup files travel directly between your device and your personal Google Drive over HTTPS. Your ledger entries and backup snapshots never pass through, touch, or get stored on any developer server.',
-                    colorScheme: colorScheme,
-                    textTheme: textTheme,
-                  ),
-                  const SizedBox(height: 12),
-                  _buildInfoRow(
-                    icon: Icons.vpn_key_outlined,
-                    title: 'Stateless OAuth Token Exchange',
-                    description:
-                        'When you sign in or when scheduled auto-backup refreshes an expired Drive access token, Vidha uses a stateless Firebase Cloud Function solely to exchange OAuth permission codes without embedding client secrets in the app. No user data or tokens are logged or stored on any server.',
-                    colorScheme: colorScheme,
-                    textTheme: textTheme,
-                  ),
-                  const SizedBox(height: 12),
-                  _buildInfoRow(
-                    icon: Icons.schedule_rounded,
-                    title: 'Background Auto-Backup & Keystore Encryption',
-                    description:
-                        'When automatic cloud backup is enabled, Android WorkManager runs periodically while connected to the internet so backups stay up to date even if you have not opened the app. Your refresh token is encrypted on-device in Android Keystore and deleted immediately if you sign out.',
-                    colorScheme: colorScheme,
-                    textTheme: textTheme,
+                  Container(
+                    margin: const EdgeInsets.only(left: 10),
+                    padding: const EdgeInsets.only(left: 14),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: colorScheme.primary.withValues(alpha: 0.25),
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildInfoRow(
+                          icon: Icons.backup_outlined,
+                          title: 'Isolated AppData Snapshots',
+                          description:
+                              'When you enable cloud backup, Vidha creates a snapshot of your local SQLite ledger (categories, logs, tags, schedules, goals, and preferences) and stores it in your personal Google Drive\'s hidden appDataFolder. It remains completely separate from your regular Drive files and folders.',
+                          colorScheme: colorScheme,
+                          textTheme: textTheme,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildInfoRow(
+                          icon: Icons.sync_lock_rounded,
+                          title: 'Direct Device-to-Google Transfer',
+                          description:
+                              'Your ledger data and backup files travel directly between your device and your personal Google Drive over HTTPS. Your ledger entries and backup snapshots never pass through, touch, or get stored on any developer server.',
+                          colorScheme: colorScheme,
+                          textTheme: textTheme,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildInfoRow(
+                          icon: Icons.vpn_key_outlined,
+                          title: 'Stateless OAuth Token Exchange',
+                          description:
+                              'When you sign in or when scheduled auto-backup refreshes an expired Drive access token, Vidha uses a stateless Firebase Cloud Function solely to exchange OAuth permission codes without embedding client secrets in the app. No user data or tokens are logged or stored on any server.',
+                          colorScheme: colorScheme,
+                          textTheme: textTheme,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildInfoRow(
+                          icon: Icons.schedule_rounded,
+                          title: 'Background Auto-Backup & Keystore Encryption',
+                          description:
+                              'When automatic cloud backup is enabled, Android WorkManager runs periodically while connected to the internet so backups stay up to date even if you have not opened the app. Your refresh token is encrypted on-device in Android Keystore and deleted immediately if you sign out.',
+                          colorScheme: colorScheme,
+                          textTheme: textTheme,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -97,12 +127,23 @@ class PrivacySettingsScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.shield_outlined, color: colorScheme.primary, size: 20),
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.shield_outlined,
+                          color: colorScheme.primary,
+                          size: 18,
+                        ),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'On-Device Storage & Safety',
-                          style: textTheme.titleSmall?.copyWith(
+                          style: textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
@@ -110,23 +151,42 @@ class PrivacySettingsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  _buildInfoRow(
-                    icon: Icons.storage_rounded,
-                    title: 'Local-First Ledger',
-                    description:
-                        'All entries, templates, goals, and schedules are stored locally on your device in SQLite so the app works reliably offline.',
-                    colorScheme: colorScheme,
-                    textTheme: textTheme,
+                  Divider(
+                    height: 22,
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
                   ),
-                  const SizedBox(height: 12),
-                  _buildInfoRow(
-                    icon: Icons.restore_rounded,
-                    title: 'Pre-Restore Rollback Snapshots',
-                    description:
-                        'Before restoring any local or cloud backup, Vidha automatically saves a local rollback snapshot so your current data stays protected.',
-                    colorScheme: colorScheme,
-                    textTheme: textTheme,
+                  Container(
+                    margin: const EdgeInsets.only(left: 10),
+                    padding: const EdgeInsets.only(left: 14),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: colorScheme.primary.withValues(alpha: 0.25),
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildInfoRow(
+                          icon: Icons.storage_rounded,
+                          title: 'Local-First Ledger',
+                          description:
+                              'All entries, templates, goals, and schedules are stored locally on your device in SQLite so the app works reliably offline.',
+                          colorScheme: colorScheme,
+                          textTheme: textTheme,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildInfoRow(
+                          icon: Icons.restore_rounded,
+                          title: 'Pre-Restore Rollback Snapshots',
+                          description:
+                              'Before restoring any local or cloud backup, Vidha automatically saves a local rollback snapshot so your current data stays protected.',
+                          colorScheme: colorScheme,
+                          textTheme: textTheme,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

@@ -200,6 +200,21 @@ class AppearanceSettingsScreen extends StatelessWidget {
               children: AccentPreset.values.map((preset) {
                 final bool isSelected =
                     !state.useMaterialYou && state.accentPreset == preset;
+                final bool isDark =
+                    Theme.of(context).brightness == Brightness.dark;
+                final Color swatchColor = preset == AccentPreset.monochrome
+                    ? (isDark
+                        ? const Color(0xFFE0E0E0)
+                        : const Color(0xFF212121))
+                    : preset.color;
+                final bool swatchIsDark =
+                    ThemeData.estimateBrightnessForColor(swatchColor) ==
+                        Brightness.dark;
+                final Color darkInk =
+                    isDark ? colorScheme.surface : colorScheme.onSurface;
+                final Color lightInk =
+                    isDark ? colorScheme.onSurface : colorScheme.surface;
+                final Color checkColor = swatchIsDark ? lightInk : darkInk;
 
                 return InkWell(
                   key: Key('preset_chip_${preset.id}'),
@@ -215,7 +230,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: preset.color,
+                      color: swatchColor,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: isSelected
@@ -225,18 +240,18 @@ class AppearanceSettingsScreen extends StatelessWidget {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: preset.color.withValues(alpha: 0.35),
+                          color: swatchColor.withValues(alpha: 0.35),
                           blurRadius: 4,
                           offset: const Offset(0, 2),
                         ),
                       ],
                     ),
                     child: isSelected
-                        ? const Center(
+                        ? Center(
                             child: Icon(
                               Icons.check_rounded,
                               size: 18,
-                              color: Colors.black87,
+                              color: checkColor,
                             ),
                           )
                         : null,

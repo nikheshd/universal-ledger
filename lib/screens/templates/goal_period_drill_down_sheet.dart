@@ -19,7 +19,7 @@ import '../logs/logs_screen.dart';
 
 /// Modal bottom sheet displaying detailed periodic evaluations, metric breakdowns,
 /// and contributing logs for a goal period.
-class GoalPeriodDrillDownSheet extends StatelessWidget {
+class GoalPeriodDrillDownSheet extends StatefulWidget {
   final Goal goal;
   final Template template;
   final List<GoalPeriodEvaluation> allEvals;
@@ -34,6 +34,9 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
     this.initialIndex = 0,
     required this.accent,
   });
+
+  @override
+  State<GoalPeriodDrillDownSheet> createState() => _GoalPeriodDrillDownSheetState();
 
   /// Opens the drill-down bottom sheet from the Home tab.
   static Future<void> showFromHome({
@@ -302,17 +305,32 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${days[d.weekday - 1]}, ${months[d.month - 1]} ${d.day}';
   }
+}
+
+class _GoalPeriodDrillDownSheetState extends State<GoalPeriodDrillDownSheet> {
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex;
+  }
+
+  Goal get goal => widget.goal;
+  Template get template => widget.template;
+  List<GoalPeriodEvaluation> get allEvals => widget.allEvals;
+  Color get accent => widget.accent;
+
+  static String _formatDate(DateTime d) => GoalPeriodDrillDownSheet._formatDate(d);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    int currentIndex = initialIndex;
-
-    return StatefulBuilder(
-      builder: (ctx, setSheetState) {
-        final eval = allEvals[currentIndex.clamp(0, allEvals.length - 1)];
+    return Builder(
+      builder: (ctx) {
+        final eval = allEvals[_currentIndex.clamp(0, allEvals.length - 1)];
         final isMet = eval.status == PeriodEvaluationStatus.met;
         final isInProgress = eval.status == PeriodEvaluationStatus.inProgress;
         final isMulti = eval.metricEvaluations.length > 1;
@@ -345,12 +363,15 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
 
         double? periodPace;
         if (eval.period.isCurrent) {
-          final now = DateTime.now();
-          final totalMs = eval.period.end.difference(eval.period.start).inMilliseconds;
-          if (totalMs > 0) {
-            final elapsedMs = now.difference(eval.period.start).inMilliseconds;
-            periodPace = (elapsedMs / totalMs).clamp(0.0, 1.0);
-          }
+          PreferencesState? prefs;
+          try {
+            prefs = context.watch<PreferencesBloc>().state;
+          } catch (_) {}
+          periodPace = GoalPeriodCalculator.computePeriodPace(
+            goal: goal,
+            period: eval.period,
+            endOfDayTime: prefs?.endOfDayTime,
+          );
         }
 
         return DraggableScrollableSheet(
@@ -382,8 +403,8 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
                       IconButton(
                         icon: const Icon(Icons.chevron_left_rounded),
                         tooltip: 'Previous Period',
-                        onPressed: currentIndex < allEvals.length - 1
-                            ? () => setSheetState(() => currentIndex++)
+                        onPressed: _currentIndex < allEvals.length - 1
+                            ? () => setState(() => _currentIndex++)
                             : null,
                       ),
                       Expanded(
@@ -430,8 +451,8 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
                       IconButton(
                         icon: const Icon(Icons.chevron_right_rounded),
                         tooltip: 'Next Period',
-                        onPressed: currentIndex > 0
-                            ? () => setSheetState(() => currentIndex--)
+                        onPressed: _currentIndex > 0
+                            ? () => setState(() => _currentIndex--)
                             : null,
                       ),
                     ],
@@ -497,7 +518,7 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
                       ),
                       TextButton.icon(
                         onPressed: () {
-                          viewLogsForPeriod(context, eval, goal, template);
+                          GoalPeriodDrillDownSheet.viewLogsForPeriod(context, eval, goal, template);
                         },
                         icon: const Icon(Icons.open_in_new_rounded, size: 14),
                         label: const Text('Show All Logs'),
@@ -612,6 +633,8 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
       evaluatedValue: mEval.evaluatedValue,
       condition: target.condition ?? metric.targetCondition,
       targetValue: target.targetValue ?? target.minTarget ?? target.maxTarget,
+      minTarget: target.minTarget,
+      maxTarget: target.maxTarget,
     );
 
     final percentWithDelta = deltaStr.isNotEmpty
@@ -620,18 +643,49 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
 
     final showName = metric.name.trim().isNotEmpty;
 
-    final String valStr;
+    final Widget valWidget;
     if (goal.goalType == 'milestone' && target.startValue != null) {
       final baseStr = GoalMetricDefinition.formatNumber(target.startValue!);
       final currStr = GoalMetricDefinition.formatNumber(mEval.evaluatedValue);
       final tgtStr = GoalMetricDefinition.formatNumber(target.targetValue ?? target.minTarget ?? target.maxTarget);
-      valStr = '$baseStr → $currStr / $tgtStr';
+      final unit = goal.unitLabel?.trim();
+      final unitSuffix = (unit != null && unit.isNotEmpty) ? ' $unit' : '';
+      valWidget = Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$currStr$unitSuffix',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+                fontSize: 11,
+              ),
+            ),
+            TextSpan(
+              text: ' / $baseStr → $tgtStr',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
     } else {
-      valStr = metric.formatValue(
+      final valStr = metric.formatValue(
         mEval.evaluatedValue,
         target: target.targetValue,
         minTarget: target.minTarget,
         maxTarget: target.maxTarget,
+      );
+      valWidget = Text(
+        valStr,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colorScheme.onSurfaceVariant,
+          fontSize: 11,
+        ),
       );
     }
 
@@ -655,13 +709,7 @@ class GoalPeriodDrillDownSheet extends StatelessWidget {
               ),
               const SizedBox(width: 6),
             ],
-            Text(
-              valStr,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontSize: 11,
-              ),
-            ),
+            valWidget,
             const SizedBox(width: 6),
             Text(
               percentWithDelta,

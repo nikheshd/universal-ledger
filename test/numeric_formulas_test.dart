@@ -11,6 +11,8 @@ import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/screens/logs/edit_log_bottom_sheet.dart';
 import 'package:universal_ledger/screens/logs/quick_log_bottom_sheet.dart';
 import 'package:universal_ledger/screens/templates/create_template_screen.dart';
+import 'package:universal_ledger/screens/templates/widgets/formula_editor_bottom_sheet.dart';
+import 'package:universal_ledger/services/import/compact_import_export_service.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 import 'package:universal_ledger/utils/formula_evaluator.dart';
 
@@ -400,6 +402,187 @@ void main() {
       expect(event.numeric1, 120.0);
       expect(event.numeric2, 5.0);
       expect(event.numeric3, 600.0);
+    });
+  });
+
+  group('Historical Smart Functions (LAST, MAX, MIN, AVG, SUM)', () {
+    test('FormulaEvaluator validates and evaluates LAST, MAX, MIN, AVG, SUM with 0 fallback on first log', () {
+      const labels = {1: 'Odo', 2: 'Distance', 3: 'Fuel'};
+
+      expect(
+        FormulaEvaluator.validateFormula(
+          formula: 'num1 - LAST(num1)',
+          targetIndex: 2,
+          availableIndices: [1, 3],
+          fieldLabels: labels,
+        ),
+        isNull,
+      );
+
+      expect(
+        FormulaEvaluator.validateFormula(
+          formula: 'num3 / (num1 - LAST(num1))',
+          targetIndex: 4,
+          availableIndices: [1, 3],
+          fieldLabels: {...labels, 4: 'Cost per km'},
+        ),
+        isNull,
+      );
+
+      expect(
+        FormulaEvaluator.formatFormulaForDisplay('num1 - LAST(num1)', labels),
+        'Odo - LAST(Odo)',
+      );
+
+      // No previous logs -> LAST/MAX/MIN/AVG/SUM all return 0
+      expect(
+        FormulaEvaluator.evaluate(
+          formula: 'num1 - LAST(num1)',
+          numericValues: {1: 1200.0},
+          fieldLabels: labels,
+          previousLogs: const [],
+        ),
+        1200.0,
+      );
+      expect(
+        FormulaEvaluator.evaluate(
+          formula: 'MAX(Odo) + MIN(Odo) + AVG(Odo) + SUM(Odo)',
+          numericValues: const {},
+          fieldLabels: labels,
+          previousLogs: const [],
+        ),
+        0.0,
+      );
+
+      final t1 = DateTime(2026, 11, 20, 10, 0);
+      final t2 = DateTime(2026, 11, 25, 10, 0);
+      final prevLogs = [
+        Log(
+          id: 'l1',
+          templateId: 'fuel',
+          logTime: t1,
+          numeric1: 1000.0,
+          createdAt: t1,
+          updatedAt: t1,
+        ),
+        Log(
+          id: 'l2',
+          templateId: 'fuel',
+          logTime: t2,
+          numeric1: 1400.0,
+          createdAt: t2,
+          updatedAt: t2,
+        ),
+      ];
+
+      // odo - LAST(odo) = 1650 - 1400 = 250
+      expect(
+        FormulaEvaluator.evaluate(
+          formula: 'num1 - LAST(num1)',
+          numericValues: {1: 1650.0},
+          fieldLabels: labels,
+          previousLogs: prevLogs,
+        ),
+        250.0,
+      );
+      expect(
+        FormulaEvaluator.evaluate(
+          formula: 'MAX(num1)',
+          numericValues: const {},
+          fieldLabels: labels,
+          previousLogs: prevLogs,
+        ),
+        1400.0,
+      );
+      expect(
+        FormulaEvaluator.evaluate(
+          formula: 'MIN(num1)',
+          numericValues: const {},
+          fieldLabels: labels,
+          previousLogs: prevLogs,
+        ),
+        1000.0,
+      );
+      expect(
+        FormulaEvaluator.evaluate(
+          formula: 'AVG(num1)',
+          numericValues: const {},
+          fieldLabels: labels,
+          previousLogs: prevLogs,
+        ),
+        1200.0,
+      );
+      expect(
+        FormulaEvaluator.evaluate(
+          formula: 'SUM(num1)',
+          numericValues: const {},
+          fieldLabels: labels,
+          previousLogs: prevLogs,
+        ),
+        2400.0,
+      );
+    });
+
+    test('FormulaEditorBottomSheet parses historical functions as single smart tokens', () {
+      final tokens = FormulaEditorBottomSheet.parseFormulaStringToTokens(
+        formula: 'num1 - LAST(num1)',
+        fieldLabels: const {1: 'Odo', 2: 'Distance'},
+      );
+      expect(tokens.length, 3);
+      expect(tokens[0].displayText, 'Odo');
+      expect(tokens[1].displayText, '−');
+      expect(tokens[2].displayText, 'LAST(Odo)');
+      expect(tokens[2].rawText, 'LAST(num1)');
+      expect(FormulaEditorBottomSheet.tokensToRawFormula(tokens), 'num1 - LAST(num1)');
+    });
+
+    test('CompactImportExportService evaluates odo - LAST(odo) chronologically on import', () {
+      final fuelTemplate = Template(
+        id: 'fuel-cat',
+        name: 'Fuel',
+        templateType: 'standard',
+        allowsSelfGrouping: false,
+        isPinnedToDashboard: false,
+        numeric1Label: 'Odo',
+        numeric2Label: 'Distance',
+        numeric3Label: 'Amount',
+        numeric4Label: 'Cost per km',
+        fieldsConfigJson: FormulaEvaluator.encodeEditableToConfig(
+          editable: {1: true, 2: false, 3: true, 4: false},
+          existingJson: FormulaEvaluator.encodeFormulasToConfig(
+            formulas: {
+              2: 'num1 - LAST(num1)',
+              4: 'num3 / (num1 - LAST(num1))',
+            },
+          ),
+        ),
+      );
+
+      // Import two logs in reverse chronological order (Nov 25 then Nov 20)
+      const rawImport = '''
+2026-11-25 10:00 | 1250 | 0 | 500 | 0 | Fuel
+2026-11-20 10:00 | 1000 | 0 | 400 | 0 | Fuel
+''';
+
+      final result = CompactImportExportService.parseCompressedFormat(
+        rawText: rawImport,
+        template: fuelTemplate,
+      );
+
+      expect(result.isValid, isTrue);
+      expect(result.stagedLogs.length, 2);
+
+      // First staged (Nov 25): closest past is Nov 20 (odo=1000), so distance = 1250 - 1000 = 250, cost/km = 500 / 250 = 2.0
+      final nov25 = result.stagedLogs[0];
+      expect(nov25.numeric1, 1250.0);
+      expect(nov25.numeric2, 250.0);
+      expect(nov25.numeric4, 2.0);
+
+      // Second staged (Nov 20): no prior logs, so LAST(odo) = 0, distance = 1000, cost/km = 400 / 1000 = 0.4
+      final nov20 = result.stagedLogs[1];
+      expect(nov20.numeric1, 1000.0);
+      expect(nov20.numeric2, 1000.0);
+      expect(nov20.numeric4, 0.4);
     });
   });
 }

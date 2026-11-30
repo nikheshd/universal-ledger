@@ -98,6 +98,53 @@ class GoalPeriodCalculator {
     );
   }
 
+  /// Resolves the display end timestamp for [period].
+  ///
+  /// For daily goals, uses [endOfDayTime] (from app settings) relative to [period.start]
+  /// so the pace tick and time-left pill reflect the user's active day without altering
+  /// log filtering boundaries.
+  static DateTime resolveDisplayEndOfDay({
+    required dynamic goal,
+    required GoalPeriodWindow period,
+    TimeOfDay? endOfDayTime,
+  }) {
+    final freq = GoalFrequency.fromString(goal.frequency as String?);
+    if (goal.goalType == 'recurring' && freq == GoalFrequency.daily && endOfDayTime != null) {
+      var candidate = DateTime(
+        period.start.year,
+        period.start.month,
+        period.start.day,
+        endOfDayTime.hour,
+        endOfDayTime.minute,
+      );
+      if (!candidate.isAfter(period.start) ||
+          candidate.difference(period.start).inHours < 6) {
+        candidate = candidate.add(const Duration(days: 1));
+      }
+      return candidate;
+    }
+    return period.end;
+  }
+
+  /// Computes normalized period pace `[0.0, 1.0]` for the white current-time marker.
+  static double? computePeriodPace({
+    required dynamic goal,
+    required GoalPeriodWindow period,
+    DateTime? nowOverride,
+    TimeOfDay? endOfDayTime,
+  }) {
+    final now = nowOverride ?? DateTime.now();
+    final effectiveEnd = resolveDisplayEndOfDay(
+      goal: goal,
+      period: period,
+      endOfDayTime: endOfDayTime,
+    );
+    final totalMs = effectiveEnd.difference(period.start).inMilliseconds;
+    if (totalMs <= 0) return null;
+    final elapsedMs = now.difference(period.start).inMilliseconds;
+    return (elapsedMs / totalMs).clamp(0.0, 1.0);
+  }
+
   /// Computes the [GoalPeriodWindow] containing [targetDate] based on [frequency] and boundary rules.
   static GoalPeriodWindow computeWindowForDate({
     required GoalFrequency frequency,

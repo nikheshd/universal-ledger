@@ -17,6 +17,7 @@ import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/info_tooltip_icon.dart';
 import '../../widgets/paced_progress_bar.dart';
 import 'create_goal_screen.dart';
 import 'goal_period_drill_down_sheet.dart';
@@ -61,6 +62,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
   int _selectedTabIndex = 0; // 0: Status History, 1: Target Versions
   int _historyDisplayLimit = 5;
   bool _hasOpenedCurrentPeriod = false;
+  bool _showMore = false;
 
   String _formatNumber(double? val) {
     if (val == null) return '—';
@@ -801,21 +803,45 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               children: [
                 // 1. Hero Goal Banner
                 _buildHeroBanner(context, goal, accent, isPaused),
+                const SizedBox(height: 12),
+
+                // View More / View Less Toggle
+                Center(
+                  child: OutlinedButton.icon(
+                    key: const Key('goal_view_more_button'),
+                    onPressed: () => setState(() => _showMore = !_showMore),
+                    icon: Icon(
+                      _showMore ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                      size: 18,
+                    ),
+                    label: Text(_showMore ? 'View Less' : 'View More'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(color: accent.withValues(alpha: 0.35)),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 14),
 
-                // 2. Tag Settings Card
-                _buildTagsSettingsCard(context, goal, accent),
-                const SizedBox(height: 14),
+                if (_showMore) ...[
+                  // 2. Tag Settings Card
+                  _buildTagsSettingsCard(context, goal, accent),
+                  const SizedBox(height: 14),
 
-                // 3. Goal Type Settings Card
-                _buildGoalTypeSettingsCard(context, goal, activeVersion, accent),
-                const SizedBox(height: 14),
+                  // 3. Goal Type Settings Card
+                  _buildGoalTypeSettingsCard(context, goal, activeVersion, accent),
+                  const SizedBox(height: 14),
 
-                // 4. Configured Metrics Card
-                _buildMetricsCard(context, goal, metrics, activeVersion, accent),
-                const SizedBox(height: 18),
+                  // 4. Configured Metrics Card
+                  _buildMetricsCard(context, goal, metrics, activeVersion, accent),
+                  const SizedBox(height: 18),
+                ],
 
-                // 5. Segmented Tabs: Status History | Target Versions
+                // 5. Segmented Tabs: Status History | Target Versions (Always at the end)
                 _buildSegmentedTabBar(context, accent),
                 const SizedBox(height: 14),
 
@@ -1011,6 +1037,18 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
         ? (jsonDecode(goal.tagFiltersJson!) as List).cast<String>()
         : <String>[];
 
+    final String infoMessage = switch (tagFilterMode) {
+      TagFilterMode.none =>
+        'Evaluates against all logs in this category without tag restrictions.\n\n'
+            'Anti-Double-Counting: Child logs of the same category are automatically excluded.',
+      TagFilterMode.include =>
+        'Only logs with at least one of these tags are included.\n\n'
+            'Anti-Double-Counting: Child logs of the same category are automatically excluded.',
+      TagFilterMode.exclude =>
+        'Logs with any of these tags are excluded.\n\n'
+            'Anti-Double-Counting: Child logs of the same category are automatically excluded.',
+    };
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14.0),
@@ -1024,6 +1062,11 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 Text(
                   'Tag Filters',
                   style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(width: 4),
+                InfoTooltipIcon(
+                  title: 'Tag Filters',
+                  message: infoMessage,
                 ),
                 const Spacer(),
                 Container(
@@ -1042,34 +1085,8 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            if (tagFilterMode == TagFilterMode.none)
-              Text(
-                'Evaluates against all logs in this category without tag restrictions.',
-                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-              )
-            else if (tagFilterMode == TagFilterMode.include) ...[
-              Text(
-                'Only logs with at least one of these tags are included:',
-                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: tags.map((tag) {
-                  return Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(tag, style: const TextStyle(fontSize: 12)),
-                  );
-                }).toList(),
-              ),
-            ] else ...[
-              Text(
-                'Logs with any of these tags are excluded:',
-                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 8),
+            if (tagFilterMode != TagFilterMode.none && tags.isNotEmpty) ...[
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
                 runSpacing: 4,
@@ -1081,14 +1098,6 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 }).toList(),
               ),
             ],
-            const SizedBox(height: 8),
-            Text(
-              'Anti-Double-Counting: Child logs of the same category are automatically excluded.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-                fontSize: 11,
-              ),
-            ),
           ],
         ),
       ),
@@ -1734,12 +1743,15 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
 
     double? periodPace;
     if (eval.period.isCurrent) {
-      final now = DateTime.now();
-      final totalMs = eval.period.end.difference(eval.period.start).inMilliseconds;
-      if (totalMs > 0) {
-        final elapsedMs = now.difference(eval.period.start).inMilliseconds;
-        periodPace = (elapsedMs / totalMs).clamp(0.0, 1.0);
-      }
+      PreferencesState? prefs;
+      try {
+        prefs = context.watch<PreferencesBloc>().state;
+      } catch (_) {}
+      periodPace = GoalPeriodCalculator.computePeriodPace(
+        goal: goal,
+        period: eval.period,
+        endOfDayTime: prefs?.endOfDayTime,
+      );
     }
 
     return InkWell(
@@ -1829,6 +1841,8 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
       evaluatedValue: mEval.evaluatedValue,
       condition: target.condition ?? metric.targetCondition,
       targetValue: target.targetValue ?? target.minTarget ?? target.maxTarget,
+      minTarget: target.minTarget,
+      maxTarget: target.maxTarget,
     );
 
     final percentWithDelta = deltaStr.isNotEmpty
@@ -1837,18 +1851,49 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
 
     final showName = metric.name.trim().isNotEmpty;
 
-    final String valStr;
+    final Widget valWidget;
     if (widget.initialGoal.goalType == 'milestone' && target.startValue != null) {
       final baseStr = GoalMetricDefinition.formatNumber(target.startValue!);
       final currStr = GoalMetricDefinition.formatNumber(mEval.evaluatedValue);
       final tgtStr = GoalMetricDefinition.formatNumber(target.targetValue ?? target.minTarget ?? target.maxTarget);
-      valStr = '$baseStr → $currStr / $tgtStr';
+      final unit = widget.initialGoal.unitLabel?.trim();
+      final unitSuffix = (unit != null && unit.isNotEmpty) ? ' $unit' : '';
+      valWidget = Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$currStr$unitSuffix',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+                fontSize: 11,
+              ),
+            ),
+            TextSpan(
+              text: ' / $baseStr → $tgtStr',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
     } else {
-      valStr = metric.formatValue(
+      final valStr = metric.formatValue(
         mEval.evaluatedValue,
         target: target.targetValue,
         minTarget: target.minTarget,
         maxTarget: target.maxTarget,
+      );
+      valWidget = Text(
+        valStr,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colorScheme.onSurfaceVariant,
+          fontSize: 11,
+        ),
       );
     }
 
@@ -1872,13 +1917,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               ),
               const SizedBox(width: 6),
             ],
-            Text(
-              valStr,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontSize: 11,
-              ),
-            ),
+            valWidget,
             const SizedBox(width: 6),
             Text(
               percentWithDelta,

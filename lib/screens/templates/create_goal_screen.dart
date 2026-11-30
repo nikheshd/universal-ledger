@@ -15,6 +15,7 @@ import '../../services/preferences/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/info_tooltip_icon.dart';
 import 'goal_detail_screen.dart';
 import 'widgets/goal_formula_editor_bottom_sheet.dart';
 
@@ -498,6 +499,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
             minTarget: m.minTarget,
             maxTarget: m.maxTarget,
             startValue: m.milestoneStartValue,
+            condition: m.targetCondition,
           ),
       };
 
@@ -1287,18 +1289,22 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Tag Filter',
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _tagFilterMode == TagFilterMode.none
-                  ? 'All logs under this category will be considered.'
-                  : (_tagFilterMode == TagFilterMode.include
-                      ? 'Only logs with any selected tag will be considered.'
-                      : 'Logs containing any selected tag will be excluded.'),
-              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+            Row(
+              children: [
+                Text(
+                  'Tag Filter',
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(width: 4),
+                InfoTooltipIcon(
+                  title: 'Tag Filter',
+                  message: _tagFilterMode == TagFilterMode.none
+                      ? 'All logs under this category will be considered.'
+                      : (_tagFilterMode == TagFilterMode.include
+                          ? 'Only logs with any selected tag will be considered.'
+                          : 'Logs containing any selected tag will be excluded.'),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
 

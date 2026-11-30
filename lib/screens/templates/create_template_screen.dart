@@ -21,6 +21,7 @@ import '../logs/log_card.dart';
 import '../tags/tag_manager_modal.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/icon_picker_modal.dart';
+import '../../widgets/info_tooltip_icon.dart';
 import 'widgets/formula_editor_bottom_sheet.dart';
 
 const List<int> kTemplateColorPalette = [
@@ -2692,20 +2693,27 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                 Icon(Icons.account_tree_outlined, size: 20, color: colorScheme.primary),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    'Allowed Sub-Log Categories',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Allowed Sub-Log Categories',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const InfoTooltipIcon(
+                        title: 'Allowed Sub-Log Categories',
+                        message:
+                            'Restrict which categories can be created or attached as child logs under this category.',
+                      ),
+                    ],
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Restrict which categories can be created or attached as child logs under this category.',
-              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 14),
             Row(

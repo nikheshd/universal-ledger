@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +9,7 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 import '../../database/database.dart';
 import '../category_order_service.dart';
 import '../home_layout_service.dart';
+import '../logging/app_logger.dart';
 import '../overview_config_service.dart';
 import '../preferences/preferences_service.dart';
 
@@ -128,28 +128,28 @@ class LocalBackupService {
       final templates = await db.select(db.templates).get();
       templateCount = templates.length;
     } catch (e) {
-      debugPrint('Failed to query template count: $e');
+      AppLogger.warn('LocalBackupService', 'Failed to query template count', e);
     }
 
     try {
       final logs = await db.select(db.logs).get();
       logCount = logs.length;
     } catch (e) {
-      debugPrint('Failed to query logs count: $e');
+      AppLogger.warn('LocalBackupService', 'Failed to query logs count', e);
     }
 
     try {
       final tags = await db.select(db.tags).get();
       tagCount = tags.length;
     } catch (e) {
-      debugPrint('Failed to query tags count: $e');
+      AppLogger.warn('LocalBackupService', 'Failed to query tags count', e);
     }
 
     try {
       final repetitive = await db.select(db.repetitiveLogs).get();
       repetitiveCount = repetitive.length;
     } catch (e) {
-      debugPrint('Failed to query repetitive logs count: $e');
+      AppLogger.warn('LocalBackupService', 'Failed to query repetitive logs count', e);
     }
 
     int goalCount = 0;
@@ -157,7 +157,7 @@ class LocalBackupService {
       final goals = await db.select(db.goals).get();
       goalCount = goals.length;
     } catch (e) {
-      debugPrint('Failed to query goals count: $e');
+      AppLogger.warn('LocalBackupService', 'Failed to query goals count', e);
     }
 
     return LocalDatabaseStats(
@@ -386,7 +386,7 @@ class LocalBackupService {
         );
       } catch (_) {}
     } catch (e) {
-      debugPrint('exportSettingsToDatabase error: $e');
+      AppLogger.warn('LocalBackupService', 'exportSettingsToDatabase error', e);
     }
   }
 
@@ -466,7 +466,7 @@ class LocalBackupService {
         await OverviewConfigService.loadConfig(prefsOverride: prefs);
       } catch (_) {}
     } catch (e) {
-      debugPrint('importSettingsFromDatabase error: $e');
+      AppLogger.warn('LocalBackupService', 'importSettingsFromDatabase error', e);
     }
   }
 
@@ -486,7 +486,7 @@ class LocalBackupService {
     try {
       await db.customSelect('PRAGMA wal_checkpoint(FULL);').get();
     } catch (e) {
-      debugPrint('WAL checkpoint warning during export: $e');
+      AppLogger.warn('LocalBackupService', 'WAL checkpoint warning during export', e);
     }
 
     final dbFile = await getDatabaseFile();
@@ -522,7 +522,7 @@ class LocalBackupService {
             targetPath = savedUri.toFilePath();
           }
         } catch (e) {
-          debugPrint('FilePicker.saveFile failed, falling back to backups directory: $e');
+          AppLogger.warn('LocalBackupService', 'FilePicker.saveFile failed, falling back to backups directory', e);
         }
 
         // Fallback: save into app documents/backups directory if picker was canceled or unavailable
@@ -610,7 +610,7 @@ class LocalBackupService {
         safeDb = sqlite.sqlite3.open(safetyPath);
         await curDb.backup(safeDb, nPage: -1).drain();
       } catch (e) {
-        debugPrint('Safety backup notice: $e');
+        AppLogger.warn('LocalBackupService', 'Safety backup notice', e);
         try {
           await dbFile.copy(safetyPath);
         } catch (_) {}
@@ -679,7 +679,7 @@ class LocalBackupService {
           destDb.execute('PRAGMA user_version = 8;');
         }
       } catch (migrationErr) {
-        debugPrint('Post-restore migration notice: $migrationErr');
+        AppLogger.warn('LocalBackupService', 'Post-restore migration notice', migrationErr);
       }
 
       isRestored = true;

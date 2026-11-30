@@ -307,11 +307,10 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
 
     // Determine tags available to filter:
-    // If categories are selected, show tags belonging to those categories.
-    // If none are selected, show all tags across categories.
+    // Only show tags when at least one category is selected so opening the filter sheet stays snappy.
     final List<Tag> relevantTags = _selectedCategoryIds.isNotEmpty
         ? widget.allTags.where((t) => _selectedCategoryIds.contains(t.templateId)).toList()
-        : widget.allTags;
+        : const [];
 
     // Deduplicate tag names (excluding system tags which are anchored at the top)
     final Map<String, Tag> uniqueTagsByName = {};
@@ -602,192 +601,182 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                       }).toList(),
                     ),
 
-                    const SizedBox(height: 14),
-                    const Divider(height: 1),
-                    const SizedBox(height: 12),
+                    if (_selectedCategoryIds.isNotEmpty || _selectedTags.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      const Divider(height: 1),
+                      const SizedBox(height: 12),
 
-                    // SECTION 3: TAGS
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.label_outline_rounded, size: 16, color: colorScheme.primary),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Tags (${_selectedTags.isEmpty ? 'All' : _selectedTags.length})',
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                                color: colorScheme.primary,
+                      // SECTION 3: TAGS (only shown when at least one category is selected)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.label_outline_rounded, size: 16, color: colorScheme.primary),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Tags (${_selectedTags.isEmpty ? 'All' : _selectedTags.length})',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: colorScheme.primary,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        if (_selectedTags.isNotEmpty)
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
-                            ),
-                            onPressed: () => setState(() => _selectedTags.clear()),
-                            child: const Text('Clear', style: TextStyle(fontSize: 11)),
+                            ],
                           ),
-                      ],
-                    ),
-                    if (_selectedCategoryIds.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2.0, bottom: 6.0),
-                        child: Text(
-                          'Showing tags under selected categories',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 11,
-                          ),
-                        ),
-                      )
-                    else
+                          if (_selectedTags.isNotEmpty)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                              ),
+                              onPressed: () => setState(() => _selectedTags.clear()),
+                              child: const Text('Clear', style: TextStyle(fontSize: 11)),
+                            ),
+                        ],
+                      ),
                       const SizedBox(height: 6),
 
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        // --- 1. System tags at the top ---
-                        // "No Tag" chip option for filtering untagged entries
-                        FilterChip(
-                          showCheckmark: false,
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          avatar: const Text('🏷️', style: TextStyle(fontSize: 12)),
-                          label: const Text('No Tag'),
-                          selected: _selectedTags.contains('No Tag'),
-                          selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-                          labelStyle: TextStyle(
-                            fontSize: 11,
-                            fontWeight: _selectedTags.contains('No Tag')
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: _selectedTags.contains('No Tag')
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                          side: BorderSide(
-                            color: _selectedTags.contains('No Tag')
-                                ? colorScheme.primary
-                                : colorScheme.outlineVariant.withValues(alpha: 0.4),
-                          ),
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedTags.add('No Tag');
-                              } else {
-                                _selectedTags.remove('No Tag');
-                              }
-                            });
-                          },
-                        ),
-                        // "Imported" system tag chip
-                        FilterChip(
-                          showCheckmark: false,
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          avatar: const Icon(Icons.file_download_outlined, size: 13),
-                          label: const Text('Imported'),
-                          selected: _selectedTags.contains('Imported'),
-                          selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-                          labelStyle: TextStyle(
-                            fontSize: 11,
-                            fontWeight: _selectedTags.contains('Imported')
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: _selectedTags.contains('Imported')
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                          side: BorderSide(
-                            color: _selectedTags.contains('Imported')
-                                ? colorScheme.primary
-                                : colorScheme.outlineVariant.withValues(alpha: 0.4),
-                          ),
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedTags.add('Imported');
-                              } else {
-                                _selectedTags.remove('Imported');
-                              }
-                            });
-                          },
-                        ),
-                        // "Repetitive" system tag chip
-                        FilterChip(
-                          showCheckmark: false,
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          avatar: const Icon(Icons.repeat_rounded, size: 13),
-                          label: const Text('Repetitive'),
-                          selected: _selectedTags.contains('Repetitive'),
-                          selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-                          labelStyle: TextStyle(
-                            fontSize: 11,
-                            fontWeight: _selectedTags.contains('Repetitive')
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: _selectedTags.contains('Repetitive')
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                          side: BorderSide(
-                            color: _selectedTags.contains('Repetitive')
-                                ? colorScheme.primary
-                                : colorScheme.outlineVariant.withValues(alpha: 0.4),
-                          ),
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedTags.add('Repetitive');
-                              } else {
-                                _selectedTags.remove('Repetitive');
-                              }
-                            });
-                          },
-                        ),
-
-                        // --- 2. Category tags follow afterwards ---
-                        ...uniqueTagsByName.values.map((tag) {
-                          final isSelected = _selectedTags.contains(tag.name);
-                          return FilterChip(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          // --- 1. System tags at the top ---
+                          // "No Tag" chip option for filtering untagged entries
+                          FilterChip(
                             showCheckmark: false,
                             visualDensity: VisualDensity.compact,
                             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            avatar: Text(tag.icon ?? '🏷️', style: const TextStyle(fontSize: 12)),
-                            label: Text(tag.name),
-                            selected: isSelected,
+                            avatar: const Text('🏷️', style: TextStyle(fontSize: 12)),
+                            label: const Text('No Tag'),
+                            selected: _selectedTags.contains('No Tag'),
                             selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
                             labelStyle: TextStyle(
                               fontSize: 11,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                              color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                              fontWeight: _selectedTags.contains('No Tag')
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: _selectedTags.contains('No Tag')
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
                             ),
                             side: BorderSide(
-                              color: isSelected
+                              color: _selectedTags.contains('No Tag')
                                   ? colorScheme.primary
                                   : colorScheme.outlineVariant.withValues(alpha: 0.4),
                             ),
                             onSelected: (selected) {
                               setState(() {
                                 if (selected) {
-                                  _selectedTags.add(tag.name);
+                                  _selectedTags.add('No Tag');
                                 } else {
-                                  _selectedTags.remove(tag.name);
+                                  _selectedTags.remove('No Tag');
                                 }
                               });
                             },
-                          );
-                        }),
-                      ],
-                    ),
+                          ),
+                          // "Imported" system tag chip
+                          FilterChip(
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            avatar: const Icon(Icons.file_download_outlined, size: 13),
+                            label: const Text('Imported'),
+                            selected: _selectedTags.contains('Imported'),
+                            selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+                            labelStyle: TextStyle(
+                              fontSize: 11,
+                              fontWeight: _selectedTags.contains('Imported')
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: _selectedTags.contains('Imported')
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                            side: BorderSide(
+                              color: _selectedTags.contains('Imported')
+                                  ? colorScheme.primary
+                                  : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                            ),
+                            onSelected: (selected) {
+                              setState(() {
+                                if (selected) {
+                                  _selectedTags.add('Imported');
+                                } else {
+                                  _selectedTags.remove('Imported');
+                                }
+                              });
+                            },
+                          ),
+                          // "Repetitive" system tag chip
+                          FilterChip(
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            avatar: const Icon(Icons.repeat_rounded, size: 13),
+                            label: const Text('Repetitive'),
+                            selected: _selectedTags.contains('Repetitive'),
+                            selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+                            labelStyle: TextStyle(
+                              fontSize: 11,
+                              fontWeight: _selectedTags.contains('Repetitive')
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: _selectedTags.contains('Repetitive')
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                            side: BorderSide(
+                              color: _selectedTags.contains('Repetitive')
+                                  ? colorScheme.primary
+                                  : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                            ),
+                            onSelected: (selected) {
+                              setState(() {
+                                if (selected) {
+                                  _selectedTags.add('Repetitive');
+                                } else {
+                                  _selectedTags.remove('Repetitive');
+                                }
+                              });
+                            },
+                          ),
+
+                          // --- 2. Category tags follow afterwards ---
+                          ...uniqueTagsByName.values.map((tag) {
+                            final isSelected = _selectedTags.contains(tag.name);
+                            return FilterChip(
+                              showCheckmark: false,
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              avatar: Text(tag.icon ?? '🏷️', style: const TextStyle(fontSize: 12)),
+                              label: Text(tag.name),
+                              selected: isSelected,
+                              selectedColor: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+                              labelStyle: TextStyle(
+                                fontSize: 11,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                              ),
+                              side: BorderSide(
+                                color: isSelected
+                                    ? colorScheme.primary
+                                    : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                              ),
+                              onSelected: (selected) {
+                                setState(() {
+                                  if (selected) {
+                                    _selectedTags.add(tag.name);
+                                  } else {
+                                    _selectedTags.remove(tag.name);
+                                  }
+                                });
+                              },
+                            );
+                          }),
+                        ],
+                      ),
+                    ],
 
                     const SizedBox(height: 14),
                     const Divider(height: 1),

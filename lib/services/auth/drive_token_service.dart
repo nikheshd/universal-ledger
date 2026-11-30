@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+
+import '../logging/app_logger.dart';
 
 /// Thrown when a stored Google Drive refresh token is missing, expired, or revoked,
 /// and an interactive user sign-in / re-authorization is required.
@@ -102,8 +103,9 @@ class DriveTokenService {
 
       final candidate = DriveAccessToken(accessToken: token, expiryUtc: expiry);
       return candidate.isUsable ? candidate : null;
-    } catch (e) {
-      debugPrint('Failed reading cached Drive access token: $e');
+    } catch (e, st) {
+      AppLogger.warn('DriveTokenService', 'Failed reading cached Drive access token: $e');
+      AppLogger.debug('DriveTokenService', st.toString().split('\n').take(4).join(' | '));
       return null;
     }
   }

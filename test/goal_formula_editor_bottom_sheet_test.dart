@@ -42,9 +42,10 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
 
-    // Verify header and simple mode
+    // Verify header and simple aggregation mode
     expect(find.text('Metric Query Builder'), findsOneWidget);
-    expect(find.text('Simple Mode'), findsWidgets);
+    expect(find.text('Simple Aggregation'), findsNothing);
+    expect(find.text('Build Formula'), findsNothing);
     expect(find.text('Calories'), findsOneWidget);
     expect(find.text('Protein'), findsOneWidget);
 
@@ -64,7 +65,7 @@ void main() {
     expect(returnedFormula, equals('AVG(Protein)'));
   });
 
-  testWidgets('GoalFormulaEditorBottomSheet switches to Formula Mode and validates tokens', (tester) async {
+  testWidgets('GoalFormulaEditorBottomSheet does not expose formula mode', (tester) async {
     const template = Template(
       id: 'cat-nutrition',
       name: 'Nutrition',
@@ -95,12 +96,9 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
 
-    // Tap "Build Formula" to toggle formula mode
-    await tester.tap(find.text('Build Formula'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Formula Mode (Derived Ratios)'), findsOneWidget);
-    expect(find.text('+ Metric'), findsOneWidget);
-    expect(find.text('Valid Expression'), findsOneWidget);
+    expect(find.text('Build Formula'), findsNothing);
+    expect(find.text('Formula Mode (Derived Ratios)'), findsNothing);
+    expect(find.text('Simple Aggregation'), findsNothing);
+    expect(find.text('Metric Query Builder'), findsOneWidget);
   });
 }

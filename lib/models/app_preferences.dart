@@ -2,6 +2,13 @@ import 'package:flutter/material.dart';
 
 /// Pre-curated Material 3 accent color palettes.
 enum AccentPreset {
+  monochrome(
+    id: 'monochrome',
+    name: 'Monochrome',
+    color: Color(0xFF9E9E9E),
+    primarySeed: Color(0xFF757575),
+    emoji: '⚫',
+  ),
   amethyst(
     id: 'amethyst',
     name: 'Amethyst Purple',
@@ -43,13 +50,6 @@ enum AccentPreset {
     color: Color(0xFF80DEEA),
     primarySeed: Color(0xFF00ACC1),
     emoji: '🩵',
-  ),
-  slateTitanium(
-    id: 'slate_titanium',
-    name: 'Slate Titanium',
-    color: Color(0xFF90A4AE),
-    primarySeed: Color(0xFF607D8B),
-    emoji: '⚪',
   );
 
   final String id;
@@ -68,9 +68,10 @@ enum AccentPreset {
 
   static AccentPreset fromId(String? id) {
     if (id == 'golden_amber') return AccentPreset.cyanTeal;
+    if (id == 'slate_titanium') return AccentPreset.monochrome;
     return AccentPreset.values.firstWhere(
       (p) => p.id == id,
-      orElse: () => AccentPreset.amethyst,
+      orElse: () => AccentPreset.monochrome,
     );
   }
 }

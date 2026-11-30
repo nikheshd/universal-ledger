@@ -101,17 +101,21 @@ class HomeGoalCard extends StatelessWidget {
       );
 
       // Compute period pace across all recurring goals (including daily) so UI matches goal history cards.
-      final totalDuration = currentWindow.end.difference(currentWindow.start).inMilliseconds;
-      final elapsed = now.difference(currentWindow.start).inMilliseconds;
-      if (totalDuration > 0) {
-        periodPace = (elapsed / totalDuration).clamp(0.0, 1.0);
-      }
-
-      timeLeftStr = GoalMetricDefinition.formatTimeLeft(
+      periodPace = GoalPeriodCalculator.computePeriodPace(
         goal: goal,
         period: currentWindow,
         nowOverride: now,
+        endOfDayTime: prefs?.endOfDayTime,
       );
+
+      if (freq != GoalFrequency.daily) {
+        timeLeftStr = GoalMetricDefinition.formatTimeLeft(
+          goal: goal,
+          period: currentWindow,
+          nowOverride: now,
+          endOfDayTime: prefs?.endOfDayTime,
+        );
+      }
 
       final filterResult = GoalEvaluator.filterLogsForGoal(
         allLogs: logs,
@@ -143,8 +147,8 @@ class HomeGoalCard extends StatelessWidget {
         statusLabel = 'Missed';
         statusColor = colorScheme.error;
       } else {
-        // In Progress: replace with time left!
-        statusLabel = timeLeftStr.isNotEmpty ? timeLeftStr : 'In Progress';
+        // In Progress: replace with time left for multi-day periods; keep 'In Progress' for daily
+        statusLabel = (timeLeftStr != null && timeLeftStr.isNotEmpty) ? timeLeftStr : 'In Progress';
         statusColor = colorScheme.secondary;
       }
     } else {
@@ -316,7 +320,9 @@ class HomeGoalCard extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (timeLeftStr != null && timeLeftStr.isNotEmpty && multiMetricMetLabel != null) ...[
+                        if (timeLeftStr != null &&
+                            timeLeftStr.isNotEmpty &&
+                            (multiMetricMetLabel != null || statusLabel == 'Exceeded')) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                             decoration: BoxDecoration(
@@ -488,6 +494,8 @@ class HomeGoalCard extends StatelessWidget {
       evaluatedValue: mEval.evaluatedValue,
       condition: target.condition ?? metric.targetCondition,
       targetValue: target.targetValue ?? target.minTarget ?? target.maxTarget,
+      minTarget: target.minTarget,
+      maxTarget: target.maxTarget,
     );
 
     final percentWithDelta = deltaStr.isNotEmpty
@@ -495,18 +503,49 @@ class HomeGoalCard extends StatelessWidget {
         : '$percentVal%';
 
     final hasName = metric.name.trim().isNotEmpty;
-    final String metricDisplayStr;
+    final Widget metricDisplayWidget;
     if (milestoneStart != null) {
       final baseStr = GoalMetricDefinition.formatNumber(milestoneStart);
       final currStr = GoalMetricDefinition.formatNumber(mEval.evaluatedValue);
       final tgtStr = GoalMetricDefinition.formatNumber(milestoneTarget ?? target.targetValue);
-      metricDisplayStr = '$baseStr → $currStr / $tgtStr';
+      final unit = goal.unitLabel?.trim();
+      final unitSuffix = (unit != null && unit.isNotEmpty) ? ' $unit' : '';
+      metricDisplayWidget = Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$currStr$unitSuffix',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+                fontSize: 11,
+              ),
+            ),
+            TextSpan(
+              text: ' / $baseStr → $tgtStr',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
     } else {
-      metricDisplayStr = metric.formatValue(
+      final metricDisplayStr = metric.formatValue(
         mEval.evaluatedValue,
         target: target.targetValue,
         minTarget: target.minTarget,
         maxTarget: target.maxTarget,
+      );
+      metricDisplayWidget = Text(
+        metricDisplayStr,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colorScheme.onSurfaceVariant,
+          fontSize: 11,
+        ),
       );
     }
 
@@ -530,13 +569,7 @@ class HomeGoalCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
             ],
-            Text(
-              metricDisplayStr,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontSize: 11,
-              ),
-            ),
+            metricDisplayWidget,
             const SizedBox(width: 6),
             Text(
               percentWithDelta,

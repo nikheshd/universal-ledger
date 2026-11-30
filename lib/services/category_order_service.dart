@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'logging/app_logger.dart';
+
 /// Service responsible for persisting and retrieving user-defined category display order.
 class CategoryOrderService {
   static List<String>? _cachedOrder;
@@ -21,8 +23,8 @@ class CategoryOrderService {
         _cachedOrder = jsonList.map((e) => e.toString()).toList();
         return List<String>.from(_cachedOrder!);
       }
-    } catch (e) {
-      debugPrint('CategoryOrderService.loadOrder error: $e');
+    } catch (e, st) {
+      AppLogger.error('CategoryOrderService', 'loadOrder failed', e, st);
     }
     return _cachedOrder ?? [];
   }
@@ -43,8 +45,8 @@ class CategoryOrderService {
       final dir = await getApplicationDocumentsDirectory();
       final file = File('${dir.path}/category_order.json');
       await file.writeAsString(jsonEncode(order));
-    } catch (e) {
-      debugPrint('CategoryOrderService.saveOrder error: $e');
+    } catch (e, st) {
+      AppLogger.error('CategoryOrderService', 'saveOrder failed', e, st);
     }
   }
 

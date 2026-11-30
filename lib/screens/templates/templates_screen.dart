@@ -91,7 +91,6 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 key: const Key('category_reorder_done_button'),
                 icon: Icon(Icons.check, color: colorScheme.primary),
                 tooltip: 'Done',
-                visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
                 onPressed: () {
                   setState(() {
                     _isReorderMode = false;
@@ -103,7 +102,6 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 key: const Key('reorder_categories_button'),
                 icon: const Icon(Icons.swap_vert_rounded),
                 tooltip: 'Rearrange categories',
-                visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
                 onPressed: () {
                   setState(() {
                     _isReorderMode = true;

@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../blocs/preferences/preferences_bloc.dart';
+import '../../services/logging/app_logger.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/auto_scroll_text.dart';
+import '../../widgets/donation_sheet.dart';
+import '../../widgets/info_tooltip_icon.dart';
 
 /// Full page dedicated to app information, version details, and privacy notes.
 class AboutSettingsScreen extends StatelessWidget {
@@ -21,6 +27,9 @@ class AboutSettingsScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        actions: const [
+          DonateIconButton(),
+        ],
       ),
       body: ListView(
         padding: EdgeInsets.symmetric(
@@ -74,7 +83,7 @@ class AboutSettingsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Version 1.0.0+8',
+                    'Version ${AppLogger.appVersion}',
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -94,6 +103,82 @@ class AboutSettingsScreen extends StatelessWidget {
           ),
           SizedBox(height: styles.spacingMedium),
 
+          // Support Development Card
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: EdgeInsets.all(styles.spacingMedium),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.volunteer_activism_outlined,
+                          color: colorScheme.primary,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Support Vidha',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Divider(
+                    height: 22,
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                  ),
+                  Container(
+                    margin: const EdgeInsets.only(left: 10),
+                    padding: const EdgeInsets.only(left: 14),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: colorScheme.primary.withValues(alpha: 0.25),
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Vidha is built and maintained independently with zero ads and zero data tracking. Optional support helps keep the app running and develop new features.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.tonalIcon(
+                            key: const Key('about_support_card_button'),
+                            onPressed: () => showDonationSheet(context),
+                            icon: const Icon(Icons.volunteer_activism_outlined, size: 18),
+                            label: const Text('Support Development'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: styles.spacingMedium),
+
           // Key Capabilities Card (Brief Overview)
           Card(
             clipBehavior: Clip.antiAlias,
@@ -102,72 +187,109 @@ class AboutSettingsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Row(
                     children: [
-                      Text(
-                        'Key Capabilities',
-                        style: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.apps_rounded,
+                          color: colorScheme.primary,
+                          size: 18,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'What you can do with Vidha',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Key Capabilities',
+                              style: textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                            Text(
+                              'What you can do with Vidha',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  _buildBriefFeatureRow(
-                    context,
-                    icon: Icons.lock_outline_rounded,
-                    color: colorScheme.primary,
-                    title: '100% Offline-First',
-                    description: 'Local SQLite storage, zero external servers, and complete data privacy.',
+                  Divider(
+                    height: 22,
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
                   ),
-                  const SizedBox(height: 10),
-                  _buildBriefFeatureRow(
-                    context,
-                    icon: Icons.folder_copy_outlined,
-                    color: colorScheme.primary,
-                    title: 'Universal Categories',
-                    description: 'Custom numeric fields, formulas, icons, and dynamic display cards.',
-                  ),
-                  const SizedBox(height: 10),
-                  _buildBriefFeatureRow(
-                    context,
-                    icon: Icons.edit_note_rounded,
-                    color: colorScheme.secondary,
-                    title: 'Fast & Flexible Logging',
-                    description: 'Quick Log, recurring schedules, tag tagging, and multi-select batch actions.',
-                  ),
-                  const SizedBox(height: 10),
-                  _buildBriefFeatureRow(
-                    context,
-                    icon: Icons.track_changes_rounded,
-                    color: colorScheme.tertiary,
-                    title: 'Goals & Multi-Metric Targets',
-                    description: 'Recurring & milestone targets, range conditions, and audit history.',
-                  ),
-                  const SizedBox(height: 10),
-                  _buildBriefFeatureRow(
-                    context,
-                    icon: Icons.bolt_rounded,
-                    color: colorScheme.primary,
-                    title: 'Smart Automations',
-                    description: 'Parent-to-child log triggers that calculate and spawn linked logs automatically.',
-                  ),
-                  const SizedBox(height: 10),
-                  _buildBriefFeatureRow(
-                    context,
-                    icon: Icons.dashboard_outlined,
-                    color: colorScheme.secondary,
-                    title: 'Home Hub & Dashboard',
-                    description: 'Contextual greetings, flame streak tiers, heatmaps, and modular cards.',
+                  Container(
+                    margin: const EdgeInsets.only(left: 10),
+                    padding: const EdgeInsets.only(left: 14),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: colorScheme.primary.withValues(alpha: 0.25),
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildBriefFeatureRow(
+                          context,
+                          icon: Icons.lock_outline_rounded,
+                          color: colorScheme.primary,
+                          title: '100% Offline-First',
+                          description: 'Local SQLite storage, zero external servers, and complete data privacy.',
+                        ),
+                        const SizedBox(height: 10),
+                        _buildBriefFeatureRow(
+                          context,
+                          icon: Icons.folder_copy_outlined,
+                          color: colorScheme.primary,
+                          title: 'Universal Categories',
+                          description: 'Custom numeric fields, formulas, icons, and dynamic display cards.',
+                        ),
+                        const SizedBox(height: 10),
+                        _buildBriefFeatureRow(
+                          context,
+                          icon: Icons.edit_note_rounded,
+                          color: colorScheme.secondary,
+                          title: 'Fast & Flexible Logging',
+                          description: 'Quick Log, recurring schedules, tag tagging, and multi-select batch actions.',
+                        ),
+                        const SizedBox(height: 10),
+                        _buildBriefFeatureRow(
+                          context,
+                          icon: Icons.track_changes_rounded,
+                          color: colorScheme.tertiary,
+                          title: 'Goals & Multi-Metric Targets',
+                          description: 'Recurring & milestone targets, range conditions, and audit history.',
+                        ),
+                        const SizedBox(height: 10),
+                        _buildBriefFeatureRow(
+                          context,
+                          icon: Icons.bolt_rounded,
+                          color: colorScheme.primary,
+                          title: 'Smart Automations',
+                          description: 'Parent-to-child log triggers that calculate and spawn linked logs automatically.',
+                        ),
+                        const SizedBox(height: 10),
+                        _buildBriefFeatureRow(
+                          context,
+                          icon: Icons.dashboard_outlined,
+                          color: colorScheme.secondary,
+                          title: 'Home Hub & Dashboard',
+                          description: 'Contextual greetings, flame streak tiers, heatmaps, and modular cards.',
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -312,6 +434,9 @@ class AboutSettingsScreen extends StatelessWidget {
           ),
           SizedBox(height: styles.spacingMedium),
 
+          // Diagnostics & Bug Reports Card
+          const _DebugDiagnosticsCard(),
+          SizedBox(height: styles.spacingMedium),
 
           // Contact Email Card
           Builder(
@@ -447,7 +572,14 @@ class _ReleaseNotesSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: colorScheme.primary),
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Icon(icon, size: 16, color: colorScheme.primary),
+              ),
               const SizedBox(width: 8),
               Text(
                 title,
@@ -458,39 +590,251 @@ class _ReleaseNotesSection extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          ...items.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(left: 6, bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, right: 8),
-                    child: Container(
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      item,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                ],
+          const SizedBox(height: 10),
+          Container(
+            margin: const EdgeInsets.only(left: 10),
+            padding: const EdgeInsets.only(left: 12),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: colorScheme.primary.withValues(alpha: 0.25),
+                  width: 2,
+                ),
               ),
+            ),
+            child: Column(
+              children: items
+                  .map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6, right: 8),
+                            child: Container(
+                              width: 5,
+                              height: 5,
+                              decoration: BoxDecoration(
+                                color: colorScheme.primary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              item,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                  .toList(),
             ),
           ),
         ],
       ),
     );
+  }
+}
+
+/// Card for toggling local debug logging, exporting logs, and drafting a bug report email.
+class _DebugDiagnosticsCard extends StatefulWidget {
+  const _DebugDiagnosticsCard();
+
+  @override
+  State<_DebugDiagnosticsCard> createState() => _DebugDiagnosticsCardState();
+}
+
+class _DebugDiagnosticsCardState extends State<_DebugDiagnosticsCard> {
+  int _logSizeBytes = 0;
+  bool _fallbackEnabled = AppLogger.instance.isEnabled;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshLogSize();
+  }
+
+  Future<void> _refreshLogSize() async {
+    final size = await AppLogger.instance.getLogSizeBytes();
+    if (mounted) {
+      setState(() => _logSizeBytes = size);
+    }
+  }
+
+  PreferencesBloc? _findPreferencesBloc(BuildContext context) {
+    try {
+      return BlocProvider.of<PreferencesBloc>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes <= 0) return '0 B';
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final prefsBloc = _findPreferencesBloc(context);
+
+    Widget buildContent(bool isEnabled) {
+      return Card(
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: EdgeInsets.all(styles.spacingMedium),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.bug_report_outlined,
+                      color: colorScheme.primary,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Diagnostics & Bug Reports',
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  const InfoTooltipIcon(
+                    title: 'Diagnostics & Bug Reports',
+                    message:
+                        'Records app events and errors locally on your device without any personal log data. Save the log file and attach it when emailing support.',
+                  ),
+                ],
+              ),
+              Divider(
+                height: 22,
+                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+              SwitchListTile(
+                key: const Key('about_debug_logging_switch'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Debug Logging',
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const InfoTooltipIcon(
+                      title: 'Debug Logging',
+                      message:
+                          'Disabled by default. Enable this before reproducing a bug so recent events and error stack traces are captured locally.',
+                      size: 16,
+                    ),
+                  ],
+                ),
+                value: isEnabled,
+                onChanged: (value) async {
+                  if (prefsBloc != null) {
+                    prefsBloc.add(UpdateDebugLoggingEnabledRequested(value));
+                  } else {
+                    setState(() => _fallbackEnabled = value);
+                    await AppLogger.instance.setEnabled(value);
+                  }
+                  await _refreshLogSize();
+                  if (context.mounted) {
+                    AppNotification.show(
+                      context,
+                      value ? 'Debug logging enabled' : 'Debug logging disabled',
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('about_clear_logs_button'),
+                      onPressed: _logSizeBytes > 0
+                          ? () async {
+                              await AppLogger.instance.clearLogs();
+                              await _refreshLogSize();
+                              if (context.mounted) {
+                                AppNotification.show(context, 'Debug logs cleared');
+                              }
+                            }
+                          : null,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                      label: AutoScrollText(
+                        text: _logSizeBytes > 0
+                            ? 'Clear Logs (${_formatBytes(_logSizeBytes)})'
+                            : 'Clear Logs',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      key: const Key('about_report_button'),
+                      onPressed: () async {
+                        final launched = await AppLogger.instance.launchSupportEmail();
+                        if (!launched && context.mounted) {
+                          try {
+                            await Clipboard.setData(
+                              const ClipboardData(text: AppLogger.supportEmail),
+                            );
+                          } catch (_) {}
+                          if (context.mounted) {
+                            AppNotification.show(
+                              context,
+                              'No email app found. Support email copied to clipboard.',
+                            );
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                      label: const Text('Report'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (prefsBloc != null) {
+      return BlocBuilder<PreferencesBloc, PreferencesState>(
+        bloc: prefsBloc,
+        buildWhen: (prev, curr) => prev.debugLoggingEnabled != curr.debugLoggingEnabled,
+        builder: (context, state) => buildContent(state.debugLoggingEnabled),
+      );
+    }
+    return buildContent(_fallbackEnabled);
   }
 }

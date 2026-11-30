@@ -164,7 +164,10 @@ class FormulaEditorBottomSheet extends StatefulWidget {
     final tokens = <FormulaToken>[];
     if (formula.trim().isEmpty) return tokens;
 
-    final regExp = RegExp(r'(\d+\.?\d*|\.\d+)|([+\-*/×÷−^()])|(\[[^\]]+\])|([a-zA-Z0-9_]+)');
+    final regExp = RegExp(
+      r'\b(?:LAST|LATEST|MAX|MIN|AVG|SUM)\s*\(\s*[^)]+\s*\)|(\d+\.?\d*|\.\d+)|([+\-*/×÷−^()])|(\[[^\]]+\])|([a-zA-Z0-9_]+)',
+      caseSensitive: false,
+    );
     final matches = regExp.allMatches(formula);
     int tokenId = 0;
 
@@ -172,6 +175,26 @@ class FormulaEditorBottomSheet extends StatefulWidget {
       final str = m.group(0)!;
       tokenId++;
       final id = 'ftoken_${tokenId}_${DateTime.now().microsecondsSinceEpoch}';
+
+      final histMatch = FormulaEvaluator.historicalFunctionRegex.firstMatch(str);
+      if (histMatch != null) {
+        final func = histMatch.group(1)!.toUpperCase();
+        final inner = histMatch.group(2)!.trim();
+        final idx = FormulaEvaluator.resolveFieldIndex(inner, fieldLabels);
+        if (idx != null) {
+          final label = fieldLabels[idx]?.trim();
+          final display = (label != null && label.isNotEmpty) ? label : 'Field $idx';
+          tokens.add(FormulaToken(
+            id: id,
+            displayText: '$func($display)',
+            rawText: '$func(num$idx)',
+            isVariable: true,
+            fieldIndex: idx,
+            accentColor: fieldAccents?[idx],
+          ));
+          continue;
+        }
+      }
 
       if (str == '+' || str == '-' || str == '−' || str == '*' || str == '×' || str == '/' || str == '÷' || str == '^') {
         final opDisplay = str == '*' ? '×' : (str == '/' ? '÷' : (str == '-' ? '−' : str));
@@ -283,6 +306,80 @@ class _FormulaEditorBottomSheetState extends State<FormulaEditorBottomSheet> {
         _formulaTokens.add(token);
       }
     });
+  }
+
+  void _addHistoricalFunctionToken(String funcName, int idx) {
+    HapticFeedback.lightImpact();
+    final display = widget.fieldLabels[idx]?.trim();
+    final fieldDisplay = (display != null && display.isNotEmpty) ? display : 'num$idx';
+    final token = FormulaToken(
+      id: 'fhist_${funcName}_${idx}_${DateTime.now().microsecondsSinceEpoch}',
+      displayText: '$funcName($fieldDisplay)',
+      rawText: '$funcName(num$idx)',
+      isVariable: true,
+      fieldIndex: idx,
+      accentColor: widget.fieldAccents?[idx],
+    );
+    setState(() => _formulaTokens.add(token));
+  }
+
+  Future<void> _onHistoricalFunctionTap(String funcName) async {
+    final candidateIndices = widget.fieldLabels.keys.toList()..sort();
+    if (candidateIndices.isEmpty) return;
+    if (candidateIndices.length == 1) {
+      _addHistoricalFunctionToken(funcName, candidateIndices.first);
+      return;
+    }
+
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final colorScheme = theme.colorScheme;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Select field for $funcName(...)',
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Evaluates across previous logs (returns 0 if none exist).',
+                  style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final idx in candidateIndices)
+                      ActionChip(
+                        avatar: Icon(Icons.history_rounded, size: 15, color: colorScheme.primary),
+                        label: Text(widget.fieldLabels[idx]?.trim().isNotEmpty == true
+                            ? widget.fieldLabels[idx]!
+                            : 'num$idx'),
+                        onPressed: () => Navigator.of(ctx).pop(idx),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (selected != null && mounted) {
+      _addHistoricalFunctionToken(funcName, selected);
+    }
   }
 
   void _onKeyPress(String key) {
@@ -703,6 +800,48 @@ class _FormulaEditorBottomSheetState extends State<FormulaEditorBottomSheet> {
                       ],
                     ],
                   ),
+
+                if (!widget.isAutomation && widget.fieldLabels.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4.0, bottom: 6.0),
+                    child: Row(
+                      children: [
+                        Icon(Icons.history_rounded, size: 14, color: effectiveAccent),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Previous Logs Functions (0 if first log):',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: effectiveAccent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final fn in const ['LAST', 'MAX', 'MIN', 'AVG', 'SUM'])
+                        ActionChip(
+                          label: Text(
+                            '$fn( )',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.secondary,
+                            ),
+                          ),
+                          backgroundColor: colorScheme.secondaryContainer.withValues(alpha: 0.45),
+                          side: BorderSide(color: colorScheme.secondary.withValues(alpha: 0.35)),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _onHistoricalFunctionTap(fn),
+                        ),
+                    ],
+                  ),
+                ],
 
                 const SizedBox(height: 12),
 

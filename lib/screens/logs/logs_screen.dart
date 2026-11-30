@@ -1351,7 +1351,6 @@ class _LogsScreenState extends State<LogsScreen> {
               ),
             ),
             IconButton(
-              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
               icon: const Icon(Icons.close),
               tooltip: 'Close search',
               onPressed: () {
@@ -1362,7 +1361,6 @@ class _LogsScreenState extends State<LogsScreen> {
               },
             ),
             IconButton(
-              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
               icon: Badge(
                 isLabelVisible: _filterCriteria.isActive,
                 label: Text('${_filterCriteria.activeCount}'),
@@ -1394,14 +1392,12 @@ class _LogsScreenState extends State<LogsScreen> {
             ),
           ),
           IconButton(
-            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: const Icon(Icons.search),
             tooltip: 'Search logs',
             onPressed: () => setState(() => _isSearchOpen = true),
           ),
           IconButton(
             key: const Key('filter_button'),
-            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: Badge(
               isLabelVisible: _filterCriteria.isActive,
               label: Text('${_filterCriteria.activeCount}'),
@@ -1412,7 +1408,6 @@ class _LogsScreenState extends State<LogsScreen> {
           ),
           IconButton(
             key: const Key('multi_select_exit_button'),
-            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: const Icon(Icons.close),
             tooltip: 'Exit selection',
             onPressed: () {
@@ -2087,7 +2082,6 @@ class _LogsScreenState extends State<LogsScreen> {
               ),
             ),
             IconButton(
-              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
               icon: const Icon(Icons.close),
               tooltip: 'Close search',
               onPressed: () {
@@ -2098,7 +2092,6 @@ class _LogsScreenState extends State<LogsScreen> {
               },
             ),
             IconButton(
-              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
               icon: Badge(
                 isLabelVisible: _filterCriteria.isActive,
                 label: Text('${_filterCriteria.activeCount}'),
@@ -2118,7 +2111,6 @@ class _LogsScreenState extends State<LogsScreen> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           IconButton(
-            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: const Icon(Icons.close),
             onPressed: () => Navigator.of(context).pop(),
           ),
@@ -2135,14 +2127,12 @@ class _LogsScreenState extends State<LogsScreen> {
             ),
           ),
           IconButton(
-            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: const Icon(Icons.search),
             tooltip: 'Search logs',
             onPressed: () => setState(() => _isSearchOpen = true),
           ),
           IconButton(
             key: const Key('filter_button'),
-            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: Badge(
               isLabelVisible: _filterCriteria.isActive,
               label: Text('${_filterCriteria.activeCount}'),
@@ -2195,7 +2185,6 @@ class _LogsScreenState extends State<LogsScreen> {
               ),
             ),
             IconButton(
-              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
               icon: const Icon(Icons.close),
               tooltip: 'Close search',
               onPressed: () {
@@ -2206,7 +2195,6 @@ class _LogsScreenState extends State<LogsScreen> {
               },
             ),
             IconButton(
-              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
               icon: Badge(
                 isLabelVisible: _filterCriteria.isActive,
                 label: Text('${_filterCriteria.activeCount}'),
@@ -2232,7 +2220,6 @@ class _LogsScreenState extends State<LogsScreen> {
         children: [
           if (showBackButton) ...[
             IconButton(
-              visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
               icon: Icon(Icons.arrow_back_ios_new, size: 20, color: colorScheme.onSurface),
               onPressed: () {
                 if (widget.onBackPressed != null) {
@@ -2261,14 +2248,12 @@ class _LogsScreenState extends State<LogsScreen> {
             ),
           ),
           IconButton(
-            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: const Icon(Icons.search),
             tooltip: 'Search logs',
             onPressed: () => setState(() => _isSearchOpen = true),
           ),
           IconButton(
             key: const Key('filter_button'),
-            visualDensity: const VisualDensity(horizontal: -2, vertical: 0),
             icon: Badge(
               isLabelVisible: _filterCriteria.isActive,
               label: Text('${_filterCriteria.activeCount}'),

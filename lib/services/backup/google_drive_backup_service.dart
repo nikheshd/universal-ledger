@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -9,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 import '../../database/database.dart';
 import '../../models/drive_backup_file.dart';
 import '../auth/auth_service.dart';
+import '../logging/app_logger.dart';
 import 'local_backup_service.dart';
 
 /// Service responsible for managing cloud backups in Google Drive's hidden `appDataFolder`.
@@ -47,7 +47,7 @@ class GoogleDriveBackupService {
     try {
       await db.customSelect('PRAGMA wal_checkpoint(FULL);').get();
     } catch (e) {
-      debugPrint('WAL checkpoint notice during cloud backup: $e');
+      AppLogger.warn('GoogleDriveBackup', 'WAL checkpoint notice during cloud backup', e);
     }
 
     final dbFile = await LocalBackupService.getDatabaseFile();
@@ -143,7 +143,7 @@ class GoogleDriveBackupService {
           await tempSnapshotFile.delete();
         }
       } catch (e) {
-        debugPrint('Notice deleting temp cloud snapshot: $e');
+        AppLogger.warn('GoogleDriveBackup', 'Notice deleting temp cloud snapshot', e);
       }
     }
   }
@@ -279,8 +279,8 @@ class GoogleDriveBackupService {
       try {
         await deleteBackup(fileId: file.id, allowInteractive: allowInteractive);
         deletedCount++;
-      } catch (e) {
-        debugPrint('Failed to prune old cloud backup ${file.id}: $e');
+      } catch (e, st) {
+        AppLogger.error('GoogleDriveBackup', 'Failed to prune old cloud backup ${file.id}', e, st);
       }
     }
     return deletedCount;

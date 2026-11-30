@@ -287,7 +287,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   bool _hideTitleSuggestions = false;
 
   Future<void> _loadPreviousLogsForSuggestions() async {
-    if (isEditing || isEditingRepetitive || isEditingScheduled) return;
+    final hasHistorical = _formulas.values.any(FormulaEvaluator.hasHistoricalFunctions);
+    if (!hasHistorical && (isEditing || isEditingRepetitive || isEditingScheduled)) return;
     try {
       final logsBloc = context.read<LogsBloc>();
       try {
@@ -299,6 +300,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           dbLogs.sort((a, b) => b.logTime.compareTo(a.logTime));
           setState(() {
             _previousLogs = dbLogs;
+            _recomputeFormulas();
           });
           return;
         }
@@ -311,6 +313,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       if (mounted && stateLogs.isNotEmpty) {
         setState(() {
           _previousLogs = stateLogs;
+          _recomputeFormulas();
         });
       }
     } catch (_) {}
@@ -1502,16 +1505,23 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       fieldLabels[f.index] = f.label;
     }
 
+    final historicalLogs = _previousLogs
+        .where((l) => (widget.existingLog == null || l.id != widget.existingLog!.id) && l.logTime.isBefore(_selectedTime))
+        .toList();
+
     _formulas.forEach((idx, formula) {
       if (!_manuallyOverridden.contains(idx)) {
         final computed = FormulaEvaluator.evaluate(
           formula: formula,
           numericValues: currentValues,
           fieldLabels: fieldLabels,
+          previousLogs: historicalLogs,
         );
         if (computed != null) {
+          currentValues[idx] = computed;
           _expressions[idx] = _formatNumber(computed);
         } else {
+          currentValues[idx] = null;
           _expressions[idx] = '';
         }
       }
@@ -1804,6 +1814,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             pickedTime.hour,
             pickedTime.minute,
           );
+          _recomputeFormulas();
           if (_isRepetitive || isEditingRepetitive) {
             if (_frequency == RepetitionFrequency.monthly) {
               _dayOfMonth = _selectedTime.day <= 28 ? _selectedTime.day : 28;

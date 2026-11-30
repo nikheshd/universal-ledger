@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../database/database.dart';
@@ -8,6 +7,7 @@ import '../../services/auth/drive_token_service.dart';
 import '../../services/backup/auto_backup_scheduler.dart';
 import '../../services/backup/google_drive_backup_service.dart';
 import '../../services/backup/local_backup_service.dart';
+import '../../services/logging/app_logger.dart';
 import '../../services/preferences/preferences_service.dart';
 import '../auth/auth_bloc.dart';
 import '../auth/auth_state.dart';
@@ -121,6 +121,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
         ),
       );
     } on DriveReauthRequiredException catch (e) {
+      AppLogger.warn('CloudBackupBloc', 'Load backups requires Drive reauth', e);
       emit(
         CloudBackupError(
           message: e.message,
@@ -131,7 +132,8 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
           needsDriveReauth: true,
         ),
       );
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('CloudBackupBloc', 'Failed to query Google Drive backups', e, st);
       emit(
         CloudBackupError(
           message: 'Failed to query Google Drive: $e',
@@ -187,6 +189,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
         ),
       );
     } on DriveReauthRequiredException catch (e) {
+      AppLogger.warn('CloudBackupBloc', 'Upload backup requires Drive reauth', e);
       emit(
         CloudBackupError(
           message: e.message,
@@ -197,7 +200,8 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
           needsDriveReauth: true,
         ),
       );
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('CloudBackupBloc', 'Cloud backup upload failed', e, st);
       emit(
         CloudBackupError(
           message: 'Cloud backup upload failed: $e',
@@ -375,7 +379,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
         ),
       );
     } on DriveReauthRequiredException catch (e) {
-      debugPrint('Silent auto backup skipped (re-auth needed): $e');
+      AppLogger.warn('CloudBackupBloc', 'Silent auto backup skipped (re-auth needed)', e);
       final enabled = await PreferencesService.getAutoBackupEnabled();
       final freq = await PreferencesService.getAutoBackupFrequencyDays();
       final maxB = await PreferencesService.getMaxCloudBackups();
@@ -389,8 +393,9 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
           needsDriveReauth: true,
         ),
       );
-    } catch (e) {
-      debugPrint('Silent auto backup notice: $e');
+    } catch (e, st) {
+      AppLogger.warn('CloudBackupBloc', 'Silent auto backup notice: $e');
+      AppLogger.debug('CloudBackupBloc', st.toString().split('\n').take(4).join(' | '));
     }
   }
 
@@ -491,7 +496,7 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
       // Check if foreground catch-up auto backup is due
       add(const CheckAutoBackupRequested());
     } on DriveReauthRequiredException catch (e) {
-      debugPrint('Startup cloud sync needs Drive re-authorization: $e');
+      AppLogger.warn('CloudBackupBloc', 'Startup cloud sync needs Drive re-authorization', e);
       emit(
         CloudBackupLoaded(
           backups: _currentBackups(),
@@ -502,8 +507,8 @@ class CloudBackupBloc extends Bloc<CloudBackupEvent, CloudBackupState> {
           needsDriveReauth: true,
         ),
       );
-    } catch (e) {
-      debugPrint('Startup cloud sync notice: $e');
+    } catch (e, st) {
+      AppLogger.error('CloudBackupBloc', 'Startup cloud sync failed', e, st);
       emit(
         CloudBackupError(
           message: 'Failed to sync with cloud: $e',

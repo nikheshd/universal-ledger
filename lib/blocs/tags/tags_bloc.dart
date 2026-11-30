@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../database/database.dart';
+import '../../services/logging/app_logger.dart';
 import '../logs/logs_bloc.dart';
 import '../logs/logs_event.dart';
 import '../repetitive_logs/repetitive_logs_bloc.dart';
@@ -42,7 +43,8 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
           .get();
 
       emit(state.copyWith(status: TagsStatus.success, tags: allTags));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TagsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TagsStatus.failure, error: e.toString()));
     }
   }
@@ -81,7 +83,8 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
           .get();
 
       emit(state.copyWith(status: TagsStatus.success, tags: allTags));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TagsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TagsStatus.failure, error: e.toString()));
     }
   }
@@ -157,7 +160,8 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
       repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
 
       emit(state.copyWith(status: TagsStatus.success, tags: allTags));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TagsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TagsStatus.failure, error: e.toString()));
     }
   }
@@ -181,7 +185,8 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
       repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
 
       emit(state.copyWith(status: TagsStatus.success, tags: allTags));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TagsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TagsStatus.failure, error: e.toString()));
     }
   }
@@ -201,7 +206,8 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
           .get();
 
       emit(state.copyWith(status: TagsStatus.success, tags: allTags));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TagsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TagsStatus.failure, error: e.toString()));
     }
   }

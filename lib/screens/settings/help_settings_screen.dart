@@ -595,15 +595,48 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Step-by-Step Instructions
-                  Text(
-                    'Step-by-Step Guide',
-                    style: textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Icon(
+                          Icons.format_list_numbered_rounded,
+                          size: 16,
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Step-by-Step Guide',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
-                  ...topic.steps.map((step) => _buildStepItem(context, step)),
+                  Container(
+                    margin: const EdgeInsets.only(left: 10),
+                    padding: const EdgeInsets.only(left: 12),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: colorScheme.primary.withValues(alpha: 0.25),
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      children: topic.steps
+                          .map((step) => _buildStepItem(context, step))
+                          .toList(),
+                    ),
+                  ),
 
                   // Pro Tips Section (💡)
                   if (topic.tips.isNotEmpty) ...[
@@ -679,30 +712,46 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          ...step.pointers.map(
-            (p) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '• ',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      p,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurface,
-                        height: 1.3,
+          Container(
+            margin: const EdgeInsets.only(left: 6),
+            padding: const EdgeInsets.only(left: 10),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                  width: 1.5,
+                ),
+              ),
+            ),
+            child: Column(
+              children: step.pointers
+                  .map(
+                    (p) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '• ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              p,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurface,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  )
+                  .toList(),
             ),
           ),
         ],

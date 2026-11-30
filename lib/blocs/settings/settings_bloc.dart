@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../database/database.dart';
 import '../../services/backup/local_backup_service.dart';
+import '../../services/logging/app_logger.dart';
 import '../goals/goals_bloc.dart';
 import '../goals/goals_event.dart';
 import '../logs/logs_bloc.dart';
@@ -58,7 +59,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         stats: stats,
         isLoadingStats: false,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('SettingsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         isLoadingStats: false,
         feedbackMessage: 'Failed to load storage statistics: $e',
@@ -92,7 +94,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         // User canceled file dialog
         emit(state.copyWith(isExporting: false));
       }
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('SettingsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         isExporting: false,
         feedbackMessage: 'Failed to export backup: $e',
@@ -119,7 +122,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           if (res != null && res.path != null) {
             selectedPath = res.path;
           }
-        } catch (e) {
+        } catch (e, st) {
+      AppLogger.error('SettingsBloc', 'Operation failed', e, st);
           emit(state.copyWith(
             feedbackMessage: 'Failed to open file picker: $e',
             isError: true,
@@ -182,7 +186,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           isError: true,
         ));
       }
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('SettingsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         isRestoring: false,
         feedbackMessage: 'Restore failed: $e',
@@ -214,7 +219,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         feedbackMessage: 'All data cleared',
         isError: false,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('SettingsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         isClearing: false,
         feedbackMessage: 'Failed to clear data: $e',

@@ -234,3 +234,13 @@ class UpdateBootupAnimationsRequested extends PreferencesEvent {
   @override
   List<Object?> get props => [bootupAnimations];
 }
+
+/// Toggles local debug logging on or off (disabled by default).
+class UpdateDebugLoggingEnabledRequested extends PreferencesEvent {
+  final bool enabled;
+
+  const UpdateDebugLoggingEnabledRequested(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
+}

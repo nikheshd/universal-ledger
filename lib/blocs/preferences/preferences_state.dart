@@ -27,12 +27,13 @@ class PreferencesState extends Equatable {
   final int startOfYearMonth;
   final List<String> settingsCardOrder;
   final NumberFormatSystem numberFormatSystem;
+  final bool debugLoggingEnabled;
   final bool isLoaded;
 
   const PreferencesState({
     this.themeMode = ThemeMode.dark,
     this.useMaterialYou = true,
-    this.accentPreset = AccentPreset.amethyst,
+    this.accentPreset = AccentPreset.monochrome,
     this.firstDayOfWeek = FirstDayOfWeek.monday,
     this.dateFormat = AppDateFormat.iso,
     this.timeFormat = AppTimeFormat.h12,
@@ -52,6 +53,7 @@ class PreferencesState extends Equatable {
     this.startOfYearMonth = 1,
     this.settingsCardOrder = PreferencesService.kDefaultSettingsCardOrder,
     this.numberFormatSystem = NumberFormatSystem.indian,
+    this.debugLoggingEnabled = false,
     this.isLoaded = false,
   });
 
@@ -78,6 +80,7 @@ class PreferencesState extends Equatable {
     int? startOfYearMonth,
     List<String>? settingsCardOrder,
     NumberFormatSystem? numberFormatSystem,
+    bool? debugLoggingEnabled,
     bool? isLoaded,
   }) {
     return PreferencesState(
@@ -103,6 +106,7 @@ class PreferencesState extends Equatable {
       startOfYearMonth: startOfYearMonth ?? this.startOfYearMonth,
       settingsCardOrder: settingsCardOrder ?? this.settingsCardOrder,
       numberFormatSystem: numberFormatSystem ?? this.numberFormatSystem,
+      debugLoggingEnabled: debugLoggingEnabled ?? this.debugLoggingEnabled,
       isLoaded: isLoaded ?? this.isLoaded,
     );
   }
@@ -140,6 +144,7 @@ class PreferencesState extends Equatable {
         startOfYearMonth,
         settingsCardOrder,
         numberFormatSystem,
+        debugLoggingEnabled,
         isLoaded,
       ];
 }

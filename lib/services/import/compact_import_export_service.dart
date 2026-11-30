@@ -792,6 +792,101 @@ class CompactImportExportService {
       }
     }
 
+    // Chronological pass for derived formulas (including historical functions like LAST, MAX, MIN, AVG)
+    // across both existing DB logs and newly imported logs in this batch.
+    if (stagedLogs.isNotEmpty) {
+      final indicesByTemplate = <String, List<int>>{};
+      for (int i = 0; i < stagedLogs.length; i++) {
+        final tid = stagedLogs[i].templateId;
+        if (tid != null) {
+          indicesByTemplate.putIfAbsent(tid, () => []).add(i);
+        }
+      }
+
+      for (final entry in indicesByTemplate.entries) {
+        final tpl = templatesById[entry.key];
+        if (tpl == null) continue;
+        final formulas = FormulaEvaluator.parseFormulasFromConfig(tpl.fieldsConfigJson);
+        if (formulas.isEmpty) continue;
+
+        final editableMap = FormulaEvaluator.parseEditableFromConfig(tpl.fieldsConfigJson);
+        final fieldLabels = <int, String>{
+          if (tpl.numeric1Label != null && tpl.numeric1Label!.trim().isNotEmpty) 1: tpl.numeric1Label!.trim(),
+          if (tpl.numeric2Label != null && tpl.numeric2Label!.trim().isNotEmpty) 2: tpl.numeric2Label!.trim(),
+          if (tpl.numeric3Label != null && tpl.numeric3Label!.trim().isNotEmpty) 3: tpl.numeric3Label!.trim(),
+          if (tpl.numeric4Label != null && tpl.numeric4Label!.trim().isNotEmpty) 4: tpl.numeric4Label!.trim(),
+          if (tpl.numeric5Label != null && tpl.numeric5Label!.trim().isNotEmpty) 5: tpl.numeric5Label!.trim(),
+          if (tpl.numeric6Label != null && tpl.numeric6Label!.trim().isNotEmpty) 6: tpl.numeric6Label!.trim(),
+          if (tpl.numeric7Label != null && tpl.numeric7Label!.trim().isNotEmpty) 7: tpl.numeric7Label!.trim(),
+          if (tpl.numeric8Label != null && tpl.numeric8Label!.trim().isNotEmpty) 8: tpl.numeric8Label!.trim(),
+          if (tpl.numeric9Label != null && tpl.numeric9Label!.trim().isNotEmpty) 9: tpl.numeric9Label!.trim(),
+          if (tpl.numeric10Label != null && tpl.numeric10Label!.trim().isNotEmpty) 10: tpl.numeric10Label!.trim(),
+        };
+
+        final sortedIndices = List<int>.from(entry.value)
+          ..sort((a, b) => stagedLogs[a].logTime.compareTo(stagedLogs[b].logTime));
+
+        final dbLogsForTpl = existingLogs.where((l) => l.templateId == entry.key).toList();
+        final batchProcessed = <LogImportCandidate>[];
+
+        for (final idx in sortedIndices) {
+          final c = stagedLogs[idx];
+          final numericValues = <int, double?>{
+            1: c.numeric1,
+            2: c.numeric2,
+            3: c.numeric3,
+            4: c.numeric4,
+            5: c.numeric5,
+            6: c.numeric6,
+            7: c.numeric7,
+            8: c.numeric8,
+            9: c.numeric9,
+            10: c.numeric10,
+          };
+
+          final previousLogs = <dynamic>[
+            ...dbLogsForTpl.where(
+              (l) => l.logTime.isBefore(c.logTime) && l.id != c.existingLogId,
+            ),
+            ...batchProcessed.where((prev) => prev.logTime.isBefore(c.logTime)),
+          ];
+
+          final sortedFormulaEntries = formulas.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+          for (final fEntry in sortedFormulaEntries) {
+            final targetIndex = fEntry.key;
+            final formula = fEntry.value;
+            final isEditable = editableMap[targetIndex] ?? true;
+            if (!isEditable || numericValues[targetIndex] == null) {
+              final computed = FormulaEvaluator.evaluate(
+                formula: formula,
+                numericValues: numericValues,
+                fieldLabels: fieldLabels,
+                previousLogs: previousLogs,
+              );
+              if (computed != null) {
+                numericValues[targetIndex] = computed;
+              }
+            }
+          }
+
+          final updated = c.copyWith(
+            numeric1: numericValues[1],
+            numeric2: numericValues[2],
+            numeric3: numericValues[3],
+            numeric4: numericValues[4],
+            numeric5: numericValues[5],
+            numeric6: numericValues[6],
+            numeric7: numericValues[7],
+            numeric8: numericValues[8],
+            numeric9: numericValues[9],
+            numeric10: numericValues[10],
+          );
+          stagedLogs[idx] = updated;
+          batchProcessed.add(updated);
+        }
+      }
+    }
+
     if (stagedLogs.isEmpty && fatalErrors.isEmpty) {
       fatalErrors.add('No valid log entries found in the input data.');
     }

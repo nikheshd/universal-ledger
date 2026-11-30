@@ -8,10 +8,12 @@ import '../../blocs/goals/goals_bloc.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/settings/settings_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
+import '../../services/logging/app_logger.dart';
 import '../../services/preferences/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/slide_page_route.dart';
+import '../../widgets/donation_sheet.dart';
 import 'about_settings_screen.dart';
 import 'appearance_settings_screen.dart';
 import 'automations_settings_screen.dart';
@@ -20,6 +22,7 @@ import 'data_storage_settings_screen.dart';
 import 'goals_settings_screen.dart';
 import 'help_settings_screen.dart';
 import 'log_history_settings_screen.dart';
+import 'notification_settings_screen.dart';
 import 'privacy_settings_screen.dart';
 
 /// Compact main Settings hub.
@@ -134,7 +137,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (!_isReorderMode)
+                    if (!_isReorderMode) ...[
+                      const DonateIconButton(),
                       IconButton(
                         key: const Key('settings_reorder_toggle_button'),
                         icon: const Icon(Icons.swap_vert_rounded),
@@ -144,8 +148,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             _isReorderMode = true;
                           });
                         },
-                      )
-                    else
+                      ),
+                    ] else
                       FilledButton.icon(
                         key: const Key('settings_reorder_done_button'),
                         icon: const Icon(Icons.check_rounded, size: 16),
@@ -440,7 +444,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           context,
           icon: Icons.privacy_tip_outlined,
           title: 'Privacy',
-          subtitle: 'How Drive backup works & data protection',
+          subtitle: 'Data protection, security & privacy details',
           isReorderMode: isReorderMode,
           reorderIndex: reorderIndex,
           onTap: () {
@@ -471,13 +475,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
         );
 
+      case 'notifications':
+        return _buildCompactSectionBox(
+          context,
+          icon: Icons.notifications_outlined,
+          title: 'Notifications',
+          subtitle: 'Reminders, alerts & notification preferences',
+          isReorderMode: isReorderMode,
+          reorderIndex: reorderIndex,
+          onTap: () {
+            if (isReorderMode) return;
+            Navigator.of(context).push(
+              SlidePageRoute(child: const NotificationSettingsScreen()),
+            );
+          },
+        );
       case 'about':
       default:
         return _buildCompactSectionBox(
           context,
           icon: Icons.info_outline_rounded,
           title: 'About Vidha',
-          subtitle: 'Version 1.0.0+7 • Offline-first personal OS',
+          subtitle: 'Version ${AppLogger.appVersion} • Offline-first personal OS',
           isReorderMode: isReorderMode,
           reorderIndex: reorderIndex,
           onTap: () {

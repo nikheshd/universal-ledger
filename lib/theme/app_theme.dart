@@ -82,21 +82,31 @@ class AppTheme {
     required Brightness brightness,
     ColorScheme? dynamicColorScheme,
     Color? seedColor,
+    bool isMonochrome = false,
   }) {
     final bool isDark = brightness == Brightness.dark;
+    final bool useMonochrome =
+        isMonochrome || (seedColor == null && dynamicColorScheme == null);
 
-    final effectiveSeed =
-        seedColor ?? (isDark ? const Color(0xFFB39DDB) : const Color(0xFF7E57C2));
+    final effectiveSeed = useMonochrome
+        ? (isDark ? const Color(0xFFE0E0E0) : const Color(0xFF1C1C1C))
+        : (seedColor ?? (isDark ? const Color(0xFFB39DDB) : const Color(0xFF7E57C2)));
 
     final colorScheme = dynamicColorScheme ??
         ColorScheme.fromSeed(
           brightness: brightness,
           seedColor: effectiveSeed,
-          surface: isDark ? const Color(0xFF1C1920) : const Color(0xFFFBF8FD),
+          dynamicSchemeVariant: useMonochrome
+              ? DynamicSchemeVariant.monochrome
+              : DynamicSchemeVariant.tonalSpot,
+          surface: useMonochrome
+              ? (isDark ? const Color(0xFF161616) : const Color(0xFFFAFAFA))
+              : (isDark ? const Color(0xFF1C1920) : const Color(0xFFFBF8FD)),
         );
 
-    final scaffoldBackground =
-        isDark ? const Color(0xFF110E15) : const Color(0xFFF6F3F9);
+    final scaffoldBackground = useMonochrome
+        ? (isDark ? const Color(0xFF0E0E0E) : const Color(0xFFF3F3F3))
+        : (isDark ? const Color(0xFF110E15) : const Color(0xFFF6F3F9));
 
     const styles = AppStyles();
 

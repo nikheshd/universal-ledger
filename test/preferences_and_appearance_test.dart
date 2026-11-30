@@ -67,8 +67,9 @@ void main() {
     test('AccentPreset fromId fallback works reliably', () {
       expect(AccentPreset.fromId('emerald'), equals(AccentPreset.emerald));
       expect(AccentPreset.fromId('ocean'), equals(AccentPreset.ocean));
-      expect(AccentPreset.fromId('unknown'), equals(AccentPreset.amethyst));
-      expect(AccentPreset.fromId(null), equals(AccentPreset.amethyst));
+      expect(AccentPreset.fromId('slate_titanium'), equals(AccentPreset.monochrome));
+      expect(AccentPreset.fromId('unknown'), equals(AccentPreset.monochrome));
+      expect(AccentPreset.fromId(null), equals(AccentPreset.monochrome));
     });
   });
 
@@ -129,7 +130,7 @@ void main() {
             .having((s) => s.isLoaded, 'isLoaded', isTrue)
             .having((s) => s.themeMode, 'themeMode', equals(ThemeMode.dark))
             .having((s) => s.useMaterialYou, 'useMaterialYou', isTrue)
-            .having((s) => s.accentPreset, 'accentPreset', equals(AccentPreset.amethyst)),
+            .having((s) => s.accentPreset, 'accentPreset', equals(AccentPreset.monochrome)),
       ],
     );
 

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../database/database.dart';
+import '../../services/logging/app_logger.dart';
 import '../../utils/repetition_calculator.dart';
 import 'repetitive_logs_event.dart';
 import 'repetitive_logs_state.dart';
@@ -38,7 +39,8 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
         status: RepetitiveLogsStatus.success,
         repetitiveLogs: items,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('RepetitiveLogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: RepetitiveLogsStatus.failure,
         errorMessage: e.toString(),
@@ -218,7 +220,8 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
         status: RepetitiveLogsStatus.success,
         repetitiveLogs: items,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('RepetitiveLogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: RepetitiveLogsStatus.failure,
         errorMessage: e.toString(),
@@ -340,7 +343,8 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
         status: RepetitiveLogsStatus.success,
         repetitiveLogs: items,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('RepetitiveLogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: RepetitiveLogsStatus.failure,
         errorMessage: e.toString(),
@@ -458,7 +462,8 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
         status: RepetitiveLogsStatus.success,
         repetitiveLogs: items,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('RepetitiveLogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: RepetitiveLogsStatus.failure,
         errorMessage: e.toString(),
@@ -487,7 +492,8 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
         status: RepetitiveLogsStatus.success,
         repetitiveLogs: items,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('RepetitiveLogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: RepetitiveLogsStatus.failure,
         errorMessage: e.toString(),

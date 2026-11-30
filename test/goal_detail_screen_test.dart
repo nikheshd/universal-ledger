@@ -487,6 +487,11 @@ void main() {
     // Now showing Yesterday
     expect(find.textContaining('Yesterday'), findsWidgets);
 
+    // Triggering a parent rebuild (e.g. after viewing/closing a log) must keep it on Yesterday
+    await tester.binding.setSurfaceSize(const Size(801, 1800));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Yesterday'), findsWidgets);
+
     // Tap > to go back to Today
     await tester.tap(find.byIcon(Icons.chevron_right_rounded));
     await tester.pumpAndSettle();

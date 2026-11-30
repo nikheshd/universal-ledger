@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../services/import/log_import_models.dart';
+import '../../services/logging/app_logger.dart';
 import 'logs_event.dart';
 import 'logs_state.dart';
 
@@ -81,7 +82,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
       final scheduledLogs = await scheduledQuery.get();
 
       emit(state.copyWith(status: LogsStatus.success, logs: logs, scheduledLogs: scheduledLogs));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -160,7 +162,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -237,7 +240,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -249,7 +253,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     try {
       await _database.confirmScheduledLog(event.scheduledLogId);
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -261,7 +266,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     try {
       await _database.deleteScheduledLog(event.scheduledLogId);
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -313,7 +319,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
         ),
       );
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -366,7 +373,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
         ),
       );
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -492,7 +500,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -529,7 +538,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -547,7 +557,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
       );
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -565,7 +576,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
       );
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -600,7 +612,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -615,7 +628,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
       await _database.restoreFromDeletedLogs(event.logId);
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -629,7 +643,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
       await _database.permanentlyDeleteFromTrash(event.logId);
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }
@@ -989,7 +1004,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
   }

@@ -10,15 +10,19 @@ import 'package:universal_ledger/blocs/goals/goals_event.dart';
 import 'package:universal_ledger/blocs/goals/goals_state.dart';
 import 'package:universal_ledger/blocs/logs/logs_bloc.dart';
 import 'package:universal_ledger/blocs/logs/logs_event.dart';
+import 'package:universal_ledger/blocs/preferences/preferences_bloc.dart';
 import 'package:universal_ledger/blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import 'package:universal_ledger/blocs/tags/tags_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_event.dart';
 import 'package:universal_ledger/database/database.dart';
+import 'package:universal_ledger/models/goal_models.dart';
 import 'package:universal_ledger/screens/home/home_goal_card.dart';
 import 'package:universal_ledger/screens/home/home_screen.dart';
 import 'package:universal_ledger/screens/templates/goal_detail_screen.dart';
 import 'package:universal_ledger/services/home_layout_service.dart';
+import 'package:universal_ledger/utils/goal_evaluator.dart';
+import 'package:universal_ledger/utils/goal_period_calculator.dart';
 import 'package:universal_ledger/widgets/app_notification.dart';
 
 void main() {
@@ -204,6 +208,347 @@ void main() {
       expect(find.text('Protein'), findsOneWidget);
       expect(find.text('Carbs'), findsOneWidget);
       expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    });
+
+    testWidgets('keeps time left pill on exceeded single-metric card', (tester) async {
+      final now = DateTime(2026, 11, 27, 10, 0);
+      final goal = Goal(
+        id: 'goal-exceeded',
+        templateId: template.id,
+        title: 'Sugar Limit',
+        goalType: 'recurring',
+        frequency: 'daily',
+        status: 'active',
+        formula: 'SUM(Calories)',
+        targetCondition: 'at_most',
+        tagFilterMode: 'none',
+        sortOrder: 0,
+        metricsJson: jsonEncode([
+          {
+            'id': 'm1',
+            'name': 'Sugar',
+            'formula': 'SUM(Calories)',
+            'targetCondition': 'atMost',
+          }
+        ]),
+        createdAt: now.subtract(const Duration(days: 2)),
+        updatedAt: now.subtract(const Duration(days: 2)),
+      );
+
+      final activeVersion = GoalVersion(
+        id: 'gv-exceeded',
+        goalId: goal.id,
+        effectiveFrom: now.subtract(const Duration(days: 2)),
+        targetValue: 50,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final log = Log(
+        id: 'log-ex-1',
+        templateId: template.id,
+        logTime: now,
+        numeric1: 80,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HomeGoalCard(
+              goal: goal,
+              template: template,
+              goalsState: GoalsState(
+                status: GoalsStatus.success,
+                goals: [goal],
+                activeVersions: {goal.id: activeVersion},
+              ),
+              logs: [log],
+              nowOverride: now,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Exceeded'), findsOneWidget);
+      expect(find.text('13h left'), findsNothing);
+    });
+
+    test('rounds large deltas (100..999) to whole numbers while preserving small decimals', () {
+      expect(
+        GoalMetricDefinition.computeDelta(
+          evaluatedValue: 1387.4,
+          targetValue: 2300.0,
+          condition: GoalCondition.atLeast,
+        ),
+        '913 to go',
+      );
+      expect(
+        GoalMetricDefinition.computeDelta(
+          evaluatedValue: 62.4,
+          targetValue: 65.0,
+          condition: GoalCondition.atLeast,
+        ),
+        '2.6 to go',
+      );
+    });
+
+    testWidgets('renders milestone value as bold current+unit with muted baseline -> target', (tester) async {
+      final now = DateTime(2026, 11, 27, 10, 0);
+      final goal = Goal(
+        id: 'goal-bulk',
+        templateId: template.id,
+        title: 'Bulk up',
+        goalType: 'milestone',
+        status: 'active',
+        formula: 'LATEST(Calories)',
+        unitLabel: 'kg',
+        targetCondition: 'at_least',
+        tagFilterMode: 'none',
+        sortOrder: 0,
+        metricsJson: jsonEncode([
+          {
+            'id': 'm1',
+            'name': 'Weight',
+            'formula': 'LATEST(Calories)',
+            'targetCondition': 'atLeast',
+          }
+        ]),
+        createdAt: now.subtract(const Duration(days: 2)),
+        updatedAt: now.subtract(const Duration(days: 2)),
+      );
+
+      final activeVersion = GoalVersion(
+        id: 'gv-bulk',
+        goalId: goal.id,
+        effectiveFrom: now.subtract(const Duration(days: 2)),
+        startValue: 62.4,
+        targetValue: 65.0,
+        targetDate: now.add(const Duration(days: 30)),
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final log = Log(
+        id: 'log-bulk-1',
+        templateId: template.id,
+        logTime: now,
+        numeric1: 62.4,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HomeGoalCard(
+              goal: goal,
+              template: template,
+              goalsState: GoalsState(
+                status: GoalsStatus.success,
+                goals: [goal],
+                activeVersions: {goal.id: activeVersion},
+              ),
+              logs: [log],
+              nowOverride: now,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.textContaining('62.4 kg / 62.4 → 65'), findsOneWidget);
+      expect(find.text('0% • 2.6 to go'), findsOneWidget);
+    });
+
+    test('GoalCondition.fromString handles symbols and upper limit evaluates as met until exceeded', () {
+      expect(GoalCondition.fromString('<='), GoalCondition.atMost);
+      expect(GoalCondition.fromString('≤'), GoalCondition.atMost);
+      expect(GoalCondition.fromString('>='), GoalCondition.atLeast);
+      expect(GoalCondition.fromString('≥'), GoalCondition.atLeast);
+
+      final now = DateTime(2026, 11, 28, 12, 0);
+      final goal = Goal(
+        id: 'goal-cap',
+        templateId: template.id,
+        title: 'Calorie Cap',
+        goalType: 'recurring',
+        frequency: 'daily',
+        status: 'active',
+        formula: 'SUM(Calories)',
+        targetCondition: '<=',
+        tagFilterMode: 'none',
+        sortOrder: 0,
+        metricsJson: jsonEncode([
+          {
+            'id': 'm1',
+            'name': 'Calories',
+            'formula': 'SUM(Calories)',
+            'targetCondition': '<=',
+          }
+        ]),
+        createdAt: now.subtract(const Duration(days: 1)),
+        updatedAt: now.subtract(const Duration(days: 1)),
+      );
+
+      final activeVersion = GoalVersion(
+        id: 'gv-cap',
+        goalId: goal.id,
+        effectiveFrom: now.subtract(const Duration(days: 1)),
+        targetValue: 2300.0,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final window = GoalPeriodCalculator.computeWindowForDate(
+        frequency: GoalFrequency.daily,
+        targetDate: now,
+      );
+
+      final emptyEval = GoalEvaluator.evaluatePeriod(
+        goal: goal,
+        period: window,
+        logsInWindow: const [],
+        activeVersion: activeVersion,
+        fieldLabels: const {1: 'Calories'},
+      );
+      expect(emptyEval.status, PeriodEvaluationStatus.met);
+
+      final underLog = Log(
+        id: 'log-cap-under',
+        templateId: template.id,
+        logTime: now,
+        numeric1: 1387.4,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final underEval = GoalEvaluator.evaluatePeriod(
+        goal: goal,
+        period: window,
+        logsInWindow: [underLog],
+        activeVersion: activeVersion,
+        fieldLabels: const {1: 'Calories'},
+      );
+      expect(underEval.status, PeriodEvaluationStatus.met);
+      expect(
+        GoalMetricDefinition.computeDelta(
+          evaluatedValue: 1387.4,
+          targetValue: 2300.0,
+          condition: GoalCondition.atMost,
+        ),
+        '913 left',
+      );
+
+      final overLog = Log(
+        id: 'log-cap-over',
+        templateId: template.id,
+        logTime: now,
+        numeric1: 2500.0,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final overEval = GoalEvaluator.evaluatePeriod(
+        goal: goal,
+        period: window,
+        logsInWindow: [overLog],
+        activeVersion: activeVersion,
+        fieldLabels: const {1: 'Calories'},
+      );
+      expect(overEval.status, PeriodEvaluationStatus.exceeded);
+      expect(
+        GoalMetricDefinition.computeDelta(
+          evaluatedValue: 2500.0,
+          targetValue: 2300.0,
+          condition: GoalCondition.atMost,
+        ),
+        '200 over',
+      );
+    });
+
+    testWidgets('daily goal card uses endOfDayTime from settings for pace line and time left', (tester) async {
+      final now = DateTime(2026, 11, 27, 11, 0); // 11:00 AM
+      final goal = Goal(
+        id: 'goal-eod',
+        templateId: template.id,
+        title: 'Daily Walk',
+        goalType: 'recurring',
+        frequency: 'daily',
+        status: 'active',
+        formula: 'SUM(Calories)',
+        targetCondition: 'at_least',
+        tagFilterMode: 'none',
+        sortOrder: 0,
+        metricsJson: jsonEncode([
+          {
+            'id': 'm1',
+            'name': 'Steps',
+            'formula': 'SUM(Calories)',
+            'targetCondition': 'atLeast',
+          }
+        ]),
+        createdAt: now.subtract(const Duration(days: 1)),
+        updatedAt: now.subtract(const Duration(days: 1)),
+      );
+
+      final activeVersion = GoalVersion(
+        id: 'gv-eod',
+        goalId: goal.id,
+        effectiveFrom: now.subtract(const Duration(days: 1)),
+        targetValue: 10000,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final window = GoalPeriodCalculator.computeWindowForDate(
+        frequency: GoalFrequency.daily,
+        targetDate: now,
+      );
+      const endOfDay = TimeOfDay(hour: 22, minute: 0); // 10:00 PM
+
+      // Pace at 11:00 AM between 00:00 and 22:00 is 0.5
+      final pace = GoalPeriodCalculator.computePeriodPace(
+        goal: goal,
+        period: window,
+        nowOverride: now,
+        endOfDayTime: endOfDay,
+      );
+      expect(pace, closeTo(0.5, 0.001));
+
+      // Post-midnight endOfDay (e.g. 02:00 AM) should NOT clamp pace to 1.0 during afternoon
+      final afternoonPace = GoalPeriodCalculator.computePeriodPace(
+        goal: goal,
+        period: window,
+        nowOverride: DateTime(2026, 11, 27, 15, 0),
+        endOfDayTime: const TimeOfDay(hour: 2, minute: 0),
+      );
+      expect(afternoonPace, closeTo(15.0 / 26.0, 0.001));
+
+      await tester.pumpWidget(
+        BlocProvider<PreferencesBloc>(
+          create: (_) => PreferencesBloc()
+            // ignore: invalid_use_of_visible_for_testing_member
+            ..emit(const PreferencesState(endOfDayTime: endOfDay)),
+          child: MaterialApp(
+            home: Scaffold(
+              body: HomeGoalCard(
+                goal: goal,
+                template: template,
+                goalsState: GoalsState(
+                  status: GoalsStatus.success,
+                  goals: [goal],
+                  activeVersions: {goal.id: activeVersion},
+                ),
+                logs: const [],
+                nowOverride: now,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Daily cards should not show hours left; they show 'In Progress'
+      expect(find.text('11h left'), findsNothing);
+      expect(find.text('In Progress'), findsOneWidget);
     });
   });
 

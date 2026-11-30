@@ -5,7 +5,7 @@
     "storage_bucket": "vidha-bc947.firebasestorage.app"
   },
   "client": [
-    {
+                                                                                                                                                          {
       "client_info": {
         "mobilesdk_app_id": "1:392990192143:android:a9a2d1334ee8e74689297a",
         "android_client_info": {
@@ -14,11 +14,27 @@
       },
       "oauth_client": [
         {
+          "client_id": "392990192143-1oscv0106jmk4df4g6s8gd2on5nd96mv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vidha",
+            "certificate_hash": "06993e159a93a3081483da4f5c43a90f5f135247"
+          }
+        },
+        {
           "client_id": "392990192143-dgv1sf4ivn9fda3450hgvcan0r55litc.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.vidha",
             "certificate_hash": "b7c88e564b5359151008027f603932a5fb3179f0"
+          }
+        },
+        {
+          "client_id": "392990192143-ee0chg2sf28335derkn6knvi2bh1i4bd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vidha",
+            "certificate_hash": "30feab357bb068531e5ad1766f55c6711aa5dddd"
           }
         },
         {

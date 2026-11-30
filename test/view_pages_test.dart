@@ -137,6 +137,14 @@ void main() {
       expect(find.text('Pinned'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Log Entry'), findsOneWidget);
 
+      // Verify Recent Activity is shown upfront
+      expect(find.text('Recent Activity'), findsOneWidget);
+      expect(find.text('Bench Press'), findsOneWidget);
+
+      // Expand View More to verify Configured Fields
+      await tester.tap(find.byKey(const Key('category_view_more_button')));
+      await tester.pumpAndSettle();
+
       // Verify Configured Fields
       expect(find.text('Configured Fields'), findsOneWidget);
       expect(find.text('Weight'), findsWidgets);
@@ -144,10 +152,6 @@ void main() {
       expect(find.text('Volume'), findsWidgets);
       expect(find.text('= Weight * Reps'), findsOneWidget);
       expect(find.text('Display Format Pattern'), findsOneWidget);
-
-      // Verify Recent Activity
-      expect(find.text('Recent Activity'), findsOneWidget);
-      expect(find.text('Bench Press'), findsOneWidget);
     });
 
     testWidgets('Tapping Log Entry on TemplateDetailScreen opens QuickLogBottomSheet', (tester) async {

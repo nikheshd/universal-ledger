@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../services/logging/app_logger.dart';
 import '../../services/preferences/preferences_service.dart';
 import '../../widgets/app_notification.dart';
 import 'preferences_event.dart';
@@ -33,6 +34,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     on<UpdateSettingsCardOrderRequested>(_onUpdateSettingsCardOrderRequested);
     on<UpdateNumberFormatSystemRequested>(_onUpdateNumberFormatSystemRequested);
     on<UpdateBootupAnimationsRequested>(_onUpdateBootupAnimationsRequested);
+    on<UpdateDebugLoggingEnabledRequested>(_onUpdateDebugLoggingEnabledRequested);
   }
 
   Future<void> _onLoadPreferencesRequested(
@@ -61,8 +63,10 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     final startOfYearMonth = await PreferencesService.getStartOfYearMonth();
     final settingsCardOrder = await PreferencesService.getSettingsCardOrder();
     final numberFormatSystem = await PreferencesService.getNumberFormatSystem();
+    final debugLoggingEnabled = await PreferencesService.getDebugLoggingEnabled();
 
     AppNotification.showToasts = showToastMessages;
+    await AppLogger.instance.setEnabled(debugLoggingEnabled);
 
     emit(state.copyWith(
       themeMode: themeMode,
@@ -87,6 +91,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
       startOfYearMonth: startOfYearMonth,
       settingsCardOrder: settingsCardOrder,
       numberFormatSystem: numberFormatSystem,
+      debugLoggingEnabled: debugLoggingEnabled,
       isLoaded: true,
     ));
   }
@@ -269,5 +274,14 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
   ) async {
     emit(state.copyWith(bootupAnimations: event.bootupAnimations));
     await PreferencesService.setBootupAnimations(event.bootupAnimations);
+  }
+
+  Future<void> _onUpdateDebugLoggingEnabledRequested(
+    UpdateDebugLoggingEnabledRequested event,
+    Emitter<PreferencesState> emit,
+  ) async {
+    emit(state.copyWith(debugLoggingEnabled: event.enabled));
+    await PreferencesService.setDebugLoggingEnabled(event.enabled);
+    await AppLogger.instance.setEnabled(event.enabled);
   }
 }

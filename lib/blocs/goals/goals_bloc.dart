@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:drift/drift.dart';
 import '../../database/database.dart';
+import '../../services/logging/app_logger.dart';
 import 'goals_event.dart';
 import 'goals_state.dart';
 
@@ -64,7 +65,8 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         activeVersions: data.activeVersions,
         versionsByGoalId: data.versionsByGoalId,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('GoalsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: GoalsStatus.failure,
         errorMessage: e.toString(),
@@ -88,7 +90,8 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         activeVersions: data.activeVersions,
         versionsByGoalId: data.versionsByGoalId,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('GoalsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: GoalsStatus.failure,
         errorMessage: e.toString(),
@@ -119,7 +122,8 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         activeVersions: data.activeVersions,
         versionsByGoalId: data.versionsByGoalId,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('GoalsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: GoalsStatus.failure,
         errorMessage: e.toString(),
@@ -140,7 +144,8 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         activeVersions: data.activeVersions,
         versionsByGoalId: data.versionsByGoalId,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('GoalsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: GoalsStatus.failure,
         errorMessage: e.toString(),
@@ -172,7 +177,8 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         activeVersions: data.activeVersions,
         versionsByGoalId: data.versionsByGoalId,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('GoalsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: GoalsStatus.failure,
         errorMessage: e.toString(),
@@ -240,7 +246,8 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         activeVersions: data.activeVersions,
         versionsByGoalId: data.versionsByGoalId,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('GoalsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: GoalsStatus.failure,
         errorMessage: e.toString(),
@@ -267,7 +274,8 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         activeVersions: data.activeVersions,
         versionsByGoalId: data.versionsByGoalId,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('GoalsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: GoalsStatus.failure,
         errorMessage: e.toString(),
@@ -288,7 +296,8 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         activeVersions: data.activeVersions,
         versionsByGoalId: data.versionsByGoalId,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('GoalsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: GoalsStatus.failure,
         errorMessage: e.toString(),
@@ -309,7 +318,8 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
         activeVersions: data.activeVersions,
         versionsByGoalId: data.versionsByGoalId,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('GoalsBloc', 'Operation failed', e, st);
       emit(state.copyWith(
         status: GoalsStatus.failure,
         errorMessage: e.toString(),

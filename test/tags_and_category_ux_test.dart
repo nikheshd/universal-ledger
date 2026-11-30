@@ -129,6 +129,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const Key('category_view_more_button')));
+      await tester.pumpAndSettle();
+
       // Display Format Pattern header is present
       expect(find.text('Display Format Pattern'), findsOneWidget);
 
@@ -262,6 +265,17 @@ void main() {
             child: TemplateDetailScreen(template: sampleTemplate),
           ),
         ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('category_view_more_button')));
+      await tester.pumpAndSettle();
+
+      // Scroll down to Category Tags section
+      await tester.scrollUntilVisible(
+        find.byType(TagBox),
+        200.0,
+        scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 
@@ -873,6 +887,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const Key('category_view_more_button')));
+      await tester.pumpAndSettle();
+
       // User tag 'Work' is shown, but system tags 'Imported' and 'Repetitive' are hidden
       expect(find.text('Work'), findsOneWidget);
       expect(find.text('Imported'), findsNothing);
@@ -1193,6 +1210,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const Key('category_view_more_button')));
+      await tester.pumpAndSettle();
+
       expect(find.widgetWithText(InputChip, 'No Tag'), findsNothing);
       expect(find.text('Work'), findsOneWidget);
 
@@ -1224,7 +1244,8 @@ void main() {
 
       expect(find.text('No Tag'), findsNothing);
 
-      // 4. Verify LogFilterBottomSheet DOES preserve "No Tag" chip for filtering
+      // 4. Verify LogFilterBottomSheet hides tags by default when 0 categories are selected,
+      //    and preserves "No Tag" chip once a category is selected.
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.darkTheme,
@@ -1237,6 +1258,11 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(FilterChip, 'No Tag'), findsNothing);
+
+      await tester.tap(find.text('Untagged Category'));
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(FilterChip, 'No Tag'), findsOneWidget);
@@ -1263,7 +1289,7 @@ void main() {
             body: LogFilterBottomSheet(
               templates: [tpl],
               allTags: tags,
-              initialCriteria: const LogFilterCriteria(),
+              initialCriteria: const LogFilterCriteria(selectedCategoryIds: {'t-system-top'}),
             ),
           ),
         ),

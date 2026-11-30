@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/models/default_templates.dart';
 import 'package:universal_ledger/services/category_order_service.dart';
+import 'package:universal_ledger/services/logging/app_logger.dart';
 import 'package:universal_ledger/utils/formula_evaluator.dart';
 
 import 'templates_event.dart';
@@ -37,7 +38,8 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
           .get();
 
       emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TemplatesBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TemplatesStatus.failure, error: e.toString()));
     }
   }
@@ -114,7 +116,8 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
           .get();
 
       emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TemplatesBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TemplatesStatus.failure, error: e.toString()));
     }
   }
@@ -182,7 +185,8 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
           .get();
 
       emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TemplatesBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TemplatesStatus.failure, error: e.toString()));
     }
   }
@@ -215,7 +219,8 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
           .get();
 
       emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TemplatesBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TemplatesStatus.failure, error: e.toString()));
     }
   }
@@ -303,7 +308,8 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
           .get();
 
       emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TemplatesBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TemplatesStatus.failure, error: e.toString()));
     }
   }
@@ -434,7 +440,8 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
           .get();
 
       emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('TemplatesBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: TemplatesStatus.failure, error: e.toString()));
     }
   }

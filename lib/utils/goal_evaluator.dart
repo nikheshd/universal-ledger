@@ -335,11 +335,14 @@ class GoalEvaluator {
 
       overallBreakdown.addAll(eval.breakdown);
 
+      final cond = target.condition ?? metric.targetCondition;
       final val = eval.result;
       if (val == null) {
-        final status = period.isCurrent
-            ? PeriodEvaluationStatus.inProgress
-            : (logsInWindow.isEmpty ? PeriodEvaluationStatus.noData : PeriodEvaluationStatus.missed);
+        final status = cond == GoalCondition.atMost
+            ? PeriodEvaluationStatus.met
+            : (period.isCurrent
+                ? PeriodEvaluationStatus.inProgress
+                : (logsInWindow.isEmpty ? PeriodEvaluationStatus.noData : PeriodEvaluationStatus.missed));
         metricEvals.add(GoalMetricEvaluation(
           metric: metric,
           target: target,
@@ -353,7 +356,6 @@ class GoalEvaluator {
 
       bool isMet = false;
       double progress = 0.0;
-      final cond = target.condition ?? metric.targetCondition;
       switch (cond) {
         case GoalCondition.atLeast:
           final tgt = target.targetValue ?? activeVersion.targetValue;
@@ -367,7 +369,7 @@ class GoalEvaluator {
           break;
 
         case GoalCondition.atMost:
-          final tgt = target.targetValue ?? activeVersion.targetValue;
+          final tgt = target.targetValue ?? target.maxTarget ?? activeVersion.targetValue ?? activeVersion.maxTarget;
           if (tgt != null && tgt > 0) {
             isMet = val <= tgt;
             progress = (val / tgt) < 0.0 ? 0.0 : (val / tgt);
@@ -391,16 +393,22 @@ class GoalEvaluator {
 
       PeriodEvaluationStatus mStatus;
       if (cond == GoalCondition.atMost) {
-        final tgt = target.targetValue ?? activeVersion.targetValue;
+        final tgt = target.targetValue ?? target.maxTarget ?? activeVersion.targetValue ?? activeVersion.maxTarget;
         if (tgt != null && val > tgt) {
           // Exceeded spending budget / limit!
           mStatus = PeriodEvaluationStatus.exceeded;
-        } else if (period.isCurrent) {
-          // Period is still active and currently under limit
-          mStatus = PeriodEvaluationStatus.inProgress;
         } else {
-          // Period ended and stayed within limit -> Met!
+          // Within upper limit -> Met!
           mStatus = PeriodEvaluationStatus.met;
+        }
+      } else if (cond == GoalCondition.between) {
+        final maxT = target.maxTarget ?? activeVersion.maxTarget;
+        if (maxT != null && maxT > 0 && val > maxT) {
+          mStatus = PeriodEvaluationStatus.exceeded;
+        } else if (period.isCurrent) {
+          mStatus = isMet ? PeriodEvaluationStatus.met : PeriodEvaluationStatus.inProgress;
+        } else {
+          mStatus = isMet ? PeriodEvaluationStatus.met : PeriodEvaluationStatus.missed;
         }
       } else {
         if (period.isCurrent) {

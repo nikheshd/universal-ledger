@@ -68,10 +68,117 @@ class _VariableMissingException implements Exception {
 /// Supports variable references such as `num1`, `num2`, `num3`, `num4`, `numeric1`, etc.,
 /// as well as field label names.
 class FormulaEvaluator {
+  /// Matches historical smart functions like `LAST(odo)`, `MAX(num1)`, `MIN(Fuel)`, `AVG(num2)`, `SUM(num1)`.
+  static final RegExp historicalFunctionRegex = RegExp(
+    r'\b(LAST|LATEST|MAX|MIN|AVG|SUM)\s*\(\s*([^)]+?)\s*\)',
+    caseSensitive: false,
+  );
+
+  /// Returns `true` if [formula] uses any historical smart function (`LAST`, `MAX`, `MIN`, `AVG`, `SUM`).
+  static bool hasHistoricalFunctions(String formula) {
+    return historicalFunctionRegex.hasMatch(formula);
+  }
+
+  /// Resolves a field reference (`num1`, `numeric1`, `Odo`, `[Odo]`) to its 1-based slot index (1..10).
+  static int? resolveFieldIndex(String fieldRef, Map<int, String>? fieldLabels) {
+    var clean = fieldRef.trim();
+    if (clean.startsWith('[') && clean.endsWith(']') && clean.length >= 2) {
+      clean = clean.substring(1, clean.length - 1).trim();
+    }
+    if (clean.isEmpty) return null;
+
+    final numMatch = RegExp(r'^(?:num(?:eric)?|p(?:arent)?(?:num(?:eric)?)?)([1-9]|10)$', caseSensitive: false)
+        .firstMatch(clean);
+    if (numMatch != null) {
+      return int.tryParse(numMatch.group(1)!);
+    }
+
+    if (fieldLabels != null) {
+      final lower = clean.toLowerCase();
+      for (final entry in fieldLabels.entries) {
+        if (entry.value.trim().toLowerCase() == lower) {
+          return entry.key;
+        }
+      }
+    }
+    return null;
+  }
+
+  static double? _getLogNumeric(dynamic log, int fieldIndex) {
+    switch (fieldIndex) {
+      case 1: return (log.numeric1 as num?)?.toDouble();
+      case 2: return (log.numeric2 as num?)?.toDouble();
+      case 3: return (log.numeric3 as num?)?.toDouble();
+      case 4: return (log.numeric4 as num?)?.toDouble();
+      case 5: return (log.numeric5 as num?)?.toDouble();
+      case 6: return (log.numeric6 as num?)?.toDouble();
+      case 7: return (log.numeric7 as num?)?.toDouble();
+      case 8: return (log.numeric8 as num?)?.toDouble();
+      case 9: return (log.numeric9 as num?)?.toDouble();
+      case 10: return (log.numeric10 as num?)?.toDouble();
+      default: return null;
+    }
+  }
+
+  /// Computes a smart historical function (`LAST`, `LATEST`, `MAX`, `MIN`, `AVG`, `SUM`) over [previousLogs].
+  /// Returns `0.0` if [previousLogs] is null/empty or contains no non-null values for [fieldIndex].
+  static double _computeHistoricalAggregate(
+    String funcName,
+    int fieldIndex,
+    List<dynamic>? previousLogs,
+  ) {
+    if (previousLogs == null || previousLogs.isEmpty) return 0.0;
+
+    final upper = funcName.trim().toUpperCase();
+    if (upper == 'LAST' || upper == 'LATEST') {
+      final sorted = List<dynamic>.from(previousLogs)
+        ..sort((a, b) {
+          final cmp = (b.logTime as DateTime).compareTo(a.logTime as DateTime);
+          if (cmp != 0) return cmp;
+          try {
+            return (b.createdAt as DateTime).compareTo(a.createdAt as DateTime);
+          } catch (_) {
+            return 0;
+          }
+        });
+      for (final log in sorted) {
+        final v = _getLogNumeric(log, fieldIndex);
+        if (v != null && !v.isNaN && !v.isInfinite) {
+          return v;
+        }
+      }
+      return 0.0;
+    }
+
+    final values = <double>[];
+    for (final log in previousLogs) {
+      final v = _getLogNumeric(log, fieldIndex);
+      if (v != null && !v.isNaN && !v.isInfinite) {
+        values.add(v);
+      }
+    }
+    if (values.isEmpty) return 0.0;
+
+    switch (upper) {
+      case 'MAX':
+        return values.reduce(math.max);
+      case 'MIN':
+        return values.reduce(math.min);
+      case 'AVG':
+        return values.reduce((a, b) => a + b) / values.length;
+      case 'SUM':
+        return values.reduce((a, b) => a + b);
+      default:
+        return 0.0;
+    }
+  }
+
   /// Evaluates a formula string with the provided numeric values map.
   ///
-  /// [numericValues] can map index (1..4) to numeric values, e.g. `{1: 80.0, 2: 10.0}`.
-  /// [fieldLabels] can map index (1..4) to field labels, e.g. `{1: 'Weight', 2: 'Reps'}`.
+  /// [numericValues] can map index (1..10) to numeric values, e.g. `{1: 80.0, 2: 10.0}`.
+  /// [fieldLabels] can map index (1..10) to field labels, e.g. `{1: 'Weight', 2: 'Reps'}`.
+  /// Optional [previousLogs] enables smart historical functions (`LAST`, `MAX`, `MIN`, `AVG`, `SUM`),
+  /// returning `0.0` when no previous logs exist.
   ///
   /// Returns `null` if any referenced variable has a `null` value or cannot be found,
   /// or if there is a division by zero or syntax error.
@@ -79,9 +186,27 @@ class FormulaEvaluator {
     required String formula,
     required Map<int, double?> numericValues,
     Map<int, String>? fieldLabels,
+    List<dynamic>? previousLogs,
   }) {
     final trimmed = formula.trim();
     if (trimmed.isEmpty) return null;
+
+    var resolvedFormula = trimmed;
+    if (historicalFunctionRegex.hasMatch(resolvedFormula)) {
+      bool unknownField = false;
+      resolvedFormula = resolvedFormula.replaceAllMapped(historicalFunctionRegex, (m) {
+        final func = m.group(1)!;
+        final inner = m.group(2)!;
+        final idx = resolveFieldIndex(inner, fieldLabels);
+        if (idx == null) {
+          unknownField = true;
+          return '0';
+        }
+        final val = _computeHistoricalAggregate(func, idx, previousLogs);
+        return val < 0 ? '($val)' : '$val';
+      });
+      if (unknownField) return null;
+    }
 
     // Build case-insensitive variable lookup dictionary
     final vars = <String, double?>{};
@@ -106,7 +231,7 @@ class FormulaEvaluator {
     }
 
     try {
-      final tokens = _tokenize(trimmed);
+      final tokens = _tokenize(resolvedFormula);
       final parser = _Parser(tokens, vars);
       final result = parser.parse();
       if (result.isNaN || result.isInfinite) return null;
@@ -121,7 +246,9 @@ class FormulaEvaluator {
   /// For example, `"(num2 * num1) / 100"` returns `['num2', 'num1']`.
   static List<String> extractVariables(String formula) {
     try {
-      final tokens = _tokenize(formula);
+      // Replace historical functions with their inner variable so function names aren't treated as variables
+      final stripped = formula.replaceAllMapped(historicalFunctionRegex, (m) => m.group(2)!);
+      final tokens = _tokenize(stripped);
       final result = <String>[];
       for (final t in tokens) {
         if (t.type == _TokenType.identifier) {
@@ -139,7 +266,10 @@ class FormulaEvaluator {
   /// Tokenizes a formula string into a list of individual string tokens (numbers, operators, identifiers).
   static List<String> tokenizeFormula(String formula) {
     if (formula.trim().isEmpty) return [];
-    final regExp = RegExp(r'(\d+\.?\d*|\.\d+)|([+\-*/×÷−^()])|(\[[^\]]+\])|([a-zA-Z0-9_]+)');
+    final regExp = RegExp(
+      r'\b(?:LAST|LATEST|MAX|MIN|AVG|SUM)\s*\(\s*[^)]+\s*\)|(\d+\.?\d*|\.\d+)|([+\-*/×÷−^()])|(\[[^\]]+\])|([a-zA-Z0-9_]+)',
+      caseSensitive: false,
+    );
     return regExp.allMatches(formula).map((m) => m.group(0)!).toList();
   }
 
@@ -158,13 +288,31 @@ class FormulaEvaluator {
     final trimmed = formula.trim();
     if (trimmed.isEmpty) return 'Formula cannot be empty.';
 
-    // Check circular references
+    var exprToValidate = trimmed;
+    if (historicalFunctionRegex.hasMatch(exprToValidate)) {
+      String? funcError;
+      exprToValidate = exprToValidate.replaceAllMapped(historicalFunctionRegex, (m) {
+        final funcName = m.group(1)!.toUpperCase();
+        final inner = m.group(2)!.trim();
+        final idx = resolveFieldIndex(inner, fieldLabels);
+        if (idx == null) {
+          funcError ??= 'Unknown field "$inner" in $funcName().';
+          return '3.0';
+        }
+        // Use a mock value distinct from mockVars (10.0) and 0.0 so both
+        // `x / (x - LAST(x))` and `x / LAST(x)` validate without false div-by-zero.
+        return '3.0';
+      });
+      if (funcError != null) return funcError;
+    }
+
+    // Check circular references (only for current-log field references outside historical functions)
     if (targetIndex != null) {
       final selfNum = 'num$targetIndex';
       final selfNumeric = 'numeric$targetIndex';
       final selfLabel = fieldLabels?[targetIndex]?.trim().toLowerCase();
 
-      final usedVars = extractVariables(trimmed);
+      final usedVars = extractVariables(exprToValidate);
       for (final v in usedVars) {
         if (v == selfNum || v == selfNumeric || (selfLabel != null && v == selfLabel)) {
           final displayName = (selfLabel != null && selfLabel.isNotEmpty)
@@ -177,7 +325,7 @@ class FormulaEvaluator {
 
     // Verify all referenced variables exist in availableIndices if provided
     if (availableIndices != null) {
-      final usedVars = extractVariables(trimmed);
+      final usedVars = extractVariables(exprToValidate);
       for (final v in usedVars) {
         int? resolvedIndex;
         for (int i = 1; i <= 10; i++) {
@@ -222,7 +370,7 @@ class FormulaEvaluator {
     }
 
     try {
-      final tokens = _tokenize(trimmed);
+      final tokens = _tokenize(exprToValidate);
       final parser = _Parser(tokens, mockVars);
       final result = parser.parse();
       if (result.isNaN || result.isInfinite) {

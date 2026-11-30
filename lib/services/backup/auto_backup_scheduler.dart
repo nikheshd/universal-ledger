@@ -7,6 +7,7 @@ import 'package:workmanager/workmanager.dart';
 import '../../database/database.dart';
 import '../auth/auth_service.dart';
 import '../auth/drive_token_service.dart';
+import '../logging/app_logger.dart';
 import '../preferences/preferences_service.dart';
 import 'google_drive_backup_service.dart';
 
@@ -22,6 +23,10 @@ void autoBackupCallbackDispatcher() {
     }
 
     WidgetsFlutterBinding.ensureInitialized();
+
+    final loggingEnabled = await PreferencesService.getDebugLoggingEnabled();
+    await AppLogger.instance.init(enabled: loggingEnabled);
+    AppLogger.info('AutoBackup', 'Background auto-backup task started');
 
     AppDatabase? db;
     try {
@@ -58,13 +63,14 @@ void autoBackupCallbackDispatcher() {
         allowInteractive: false,
       );
       await PreferencesService.setLastAutoBackupTime(now);
+      AppLogger.info('AutoBackup', 'Background auto-backup completed successfully');
       return true;
     } on DriveReauthRequiredException catch (e) {
-      debugPrint('Background auto backup skipped (re-auth needed): $e');
+      AppLogger.warn('AutoBackup', 'Background auto backup skipped (re-auth needed)', e);
       // Return true so WorkManager does not spin on a revoked grant.
       return true;
-    } catch (e) {
-      debugPrint('Background auto backup failed, will retry: $e');
+    } catch (e, st) {
+      AppLogger.error('AutoBackup', 'Background auto backup failed, will retry', e, st);
       return false;
     } finally {
       await db?.close();
@@ -85,8 +91,9 @@ class AutoBackupScheduler {
     try {
       await Workmanager().initialize(autoBackupCallbackDispatcher);
       _initialized = true;
-    } catch (e) {
-      debugPrint('AutoBackupScheduler initialization notice: $e');
+    } catch (e, st) {
+      AppLogger.warn('AutoBackup', 'WorkManager initialization notice: $e');
+      AppLogger.debug('AutoBackup', 'WorkManager init stack: ${st.toString().split('\n').take(4).join(' | ')}');
     }
   }
 
@@ -130,8 +137,8 @@ class AutoBackupScheduler {
         backoffPolicy: BackoffPolicy.exponential,
         backoffPolicyDelay: const Duration(minutes: 15),
       );
-    } catch (e) {
-      debugPrint('Failed syncing auto-backup WorkManager schedule: $e');
+    } catch (e, st) {
+      AppLogger.error('AutoBackup', 'Failed syncing auto-backup WorkManager schedule', e, st);
     }
   }
 
@@ -140,8 +147,9 @@ class AutoBackupScheduler {
     if (!_isSupportedPlatform) return;
     try {
       await Workmanager().cancelByUniqueName(kAutoBackupUniqueName);
-    } catch (e) {
-      debugPrint('Failed cancelling auto-backup schedule: $e');
+      AppLogger.info('AutoBackup', 'Cancelled auto-backup schedule');
+    } catch (e, st) {
+      AppLogger.error('AutoBackup', 'Failed cancelling auto-backup schedule', e, st);
     }
   }
 }

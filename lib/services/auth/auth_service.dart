@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:googleapis_auth/googleapis_auth.dart' as gapis;
@@ -11,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/auth_user.dart';
+import '../logging/app_logger.dart';
 import 'drive_token_service.dart';
 
 /// Contract for authentication operations in Vidha.
@@ -76,7 +76,7 @@ class GoogleAuthService implements AuthService {
       );
       _initialized = true;
     } catch (e) {
-      debugPrint('GoogleAuthService initialization notice: $e');
+      AppLogger.warn('GoogleAuthService', 'GoogleAuthService initialization notice', e);
     }
   }
 
@@ -85,7 +85,7 @@ class GoogleAuthService implements AuthService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_userPrefKey, jsonEncode(user.toJson()));
     } catch (e) {
-      debugPrint('Failed to save user session to preferences: $e');
+      AppLogger.warn('GoogleAuthService', 'Failed to save user session to preferences', e);
     }
   }
 
@@ -94,7 +94,7 @@ class GoogleAuthService implements AuthService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_userPrefKey);
     } catch (e) {
-      debugPrint('Failed to clear user session from preferences: $e');
+      AppLogger.warn('GoogleAuthService', 'Failed to clear user session from preferences', e);
     }
   }
 
@@ -113,7 +113,7 @@ class GoogleAuthService implements AuthService {
         return _currentUser;
       }
     } catch (e) {
-      debugPrint('Prefs session restore notice: $e');
+      AppLogger.warn('GoogleAuthService', 'Prefs session restore notice', e);
     }
 
     // 2. Persistent Firebase Auth check
@@ -132,7 +132,7 @@ class GoogleAuthService implements AuthService {
         }
       }
     } catch (e) {
-      debugPrint('Firebase Auth check notice: $e');
+      AppLogger.warn('GoogleAuthService', 'Firebase Auth check notice', e);
     }
 
     return null;
@@ -152,8 +152,14 @@ class GoogleAuthService implements AuthService {
         account = await _googleSignIn.authenticate(
           scopeHint: driveScopes,
         );
+      } on GoogleSignInException catch (authError) {
+        if (authError.code == GoogleSignInExceptionCode.canceled) {
+          rethrow;
+        }
+        AppLogger.warn('GoogleAuthService', 'authenticate with scopeHint notice: $authError. Retrying without scopeHint...');
+        account = await _googleSignIn.authenticate();
       } catch (authError) {
-        debugPrint('authenticate with scopeHint notice: $authError. Retrying without scopeHint...');
+        AppLogger.warn('GoogleAuthService', 'authenticate with scopeHint notice: $authError. Retrying without scopeHint...');
         account = await _googleSignIn.authenticate();
       }
       _googleAccount = account;
@@ -172,7 +178,7 @@ class GoogleAuthService implements AuthService {
             firebaseIdToken = await userCred.user?.getIdToken();
           }
         } catch (fbErr) {
-          debugPrint('Firebase Auth link notice: $fbErr');
+          AppLogger.warn('GoogleAuthService', 'Firebase Auth link notice', fbErr);
         }
       }
 
@@ -181,7 +187,7 @@ class GoogleAuthService implements AuthService {
 
       return _currentUser!;
     } catch (e) {
-      debugPrint('Interactive Google sign-in error: $e');
+      AppLogger.warn('GoogleAuthService', 'Interactive Google sign-in error', e);
       throw Exception('Google sign-in failed: $e');
     }
   }
@@ -203,7 +209,7 @@ class GoogleAuthService implements AuthService {
         return;
       }
     } catch (e) {
-      debugPrint('Cloud Function serverAuthCode exchange notice: $e');
+      AppLogger.warn('GoogleAuthService', 'Cloud Function serverAuthCode exchange notice', e);
     }
 
     // Fallback: ensure foreground Drive scope token is cached for immediate use
@@ -216,7 +222,7 @@ class GoogleAuthService implements AuthService {
         expiresInSeconds: 3300,
       );
     } catch (fallbackErr) {
-      debugPrint('Drive client scope authorization notice: $fallbackErr');
+      AppLogger.warn('GoogleAuthService', 'Drive client scope authorization notice', fallbackErr);
     }
   }
 
@@ -226,14 +232,14 @@ class GoogleAuthService implements AuthService {
       await initialize();
       await _googleSignIn.signOut();
     } catch (e) {
-      debugPrint('Google sign-out notice: $e');
+      AppLogger.warn('GoogleAuthService', 'Google sign-out notice', e);
     }
 
     if (Firebase.apps.isNotEmpty) {
       try {
         await fb.FirebaseAuth.instance.signOut();
       } catch (e) {
-        debugPrint('Firebase sign-out notice: $e');
+        AppLogger.warn('GoogleAuthService', 'Firebase sign-out notice', e);
       }
     }
 
@@ -278,10 +284,10 @@ class GoogleAuthService implements AuthService {
         }
         rethrow;
       }
-      debugPrint('Drive re-auth triggered by user action: $reauthErr');
+      AppLogger.warn('GoogleAuthService', 'Drive re-auth triggered by user action', reauthErr);
     } catch (e) {
       if (!allowInteractive) rethrow;
-      debugPrint('Silent Drive token refresh failed, attempting interactive fallback: $e');
+      AppLogger.warn('GoogleAuthService', 'Silent Drive token refresh failed, attempting interactive fallback', e);
     }
 
     // 2. Interactive fallback (ONLY when allowInteractive == true, e.g. user tapped Backup/Restore)
@@ -325,7 +331,7 @@ class GoogleAuthService implements AuthService {
       if (fbUser == null) return null;
       return await fbUser.getIdToken();
     } catch (e) {
-      debugPrint('Failed to get Firebase ID token: $e');
+      AppLogger.warn('GoogleAuthService', 'Failed to get Firebase ID token', e);
       return null;
     }
   }

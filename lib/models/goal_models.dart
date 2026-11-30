@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/material.dart' show TimeOfDay;
 import '../database/database.dart';
 import '../services/preferences/preferences_service.dart';
 import 'app_preferences.dart';
@@ -34,7 +35,11 @@ enum GoalCondition {
 
   static GoalCondition fromString(String? val) {
     if (val == null) return GoalCondition.atLeast;
-    final normalized = val.trim().replaceAll('_', '').replaceAll('-', '').toLowerCase();
+    final raw = val.trim();
+    if (raw == '<=' || raw == '≤') return GoalCondition.atMost;
+    if (raw == '>=' || raw == '≥') return GoalCondition.atLeast;
+    if (raw == '↔') return GoalCondition.between;
+    final normalized = raw.replaceAll('_', '').replaceAll('-', '').toLowerCase();
     return GoalCondition.values.firstWhere(
       (c) => c.name.toLowerCase() == normalized,
       orElse: () => GoalCondition.atLeast,
@@ -187,41 +192,75 @@ class GoalMetricDefinition {
     return sys.formatCompact(val);
   }
 
+  /// Formats a delta value, rounding large values (100..999) to whole numbers for cleaner display.
+  static String _formatDeltaNumber(double val, {NumberFormatSystem? system}) {
+    if (val >= 100 && val < 1000) {
+      final rounded = val.round();
+      if (rounded >= 1000) {
+        return formatNumber(rounded, system: system);
+      }
+      return rounded.toString();
+    }
+    return formatNumber(val, system: system);
+  }
+
   /// Computes actionable delta string (e.g. "270 over", "82.5 left", "2.6 to go").
   static String computeDelta({
     required double? evaluatedValue,
     required double? targetValue,
     required GoalCondition condition,
+    double? minTarget,
+    double? maxTarget,
     double? startValue,
     NumberFormatSystem? system,
   }) {
-    if (evaluatedValue == null || targetValue == null) return '';
+    if (evaluatedValue == null) return '';
     switch (condition) {
       case GoalCondition.atMost:
-        if (evaluatedValue > targetValue) {
-          final over = evaluatedValue - targetValue;
-          return '${formatNumber(over, system: system)} over';
+        final limit = targetValue ?? maxTarget;
+        if (limit == null) return '';
+        if (evaluatedValue > limit) {
+          final over = evaluatedValue - limit;
+          return '${_formatDeltaNumber(over, system: system)} over';
         } else {
-          final left = targetValue - evaluatedValue;
-          return '${formatNumber(left, system: system)} left';
+          final left = limit - evaluatedValue;
+          return '${_formatDeltaNumber(left, system: system)} left';
         }
-      case GoalCondition.atLeast:
       case GoalCondition.between:
+        final minT = minTarget ?? targetValue;
+        final maxT = maxTarget;
+        if (minT != null && evaluatedValue < minT) {
+          final toGo = minT - evaluatedValue;
+          return '${_formatDeltaNumber(toGo, system: system)} to go';
+        } else if (maxT != null && evaluatedValue > maxT) {
+          final over = evaluatedValue - maxT;
+          return '${_formatDeltaNumber(over, system: system)} over';
+        } else if (maxT != null) {
+          final left = maxT - evaluatedValue;
+          return '${_formatDeltaNumber(left, system: system)} left';
+        }
+        return 'Met';
+      case GoalCondition.atLeast:
+        if (targetValue == null) return '';
         if (evaluatedValue >= targetValue) {
           final over = evaluatedValue - targetValue;
-          return over > 0 ? '+${formatNumber(over, system: system)} over' : 'Met';
+          return over > 0 ? '+${_formatDeltaNumber(over, system: system)} over' : 'Met';
         } else {
           final toGo = targetValue - evaluatedValue;
-          return '${formatNumber(toGo, system: system)} to go';
+          return '${_formatDeltaNumber(toGo, system: system)} to go';
         }
     }
   }
 
   /// Formats remaining time for current period (e.g. "6d left", "5d left", "14h left", "Today").
+  ///
+  /// When [endOfDayTime] is provided for daily goals, remaining time is computed
+  /// against the user's configured end-of-day time rather than midnight.
   static String formatTimeLeft({
     required Goal goal,
     required GoalPeriodWindow period,
     DateTime? nowOverride,
+    TimeOfDay? endOfDayTime,
   }) {
     final now = nowOverride ?? DateTime.now();
     if (goal.goalType == 'milestone') {
@@ -238,8 +277,24 @@ class GoalMetricDefinition {
       }
     }
 
-    final diff = period.end.difference(now);
     final freq = GoalFrequency.fromString(goal.frequency) ?? GoalFrequency.daily;
+    DateTime effectiveEnd = period.end;
+    if (freq == GoalFrequency.daily && endOfDayTime != null) {
+      var candidate = DateTime(
+        period.start.year,
+        period.start.month,
+        period.start.day,
+        endOfDayTime.hour,
+        endOfDayTime.minute,
+      );
+      if (!candidate.isAfter(period.start)) {
+        candidate = candidate.add(const Duration(days: 1));
+      }
+      if (!candidate.isAfter(period.end)) {
+        effectiveEnd = candidate;
+      }
+    }
+    final diff = effectiveEnd.difference(now);
     switch (freq) {
       case GoalFrequency.daily:
         if (diff.inHours > 0) {

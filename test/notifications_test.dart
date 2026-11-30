@@ -1,0 +1,328 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:universal_ledger/blocs/notifications/notifications_bloc.dart';
+import 'package:universal_ledger/blocs/notifications/notifications_event.dart';
+import 'package:universal_ledger/models/notification_models.dart';
+import 'package:universal_ledger/screens/notifications/notification_history_screen.dart';
+import 'package:universal_ledger/screens/settings/notification_settings_screen.dart';
+import 'package:universal_ledger/services/notifications/notification_history_service.dart';
+import 'package:universal_ledger/services/notifications/notification_service.dart';
+
+class FakeNotificationService extends NotificationService {
+  bool initialized = false;
+  bool osPermissionGranted = true;
+  bool osChannelEnabled = true;
+  bool inAppEodEnabled = true;
+  TimeOfDay eodTime = NotificationChannels.defaultEodTime;
+  String? initialPayload;
+  int scheduleSyncCount = 0;
+  bool? lastSyncedEnabled;
+  TimeOfDay? lastSyncedTime;
+  String? openedChannelSettingsId;
+  bool openedAppSettings = false;
+
+  final StreamController<String?> _controller =
+      StreamController<String?>.broadcast();
+
+  @override
+  Stream<String?> get onNotificationTap => _controller.stream;
+
+  @override
+  String? consumeInitialLaunchPayload() {
+    final p = initialPayload;
+    initialPayload = null;
+    return p;
+  }
+
+  @override
+  Future<void> initialize() async {
+    initialized = true;
+  }
+
+  @override
+  Future<bool> requestPermission() async => osPermissionGranted;
+
+  @override
+  Future<bool> areNotificationsEnabledInOs() async => osPermissionGranted;
+
+  @override
+  Future<bool> isChannelEnabledInOs(String channelId) async => osChannelEnabled;
+
+  @override
+  Future<void> openChannelSettings(String channelId) async {
+    openedChannelSettingsId = channelId;
+  }
+
+  @override
+  Future<void> openAppNotificationSettings() async {
+    openedAppSettings = true;
+  }
+
+  @override
+  Future<bool> getEodEnabled() async => inAppEodEnabled;
+
+  @override
+  Future<void> setEodEnabled(bool enabled) async {
+    inAppEodEnabled = enabled;
+  }
+
+  @override
+  Future<TimeOfDay> getEodTime() async => eodTime;
+
+  @override
+  Future<void> setEodTime(TimeOfDay time) async {
+    eodTime = time;
+  }
+
+  @override
+  Future<void> syncEodSchedule({
+    required bool enabled,
+    required TimeOfDay time,
+  }) async {
+    scheduleSyncCount++;
+    lastSyncedEnabled = enabled;
+    lastSyncedTime = time;
+  }
+
+  void emitTap(String? payload) {
+    _controller.add(payload);
+  }
+
+  @override
+  void dispose() {
+    _controller.close();
+  }
+}
+
+class InMemoryHistoryService extends NotificationHistoryService {
+  List<NotificationHistoryItem> items = [];
+
+  @override
+  Future<List<NotificationHistoryItem>> loadHistory() async => List.from(items);
+
+  @override
+  Future<List<NotificationHistoryItem>> addItem(
+      NotificationHistoryItem item) async {
+    items = [item, ...items.where((e) => e.id != item.id)];
+    return List.from(items);
+  }
+
+  @override
+  Future<List<NotificationHistoryItem>> markAsRead(String id) async {
+    items = items.map((e) => e.id == id ? e.copyWith(isRead: true) : e).toList();
+    return List.from(items);
+  }
+
+  @override
+  Future<List<NotificationHistoryItem>> markAllAsRead() async {
+    items = items.map((e) => e.copyWith(isRead: true)).toList();
+    return List.from(items);
+  }
+
+  @override
+  Future<List<NotificationHistoryItem>> clearAll() async {
+    items = [];
+    return [];
+  }
+
+  @override
+  Future<List<NotificationHistoryItem>> recordTodayEodIfDue({
+    required bool enabled,
+    required TimeOfDay scheduledTime,
+    required String title,
+    required String body,
+    DateTime? now,
+    bool markReadImmediately = false,
+  }) async {
+    return List.from(items);
+  }
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('NotificationHistoryService', () {
+    test('records today EOD reminder only once after scheduled time', () async {
+      final service = NotificationHistoryService();
+      final beforeTime = DateTime(2026, 11, 30, 20, 30);
+      final afterTime = DateTime(2026, 11, 30, 21, 15);
+
+      var items = await service.recordTodayEodIfDue(
+        enabled: true,
+        scheduledTime: const TimeOfDay(hour: 21, minute: 0),
+        title: 'End of Day Reminder',
+        body: 'Log your day',
+        now: beforeTime,
+      );
+      expect(items, isEmpty);
+
+      items = await service.recordTodayEodIfDue(
+        enabled: true,
+        scheduledTime: const TimeOfDay(hour: 21, minute: 0),
+        title: 'End of Day Reminder',
+        body: 'Log your day',
+        now: afterTime,
+      );
+      expect(items, hasLength(1));
+      expect(items.first.isRead, isFalse);
+
+      // Calling again on the same day does not duplicate.
+      items = await service.recordTodayEodIfDue(
+        enabled: true,
+        scheduledTime: const TimeOfDay(hour: 21, minute: 0),
+        title: 'End of Day Reminder',
+        body: 'Log your day',
+        now: afterTime.add(const Duration(minutes: 10)),
+      );
+      expect(items, hasLength(1));
+
+      // Mark read & clear all.
+      items = await service.markAsRead(items.first.id);
+      expect(items.first.isRead, isTrue);
+
+      items = await service.clearAll();
+      expect(items, isEmpty);
+    });
+  });
+
+  group('NotificationsBloc', () {
+    test('loads default 9:00 PM schedule and syncs OS channel state', () async {
+      final fakeService = FakeNotificationService();
+      final bloc = NotificationsBloc(notificationService: fakeService);
+
+      bloc.add(const LoadNotificationsRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(bloc.state.isLoaded, isTrue);
+      expect(bloc.state.eodTime, const TimeOfDay(hour: 21, minute: 0));
+      expect(bloc.state.isEodEffectivelyEnabled, isTrue);
+      expect(fakeService.lastSyncedEnabled, isTrue);
+
+      await bloc.close();
+    });
+
+    test('toggling ON opens Android channel settings when OS channel is disabled', () async {
+      final fakeService = FakeNotificationService()
+        ..inAppEodEnabled = false
+        ..osChannelEnabled = false;
+      final bloc = NotificationsBloc(notificationService: fakeService);
+
+      bloc.add(const LoadNotificationsRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      bloc.add(const ToggleEodReminderRequested(true));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(
+        fakeService.openedChannelSettingsId,
+        NotificationChannels.eodReminderId,
+      );
+      expect(bloc.state.isEodEffectivelyEnabled, isFalse);
+
+      // Simulate user enabling channel in Android Settings and returning to app.
+      fakeService.osChannelEnabled = true;
+      bloc.add(const RefreshOsNotificationStateRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(bloc.state.isEodEffectivelyEnabled, isTrue);
+      expect(fakeService.lastSyncedEnabled, isTrue);
+
+      await bloc.close();
+    });
+
+    test('notification tap sets pendingQuickLogNavigation', () async {
+      final fakeService = FakeNotificationService();
+      final bloc = NotificationsBloc(notificationService: fakeService);
+
+      bloc.add(const LoadNotificationsRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      fakeService.emitTap(NotificationChannels.eodPayload);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(bloc.state.pendingQuickLogNavigation, isTrue);
+
+      bloc.add(const ConsumeQuickLogNavigationRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.pendingQuickLogNavigation, isFalse);
+
+      await bloc.close();
+    });
+  });
+
+  group('Notification Screens', () {
+    testWidgets('NotificationHistoryScreen filters, navigates to settings, and clears all',
+        (tester) async {
+      final fakeService = FakeNotificationService();
+      final historyService = InMemoryHistoryService()
+        ..items = [
+          NotificationHistoryItem(
+            id: '1',
+            title: 'Unread Reminder',
+            body: 'Log today',
+            channelId: NotificationChannels.eodReminderId,
+            timestamp: DateTime(2026, 11, 30, 21, 0),
+            isRead: false,
+          ),
+          NotificationHistoryItem(
+            id: '2',
+            title: 'Read Reminder',
+            body: 'Logged yesterday',
+            channelId: NotificationChannels.eodReminderId,
+            timestamp: DateTime(2026, 11, 29, 21, 0),
+            isRead: true,
+          ),
+        ];
+
+      final bloc = NotificationsBloc(
+        notificationService: fakeService,
+        historyService: historyService,
+      )..add(const LoadNotificationsRequested());
+
+      await tester.pumpWidget(
+        BlocProvider<NotificationsBloc>(
+          create: (_) => bloc,
+          child: const MaterialApp(
+            home: NotificationHistoryScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unread Reminder'), findsOneWidget);
+      expect(find.text('Read Reminder'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('notifications_filter_unread')));
+      await tester.pumpAndSettle();
+      expect(find.text('Unread Reminder'), findsOneWidget);
+      expect(find.text('Read Reminder'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('notifications_filter_read')));
+      await tester.pumpAndSettle();
+      expect(find.text('Unread Reminder'), findsNothing);
+      expect(find.text('Read Reminder'), findsOneWidget);
+
+      // Clear all via confirmation dialog.
+      await tester.tap(find.byKey(const Key('notifications_clear_all_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear All'));
+      await tester.pumpAndSettle();
+      expect(find.text('No read notifications'), findsOneWidget);
+
+      // Navigate to NotificationSettingsScreen via gear icon.
+      await tester.tap(find.byKey(const Key('notifications_settings_button')));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationSettingsScreen), findsOneWidget);
+      expect(find.byKey(const Key('notif_eod_toggle')), findsOneWidget);
+      expect(find.byKey(const Key('notif_eod_time_tile')), findsOneWidget);
+
+      fakeService.dispose();
+    });
+  });
+}

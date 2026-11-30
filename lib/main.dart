@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,6 +8,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'database/database.dart';
+import 'models/app_preferences.dart';
 import 'models/default_templates.dart';
 import 'blocs/preferences/preferences_bloc.dart';
 import 'blocs/templates/templates_bloc.dart';
@@ -22,10 +24,18 @@ import 'blocs/settings/settings_bloc.dart';
 import 'blocs/auth/auth_bloc.dart';
 import 'blocs/auth/auth_event.dart';
 import 'blocs/cloud_backup/cloud_backup_bloc.dart';
+import 'blocs/donation/donation_bloc.dart';
+import 'blocs/notifications/notifications_bloc.dart';
+import 'blocs/notifications/notifications_event.dart';
 import 'services/auth/auth_service.dart';
 import 'services/backup/auto_backup_scheduler.dart';
 import 'services/backup/google_drive_backup_service.dart';
 import 'services/category_order_service.dart';
+import 'services/donation/donation_service.dart';
+import 'services/logging/app_bloc_observer.dart';
+import 'services/logging/app_logger.dart';
+import 'services/preferences/preferences_service.dart';
+import 'services/notifications/notification_service.dart';
 import 'screens/main_navigation_screen.dart';
 import 'widgets/app_notification.dart';
 import 'screens/templates/create_template_screen.dart';
@@ -37,6 +47,25 @@ import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final debugLoggingEnabled = await PreferencesService.getDebugLoggingEnabled();
+  await AppLogger.instance.init(enabled: debugLoggingEnabled);
+  Bloc.observer = AppBlocObserver();
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    AppLogger.error(
+      'FlutterError',
+      details.exceptionAsString(),
+      details.exception,
+      details.stack,
+    );
+  };
+
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AppLogger.error('PlatformDispatcher', 'Uncaught async error', error, stack);
+    return false;
+  };
   
   // If running on desktop, force a mobile-sized window
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
@@ -60,8 +89,9 @@ void main() async {
   if (!Platform.isWindows && !Platform.isLinux) {
     try {
       await Firebase.initializeApp();
-    } catch (e) {
-      debugPrint('Firebase initialization failed: $e');
+      AppLogger.info('Main', 'Firebase initialized');
+    } catch (e, st) {
+      AppLogger.error('Main', 'Firebase initialization failed', e, st);
     }
     await AutoBackupScheduler.initialize();
   }
@@ -79,12 +109,16 @@ class MyApp extends StatelessWidget {
   final AppDatabase database;
   final AuthService? authService;
   final GoogleDriveBackupService? driveBackupService;
+  final DonationService? donationService;
+  final NotificationService? notificationService;
   
   MyApp({
     super.key,
     required this.database,
     this.authService,
     this.driveBackupService,
+    this.donationService,
+    this.notificationService,
   });
 
   late final GoRouter _router = GoRouter(
@@ -273,14 +307,27 @@ class MyApp extends StatelessWidget {
               );
             },
           ),
+          BlocProvider<DonationBloc>(
+            create: (context) => DonationBloc(
+              donationService: donationService ?? PlayDonationService(),
+            ),
+          ),
+          BlocProvider<NotificationsBloc>(
+            create: (context) => NotificationsBloc(
+              notificationService: notificationService ?? NotificationService(),
+            )..add(const LoadNotificationsRequested()),
+          ),
         ],
-        child: BlocBuilder<PreferencesBloc, PreferencesState>(
+        child: _NotificationLifecycleObserver(
+          child: BlocBuilder<PreferencesBloc, PreferencesState>(
           builder: (context, prefState) {
             return DynamicColorBuilder(
               builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
                 final effectiveLight = prefState.useMaterialYou ? lightDynamic : null;
                 final effectiveDark = prefState.useMaterialYou ? darkDynamic : null;
                 final seed = prefState.accentPreset.primarySeed;
+                final isMonochrome =
+                    prefState.accentPreset == AccentPreset.monochrome;
 
                 return MaterialApp.router(
                   title: 'Vidha',
@@ -289,11 +336,13 @@ class MyApp extends StatelessWidget {
                     brightness: Brightness.light,
                     dynamicColorScheme: effectiveLight,
                     seedColor: seed,
+                    isMonochrome: isMonochrome,
                   ),
                   darkTheme: AppTheme.buildTheme(
                     brightness: Brightness.dark,
                     dynamicColorScheme: effectiveDark,
                     seedColor: seed,
+                    isMonochrome: isMonochrome,
                   ),
                   scaffoldMessengerKey: AppNotification.messengerKey,
                   routerConfig: _router,
@@ -305,7 +354,46 @@ class MyApp extends StatelessWidget {
             );
           },
         ),
+        ),
       ),
     );
   }
+}
+
+/// Refreshes OS notification permission & channel state whenever the app returns to foreground.
+class _NotificationLifecycleObserver extends StatefulWidget {
+  final Widget child;
+
+  const _NotificationLifecycleObserver({required this.child});
+
+  @override
+  State<_NotificationLifecycleObserver> createState() =>
+      _NotificationLifecycleObserverState();
+}
+
+class _NotificationLifecycleObserverState
+    extends State<_NotificationLifecycleObserver> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      context
+          .read<NotificationsBloc>()
+          .add(const RefreshOsNotificationStateRequested());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

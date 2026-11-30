@@ -13,6 +13,7 @@ import '../../blocs/goals/goals_state.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
 import '../../blocs/logs/logs_state.dart';
+import '../../blocs/notifications/notifications_bloc.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_state.dart';
@@ -24,6 +25,7 @@ import '../../models/app_preferences.dart';
 import '../../services/category_order_service.dart';
 import '../../services/home_layout_service.dart';
 import '../../services/overview_config_service.dart';
+import '../../services/preferences/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/greeting_helper.dart';
 import '../../utils/heatmap_calculator.dart';
@@ -32,6 +34,7 @@ import '../../widgets/app_notification.dart';
 import '../../widgets/bootup_animations.dart';
 import '../../widgets/category_picker_modal.dart';
 import '../logs/quick_log_bottom_sheet.dart';
+import '../notifications/notification_history_screen.dart';
 import '../settings/about_settings_screen.dart';
 import '../templates/goal_detail_screen.dart';
 import '../templates/goal_period_drill_down_sheet.dart';
@@ -55,6 +58,7 @@ class HomeScreen extends StatefulWidget {
   final DateTime? testTime;
   final int? greetingSeed;
   final ValueChanged<int>? onNavigateToTab;
+  final bool? enableSignInPromptOverride;
 
   static _HomeScreenState? _activeInstance;
 
@@ -69,11 +73,17 @@ class HomeScreen extends StatefulWidget {
     _activeInstance?._exitEditModeIfNeeded();
   }
 
+  /// Opens the Quick Log category picker if the Quick Actions dashboard is visible on Home.
+  static void openQuickLogFromNotification() {
+    _activeInstance?._openQuickLogFromNotification();
+  }
+
   const HomeScreen({
     super.key,
     this.testTime,
     this.greetingSeed,
     this.onNavigateToTab,
+    this.enableSignInPromptOverride,
   });
 
   @override
@@ -84,6 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedTemplateId; // null represents "All Categories"
   bool _isEditMode = false;
   bool _interactiveSignInInitiated = false;
+  bool _signInPromptCheckedThisSession = false;
   late int _greetingSeed;
   final ScrollController _scrollController = ScrollController();
   final BootupAnimationCoordinator _bootupCoordinator = BootupAnimationCoordinator();
@@ -115,6 +126,130 @@ class _HomeScreenState extends State<HomeScreen> {
     OverviewConfigService.loadConfig().then((_) {
       if (mounted) setState(() {});
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        final authState = context.read<AuthBloc>().state;
+        if (authState is Unauthenticated && authState.errorMessage == null) {
+          _maybeShowSignInPrompt();
+        }
+      } catch (_) {}
+    });
+  }
+
+  bool get _shouldEvaluateSignInPrompt {
+    if (widget.enableSignInPromptOverride != null) {
+      return widget.enableSignInPromptOverride!;
+    }
+    return !WidgetsBinding.instance.runtimeType.toString().contains('Test');
+  }
+
+  Future<void> _maybeShowSignInPrompt() async {
+    if (_signInPromptCheckedThisSession || !_shouldEvaluateSignInPrompt) return;
+    _signInPromptCheckedThisSession = true;
+
+    if (!mounted) return;
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+    if (!isCurrentRoute) return;
+
+    final shouldShow = await PreferencesService.shouldShowSignInPrompt(
+      now: widget.testTime,
+    );
+    if (!shouldShow || !mounted) return;
+
+    final authBloc = context.read<AuthBloc>();
+    if (authBloc.state is! Unauthenticated) return;
+
+    // Record timestamp before showing so dismissing or closing the app respects the cooldown.
+    await PreferencesService.setLastSignInPromptTime(widget.testTime ?? DateTime.now());
+    if (!mounted) return;
+
+    final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(styles.radiusLarge)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              styles.spacingLarge,
+              styles.spacingSmall,
+              styles.spacingLarge,
+              styles.spacingLarge,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primaryContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.cloud_sync_outlined,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        'Back up your ledger to Google Drive',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Sign in once with Google to automatically back up your categories, logs, and goals to your private Google Drive AppData folder.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('signin_prompt_continue_button'),
+                    icon: const Icon(Icons.login_rounded),
+                    label: const Text('Continue with Google'),
+                    onPressed: () {
+                      Navigator.of(sheetCtx).pop();
+                      _interactiveSignInInitiated = true;
+                      authBloc.add(const AuthSignInRequested());
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    key: const Key('signin_prompt_later_button'),
+                    onPressed: () => Navigator.of(sheetCtx).pop(),
+                    child: const Text('Not now'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -206,6 +341,37 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (!mounted || selected == null) return;
     QuickLogBottomSheet.show(this.context, template: selected);
+  }
+
+  Future<void> _openQuickLogFromNotification() async {
+    if (!mounted) return;
+    await HomeLayoutService.loadLayout();
+    if (!mounted) return;
+
+    final hasQuickActions = HomeLayoutService.layoutNotifier.value.any(
+      (section) =>
+          section.id == HomeSectionIds.quickActions && section.isVisible,
+    );
+    if (!hasQuickActions) {
+      // User removed/hid Quick Actions from Home: just show Home tab.
+      return;
+    }
+
+    try {
+      final templatesBloc = context.read<TemplatesBloc>();
+      var templatesState = templatesBloc.state;
+      if (templatesState.status != TemplatesStatus.success) {
+        templatesState = await templatesBloc.stream
+            .firstWhere((s) => s.status == TemplatesStatus.success)
+            .timeout(const Duration(seconds: 3));
+      }
+      if (!mounted) return;
+      if (templatesState.templates.isEmpty) {
+        widget.onNavigateToTab?.call(1);
+      } else {
+        _showCategoryPickerForQuickLog(context, templatesState.templates);
+      }
+    } catch (_) {}
   }
 
   void _enterEditMode() {
@@ -571,6 +737,46 @@ class _HomeScreenState extends State<HomeScreen> {
     return SizedBox(width: maxWidth, child: child);
   }
 
+  Widget _buildNotificationBellButton(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    NotificationsBloc? notificationsBloc;
+    try {
+      notificationsBloc = context.watch<NotificationsBloc>();
+    } catch (_) {
+      notificationsBloc = null;
+    }
+
+    final unreadCount = notificationsBloc?.state.unreadCount ?? 0;
+
+    return IconButton(
+      key: const Key('home_notifications_button'),
+      tooltip: 'Notifications',
+      icon: unreadCount > 0
+          ? Badge(
+              label: Text(
+                unreadCount > 99 ? '99+' : '$unreadCount',
+                style: textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onPrimary,
+                  fontSize: 10,
+                ),
+              ),
+              backgroundColor: colorScheme.primary,
+              child: const Icon(Icons.notifications_outlined),
+            )
+          : const Icon(Icons.notifications_outlined),
+      onPressed: () {
+        HapticFeedback.lightImpact();
+        Navigator.of(context).push(
+          SlidePageRoute(
+            child: const NotificationHistoryScreen(),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildQuickActionsRow({
     required BuildContext context,
     required ColorScheme colorScheme,
@@ -891,6 +1097,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         tooltip: 'Edit Home',
                                         onPressed: _enterEditMode,
                                       ),
+                                      _buildNotificationBellButton(context),
                                     ],
                                   ],
                                 ),
@@ -1078,9 +1285,13 @@ class _HomeScreenState extends State<HomeScreen> {
               _interactiveSignInInitiated = false;
               AppNotification.show(context, 'Signed in as ${authState.user.email}');
             }
-          } else if (authState is Unauthenticated && authState.errorMessage != null) {
-            _interactiveSignInInitiated = false;
-            AppNotification.show(context, authState.errorMessage!);
+          } else if (authState is Unauthenticated) {
+            if (authState.errorMessage != null) {
+              _interactiveSignInInitiated = false;
+              AppNotification.show(context, authState.errorMessage!);
+            } else {
+              _maybeShowSignInPrompt();
+            }
           }
         },
         child: body,

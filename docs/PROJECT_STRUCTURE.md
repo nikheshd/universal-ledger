@@ -16,16 +16,21 @@ A Flutter project might look overwhelming at first because it contains files for
     * `preferences/`: Manages user theming, streak flame animations, and visual preferences.
     * `repetitive_logs/`: Manages scheduled and repetitive recurring log configurations.
     * `cloud_backup/`: Manages Google Drive backups, auto-backup cadence, and restore.
+    * `donation/`: Manages optional Google Play Billing donation tiers and purchase lifecycle.
+    * `notifications/`: Manages local notification scheduling, Android channel sync, and notification history.
     * `settings/`: Manages data imports, local backup files, and database cleanup.
   * **`lib/services/`**: Core platform and business services.
     * `auth/`: `auth_service.dart` (zero-popup Google/Firebase session management) and `drive_token_service.dart` (Cloud Function OAuth exchange/refresh + `FlutterSecureStorage`).
     * `backup/`: `google_drive_backup_service.dart` (`appDataFolder` sync), `local_backup_service.dart` (SQLite snapshot/restore), and `auto_backup_scheduler.dart` (`WorkManager` periodic background backup).
+    * `donation/`: `donation_service.dart` (Google Play Billing wrapper for consumable donation tiers).
+    * `notifications/`: `notification_service.dart` (local notification scheduling & Android channel sync) and `notification_history_service.dart` (local history storage).
 * **`functions/`**: TypeScript Firebase Cloud Functions (`exchangeDriveAuthCode`, `refreshDriveAccessToken`) for stateless Google Drive OAuth token exchange/refresh.
   * **`lib/models/`**: Domain models and cross-cutting enums.
     * `overview_period.dart`: Time periods for overview metrics and streak calculations (`daily`, `weekly`, `monthly`, `yearly`).
     * `app_preferences.dart`: User preference models and enums.
     * `default_templates.dart`: Pixel 11 starter categories, preset goals (All expenses, Macros, Thread the needle), and preset automations (Fuel).
     * `goal_models.dart`: Goal types, conditions, frequencies, and period/milestone evaluation structures.
+    * `notification_models.dart`: Notification channel registry and notification history item/filter models.
     * `automation_rule.dart`: Model for automated child-log generation across categories with dynamic formulas.
   * **`lib/utils/`**: Utilities and calculators.
     * `heatmap_calculator.dart`: Computes calendar distributions, intensity levels, and daily, weekly, monthly, and yearly streaks.
@@ -37,12 +42,14 @@ A Flutter project might look overwhelming at first because it contains files for
     * `paced_progress_bar.dart`: Reusable progress bar with semantic limit overrides, customizable height, and period elapsed pace marker.
     * `category_filter_bar.dart`: Reusable horizontal category filter bar styled with category icons and accent color seeds.
     * `category_picker_modal.dart`: Unified category picker sheet modal used across Add Log, Goals, and Automations.
+    * `donation_sheet.dart`: Reusable donate action icon (`DonateIconButton`) and themed optional donation bottom sheet.
   * **`lib/screens/`**: Contains the UI layout and visual components.
     * `main_navigation_screen.dart`: The global bottom navigation shell.
     * `home/`: The Daily Hub including contextual greetings, activity hub, customizable section layout (`home_layout_service.dart`), pinned goal progress cards (`home_goal_card.dart`), calendar cards, day inspection sheet with category summaries and interactable log cards, and heatmap visualizations.
     * `templates/`: Contains the templates library, category view, goal creation (`create_goal_screen.dart`), goal performance and target versions (`goal_detail_screen.dart`), goal period history drill-down modal (`goal_period_drill_down_sheet.dart`), and formula builder (`goal_formula_editor_bottom_sheet.dart`).
     * `logs/`: Contains the chronological ledger screens.
-    * `settings/`: Settings screens for Data & Storage, Cloud Sync, Customization & Theming, Privacy (`privacy_settings_screen.dart`), Goals (`goals_settings_screen.dart`), Automations (`automations_settings_screen.dart`), Log History (`log_history_settings_screen.dart`), Help & Guides (`help_settings_screen.dart` with category filters, step-by-step guides, tips, and clarifications), and About Vidha (with key capabilities and comprehensive release notes).
+    * `notifications/`: Full-screen notification history (`notification_history_screen.dart`) with All/Unread/Read filters and Clear All.
+    * `settings/`: Settings screens for Data & Storage, Cloud Sync, Customization & Theming, Notifications (`notification_settings_screen.dart`), Privacy (`privacy_settings_screen.dart`), Goals (`goals_settings_screen.dart`), Automations (`automations_settings_screen.dart`), Log History (`log_history_settings_screen.dart`), Help & Guides (`help_settings_screen.dart` with category filters, step-by-step guides, tips, and clarifications), and About Vidha (with key capabilities and comprehensive release notes).
 * **`pubspec.yaml`**: This is the configuration file for your project. You use this to add external packages (like `drift` for your database or `uuid` for generating IDs), manage your app's version number, and declare assets like custom fonts or images.
 * **`assets/`**: Contains static assets bundled with the app.
   * `animations/`: Lottie vector JSON animations (`Calm Flame.json`, `Fire.json`, `Soguk Seri Atesi.json`).

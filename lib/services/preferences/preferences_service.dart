@@ -33,6 +33,10 @@ class PreferencesService {
   static const String keyAutoBackupFrequencyDays = 'pref_auto_backup_frequency_days';
   static const String keyMaxCloudBackups = 'pref_max_cloud_backups';
   static const String keyLastAutoBackupTime = 'pref_last_auto_backup_time';
+  static const String keyLastSignInPromptTime = 'pref_last_sign_in_prompt_time';
+  static const String keyDebugLoggingEnabled = 'pref_debug_logging_enabled';
+
+  static const int defaultSignInPromptCooldownDays = 7;
 
   static const int defaultStreakMediumThreshold = 3;
   static const int defaultStreakHighThreshold = 7;
@@ -86,6 +90,7 @@ class PreferencesService {
     keyAutoBackupFrequencyDays,
     keyMaxCloudBackups,
     keyLastAutoBackupTime,
+    keyLastSignInPromptTime,
   ];
 
   static const String _keyThemeMode = keyThemeMode;
@@ -160,14 +165,14 @@ class PreferencesService {
     } catch (_) {}
   }
 
-  /// Loads chosen AccentPreset (default: [AccentPreset.amethyst]).
+  /// Loads chosen AccentPreset (default: [AccentPreset.monochrome]).
   static Future<AccentPreset> getAccentPreset() async {
     try {
       final prefs = await _getPrefs();
       final id = prefs.getString(_keyAccentPreset);
       return AccentPreset.fromId(id);
     } catch (_) {
-      return AccentPreset.amethyst;
+      return AccentPreset.monochrome;
     }
   }
 
@@ -354,6 +359,7 @@ class PreferencesService {
   static const List<String> kDefaultSettingsCardOrder = [
     'goals',
     'automations',
+    'notifications',
     'log_history',
     'data_storage',
     'cloud_sync',
@@ -640,6 +646,56 @@ class PreferencesService {
     try {
       final prefs = await _getPrefs();
       await prefs.setString(_keyLastAutoBackupTime, time.toIso8601String());
+    } catch (_) {}
+  }
+
+  /// Loads the timestamp when the user was last prompted to sign in with Google.
+  static Future<DateTime?> getLastSignInPromptTime() async {
+    try {
+      final prefs = await _getPrefs();
+      final str = prefs.getString(keyLastSignInPromptTime);
+      if (str != null) return DateTime.tryParse(str);
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Persists the timestamp when the user was last prompted to sign in with Google.
+  static Future<void> setLastSignInPromptTime(DateTime time) async {
+    try {
+      final prefs = await _getPrefs();
+      await prefs.setString(keyLastSignInPromptTime, time.toIso8601String());
+    } catch (_) {}
+  }
+
+  /// Returns `true` if the sign-in prompt has never been shown or [cooldownDays]
+  /// have elapsed since the last prompt.
+  static Future<bool> shouldShowSignInPrompt({
+    DateTime? now,
+    int cooldownDays = defaultSignInPromptCooldownDays,
+  }) async {
+    final lastPrompt = await getLastSignInPromptTime();
+    if (lastPrompt == null) return true;
+    final current = now ?? DateTime.now();
+    return current.difference(lastPrompt) >= Duration(days: cooldownDays);
+  }
+
+  /// Loads whether local debug logging is enabled (default: false).
+  static Future<bool> getDebugLoggingEnabled() async {
+    try {
+      final prefs = await _getPrefs();
+      return prefs.getBool(keyDebugLoggingEnabled) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Persists whether local debug logging is enabled.
+  static Future<void> setDebugLoggingEnabled(bool enabled) async {
+    try {
+      final prefs = await _getPrefs();
+      await prefs.setBool(keyDebugLoggingEnabled, enabled);
     } catch (_) {}
   }
 }
