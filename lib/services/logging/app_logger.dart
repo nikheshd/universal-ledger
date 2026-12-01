@@ -17,7 +17,7 @@ class AppLogger {
   static final AppLogger instance = AppLogger._();
 
   /// Current app version matching pubspec.yaml.
-  static const String appVersion = '1.0.0+11';
+  static const String appVersion = '1.0.0+13';
 
   /// Support email address for user bug reports.
   static const String supportEmail = 'nikheshtheguy@gmail.com';
