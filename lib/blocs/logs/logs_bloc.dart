@@ -283,15 +283,22 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
       ]);
       String? tagAt(int i) => sortedTags.length > i ? sortedTags[i] : null;
 
+      final stagedChildren = event.stagedChildren ?? const <SaveScheduledLogRequested>[];
+      final parentId = const Uuid().v4();
+      final effectiveChildCount = stagedChildren.isNotEmpty
+          ? stagedChildren.length
+          : event.childCount;
+
       await _database.into(_database.scheduledLogs).insert(
         ScheduledLogsCompanion.insert(
+          id: Value(parentId),
           templateId: event.templateId,
           scheduledDate: event.scheduledDate,
           name: Value(event.name),
           parentLogId: Value(event.parentLogId),
           repetitiveLogId: Value(event.repetitiveLogId),
           installmentIndex: Value(event.installmentIndex),
-          childCount: Value(event.childCount),
+          childCount: Value(effectiveChildCount),
           numeric1: Value(event.numeric1),
           numeric2: Value(event.numeric2),
           numeric3: Value(event.numeric3),
@@ -318,6 +325,47 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
           metadataJson: Value(event.metadataJson),
         ),
       );
+
+      for (final child in stagedChildren) {
+        final childSortedTags = _sortTagsWithSpecial([
+          child.tag1, child.tag2, child.tag3, child.tag4, child.tag5,
+          child.tag6, child.tag7, child.tag8, child.tag9, child.tag10,
+        ]);
+        String? childTagAt(int i) => childSortedTags.length > i ? childSortedTags[i] : null;
+
+        await _database.into(_database.scheduledLogs).insert(
+          ScheduledLogsCompanion.insert(
+            templateId: child.templateId,
+            scheduledDate: child.scheduledDate,
+            name: Value(child.name),
+            parentLogId: Value(parentId),
+            numeric1: Value(child.numeric1),
+            numeric2: Value(child.numeric2),
+            numeric3: Value(child.numeric3),
+            numeric4: Value(child.numeric4),
+            numeric5: Value(child.numeric5),
+            numeric6: Value(child.numeric6),
+            numeric7: Value(child.numeric7),
+            numeric8: Value(child.numeric8),
+            numeric9: Value(child.numeric9),
+            numeric10: Value(child.numeric10),
+            string1: Value(child.string1),
+            string2: Value(child.string2),
+            string3: Value(child.string3),
+            tag1: Value(childTagAt(0)),
+            tag2: Value(childTagAt(1)),
+            tag3: Value(childTagAt(2)),
+            tag4: Value(childTagAt(3)),
+            tag5: Value(childTagAt(4)),
+            tag6: Value(childTagAt(5)),
+            tag7: Value(childTagAt(6)),
+            tag8: Value(childTagAt(7)),
+            tag9: Value(childTagAt(8)),
+            tag10: Value(childTagAt(9)),
+            metadataJson: Value(child.metadataJson),
+          ),
+        );
+      }
       add(const LoadLogsRequested());
     } catch (e, st) {
       AppLogger.error('LogsBloc', 'Operation failed', e, st);

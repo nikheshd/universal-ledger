@@ -465,7 +465,7 @@ class _DataStorageSettingsScreenState extends State<DataStorageSettingsScreen> {
                   child: _buildMetricCol(context, 'Tags', '${stats?.tagCount ?? 0}'),
                 ),
                 Expanded(
-                  child: _buildMetricCol(context, 'Schedules', '${stats?.repetitiveLogCount ?? 0}'),
+                  child: _buildMetricCol(context, 'Schedules', '${stats?.scheduledLogCount ?? 0}'),
                 ),
               ],
             ),

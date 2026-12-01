@@ -9,14 +9,17 @@ import 'package:universal_ledger/blocs/notifications/notifications_event.dart';
 import 'package:universal_ledger/models/notification_models.dart';
 import 'package:universal_ledger/screens/notifications/notification_history_screen.dart';
 import 'package:universal_ledger/screens/settings/notification_settings_screen.dart';
+import 'package:universal_ledger/services/notifications/fcm_service.dart';
 import 'package:universal_ledger/services/notifications/notification_history_service.dart';
 import 'package:universal_ledger/services/notifications/notification_service.dart';
 
 class FakeNotificationService extends NotificationService {
   bool initialized = false;
   bool osPermissionGranted = true;
-  bool osChannelEnabled = true;
+  bool osEodChannelEnabled = true;
+  bool osAnnouncementsChannelEnabled = true;
   bool inAppEodEnabled = true;
+  bool inAppAnnouncementsEnabled = true;
   TimeOfDay eodTime = NotificationChannels.defaultEodTime;
   String? initialPayload;
   int scheduleSyncCount = 0;
@@ -50,7 +53,12 @@ class FakeNotificationService extends NotificationService {
   Future<bool> areNotificationsEnabledInOs() async => osPermissionGranted;
 
   @override
-  Future<bool> isChannelEnabledInOs(String channelId) async => osChannelEnabled;
+  Future<bool> isChannelEnabledInOs(String channelId) async {
+    if (channelId == NotificationChannels.announcementsId) {
+      return osAnnouncementsChannelEnabled;
+    }
+    return osEodChannelEnabled;
+  }
 
   @override
   Future<void> openChannelSettings(String channelId) async {
@@ -68,6 +76,14 @@ class FakeNotificationService extends NotificationService {
   @override
   Future<void> setEodEnabled(bool enabled) async {
     inAppEodEnabled = enabled;
+  }
+
+  @override
+  Future<bool> getAnnouncementsEnabled() async => inAppAnnouncementsEnabled;
+
+  @override
+  Future<void> setAnnouncementsEnabled(bool enabled) async {
+    inAppAnnouncementsEnabled = enabled;
   }
 
   @override
@@ -95,6 +111,55 @@ class FakeNotificationService extends NotificationService {
   @override
   void dispose() {
     _controller.close();
+  }
+}
+
+class FakeFcmService extends FcmService {
+  bool initialized = false;
+  bool? lastSubscribedAnnouncements;
+  String? initialRemotePayload;
+
+  final StreamController<void> _historyController =
+      StreamController<void>.broadcast();
+  final StreamController<String?> _tapController =
+      StreamController<String?>.broadcast();
+
+  FakeFcmService({
+    required super.notificationService,
+    super.historyService,
+  });
+
+  @override
+  Stream<void> get onHistoryUpdated => _historyController.stream;
+
+  @override
+  Stream<String?> get onRemoteNotificationTap => _tapController.stream;
+
+  @override
+  String? consumeInitialRemotePayload() {
+    final p = initialRemotePayload;
+    initialRemotePayload = null;
+    return p;
+  }
+
+  @override
+  Future<void> initialize() async {
+    initialized = true;
+  }
+
+  @override
+  Future<void> syncAnnouncementsSubscription(bool enabled) async {
+    lastSubscribedAnnouncements = enabled;
+  }
+
+  void emitRemoteTap(String? payload) {
+    _tapController.add(payload);
+  }
+
+  @override
+  void dispose() {
+    _historyController.close();
+    _tapController.close();
   }
 }
 
@@ -194,7 +259,11 @@ void main() {
   group('NotificationsBloc', () {
     test('loads default 9:00 PM schedule and syncs OS channel state', () async {
       final fakeService = FakeNotificationService();
-      final bloc = NotificationsBloc(notificationService: fakeService);
+      final fakeFcm = FakeFcmService(notificationService: fakeService);
+      final bloc = NotificationsBloc(
+        notificationService: fakeService,
+        fcmService: fakeFcm,
+      );
 
       bloc.add(const LoadNotificationsRequested());
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -202,7 +271,9 @@ void main() {
       expect(bloc.state.isLoaded, isTrue);
       expect(bloc.state.eodTime, const TimeOfDay(hour: 21, minute: 0));
       expect(bloc.state.isEodEffectivelyEnabled, isTrue);
+      expect(bloc.state.isAnnouncementsEffectivelyEnabled, isTrue);
       expect(fakeService.lastSyncedEnabled, isTrue);
+      expect(fakeFcm.lastSubscribedAnnouncements, isTrue);
 
       await bloc.close();
     });
@@ -210,8 +281,12 @@ void main() {
     test('toggling ON opens Android channel settings when OS channel is disabled', () async {
       final fakeService = FakeNotificationService()
         ..inAppEodEnabled = false
-        ..osChannelEnabled = false;
-      final bloc = NotificationsBloc(notificationService: fakeService);
+        ..osEodChannelEnabled = false;
+      final fakeFcm = FakeFcmService(notificationService: fakeService);
+      final bloc = NotificationsBloc(
+        notificationService: fakeService,
+        fcmService: fakeFcm,
+      );
 
       bloc.add(const LoadNotificationsRequested());
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -226,7 +301,7 @@ void main() {
       expect(bloc.state.isEodEffectivelyEnabled, isFalse);
 
       // Simulate user enabling channel in Android Settings and returning to app.
-      fakeService.osChannelEnabled = true;
+      fakeService.osEodChannelEnabled = true;
       bloc.add(const RefreshOsNotificationStateRequested());
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
@@ -236,9 +311,48 @@ void main() {
       await bloc.close();
     });
 
-    test('notification tap sets pendingQuickLogNavigation', () async {
+    test('toggling Updates & Tips syncs FCM topic subscription and OS channel', () async {
+      final fakeService = FakeNotificationService()
+        ..inAppAnnouncementsEnabled = false
+        ..osAnnouncementsChannelEnabled = false;
+      final fakeFcm = FakeFcmService(notificationService: fakeService);
+      final bloc = NotificationsBloc(
+        notificationService: fakeService,
+        fcmService: fakeFcm,
+      );
+
+      bloc.add(const LoadNotificationsRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(fakeFcm.lastSubscribedAnnouncements, isFalse);
+
+      bloc.add(const ToggleAnnouncementsRequested(true));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(
+        fakeService.openedChannelSettingsId,
+        NotificationChannels.announcementsId,
+      );
+
+      fakeService.osAnnouncementsChannelEnabled = true;
+      bloc.add(const RefreshOsNotificationStateRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(bloc.state.isAnnouncementsEffectivelyEnabled, isTrue);
+      expect(fakeFcm.lastSubscribedAnnouncements, isTrue);
+
+      bloc.add(const ToggleAnnouncementsRequested(false));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(bloc.state.isAnnouncementsEffectivelyEnabled, isFalse);
+      expect(fakeFcm.lastSubscribedAnnouncements, isFalse);
+
+      await bloc.close();
+    });
+
+    test('notification tap sets pendingQuickLogNavigation and remote tap sets pendingHistoryNavigation', () async {
       final fakeService = FakeNotificationService();
-      final bloc = NotificationsBloc(notificationService: fakeService);
+      final fakeFcm = FakeFcmService(notificationService: fakeService);
+      final bloc = NotificationsBloc(
+        notificationService: fakeService,
+        fcmService: fakeFcm,
+      );
 
       bloc.add(const LoadNotificationsRequested());
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -251,6 +365,14 @@ void main() {
       bloc.add(const ConsumeQuickLogNavigationRequested());
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(bloc.state.pendingQuickLogNavigation, isFalse);
+
+      fakeFcm.emitRemoteTap(NotificationChannels.announcementsPayload);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(bloc.state.pendingHistoryNavigation, isTrue);
+
+      bloc.add(const ConsumeHistoryNavigationRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.pendingHistoryNavigation, isFalse);
 
       await bloc.close();
     });
@@ -280,8 +402,13 @@ void main() {
           ),
         ];
 
+      final fakeFcm = FakeFcmService(
+        notificationService: fakeService,
+        historyService: historyService,
+      );
       final bloc = NotificationsBloc(
         notificationService: fakeService,
+        fcmService: fakeFcm,
         historyService: historyService,
       )..add(const LoadNotificationsRequested());
 
@@ -321,7 +448,9 @@ void main() {
       expect(find.byType(NotificationSettingsScreen), findsOneWidget);
       expect(find.byKey(const Key('notif_eod_toggle')), findsOneWidget);
       expect(find.byKey(const Key('notif_eod_time_tile')), findsOneWidget);
+      expect(find.byKey(const Key('notif_announcements_toggle')), findsOneWidget);
 
+      fakeFcm.dispose();
       fakeService.dispose();
     });
   });

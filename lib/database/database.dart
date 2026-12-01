@@ -1607,13 +1607,26 @@ class AppDatabase extends _$AppDatabase {
       final now = DateTime.now();
 
       final newLogId = uuid.v4();
+      final isRepetitive = s.repetitiveLogId != null;
+
+      // Ensure 'Repetitive' tag is present when confirming a repetitive scheduled log.
+      final rawTags = [
+        s.tag1, s.tag2, s.tag3, s.tag4, s.tag5,
+        s.tag6, s.tag7, s.tag8, s.tag9, s.tag10,
+      ].where((t) => t != null && t.trim().isNotEmpty).cast<String>().toList();
+
+      if (isRepetitive && !rawTags.any((t) => t.trim().toLowerCase() == 'repetitive')) {
+        rawTags.insert(0, 'Repetitive');
+      }
+      String? tagAt(int i) => rawTags.length > i ? rawTags[i] : null;
+
       await into(logs).insert(
         LogsCompanion.insert(
           id: Value(newLogId),
           templateId: s.templateId,
           parentLogId: Value(s.parentLogId),
-          repetitiveLogId: Value(s.repetitiveLogId),
-          installmentIndex: Value(s.installmentIndex),
+          repetitiveLogId: const Value(null),
+          installmentIndex: const Value(null),
           childCount: Value(s.childCount),
           logTime: now,
           name: Value(s.name),
@@ -1630,65 +1643,100 @@ class AppDatabase extends _$AppDatabase {
           string1: Value(s.string1),
           string2: Value(s.string2),
           string3: Value(s.string3),
-          tag1: Value(s.tag1),
-          tag2: Value(s.tag2),
-          tag3: Value(s.tag3),
-          tag4: Value(s.tag4),
-          tag5: Value(s.tag5),
-          tag6: Value(s.tag6),
-          tag7: Value(s.tag7),
-          tag8: Value(s.tag8),
-          tag9: Value(s.tag9),
-          tag10: Value(s.tag10),
+          tag1: Value(tagAt(0)),
+          tag2: Value(tagAt(1)),
+          tag3: Value(tagAt(2)),
+          tag4: Value(tagAt(3)),
+          tag5: Value(tagAt(4)),
+          tag6: Value(tagAt(5)),
+          tag7: Value(tagAt(6)),
+          tag8: Value(tagAt(7)),
+          tag9: Value(tagAt(8)),
+          tag10: Value(tagAt(9)),
           metadataJson: Value(s.metadataJson),
         ),
       );
+
+      // Delete from scheduled logs
+      await (delete(scheduledLogs)..where((t) => t.id.equals(scheduledLogId))).go();
 
       // If this scheduled log was an installment of a repetitive schedule, update the schedule
       if (s.repetitiveLogId != null) {
         final rep = await (select(repetitiveLogs)..where((r) => r.id.equals(s.repetitiveLogId!))).getSingleOrNull();
         if (rep != null) {
-          final newCompletedCount = (s.installmentIndex != null && s.installmentIndex! > rep.completedCount)
-              ? s.installmentIndex!
-              : rep.completedCount + 1;
-          final freq = RepetitionFrequency.fromString(rep.frequency);
-          final nextDue = RepetitionCalculator.calculateNextDueDate(
-            currentDate: rep.nextDueDate,
-            frequency: freq,
-            dayOfWeek: rep.dayOfWeek,
-            dayOfMonth: rep.dayOfMonth,
-            monthOfYear: rep.monthOfYear,
-          );
+          final remaining = await (select(scheduledLogs)
+                ..where((t) => t.repetitiveLogId.equals(rep.id))
+                ..orderBy([(t) => OrderingTerm(expression: t.scheduledDate, mode: OrderingMode.asc)]))
+              .get();
 
-          bool isNowFinished = false;
-          if (rep.totalCount != null && newCompletedCount >= rep.totalCount!) {
-            isNowFinished = true;
-          }
-          if (rep.endDate != null && nextDue.isAfter(rep.endDate!)) {
-            isNowFinished = true;
-          }
+          final newCompletedCount = rep.completedCount + 1;
+          final bool isNowFinished = remaining.isEmpty;
+          final DateTime nextDue = remaining.isNotEmpty ? remaining.first.scheduledDate : rep.nextDueDate;
 
           await (update(repetitiveLogs)..where((r) => r.id.equals(rep.id))).write(
             RepetitiveLogsCompanion(
               completedCount: Value(newCompletedCount),
               nextDueDate: Value(nextDue),
               isActive: Value(!isNowFinished),
-              updatedAt: Value(DateTime.now()),
+              updatedAt: Value(now),
             ),
           );
         }
       }
 
-      // Delete from scheduled logs
-      await (delete(scheduledLogs)..where((t) => t.id.equals(scheduledLogId))).go();
+      // Confirm any child scheduled logs belonging to this grouped scheduled log
+      final childScheduled = await (select(scheduledLogs)
+            ..where((t) => t.parentLogId.equals(scheduledLogId)))
+          .get();
+      for (final child in childScheduled) {
+        await into(logs).insert(
+          LogsCompanion.insert(
+            templateId: child.templateId,
+            parentLogId: Value(newLogId),
+            childCount: Value(child.childCount),
+            logTime: now,
+            name: Value(child.name),
+            numeric1: Value(child.numeric1),
+            numeric2: Value(child.numeric2),
+            numeric3: Value(child.numeric3),
+            numeric4: Value(child.numeric4),
+            numeric5: Value(child.numeric5),
+            numeric6: Value(child.numeric6),
+            numeric7: Value(child.numeric7),
+            numeric8: Value(child.numeric8),
+            numeric9: Value(child.numeric9),
+            numeric10: Value(child.numeric10),
+            string1: Value(child.string1),
+            string2: Value(child.string2),
+            string3: Value(child.string3),
+            tag1: Value(child.tag1),
+            tag2: Value(child.tag2),
+            tag3: Value(child.tag3),
+            tag4: Value(child.tag4),
+            tag5: Value(child.tag5),
+            tag6: Value(child.tag6),
+            tag7: Value(child.tag7),
+            tag8: Value(child.tag8),
+            tag9: Value(child.tag9),
+            tag10: Value(child.tag10),
+            metadataJson: Value(child.metadataJson),
+          ),
+        );
+      }
+      if (childScheduled.isNotEmpty) {
+        await (delete(scheduledLogs)..where((t) => t.parentLogId.equals(scheduledLogId))).go();
+      }
 
       return await (select(logs)..where((l) => l.id.equals(newLogId))).getSingle();
     });
   }
 
-  /// Deletes a scheduled log.
+  /// Deletes a scheduled log and any child scheduled logs belonging to it.
   Future<void> deleteScheduledLog(String scheduledLogId) async {
-    await (delete(scheduledLogs)..where((s) => s.id.equals(scheduledLogId))).go();
+    await transaction(() async {
+      await (delete(scheduledLogs)..where((s) => s.parentLogId.equals(scheduledLogId))).go();
+      await (delete(scheduledLogs)..where((s) => s.id.equals(scheduledLogId))).go();
+    });
   }
 
   /// Fetches all scheduled installments pending for a repetitive schedule.
@@ -1705,6 +1753,11 @@ class AppDatabase extends _$AppDatabase {
     String repetitiveLogId, {
     DateTime? logTime,
   }) async {
+    final pending = await getScheduledLogsForRepetitive(repetitiveLogId);
+    if (pending.isNotEmpty) {
+      return confirmScheduledLog(pending.first.id);
+    }
+
     return await transaction(() async {
       final rep = await (select(repetitiveLogs)..where((r) => r.id.equals(repetitiveLogId))).getSingle();
       final now = logTime ?? DateTime.now();

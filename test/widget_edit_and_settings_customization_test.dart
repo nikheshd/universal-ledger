@@ -253,8 +253,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Enter edit mode via header edit icon
-      await tester.tap(find.byKey(const Key('home_customize_button')));
+      // Enter edit mode
+      HomeScreen.enterEditMode();
       await tester.pump(const Duration(milliseconds: 200));
 
       // Done button and Reset button present in edit mode (replaces Edit Mode badge)
@@ -792,7 +792,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Enter edit mode
-      await tester.tap(find.byKey(const Key('home_customize_button')));
+      HomeScreen.enterEditMode();
       await tester.pump(const Duration(milliseconds: 200));
 
       // Reset button is present in edit mode header

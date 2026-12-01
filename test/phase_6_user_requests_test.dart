@@ -265,8 +265,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Enter edit mode via header customize icon
-      await tester.tap(find.byKey(const Key('home_customize_button')));
+      // Enter edit mode
+      HomeScreen.enterEditMode();
       await tester.pump(const Duration(milliseconds: 200));
 
       // Tap "Add Card" button

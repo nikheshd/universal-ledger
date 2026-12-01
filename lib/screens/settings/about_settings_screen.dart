@@ -27,6 +27,7 @@ class AboutSettingsScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        actionsPadding: EdgeInsets.only(right: styles.spacingMedium),
         actions: const [
           DonateIconButton(),
         ],

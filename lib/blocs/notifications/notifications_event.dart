@@ -51,6 +51,16 @@ class ToggleEodReminderRequested extends NotificationsEvent {
   List<Object?> get props => [enabled];
 }
 
+/// Toggles Updates & Tips (remote announcements) and syncs the FCM topic subscription.
+class ToggleAnnouncementsRequested extends NotificationsEvent {
+  final bool enabled;
+
+  const ToggleAnnouncementsRequested(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
 /// Updates the scheduled time for the End of Day reminder.
 class UpdateEodTimeRequested extends NotificationsEvent {
   final TimeOfDay time;
@@ -104,4 +114,14 @@ class NotificationTappedEvent extends NotificationsEvent {
 /// Clears the pending Quick Log navigation flag once the UI has handled it.
 class ConsumeQuickLogNavigationRequested extends NotificationsEvent {
   const ConsumeQuickLogNavigationRequested();
+}
+
+/// Clears the pending Notification History navigation flag once the UI has handled it.
+class ConsumeHistoryNavigationRequested extends NotificationsEvent {
+  const ConsumeHistoryNavigationRequested();
+}
+
+/// Reloads notification history from storage (e.g. after an incoming FCM message).
+class ReloadNotificationHistoryRequested extends NotificationsEvent {
+  const ReloadNotificationHistoryRequested();
 }

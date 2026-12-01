@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/cloud_backup/cloud_backup_bloc.dart';
 import '../../blocs/goals/goals_bloc.dart';
+import '../../blocs/notifications/notifications_bloc.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/settings/settings_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
@@ -476,17 +477,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
 
       case 'notifications':
-        return _buildCompactSectionBox(
-          context,
-          icon: Icons.notifications_outlined,
-          title: 'Notifications',
-          subtitle: 'Reminders, alerts & notification preferences',
-          isReorderMode: isReorderMode,
-          reorderIndex: reorderIndex,
-          onTap: () {
-            if (isReorderMode) return;
-            Navigator.of(context).push(
-              SlidePageRoute(child: const NotificationSettingsScreen()),
+        return Builder(
+          builder: (context) {
+            NotificationsBloc? notificationsBloc;
+            try {
+              notificationsBloc = context.watch<NotificationsBloc>();
+            } catch (_) {}
+
+            final notifState = notificationsBloc?.state;
+            final String subtitle;
+            if (notifState == null || !notifState.isLoaded) {
+              subtitle = 'Reminders, alerts & notification preferences';
+            } else {
+              final parts = <String>[];
+              if (notifState.isEodEffectivelyEnabled) {
+                final formattedTime = MaterialLocalizations.of(context)
+                    .formatTimeOfDay(notifState.eodTime);
+                parts.add('Daily at $formattedTime');
+              }
+              if (notifState.isAnnouncementsEffectivelyEnabled) {
+                parts.add('Updates & Tips');
+              }
+              subtitle =
+                  parts.isEmpty ? 'All notifications off' : parts.join(' • ');
+            }
+
+            return _buildCompactSectionBox(
+              context,
+              icon: Icons.notifications_outlined,
+              title: 'Notifications',
+              subtitle: subtitle,
+              isReorderMode: isReorderMode,
+              reorderIndex: reorderIndex,
+              onTap: () {
+                if (isReorderMode) return;
+                Navigator.of(context).push(
+                  SlidePageRoute(child: const NotificationSettingsScreen()),
+                );
+              },
             );
           },
         );

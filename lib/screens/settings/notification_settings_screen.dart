@@ -176,6 +176,50 @@ class NotificationSettingsScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              SizedBox(height: styles.spacingMedium),
+              Card(
+                margin: EdgeInsets.zero,
+                color: colorScheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(styles.radiusMedium),
+                  side: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: SwitchListTile(
+                  key: const Key('notif_announcements_toggle'),
+                  title: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          NotificationChannels.announcements.channelName,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const InfoTooltipIcon(
+                        title: 'Updates & Tips',
+                        message:
+                            'Receive app updates, feature highlights, greetings, and tips. Syncs with Android System Settings—if disabled there, toggling on opens Android channel settings.',
+                      ),
+                    ],
+                  ),
+                  subtitle: !state.announcementsOsChannelEnabled
+                      ? Text(
+                          'Disabled in Android Settings',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.error,
+                          ),
+                        )
+                      : null,
+                  value: state.isAnnouncementsEffectivelyEnabled,
+                  onChanged: (enabled) {
+                    bloc.add(ToggleAnnouncementsRequested(enabled));
+                  },
+                ),
+              ),
             ],
           ),
         );

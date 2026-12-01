@@ -515,5 +515,44 @@ class RepetitionCalculator {
             firstDueDate.minute == current.minute;
     }
   }
+
+  /// Generates all due dates starting from [firstDueDate] up to [totalCount] or [endDate].
+  ///
+  /// At least one of [totalCount] or [endDate] should be provided; defaults to a
+  /// safety cap of [maxOccurrences] (365) if both are null.
+  static List<DateTime> generateAllDueDates({
+    required DateTime firstDueDate,
+    required RepetitionFrequency frequency,
+    int? dayOfWeek,
+    int? dayOfMonth,
+    int? monthOfYear,
+    List<int>? daysOfWeek,
+    TimeOfDay? scheduledTime,
+    int? totalCount,
+    DateTime? endDate,
+    int maxOccurrences = 365,
+  }) {
+    final dates = <DateTime>[];
+    final normalizedEnd = endDate != null
+        ? DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59, 999)
+        : null;
+    final limit = totalCount ?? maxOccurrences;
+    DateTime cursor = firstDueDate;
+
+    while (dates.length < limit) {
+      if (normalizedEnd != null && cursor.isAfter(normalizedEnd)) break;
+      dates.add(cursor);
+      cursor = calculateNextDueDate(
+        currentDate: cursor,
+        frequency: frequency,
+        dayOfWeek: dayOfWeek,
+        dayOfMonth: dayOfMonth,
+        monthOfYear: monthOfYear,
+        daysOfWeek: daysOfWeek,
+        time: scheduledTime,
+      );
+    }
+    return dates;
+  }
 }
 

@@ -389,6 +389,7 @@ class SaveScheduledLogRequested extends LogsEvent {
   final String? tag10;
   final String? metadataJson;
   final int? childCount;
+  final List<SaveScheduledLogRequested>? stagedChildren;
 
   const SaveScheduledLogRequested({
     required this.templateId,
@@ -422,10 +423,11 @@ class SaveScheduledLogRequested extends LogsEvent {
     this.tag10,
     this.metadataJson,
     this.childCount,
+    this.stagedChildren,
   });
 
   @override
-  List<Object?> get props => [templateId, scheduledDate, name, repetitiveLogId, installmentIndex];
+  List<Object?> get props => [templateId, scheduledDate, name, repetitiveLogId, installmentIndex, stagedChildren];
 }
 
 /// Dispatched to update a scheduled log.

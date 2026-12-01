@@ -172,9 +172,9 @@ void main() {
       await tester.tap(find.text('Open 150 Logs Sheet'));
       await tester.pumpAndSettle();
 
-      // Header indicates 150 logs recorded across categories cleanly
+      // Header indicates 150 recorded across categories cleanly
       expect(find.text('Wednesday, Nov 18, 2026'), findsOneWidget);
-      expect(find.text('150 logs recorded'), findsOneWidget);
+      expect(find.text('150 recorded'), findsOneWidget);
 
       // Verify category grouping summaries (shows category and log count only, no numeric aggregations)
       expect(find.text('Expenses'), findsOneWidget);
@@ -272,7 +272,8 @@ void main() {
       await tester.tap(find.text('Open Sheet With Hour'));
       await tester.pumpAndSettle();
 
-      expect(find.text('2:00 PM – 3:00 PM • 0 logs recorded'), findsOneWidget);
+      expect(find.text('2:00 PM – 3:00 PM'), findsOneWidget);
+      expect(find.text('No logs recorded'), findsOneWidget);
 
       // Tap Quick Log button
       await tester.tap(find.byKey(const Key('day_inspection_quick_log_button')));
@@ -498,8 +499,8 @@ void main() {
       // Greeting is initially visible
       expect(find.byKey(const Key('home_greeting_text')), findsOneWidget);
 
-      // Enter edit mode via edit icon button
-      await tester.tap(find.byKey(const Key('home_customize_button')));
+      // Enter edit mode
+      HomeScreen.enterEditMode();
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.byKey(const Key('home_edit_reset_button')), findsOneWidget);

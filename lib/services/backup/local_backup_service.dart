@@ -20,6 +20,7 @@ class LocalDatabaseStats {
   final int logCount;
   final int tagCount;
   final int repetitiveLogCount;
+  final int scheduledLogCount;
   final int goalCount;
   final String dbPath;
 
@@ -29,6 +30,7 @@ class LocalDatabaseStats {
     required this.logCount,
     required this.tagCount,
     required this.repetitiveLogCount,
+    this.scheduledLogCount = 0,
     this.goalCount = 0,
     required this.dbPath,
   });
@@ -53,6 +55,7 @@ class LocalBackupMetadata {
   final int logCount;
   final int tagCount;
   final int repetitiveLogCount;
+  final int scheduledLogCount;
   final int goalCount;
   final bool isValid;
   final String? errorMessage;
@@ -66,6 +69,7 @@ class LocalBackupMetadata {
     required this.logCount,
     required this.tagCount,
     required this.repetitiveLogCount,
+    this.scheduledLogCount = 0,
     this.goalCount = 0,
     required this.isValid,
     this.errorMessage,
@@ -152,6 +156,14 @@ class LocalBackupService {
       AppLogger.warn('LocalBackupService', 'Failed to query repetitive logs count', e);
     }
 
+    int scheduledCount = 0;
+    try {
+      final scheduled = await db.select(db.scheduledLogs).get();
+      scheduledCount = scheduled.length;
+    } catch (e) {
+      AppLogger.warn('LocalBackupService', 'Failed to query scheduled logs count', e);
+    }
+
     int goalCount = 0;
     try {
       final goals = await db.select(db.goals).get();
@@ -166,6 +178,7 @@ class LocalBackupService {
       logCount: logCount,
       tagCount: tagCount,
       repetitiveLogCount: repetitiveCount,
+      scheduledLogCount: scheduledCount,
       goalCount: goalCount,
       dbPath: dbFile.path,
     );
@@ -243,6 +256,12 @@ class LocalBackupService {
         if (repResult.isNotEmpty) repetitiveCount = repResult.first['c'] as int;
       } catch (_) {}
 
+      int scheduledCount = 0;
+      try {
+        final sResult = sqliteDb.select('SELECT COUNT(*) AS c FROM scheduled_logs;');
+        if (sResult.isNotEmpty) scheduledCount = sResult.first['c'] as int;
+      } catch (_) {}
+
       int goalCount = 0;
       try {
         final gResult = sqliteDb.select('SELECT COUNT(*) AS c FROM goals;');
@@ -258,6 +277,7 @@ class LocalBackupService {
         logCount: logCount,
         tagCount: tagCount,
         repetitiveLogCount: repetitiveCount,
+        scheduledLogCount: scheduledCount,
         goalCount: goalCount,
         isValid: true,
       );

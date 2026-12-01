@@ -23,6 +23,8 @@ class NotificationService {
   static const String _eodEnabledKey = 'vidha_notif_eod_enabled_v1';
   static const String _eodHourKey = 'vidha_notif_eod_hour_v1';
   static const String _eodMinuteKey = 'vidha_notif_eod_minute_v1';
+  static const String _announcementsEnabledKey =
+      'vidha_notif_announcements_enabled_v1';
 
   static const String eodTitle = 'End of Day Reminder';
   static const String eodBody = 'Take a moment to log your day in Vidha.';
@@ -105,6 +107,14 @@ class NotificationService {
             NotificationChannels.eodReminderId,
             NotificationChannels.eodReminder.channelName,
             description: NotificationChannels.eodReminder.description,
+            importance: Importance.defaultImportance,
+          ),
+        );
+        await androidPlugin.createNotificationChannel(
+          AndroidNotificationChannel(
+            NotificationChannels.announcementsId,
+            NotificationChannels.announcements.channelName,
+            description: NotificationChannels.announcements.description,
             importance: Importance.defaultImportance,
           ),
         );
@@ -209,6 +219,62 @@ class NotificationService {
   Future<void> setEodEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_eodEnabledKey, enabled);
+  }
+
+  /// Reads the saved in-app toggle for Updates & Tips (remote announcements).
+  Future<bool> getAnnouncementsEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_announcementsEnabledKey) ??
+        NotificationChannels.announcements.defaultEnabled;
+  }
+
+  /// Persists the in-app toggle for Updates & Tips (remote announcements).
+  Future<void> setAnnouncementsEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_announcementsEnabledKey, enabled);
+  }
+
+  /// Displays a remote push notification immediately (used when FCM arrives in foreground).
+  Future<void> showRemoteNotification({
+    required int id,
+    required String title,
+    required String body,
+    required String channelId,
+    String? payload,
+  }) async {
+    if (kIsWeb) return;
+    if (!_initialized) {
+      await initialize();
+    }
+
+    final channelName = channelId == NotificationChannels.eodReminderId
+        ? NotificationChannels.eodReminder.channelName
+        : NotificationChannels.announcements.channelName;
+    final channelDescription = channelId == NotificationChannels.eodReminderId
+        ? NotificationChannels.eodReminder.description
+        : NotificationChannels.announcements.description;
+
+    try {
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            channelId,
+            channelName,
+            channelDescription: channelDescription,
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+          ),
+          iOS: const DarwinNotificationDetails(),
+        ),
+        payload: payload,
+      );
+      AppLogger.info(_tag, 'Displayed foreground remote notification on $channelId');
+    } catch (e, st) {
+      AppLogger.error(_tag, 'Failed to display foreground remote notification', e, st);
+    }
   }
 
   /// Reads the saved End of Day reminder time, defaulting to 9:00 PM.

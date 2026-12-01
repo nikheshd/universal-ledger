@@ -19,11 +19,13 @@ class _CategoryDaySummary {
   final Template? template;
   final String categoryId;
   final int count;
+  final int scheduledCount;
 
   const _CategoryDaySummary({
     required this.template,
     required this.categoryId,
     required this.count,
+    this.scheduledCount = 0,
   });
 }
 
@@ -203,14 +205,14 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
               ?.where((s) => s.templateId == catId)
               .length ??
           0;
-      final totalCount = logs.length + schedCount;
       final template = widget.templateMap[catId];
 
       summaries.add(
         _CategoryDaySummary(
           template: template,
           categoryId: catId,
-          count: totalCount,
+          count: logs.length,
+          scheduledCount: schedCount,
         ),
       );
     }
@@ -356,7 +358,9 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
     final styles = theme.extension<AppStyles>() ?? const AppStyles();
 
     final summaries = _computeCategorySummaries();
-    final totalLogs = widget.dayLogs.length + (widget.dayScheduledLogs?.length ?? 0);
+    final normalCount = widget.dayLogs.length;
+    final scheduledCount = widget.dayScheduledLogs?.length ?? 0;
+    final totalLogs = normalCount + scheduledCount;
 
     return Material(
       color: colorScheme.surface,
@@ -374,7 +378,12 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
             children: [
               // Header Row
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: styles.spacingMedium, vertical: 6),
+                padding: EdgeInsets.fromLTRB(
+                  styles.spacingMedium,
+                  styles.spacingMedium,
+                  styles.spacingMedium,
+                  8,
+                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -388,16 +397,69 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
                               color: colorScheme.onSurface,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            widget.selectedHour != null
-                                ? '${_formatHourRange(widget.selectedHour!)} • $totalLogs ${totalLogs == 1 ? 'log' : 'logs'} recorded'
-                                : (totalLogs == 0
-                                    ? 'No logs recorded'
-                                    : '$totalLogs ${totalLogs == 1 ? 'log' : 'logs'} recorded'),
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 2,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (widget.selectedHour != null) ...[
+                                Text(
+                                  _formatHourRange(widget.selectedHour!),
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                Text(
+                                  '•',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                              if (totalLogs == 0)
+                                Text(
+                                  'No logs recorded',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                )
+                              else ...[
+                                if (normalCount > 0)
+                                  Text(
+                                    '$normalCount recorded',
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                if (normalCount > 0 && scheduledCount > 0)
+                                  Text(
+                                    '•',
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                if (scheduledCount > 0)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.schedule_rounded,
+                                        size: 13,
+                                        color: colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '$scheduledCount due',
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: colorScheme.primary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ],
                           ),
                         ],
                       ),
@@ -451,22 +513,49 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
                                     color: colorScheme.onSurface,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                  decoration: BoxDecoration(
-                                    color: catColor.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    '${summary.count}',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: catColor,
+                                if (summary.count > 0 || summary.scheduledCount == 0) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: catColor.withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      '${summary.count}',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: catColor,
+                                      ),
                                     ),
                                   ),
-                                ),
+                                ],
+                                if (summary.scheduledCount > 0) ...[
+                                  const SizedBox(width: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: catColor.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.schedule_rounded, size: 10, color: catColor),
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          '${summary.scheduledCount}',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                            color: catColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),

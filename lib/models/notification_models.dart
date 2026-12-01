@@ -44,6 +44,10 @@ class NotificationChannels {
   static const String eodPayload = 'eod_reminder';
   static const TimeOfDay defaultEodTime = TimeOfDay(hour: 21, minute: 0);
 
+  static const String announcementsId = 'announcements';
+  static const String announcementsTopic = 'announcements';
+  static const String announcementsPayload = 'announcements';
+
   static const NotificationTypeConfig eodReminder = NotificationTypeConfig(
     channelId: eodReminderId,
     channelName: 'End of Day Reminder',
@@ -52,8 +56,17 @@ class NotificationChannels {
     defaultEnabled: true,
   );
 
+  static const NotificationTypeConfig announcements = NotificationTypeConfig(
+    channelId: announcementsId,
+    channelName: 'Updates & Tips',
+    description: 'App updates, feature highlights, greetings, and tips.',
+    payload: announcementsPayload,
+    defaultEnabled: true,
+  );
+
   static const List<NotificationTypeConfig> all = [
     eodReminder,
+    announcements,
   ];
 }
 

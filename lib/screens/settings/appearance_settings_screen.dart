@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
 import '../../models/app_preferences.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/info_tooltip_icon.dart';
+import '../main_navigation_screen.dart';
 
 /// Full page dedicated to visual customization, Material You theming,
 /// custom accent palettes, start of day / week preferences, and horizontal auto-scrolling.
@@ -28,9 +30,11 @@ class AppearanceSettingsScreen extends StatelessWidget {
             scrolledUnderElevation: 0,
           ),
           body: ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: styles.spacingMedium,
-              vertical: styles.spacingSmall,
+            padding: EdgeInsets.fromLTRB(
+              styles.spacingMedium,
+              styles.spacingSmall,
+              styles.spacingMedium,
+              styles.spacingLarge * 2 + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
               // 1. Theme Mode Card
@@ -55,11 +59,67 @@ class AppearanceSettingsScreen extends StatelessWidget {
 
               // 6. Scrolling & Interaction Card
               _buildScrollingCard(context, state, bloc),
+              SizedBox(height: styles.spacingMedium),
+
+              // 7. Home Layout Card
+              _buildHomeLayoutCard(context),
               SizedBox(height: styles.spacingLarge),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildHomeLayoutCard(BuildContext context) {
+    final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('customize_home_layout_button'),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          MainNavigationScreen.openHomeEditMode();
+        },
+        child: Padding(
+          padding: EdgeInsets.all(styles.spacingMedium),
+          child: Row(
+            children: [
+              Icon(Icons.dashboard_customize_outlined, color: colorScheme.primary, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Customize Home Layout',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const InfoTooltipIcon(
+                      message:
+                          'Reorder, show/hide, or resize cards on the Home tab. You can also long-press any Home card to enter edit mode.',
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 16,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

@@ -1,14 +1,17 @@
 //
-Redesign toast messages - Make them more aesthetic with fluid transitions
-Timer log screen - opens full screen log creation view with a timer that user can pause and resume, once finished, the time will be logged..
+Bugs:
 
+
+Features:
+1.Redesign toast messages - Make them more aesthetic with fluid transitions
+2.Timer log screen - opens full screen log creation view with a timer that user can pause and resume, once finished, the time will be logged..
+3.Haptics
 
 Phase 1
 Categories, logs, automations, goals 
+Push notifications, Donate
 Pending items:
-Push notifications
 Dashboards
-Donate
 ---stop adding new features
 Fix the defaults
 Optimizations, bug fixes

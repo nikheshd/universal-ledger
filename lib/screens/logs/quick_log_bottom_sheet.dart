@@ -249,9 +249,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   List<Log> _childLogs = [];
   final List<Log> _stagedChildLogs = [];
   List<Log> _parentLogs = [];
+  ScheduledLog? _parentScheduledLog;
+  List<ScheduledLog> _childScheduledLogs = [];
   RepetitiveLog? _parentRepetitiveLog;
   List<ScheduledLog> _repScheduledLogs = [];
-  List<Log> _repConfirmedLogs = [];
+  int _repInstallmentsVisibleCount = 5;
   final Set<String> _pendingChildLogIds = {};
   bool _showChildLogs = false;
 
@@ -384,41 +386,51 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       _hideTitleSuggestions = true;
     });
 
-    try {
-      final db = context.read<LogsBloc>().database;
-      final children = await db.getChildLogsForParent(suggestionLog.id);
-      if (children.isNotEmpty && mounted) {
-        final cloned = children.map((c) {
-          final cTags = [
-            c.tag1, c.tag2, c.tag3, c.tag4, c.tag5,
-            c.tag6, c.tag7, c.tag8, c.tag9, c.tag10,
-          ].where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t)).cast<String>().toList();
-          return c.copyWith(
-            id: const Uuid().v4(),
-            parentLogId: const Value(null),
-            tag1: Value(cTags.isNotEmpty ? cTags[0] : null),
-            tag2: Value(cTags.length > 1 ? cTags[1] : null),
-            tag3: Value(cTags.length > 2 ? cTags[2] : null),
-            tag4: Value(cTags.length > 3 ? cTags[3] : null),
-            tag5: Value(cTags.length > 4 ? cTags[4] : null),
-            tag6: Value(cTags.length > 5 ? cTags[5] : null),
-            tag7: Value(cTags.length > 6 ? cTags[6] : null),
-            tag8: Value(cTags.length > 7 ? cTags[7] : null),
-            tag9: Value(cTags.length > 8 ? cTags[8] : null),
-            tag10: Value(cTags.length > 9 ? cTags[9] : null),
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-          );
-        }).toList();
-        setState(() {
-          _stagedChildLogs.clear();
-          _stagedChildLogs.addAll(cloned);
-          _childLogs = List.from(cloned);
-          _showChildLogs = true;
-        });
-        _recalculateAggregations();
-      }
-    } catch (_) {}
+    final isChildCreation = widget.parentLogId != null ||
+        (widget.onSaveCustom != null &&
+            widget.existingLog == null &&
+            (widget.initialChildLogs == null || widget.initialChildLogs!.isEmpty)) ||
+        widget.existingLog?.parentLogId != null ||
+        widget.existingScheduledLog?.parentLogId != null ||
+        _parentLogs.isNotEmpty;
+
+    if (!isChildCreation) {
+      try {
+        final db = context.read<LogsBloc>().database;
+        final children = await db.getChildLogsForParent(suggestionLog.id);
+        if (children.isNotEmpty && mounted) {
+          final cloned = children.map((c) {
+            final cTags = [
+              c.tag1, c.tag2, c.tag3, c.tag4, c.tag5,
+              c.tag6, c.tag7, c.tag8, c.tag9, c.tag10,
+            ].where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t)).cast<String>().toList();
+            return c.copyWith(
+              id: const Uuid().v4(),
+              parentLogId: const Value(null),
+              tag1: Value(cTags.isNotEmpty ? cTags[0] : null),
+              tag2: Value(cTags.length > 1 ? cTags[1] : null),
+              tag3: Value(cTags.length > 2 ? cTags[2] : null),
+              tag4: Value(cTags.length > 3 ? cTags[3] : null),
+              tag5: Value(cTags.length > 4 ? cTags[4] : null),
+              tag6: Value(cTags.length > 5 ? cTags[5] : null),
+              tag7: Value(cTags.length > 6 ? cTags[6] : null),
+              tag8: Value(cTags.length > 7 ? cTags[7] : null),
+              tag9: Value(cTags.length > 8 ? cTags[8] : null),
+              tag10: Value(cTags.length > 9 ? cTags[9] : null),
+              createdAt: DateTime.now(),
+              updatedAt: DateTime.now(),
+            );
+          }).toList();
+          setState(() {
+            _stagedChildLogs.clear();
+            _stagedChildLogs.addAll(cloned);
+            _childLogs = List.from(cloned);
+            _showChildLogs = true;
+          });
+          _recalculateAggregations();
+        }
+      } catch (_) {}
+    }
 
     if (mounted) {
       AppNotification.show(context, 'Copied log details');
@@ -1948,6 +1960,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   /// Evaluates all tab calculations and dispatches either [UpdateLogRequested] or [SaveLogRequested].
   void _onConfirm() {
+    if (_isPopped) return;
     final num1 = _evaluate(_expressions[1] ?? '');
     final num2 = _evaluate(_expressions[2] ?? '');
     final num3 = _evaluate(_expressions[3] ?? '');
@@ -2076,7 +2089,15 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
     if (isEditingScheduled) {
       final sched = widget.existingScheduledLog!;
-      final childCountVal = _childLogs.isNotEmpty ? _childLogs.length : null;
+      if (sched.repetitiveLogId != null) {
+        AppNotification.show(
+          context,
+          'Edit the parent repetitive log to modify scheduled occurrences',
+        );
+        return;
+      }
+      final totalChildren = _childLogs.length;
+      final childCountVal = totalChildren > 0 ? totalChildren : null;
       logsBloc.add(
         UpdateScheduledLogRequested(
           id: sched.id,
@@ -2113,6 +2134,38 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           metadataJson: sched.metadataJson,
         ),
       );
+      for (final c in _stagedChildLogs) {
+        logsBloc.add(
+          SaveScheduledLogRequested(
+            templateId: c.templateId,
+            scheduledDate: _selectedTime,
+            name: c.name,
+            parentLogId: sched.id,
+            numeric1: c.numeric1,
+            numeric2: c.numeric2,
+            numeric3: c.numeric3,
+            numeric4: c.numeric4,
+            numeric5: c.numeric5,
+            numeric6: c.numeric6,
+            numeric7: c.numeric7,
+            numeric8: c.numeric8,
+            numeric9: c.numeric9,
+            numeric10: c.numeric10,
+            string1: c.string1,
+            tag1: c.tag1,
+            tag2: c.tag2,
+            tag3: c.tag3,
+            tag4: c.tag4,
+            tag5: c.tag5,
+            tag6: c.tag6,
+            tag7: c.tag7,
+            tag8: c.tag8,
+            tag9: c.tag9,
+            tag10: c.tag10,
+            metadataJson: c.metadataJson,
+          ),
+        );
+      }
 
       AppNotification.showSuccess(
         context,
@@ -2214,6 +2267,43 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       final now = DateTime.now();
       final isFutureTime = _selectedTime.isAfter(now);
       if (isFutureTime) {
+        final existingChildren = _childLogs
+            .where((c) => !_stagedChildLogs.any((s) => s.id == c.id))
+            .toList();
+        final allChildren = [...existingChildren, ..._stagedChildLogs];
+        final stagedScheduledChildren = allChildren.map((c) {
+          return SaveScheduledLogRequested(
+            templateId: c.templateId,
+            scheduledDate: _selectedTime,
+            name: c.name,
+            numeric1: c.numeric1,
+            numeric2: c.numeric2,
+            numeric3: c.numeric3,
+            numeric4: c.numeric4,
+            numeric5: c.numeric5,
+            numeric6: c.numeric6,
+            numeric7: c.numeric7,
+            numeric8: c.numeric8,
+            numeric9: c.numeric9,
+            numeric10: c.numeric10,
+            string1: c.string1,
+            tag1: c.tag1,
+            tag2: c.tag2,
+            tag3: c.tag3,
+            tag4: c.tag4,
+            tag5: c.tag5,
+            tag6: c.tag6,
+            tag7: c.tag7,
+            tag8: c.tag8,
+            tag9: c.tag9,
+            tag10: c.tag10,
+            metadataJson: c.metadataJson,
+          );
+        }).toList();
+
+        for (final existingChild in existingChildren) {
+          logsBloc.add(DeleteLogRequested(logId: existingChild.id));
+        }
         logsBloc.add(DeleteLogRequested(logId: widget.existingLog!.id));
         logsBloc.add(
           SaveScheduledLogRequested(
@@ -2221,7 +2311,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             scheduledDate: _selectedTime,
             name: logName.isNotEmpty ? logName : null,
             parentLogId: widget.existingLog!.parentLogId,
-            childCount: childCountVal,
+            childCount: stagedScheduledChildren.isNotEmpty ? stagedScheduledChildren.length : childCountVal,
             numeric1: num1,
             numeric2: num2,
             numeric3: num3,
@@ -2243,6 +2333,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             tag8: tag8,
             tag9: tag9,
             tag10: tag10,
+            stagedChildren: stagedScheduledChildren.isNotEmpty ? stagedScheduledChildren : null,
           ),
         );
         final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
@@ -2526,13 +2617,43 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       final isFutureTime = _selectedTime.isAfter(now);
 
       if (isFutureTime) {
+        final stagedScheduledChildren = _stagedChildLogs.map((c) {
+          return SaveScheduledLogRequested(
+            templateId: c.templateId,
+            scheduledDate: _selectedTime,
+            name: c.name,
+            numeric1: c.numeric1,
+            numeric2: c.numeric2,
+            numeric3: c.numeric3,
+            numeric4: c.numeric4,
+            numeric5: c.numeric5,
+            numeric6: c.numeric6,
+            numeric7: c.numeric7,
+            numeric8: c.numeric8,
+            numeric9: c.numeric9,
+            numeric10: c.numeric10,
+            string1: c.string1,
+            tag1: c.tag1,
+            tag2: c.tag2,
+            tag3: c.tag3,
+            tag4: c.tag4,
+            tag5: c.tag5,
+            tag6: c.tag6,
+            tag7: c.tag7,
+            tag8: c.tag8,
+            tag9: c.tag9,
+            tag10: c.tag10,
+            metadataJson: c.metadataJson,
+          );
+        }).toList();
+
         logsBloc.add(
           SaveScheduledLogRequested(
             templateId: widget.template.id,
             scheduledDate: _selectedTime,
             name: logName.isNotEmpty ? logName : null,
             parentLogId: widget.parentLogId,
-            childCount: childCountVal,
+            childCount: stagedScheduledChildren.isNotEmpty ? stagedScheduledChildren.length : childCountVal,
             numeric1: num1,
             numeric2: num2,
             numeric3: num3,
@@ -2554,6 +2675,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             tag8: tag8,
             tag9: tag9,
             tag10: tag10,
+            stagedChildren: stagedScheduledChildren.isNotEmpty ? stagedScheduledChildren : null,
           ),
         );
 
@@ -3489,23 +3611,70 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           });
         }
       } else if (widget.existingScheduledLog != null) {
+        final schedId = widget.existingScheduledLog!.id;
         RepetitiveLog? repParent;
         if (widget.existingScheduledLog!.repetitiveLogId != null) {
           repParent = await (db.select(db.repetitiveLogs)..where((r) => r.id.equals(widget.existingScheduledLog!.repetitiveLogId!))).getSingleOrNull();
         }
+        ScheduledLog? parentSched;
+        if (widget.existingScheduledLog!.parentLogId != null) {
+          parentSched = await (db.select(db.scheduledLogs)
+                ..where((s) => s.id.equals(widget.existingScheduledLog!.parentLogId!)))
+              .getSingleOrNull();
+        }
+        final childScheduled = await (db.select(db.scheduledLogs)..where((s) => s.parentLogId.equals(schedId))).get();
+        Log schedToLog(ScheduledLog s) => Log(
+          id: s.id,
+          templateId: s.templateId,
+          parentLogId: s.parentLogId,
+          repetitiveLogId: s.repetitiveLogId,
+          installmentIndex: s.installmentIndex,
+          childCount: s.childCount,
+          logTime: s.scheduledDate,
+          createdAt: s.createdAt,
+          updatedAt: s.updatedAt,
+          name: s.name,
+          numeric1: s.numeric1,
+          numeric2: s.numeric2,
+          numeric3: s.numeric3,
+          numeric4: s.numeric4,
+          numeric5: s.numeric5,
+          numeric6: s.numeric6,
+          numeric7: s.numeric7,
+          numeric8: s.numeric8,
+          numeric9: s.numeric9,
+          numeric10: s.numeric10,
+          string1: s.string1,
+          string2: s.string2,
+          string3: s.string3,
+          tag1: s.tag1,
+          tag2: s.tag2,
+          tag3: s.tag3,
+          tag4: s.tag4,
+          tag5: s.tag5,
+          tag6: s.tag6,
+          tag7: s.tag7,
+          tag8: s.tag8,
+          tag9: s.tag9,
+          tag10: s.tag10,
+          metadataJson: s.metadataJson,
+        );
+        final childAsLogs = childScheduled.map(schedToLog).toList();
         if (mounted) {
           setState(() {
             _parentRepetitiveLog = repParent;
+            _parentScheduledLog = parentSched;
+            _parentLogs = parentSched != null ? [schedToLog(parentSched)] : [];
+            _childScheduledLogs = childScheduled;
+            _childLogs = childAsLogs;
           });
         }
       } else if (isEditingRepetitive) {
         final repId = widget.existingRepetitiveLog!.id;
         final sched = await db.getScheduledLogsForRepetitive(repId);
-        final logged = await db.getLogsForRepetitive(repId);
         if (mounted) {
           setState(() {
             _repScheduledLogs = sched;
-            _repConfirmedLogs = logged;
           });
         }
       }
@@ -3702,8 +3871,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       parentLogId: widget.existingLog?.id,
       onSaveCustom: (stagedLog) {
         setState(() {
-          _childLogs.add(stagedLog);
-          _stagedChildLogs.add(stagedLog);
+          if (!_childLogs.any((c) => c.id == stagedLog.id)) {
+            _childLogs.add(stagedLog);
+          }
+          if (!_stagedChildLogs.any((c) => c.id == stagedLog.id)) {
+            _stagedChildLogs.add(stagedLog);
+          }
         });
         _recalculateAggregations();
       },
@@ -3787,7 +3960,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     );
 
     if (confirmed == true && mounted) {
-      context.read<LogsBloc>().add(DeleteLogRequested(logId: childLog.id));
+      if (widget.existingScheduledLog != null) {
+        context.read<LogsBloc>().add(DeleteScheduledLogRequested(childLog.id));
+      } else {
+        context.read<LogsBloc>().add(DeleteLogRequested(logId: childLog.id));
+      }
       await Future.delayed(const Duration(milliseconds: 150));
       if (widget.existingLog != null) {
         await _refreshParentState();
@@ -3962,11 +4139,19 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               borderRadius: BorderRadius.circular(12),
               onTap: () {
                 if (parentTemplate != null) {
-                  QuickLogBottomSheet.show(
-                    context,
-                    template: parentTemplate,
-                    existingLog: parent,
-                  );
+                  if (isEditingScheduled && _parentScheduledLog?.id == parent.id) {
+                    QuickLogBottomSheet.show(
+                      context,
+                      template: parentTemplate,
+                      existingScheduledLog: _parentScheduledLog,
+                    ).then((_) => _loadRelations());
+                  } else {
+                    QuickLogBottomSheet.show(
+                      context,
+                      template: parentTemplate,
+                      existingLog: parent,
+                    );
+                  }
                 }
               },
               child: Container(
@@ -4226,7 +4411,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final templateMap = {for (final t in templates) t.id: t};
 
     if (isEditingRepetitive) {
-      final totalChildCount = _repScheduledLogs.length + _repConfirmedLogs.length;
+      final leftCount = _repScheduledLogs.length;
       return Container(
         margin: const EdgeInsets.only(top: 14),
         padding: const EdgeInsets.all(12),
@@ -4243,7 +4428,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 Icon(Icons.layers_rounded, size: 16, color: accentColor),
                 const SizedBox(width: 6),
                 Text(
-                  'Installments ($totalChildCount)',
+                  'Remaining ($leftCount)',
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: accentColor,
@@ -4252,28 +4437,19 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
               ],
             ),
             const SizedBox(height: 8),
-            // if (totalChildCount == 0)
-            //   Padding(
-            //     padding: const EdgeInsets.symmetric(vertical: 8.0),
-            //     child: Text(
-            //       'No installments generated yet.',
-            //       style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-            //     ),
-            //   ),
-            ..._repScheduledLogs.map((sched) {
+            ..._repScheduledLogs.take(_repInstallmentsVisibleCount).map((sched) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 6.0),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: () {
-                    QuickLogBottomSheet.show(
+                    AppNotification.show(
                       context,
-                      template: widget.template,
-                      existingScheduledLog: sched,
-                    ).then((_) => _loadRelations());
+                      'Edit this repetitive schedule to modify its occurrences',
+                    );
                   },
                   child: Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                     decoration: BoxDecoration(
                       color: colorScheme.surface,
                       borderRadius: BorderRadius.circular(12),
@@ -4281,53 +4457,52 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.schedule_rounded, size: 18, color: accentColor),
+                        Icon(Icons.schedule_rounded, size: 16, color: accentColor),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                sched.installmentIndex != null
-                                    ? 'Scheduled Installment #${sched.installmentIndex}'
-                                    : (sched.name ?? 'Scheduled Installment'),
-                                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                              Text(
-                                'Due ${_formatDateOnly(sched.scheduledDate)}',
-                                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                              ),
-                            ],
+                          child: Text(
+                            sched.installmentIndex != null
+                                ? 'Installment #${sched.installmentIndex}'
+                                : (sched.name ?? 'Installment'),
+                            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Icon(Icons.chevron_right, size: 18, color: colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Due ${_formatDateOnly(sched.scheduledDate)}',
+                          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
                       ],
                     ),
                   ),
                 ),
               );
             }),
-            ..._repConfirmedLogs.map((log) {
-              final logT = templateMap[log.templateId] ?? widget.template;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 6.0),
-                child: LogCard.fromLog(
-                  log: log,
-                  template: logT,
-                  formattedTime: _formatTime(log.logTime),
-                  onTap: () {
-                    EditLogBottomSheet.show(context, log: log, template: logT)
-                        .then((_) => _loadRelations());
+            if (_repScheduledLogs.length > _repInstallmentsVisibleCount)
+              Center(
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _repInstallmentsVisibleCount += 5;
+                    });
                   },
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                  label: Text(
+                    'Load ${(_repScheduledLogs.length - _repInstallmentsVisibleCount).clamp(1, 5)} more',
+                  ),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
                 ),
-              );
-            }),
+              ),
           ],
         ),
       );
     }
 
-    final displayCount = (isEditing || _stagedChildLogs.isNotEmpty)
+    final displayCount = (isEditing || isEditingScheduled || _stagedChildLogs.isNotEmpty || _childLogs.isNotEmpty)
         ? _childLogs.length
         : _pendingChildLogIds.length;
 
@@ -4405,8 +4580,19 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   allTags: allTags,
                   formattedTime: _formatTime(child.logTime),
                   onTap: () {
-                    EditLogBottomSheet.show(context, log: child, template: childTemplate)
-                        .then((_) => _refreshParentState());
+                    if (isEditingScheduled) {
+                      final sched = _childScheduledLogs.where((s) => s.id == child.id).firstOrNull;
+                      if (sched != null && childTemplate != null) {
+                        QuickLogBottomSheet.show(
+                          context,
+                          template: childTemplate,
+                          existingScheduledLog: sched,
+                        ).then((_) => _loadRelations());
+                      }
+                    } else {
+                      EditLogBottomSheet.show(context, log: child, template: childTemplate)
+                          .then((_) => _refreshParentState());
+                    }
                   },
                   trailing: PopupMenuButton<String>(
                     icon: Icon(Icons.more_vert, size: 18, color: colorScheme.onSurfaceVariant),
@@ -4414,8 +4600,19 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     constraints: const BoxConstraints(),
                     onSelected: (action) {
                       if (action == 'edit') {
-                        EditLogBottomSheet.show(context, log: child, template: childTemplate)
-                            .then((_) => _refreshParentState());
+                        if (isEditingScheduled) {
+                          final sched = _childScheduledLogs.where((s) => s.id == child.id).firstOrNull;
+                          if (sched != null && childTemplate != null) {
+                            QuickLogBottomSheet.show(
+                              context,
+                              template: childTemplate,
+                              existingScheduledLog: sched,
+                            ).then((_) => _loadRelations());
+                          }
+                        } else {
+                          EditLogBottomSheet.show(context, log: child, template: childTemplate)
+                              .then((_) => _refreshParentState());
+                        }
                       } else if (action == 'detach') {
                         _detachChild(child.id);
                       } else if (action == 'delete') {
@@ -4424,7 +4621,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     },
                     itemBuilder: (context) {
                       final isStagedNewChild = _stagedChildLogs.any((c) => c.id == child.id);
-                      final isCreateMode = widget.existingLog == null;
+                      final isCreateMode = widget.existingLog == null && widget.existingScheduledLog == null;
 
                       if (isCreateMode && isStagedNewChild) {
                         return [

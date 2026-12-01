@@ -23,7 +23,7 @@ A Flutter project might look overwhelming at first because it contains files for
     * `auth/`: `auth_service.dart` (zero-popup Google/Firebase session management) and `drive_token_service.dart` (Cloud Function OAuth exchange/refresh + `FlutterSecureStorage`).
     * `backup/`: `google_drive_backup_service.dart` (`appDataFolder` sync), `local_backup_service.dart` (SQLite snapshot/restore), and `auto_backup_scheduler.dart` (`WorkManager` periodic background backup).
     * `donation/`: `donation_service.dart` (Google Play Billing wrapper for consumable donation tiers).
-    * `notifications/`: `notification_service.dart` (local notification scheduling & Android channel sync) and `notification_history_service.dart` (local history storage).
+    * `notifications/`: `notification_service.dart` (local notification scheduling & Android channel sync), `fcm_service.dart` (Firebase Cloud Messaging topic sync, foreground display & background handler), and `notification_history_service.dart` (local history storage).
 * **`functions/`**: TypeScript Firebase Cloud Functions (`exchangeDriveAuthCode`, `refreshDriveAccessToken`) for stateless Google Drive OAuth token exchange/refresh.
   * **`lib/models/`**: Domain models and cross-cutting enums.
     * `overview_period.dart`: Time periods for overview metrics and streak calculations (`daily`, `weekly`, `monthly`, `yearly`).

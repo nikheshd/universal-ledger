@@ -75,6 +75,7 @@ class NotificationHistoryScreen extends StatelessWidget {
             backgroundColor: colorScheme.surface.withValues(alpha: 0),
             elevation: 0,
             scrolledUnderElevation: 0,
+            actionsPadding: EdgeInsets.only(right: styles.spacingMedium),
             actions: [
               IconButton(
                 key: const Key('notifications_clear_all_button'),

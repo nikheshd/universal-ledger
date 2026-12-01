@@ -1,6 +1,7 @@
 import '../database/database.dart';
 import '../models/app_preferences.dart';
 import '../models/overview_period.dart';
+import 'repetition_calculator.dart';
 
 /// Supported display modes for the Activity Calendar.
 enum HeatmapViewMode {
@@ -690,30 +691,15 @@ class HeatmapCalculator {
           spawned++;
         }
 
-        switch (rep.frequency.toLowerCase()) {
-          case 'daily':
-            cursor = cursor.add(const Duration(days: 1));
-            break;
-          case 'weekly':
-            cursor = cursor.add(const Duration(days: 7));
-            break;
-          case 'monthly':
-            final nextMonth = cursor.month == 12 ? 1 : cursor.month + 1;
-            final nextYear = cursor.month == 12 ? cursor.year + 1 : cursor.year;
-            final maxDay = DateTime(nextYear, nextMonth + 1, 0).day;
-            final targetDay = (rep.dayOfMonth ?? cursor.day).clamp(1, maxDay);
-            cursor = DateTime(nextYear, nextMonth, targetDay);
-            break;
-          case 'yearly':
-            final nextYear = cursor.year + 1;
-            final targetMonth = rep.monthOfYear ?? cursor.month;
-            final maxDay = DateTime(nextYear, targetMonth + 1, 0).day;
-            final targetDay = (rep.dayOfMonth ?? cursor.day).clamp(1, maxDay);
-            cursor = DateTime(nextYear, targetMonth, targetDay);
-            break;
-          default:
-            cursor = cursor.add(const Duration(days: 1));
-        }
+        final next = RepetitionCalculator.calculateNextDueDate(
+          frequency: RepetitionFrequency.fromString(rep.frequency),
+          currentDate: cursor,
+          dayOfWeek: rep.dayOfWeek,
+          dayOfMonth: rep.dayOfMonth,
+          monthOfYear: rep.monthOfYear,
+          daysOfWeek: RepetitionCalculator.parseDaysOfWeek(rep.string2),
+        );
+        cursor = DateTime(next.year, next.month, next.day);
       }
     }
 

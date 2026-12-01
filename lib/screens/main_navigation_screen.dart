@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../blocs/logs/logs_bloc.dart';
+import '../blocs/logs/logs_event.dart';
 import '../blocs/notifications/notifications_bloc.dart';
 import '../blocs/notifications/notifications_event.dart';
 import '../blocs/notifications/notifications_state.dart';
+import '../blocs/repetitive_logs/repetitive_logs_bloc.dart';
+import '../blocs/repetitive_logs/repetitive_logs_state.dart';
+import '../utils/slide_page_route.dart';
 import 'home/home_screen.dart';
+import 'notifications/notification_history_screen.dart';
 import 'templates/templates_screen.dart';
 import 'logs/logs_screen.dart';
 import 'settings/settings_screen.dart';
@@ -16,6 +22,13 @@ class MainNavigationScreen extends StatefulWidget {
     this.initialIndex = 0,
   });
 
+  static _MainNavigationScreenState? _activeInstance;
+
+  /// Switches to the Home tab and enters Home layout edit mode.
+  static void openHomeEditMode() {
+    _activeInstance?._openHomeEditMode();
+  }
+
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
@@ -27,6 +40,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void initState() {
     super.initState();
+    MainNavigationScreen._activeInstance = this;
     _selectedIndex = widget.initialIndex;
     if (_selectedIndex == 2 && widget.initialIndex == 2) {
       // Direct launch on logs tab
@@ -38,8 +52,32 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         final notifBloc = context.read<NotificationsBloc>();
         if (notifBloc.state.pendingQuickLogNavigation) {
           _handleNotificationQuickLogNavigation(notifBloc);
+        } else if (notifBloc.state.pendingHistoryNavigation) {
+          _handleNotificationHistoryNavigation(notifBloc);
         }
       } catch (_) {}
+    });
+  }
+
+  @override
+  void dispose() {
+    if (MainNavigationScreen._activeInstance == this) {
+      MainNavigationScreen._activeInstance = null;
+    }
+    super.dispose();
+  }
+
+  void _openHomeEditMode() {
+    _tabHistory.clear();
+    if (_selectedIndex != 0) {
+      setState(() {
+        _selectedIndex = 0;
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        HomeScreen.enterEditMode();
+      }
     });
   }
 
@@ -55,6 +93,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         HomeScreen.openQuickLogFromNotification();
+      }
+    });
+  }
+
+  void _handleNotificationHistoryNavigation(NotificationsBloc notifBloc) {
+    notifBloc.add(const ConsumeHistoryNavigationRequested());
+    HomeScreen.exitEditModeIfNeeded();
+    _tabHistory.clear();
+    if (_selectedIndex != 0) {
+      setState(() {
+        _selectedIndex = 0;
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Navigator.of(context).push(
+          SlidePageRoute(child: const NotificationHistoryScreen()),
+        );
       }
     });
   }
@@ -158,19 +214,44 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ),
     );
 
-    if (notificationsBloc == null) {
-      return scaffold;
+    RepetitiveLogsBloc? repetitiveLogsBloc;
+    try {
+      repetitiveLogsBloc = context.read<RepetitiveLogsBloc>();
+    } catch (_) {
+      repetitiveLogsBloc = null;
     }
 
-    return BlocListener<NotificationsBloc, NotificationsState>(
+    final Widget wrapped = notificationsBloc == null
+        ? scaffold
+        : BlocListener<NotificationsBloc, NotificationsState>(
+            listenWhen: (prev, curr) =>
+                (!prev.pendingQuickLogNavigation && curr.pendingQuickLogNavigation) ||
+                (!prev.pendingHistoryNavigation && curr.pendingHistoryNavigation),
+            listener: (context, state) {
+              final notifBloc = context.read<NotificationsBloc>();
+              if (state.pendingQuickLogNavigation) {
+                _handleNotificationQuickLogNavigation(notifBloc);
+              } else if (state.pendingHistoryNavigation) {
+                _handleNotificationHistoryNavigation(notifBloc);
+              }
+            },
+            child: scaffold,
+          );
+
+    if (repetitiveLogsBloc == null) {
+      return wrapped;
+    }
+
+    return BlocListener<RepetitiveLogsBloc, RepetitiveLogsState>(
       listenWhen: (prev, curr) =>
-          !prev.pendingQuickLogNavigation && curr.pendingQuickLogNavigation,
+          curr.status == RepetitiveLogsStatus.success &&
+          prev.repetitiveLogs != curr.repetitiveLogs,
       listener: (context, state) {
-        _handleNotificationQuickLogNavigation(
-          context.read<NotificationsBloc>(),
-        );
+        try {
+          context.read<LogsBloc>().add(const LoadLogsRequested());
+        } catch (_) {}
       },
-      child: scaffold,
+      child: wrapped,
     );
   }
 }

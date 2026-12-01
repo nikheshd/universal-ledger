@@ -15,6 +15,7 @@ Welcome to the project documentation! To keep things organized, our rules and ph
 - [📝 phase-3-import-plan.md](./docs/phase-3-import-plan.md): Implementation checklist and progress tracker for Phase 3 (Import Engine).
 - [📝 phase_4_plan.md](./docs/phase_4_plan.md): Implementation plan and specifications for Phase 4 (Settings, Google Sync & Interactive Home Hub).
 - [🔐 cloud-auth-backup-architecture.md](./docs/cloud-auth-backup-architecture.md): Architecture, Mermaid sequence/flow diagrams, and setup guide for zero-popup Google Sign-In, Firebase Cloud Functions OAuth refresh, and WorkManager background auto-backup.
+- [🚀 play-store-and-auth-troubleshooting.md](./docs/play-store-and-auth-troubleshooting.md): Play Store release signing, Play Billing donations setup, and Google Sign-In (`[16] Account reauth failed.`) troubleshooting guide.
 - [🎯 phase-4-2-goals-plan.md](./docs/phase-4-2-goals-plan.md): Implementation plan, architecture, and chunked roadmap for Phase 4.2 (Goals & Goal History Engine).
 
 ## Getting Started

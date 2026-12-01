@@ -15,8 +15,6 @@ import '../../blocs/logs/logs_event.dart';
 import '../../blocs/logs/logs_state.dart';
 import '../../blocs/notifications/notifications_bloc.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
-import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
-import '../../blocs/repetitive_logs/repetitive_logs_state.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_event.dart';
 import '../../blocs/templates/templates_state.dart';
@@ -28,7 +26,6 @@ import '../../services/overview_config_service.dart';
 import '../../services/preferences/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/greeting_helper.dart';
-import '../../utils/heatmap_calculator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/bootup_animations.dart';
@@ -71,6 +68,11 @@ class HomeScreen extends StatefulWidget {
   /// Exits edit mode on the Home tab while preserving category selection and scroll offset.
   static void exitEditModeIfNeeded() {
     _activeInstance?._exitEditModeIfNeeded();
+  }
+
+  /// Enters edit mode on the Home tab so the user can customize the layout.
+  static void enterEditMode() {
+    _activeInstance?._enterEditMode();
   }
 
   /// Opens the Quick Log category picker if the Quick Actions dashboard is visible on Home.
@@ -879,12 +881,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final autoScrollHorizontalLists = preferencesState?.autoScrollHorizontalLists ?? true;
     final bootupAnimationsEnabled = preferencesState?.bootupAnimations ?? true;
 
-    RepetitiveLogsState? repState;
-    try {
-      repState = context.watch<RepetitiveLogsBloc>().state;
-    } catch (_) {}
-    final activeRepetitiveLogs = repState?.activeRepetitiveLogs ?? const [];
-
     AuthBloc? authBloc;
     try {
       authBloc = context.watch<AuthBloc>();
@@ -951,21 +947,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 logsState.status != LogsStatus.initial &&
                                 logsState.status != LogsStatus.loading);
 
-                        // Project virtual repetitive log upcoming installments for the heatmap
-                        List<ScheduledLog> allCalendarScheduled = logsState.scheduledLogs;
-                        if (activeRepetitiveLogs.isNotEmpty) {
-                          final projected = HeatmapCalculator.projectUpcomingRepetitiveInstallments(
-                            repetitiveLogs: activeRepetitiveLogs,
-                            startDate: now.subtract(const Duration(days: 30)),
-                            endDate: now.add(const Duration(days: 90)),
-                            existingScheduledLogs: logsState.scheduledLogs,
-                            templateId: effectiveSelectedTemplateId,
-                          );
-                          allCalendarScheduled = [
-                            ...logsState.scheduledLogs,
-                            ...projected,
-                          ];
-                        }
+                        // Activity Calendar reads directly from persisted logs and materialized scheduledLogs
+                        final List<ScheduledLog> allCalendarScheduled = logsState.scheduledLogs;
 
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1090,12 +1073,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 }
                                               }
                                             : null,
-                                      ),
-                                      IconButton(
-                                        key: const Key('home_customize_button'),
-                                        icon: const Icon(Icons.edit_outlined),
-                                        tooltip: 'Edit Home',
-                                        onPressed: _enterEditMode,
                                       ),
                                       _buildNotificationBellButton(context),
                                     ],

@@ -3,22 +3,33 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../models/notification_models.dart';
 import '../../services/logging/app_logger.dart';
+import '../../services/notifications/fcm_service.dart';
 import '../../services/notifications/notification_history_service.dart';
 import '../../services/notifications/notification_service.dart';
 import 'notifications_event.dart';
 import 'notifications_state.dart';
 
-/// Coordinates local notification scheduling, OS channel sync, and history state.
+/// Coordinates local notification scheduling, FCM topic subscriptions,
+/// OS channel sync, and history state.
 class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
   static const String _tag = 'NotificationsBloc';
   final NotificationService notificationService;
+  final FcmService _fcmService;
   final NotificationHistoryService _historyService;
   StreamSubscription<String?>? _tapSubscription;
+  StreamSubscription<String?>? _remoteTapSubscription;
+  StreamSubscription<void>? _historyUpdateSubscription;
 
   NotificationsBloc({
     required this.notificationService,
+    FcmService? fcmService,
     NotificationHistoryService? historyService,
   })  : _historyService = historyService ?? NotificationHistoryService(),
+        _fcmService = fcmService ??
+            FcmService(
+              notificationService: notificationService,
+              historyService: historyService,
+            ),
         super(const NotificationsState()) {
     on<LoadNotificationsRequested>(_onLoad);
     on<RefreshOsNotificationStateRequested>(_onRefreshOsState);
@@ -26,6 +37,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     on<OpenAppNotificationSettingsRequested>(_onOpenAppSettings);
     on<OpenChannelSettingsRequested>(_onOpenChannelSettings);
     on<ToggleEodReminderRequested>(_onToggleEod);
+    on<ToggleAnnouncementsRequested>(_onToggleAnnouncements);
     on<UpdateEodTimeRequested>(_onUpdateEodTime);
     on<SetNotificationHistoryFilterRequested>(_onSetFilter);
     on<MarkNotificationReadRequested>(_onMarkRead);
@@ -33,9 +45,18 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     on<ClearAllNotificationsRequested>(_onClearAll);
     on<NotificationTappedEvent>(_onNotificationTapped);
     on<ConsumeQuickLogNavigationRequested>(_onConsumeQuickLogNavigation);
+    on<ConsumeHistoryNavigationRequested>(_onConsumeHistoryNavigation);
+    on<ReloadNotificationHistoryRequested>(_onReloadHistory);
 
     _tapSubscription = notificationService.onNotificationTap.listen((payload) {
       add(NotificationTappedEvent(payload));
+    });
+    _remoteTapSubscription =
+        _fcmService.onRemoteNotificationTap.listen((payload) {
+      add(NotificationTappedEvent(payload));
+    });
+    _historyUpdateSubscription = _fcmService.onHistoryUpdated.listen((_) {
+      add(const ReloadNotificationHistoryRequested());
     });
   }
 
@@ -44,24 +65,36 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     Emitter<NotificationsState> emit,
   ) async {
     await notificationService.initialize();
+    await _fcmService.initialize();
 
     final eodEnabled = await notificationService.getEodEnabled();
+    final announcementsEnabled =
+        await notificationService.getAnnouncementsEnabled();
     final eodTime = await notificationService.getEodTime();
     final osGranted = await notificationService.areNotificationsEnabledInOs();
-    final channelEnabled = await notificationService
+    final eodChannelEnabled = await notificationService
         .isChannelEnabledInOs(NotificationChannels.eodReminderId);
+    final announcementsChannelEnabled = await notificationService
+        .isChannelEnabledInOs(NotificationChannels.announcementsId);
 
-    // Ensure daily schedule matches current settings.
+    final effectiveEod = eodEnabled && osGranted && eodChannelEnabled;
+    final effectiveAnnouncements =
+        announcementsEnabled && osGranted && announcementsChannelEnabled;
+
     await notificationService.syncEodSchedule(
-      enabled: eodEnabled && osGranted && channelEnabled,
+      enabled: effectiveEod,
       time: eodTime,
     );
+    await _fcmService.syncAnnouncementsSubscription(effectiveAnnouncements);
 
-    final launchPayload = notificationService.consumeInitialLaunchPayload();
+    final launchPayload = notificationService.consumeInitialLaunchPayload() ??
+        _fcmService.consumeInitialRemotePayload();
     final launchedFromEod = launchPayload == NotificationChannels.eodPayload;
+    final launchedFromAnnouncements =
+        launchPayload == NotificationChannels.announcementsPayload;
 
     final history = await _historyService.recordTodayEodIfDue(
-      enabled: eodEnabled && osGranted && channelEnabled,
+      enabled: effectiveEod,
       scheduledTime: eodTime,
       title: NotificationService.eodTitle,
       body: NotificationService.eodBody,
@@ -70,7 +103,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
 
     AppLogger.info(
       _tag,
-      'Loaded notifications (osGranted=$osGranted, channelEnabled=$channelEnabled, inAppEnabled=$eodEnabled, historyCount=${history.length})',
+      'Loaded notifications (osGranted=$osGranted, eodChannel=$eodChannelEnabled, announcementsChannel=$announcementsChannelEnabled, historyCount=${history.length})',
     );
 
     emit(
@@ -78,10 +111,13 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
         isLoaded: true,
         osPermissionGranted: osGranted,
         eodInAppEnabled: eodEnabled,
-        eodOsChannelEnabled: channelEnabled,
+        eodOsChannelEnabled: eodChannelEnabled,
+        announcementsInAppEnabled: announcementsEnabled,
+        announcementsOsChannelEnabled: announcementsChannelEnabled,
         eodTime: eodTime,
         history: history,
         pendingQuickLogNavigation: launchedFromEod,
+        pendingHistoryNavigation: launchedFromAnnouncements,
       ),
     );
   }
@@ -91,17 +127,24 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     Emitter<NotificationsState> emit,
   ) async {
     final osGranted = await notificationService.areNotificationsEnabledInOs();
-    final channelEnabled = await notificationService
+    final eodChannelEnabled = await notificationService
         .isChannelEnabledInOs(NotificationChannels.eodReminderId);
+    final announcementsChannelEnabled = await notificationService
+        .isChannelEnabledInOs(NotificationChannels.announcementsId);
 
-    final effective = state.eodInAppEnabled && osGranted && channelEnabled;
+    final effectiveEod = state.eodInAppEnabled && osGranted && eodChannelEnabled;
+    final effectiveAnnouncements = state.announcementsInAppEnabled &&
+        osGranted &&
+        announcementsChannelEnabled;
+
     await notificationService.syncEodSchedule(
-      enabled: effective,
+      enabled: effectiveEod,
       time: state.eodTime,
     );
+    await _fcmService.syncAnnouncementsSubscription(effectiveAnnouncements);
 
     final history = await _historyService.recordTodayEodIfDue(
-      enabled: effective,
+      enabled: effectiveEod,
       scheduledTime: state.eodTime,
       title: NotificationService.eodTitle,
       body: NotificationService.eodBody,
@@ -109,13 +152,14 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
 
     AppLogger.info(
       _tag,
-      'Refreshed OS notification state (osGranted=$osGranted, channelEnabled=$channelEnabled)',
+      'Refreshed OS notification state (osGranted=$osGranted, eodChannel=$eodChannelEnabled, announcementsChannel=$announcementsChannelEnabled)',
     );
 
     emit(
       state.copyWith(
         osPermissionGranted: osGranted,
-        eodOsChannelEnabled: channelEnabled,
+        eodOsChannelEnabled: eodChannelEnabled,
+        announcementsOsChannelEnabled: announcementsChannelEnabled,
         history: history,
       ),
     );
@@ -126,25 +170,33 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     Emitter<NotificationsState> emit,
   ) async {
     final granted = await notificationService.requestPermission();
-    final channelEnabled = await notificationService
+    final eodChannelEnabled = await notificationService
         .isChannelEnabledInOs(NotificationChannels.eodReminderId);
+    final announcementsChannelEnabled = await notificationService
+        .isChannelEnabledInOs(NotificationChannels.announcementsId);
 
-    if (granted && state.eodInAppEnabled && channelEnabled) {
+    if (granted && state.eodInAppEnabled && eodChannelEnabled) {
       await notificationService.syncEodSchedule(
         enabled: true,
         time: state.eodTime,
       );
     }
+    if (granted &&
+        state.announcementsInAppEnabled &&
+        announcementsChannelEnabled) {
+      await _fcmService.syncAnnouncementsSubscription(true);
+    }
 
     AppLogger.info(
       _tag,
-      'Requested notification permission (granted=$granted, channelEnabled=$channelEnabled)',
+      'Requested notification permission (granted=$granted, eodChannel=$eodChannelEnabled, announcementsChannel=$announcementsChannelEnabled)',
     );
 
     emit(
       state.copyWith(
         osPermissionGranted: granted,
-        eodOsChannelEnabled: channelEnabled,
+        eodOsChannelEnabled: eodChannelEnabled,
+        announcementsOsChannelEnabled: announcementsChannelEnabled,
       ),
     );
   }
@@ -187,8 +239,10 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
       }
 
       if (!channelEnabled) {
-        AppLogger.warn(_tag, 'OS channel ${NotificationChannels.eodReminderId} is disabled; opening channel settings');
-        // Persist in-app intent and direct user to Android channel settings.
+        AppLogger.warn(
+          _tag,
+          'OS channel ${NotificationChannels.eodReminderId} is disabled; opening channel settings',
+        );
         await notificationService.setEodEnabled(true);
         await notificationService
             .openChannelSettings(NotificationChannels.eodReminderId);
@@ -221,6 +275,63 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
         time: state.eodTime,
       );
       emit(state.copyWith(eodInAppEnabled: false));
+    }
+  }
+
+  Future<void> _onToggleAnnouncements(
+    ToggleAnnouncementsRequested event,
+    Emitter<NotificationsState> emit,
+  ) async {
+    if (event.enabled) {
+      var osGranted = await notificationService.areNotificationsEnabledInOs();
+      if (!osGranted) {
+        osGranted = await notificationService.requestPermission();
+      }
+      final channelEnabled = await notificationService
+          .isChannelEnabledInOs(NotificationChannels.announcementsId);
+
+      if (!osGranted) {
+        await notificationService.openAppNotificationSettings();
+        emit(
+          state.copyWith(
+            osPermissionGranted: osGranted,
+            announcementsOsChannelEnabled: channelEnabled,
+          ),
+        );
+        return;
+      }
+
+      if (!channelEnabled) {
+        AppLogger.warn(
+          _tag,
+          'OS channel ${NotificationChannels.announcementsId} is disabled; opening channel settings',
+        );
+        await notificationService.setAnnouncementsEnabled(true);
+        await notificationService
+            .openChannelSettings(NotificationChannels.announcementsId);
+        emit(
+          state.copyWith(
+            announcementsInAppEnabled: true,
+            osPermissionGranted: osGranted,
+            announcementsOsChannelEnabled: false,
+          ),
+        );
+        return;
+      }
+
+      await notificationService.setAnnouncementsEnabled(true);
+      await _fcmService.syncAnnouncementsSubscription(true);
+      emit(
+        state.copyWith(
+          announcementsInAppEnabled: true,
+          osPermissionGranted: true,
+          announcementsOsChannelEnabled: true,
+        ),
+      );
+    } else {
+      await notificationService.setAnnouncementsEnabled(false);
+      await _fcmService.syncAnnouncementsSubscription(false);
+      emit(state.copyWith(announcementsInAppEnabled: false));
     }
   }
 
@@ -267,6 +378,14 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     emit(state.copyWith(history: updated));
   }
 
+  Future<void> _onReloadHistory(
+    ReloadNotificationHistoryRequested event,
+    Emitter<NotificationsState> emit,
+  ) async {
+    final history = await _historyService.loadHistory();
+    emit(state.copyWith(history: history));
+  }
+
   Future<void> _onNotificationTapped(
     NotificationTappedEvent event,
     Emitter<NotificationsState> emit,
@@ -286,6 +405,14 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
           pendingQuickLogNavigation: true,
         ),
       );
+    } else if (event.payload == NotificationChannels.announcementsPayload) {
+      final history = await _historyService.loadHistory();
+      emit(
+        state.copyWith(
+          history: history,
+          pendingHistoryNavigation: true,
+        ),
+      );
     }
   }
 
@@ -298,9 +425,20 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     }
   }
 
+  void _onConsumeHistoryNavigation(
+    ConsumeHistoryNavigationRequested event,
+    Emitter<NotificationsState> emit,
+  ) {
+    if (state.pendingHistoryNavigation) {
+      emit(state.copyWith(pendingHistoryNavigation: false));
+    }
+  }
+
   @override
   Future<void> close() {
     _tapSubscription?.cancel();
+    _remoteTapSubscription?.cancel();
+    _historyUpdateSubscription?.cancel();
     return super.close();
   }
 }

@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'database/database.dart';
 import 'models/app_preferences.dart';
@@ -35,6 +36,7 @@ import 'services/donation/donation_service.dart';
 import 'services/logging/app_bloc_observer.dart';
 import 'services/logging/app_logger.dart';
 import 'services/preferences/preferences_service.dart';
+import 'services/notifications/fcm_service.dart';
 import 'services/notifications/notification_service.dart';
 import 'screens/main_navigation_screen.dart';
 import 'widgets/app_notification.dart';
@@ -89,6 +91,7 @@ void main() async {
   if (!Platform.isWindows && !Platform.isLinux) {
     try {
       await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
       AppLogger.info('Main', 'Firebase initialized');
     } catch (e, st) {
       AppLogger.error('Main', 'Firebase initialization failed', e, st);

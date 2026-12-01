@@ -924,6 +924,14 @@ class _LogsScreenState extends State<LogsScreen> {
 
                   final totalDueCount = dueScheduledLogs.length;
 
+                  final Map<String, int> remainingRepCounts = {};
+                  for (final s in logsState.scheduledLogs) {
+                    if (s.repetitiveLogId != null) {
+                      remainingRepCounts[s.repetitiveLogId!] =
+                          (remainingRepCounts[s.repetitiveLogId!] ?? 0) + 1;
+                    }
+                  }
+
                   // Precompute upcoming repetitive logs for the Upcoming tab (all active schedules irrespective of date filter)
                   final upcomingSchedules = repState.activeRepetitiveLogs.where((rep) {
                     if (hasCategoryFilter && !categoryFilterSet.contains(rep.templateId)) {
@@ -943,6 +951,10 @@ class _LogsScreenState extends State<LogsScreen> {
                   final upcomingScheduledLogs = logsState.scheduledLogs.where((s) {
                     if (!s.scheduledDate.isAfter(endOfToday)) return false;
                     if (s.repetitiveLogId != null) return false;
+                    if (_filterCriteria.conciseLogs && s.parentLogId != null) {
+                      final hasParent = logsState.scheduledLogs.any((p) => p.id == s.parentLogId);
+                      if (hasParent) return false;
+                    }
                     if (hasCategoryFilter && !categoryFilterSet.contains(s.templateId)) return false;
                     if (hasTagFilter) {
                       bool isTagEmpty(String? t) =>
@@ -1081,6 +1093,8 @@ class _LogsScreenState extends State<LogsScreen> {
                                       scheduledLogs: upcomingScheduledLogs,
                                       templateMap: templateMap,
                                       allTags: allTags,
+                                      childCounts: childCounts,
+                                      remainingRepCounts: remainingRepCounts,
                                     ))
                               : (filteredLogs.isEmpty && totalDueCount == 0
                                   ? _buildEmptyState(context, hasOlderLogs: hasOlderLogs, colorScheme: colorScheme)
@@ -1186,6 +1200,7 @@ class _LogsScreenState extends State<LogsScreen> {
                                                     template: template,
                                                     allTags: allTags,
                                                     formattedTime: timeLabel,
+                                                    childCount: childCounts[scheduledLog.id] ?? scheduledLog.childCount,
                                                     trailing: progressBadge,
                                                     leading: _buildReloadButton(
                                                       key: Key('confirm_due_log_${scheduledLog.id}'),
@@ -1749,7 +1764,7 @@ class _LogsScreenState extends State<LogsScreen> {
     final colorScheme = theme.colorScheme;
     final logsBloc = context.read<LogsBloc>();
     final messenger = ScaffoldMessenger.of(context);
-    bool deleteChildLogs = false;
+    bool deleteChildLogs = true;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1909,7 +1924,7 @@ class _LogsScreenState extends State<LogsScreen> {
     final colorScheme = theme.colorScheme;
     final logsBloc = context.read<LogsBloc>();
     final messenger = ScaffoldMessenger.of(context);
-    bool deleteChildLogs = false;
+    bool deleteChildLogs = true;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -3007,6 +3022,8 @@ class _LogsScreenState extends State<LogsScreen> {
     required List<ScheduledLog> scheduledLogs,
     required Map<String, Template> templateMap,
     required List<Tag> allTags,
+    required Map<String, int> childCounts,
+    required Map<String, int> remainingRepCounts,
   }) {
     final items = <_UpcomingFeedItem>[
       ...schedules.map((s) => _UpcomingRepItem(s)),
@@ -3033,37 +3050,22 @@ class _LogsScreenState extends State<LogsScreen> {
                     ? Color(template!.colorSeed!)
                     : colorScheme.primary;
 
-                final progressBadge = schedule.totalCount != null
-                    ? Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '#${schedule.completedCount}/${schedule.totalCount}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      )
-                    : Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '#${schedule.completedCount}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      );
+                final leftCount = remainingRepCounts[schedule.id] ?? 0;
+                final progressBadge = Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$leftCount left',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                );
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8.0),
@@ -3102,6 +3104,7 @@ class _LogsScreenState extends State<LogsScreen> {
                     template: template,
                     allTags: allTags,
                     formattedTime: dueDesc,
+                    childCount: childCounts[scheduledLog.id] ?? scheduledLog.childCount,
                     trailing: null,
                     leading: _buildReloadButton(
                       key: Key('confirm_upcoming_log_${scheduledLog.id}'),
@@ -3230,6 +3233,14 @@ class _LogsScreenState extends State<LogsScreen> {
     ScheduledLog scheduledLog,
     Template? template,
   ) {
+    if (scheduledLog.repetitiveLogId != null) {
+      AppNotification.show(
+        context,
+        'Edit the parent repetitive log to modify scheduled occurrences',
+      );
+      return;
+    }
+
     Template? targetTemplate = template;
     if (targetTemplate == null) {
       try {
@@ -3288,6 +3299,7 @@ class _LogsScreenState extends State<LogsScreen> {
       parentLogId: s.parentLogId,
       repetitiveLogId: s.repetitiveLogId,
       installmentIndex: s.installmentIndex,
+      childCount: s.childCount,
       metadataJson: s.metadataJson,
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
