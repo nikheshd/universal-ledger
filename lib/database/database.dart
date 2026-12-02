@@ -1689,8 +1689,10 @@ class AppDatabase extends _$AppDatabase {
             ..where((t) => t.parentLogId.equals(scheduledLogId)))
           .get();
       for (final child in childScheduled) {
+        final childLogId = uuid.v4();
         await into(logs).insert(
           LogsCompanion.insert(
+            id: Value(childLogId),
             templateId: child.templateId,
             parentLogId: Value(newLogId),
             childCount: Value(child.childCount),
@@ -1720,6 +1722,12 @@ class AppDatabase extends _$AppDatabase {
             tag9: Value(child.tag9),
             tag10: Value(child.tag10),
             metadataJson: Value(child.metadataJson),
+          ),
+        );
+        await into(logRelations).insert(
+          LogRelationsCompanion.insert(
+            parentLogId: newLogId,
+            childLogId: childLogId,
           ),
         );
       }

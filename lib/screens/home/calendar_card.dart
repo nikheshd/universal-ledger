@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../database/database.dart';
 import '../../models/app_preferences.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/heatmap_calculator.dart';
 import '../../widgets/bootup_animations.dart';
 
@@ -254,6 +255,7 @@ class _HomeCalendarCardState extends State<HomeCalendarCard> {
                   ],
                   selected: {_viewMode},
                   onSelectionChanged: (newSelection) {
+                    AppHaptics.selection();
                     setState(() {
                       _viewMode = newSelection.first;
                     });

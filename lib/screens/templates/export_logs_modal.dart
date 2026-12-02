@@ -8,6 +8,7 @@ import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../services/import/compact_import_export_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../widgets/app_notification.dart';
 
 /// Modal bottom sheet allowing users to preview and export category logs
@@ -118,7 +119,7 @@ class _ExportLogsModalState extends State<ExportLogsModal> {
 
   void _copyToClipboard() {
     Clipboard.setData(ClipboardData(text: _exportedData));
-    HapticFeedback.lightImpact();
+    AppHaptics.tap();
     AppNotification.show(context, '$_logCount logs copied');
   }
 

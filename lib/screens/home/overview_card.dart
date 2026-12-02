@@ -7,6 +7,7 @@ import '../../models/app_preferences.dart';
 import '../../models/goal_models.dart';
 import '../../services/overview_config_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/heatmap_calculator.dart';
 import '../../models/overview_period.dart';
@@ -569,6 +570,7 @@ class _OverviewConfigSheetState extends State<_OverviewConfigSheet> {
                 selected: {_period},
                 onSelectionChanged: (set) {
                   if (set.isNotEmpty) {
+                    AppHaptics.selection();
                     setState(() {
                       _period = set.first;
                     });

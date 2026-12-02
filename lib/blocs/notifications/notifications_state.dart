@@ -11,11 +11,15 @@ class NotificationsState extends Equatable {
   final bool eodOsChannelEnabled;
   final bool announcementsInAppEnabled;
   final bool announcementsOsChannelEnabled;
+  final bool dueLogsInAppEnabled;
+  final bool dueLogsOsChannelEnabled;
   final TimeOfDay eodTime;
+  final TimeOfDay dueLogsTime;
   final List<NotificationHistoryItem> history;
   final NotificationHistoryFilter activeFilter;
   final bool pendingQuickLogNavigation;
   final bool pendingHistoryNavigation;
+  final bool pendingLogsNavigation;
 
   const NotificationsState({
     this.isLoaded = false,
@@ -24,11 +28,15 @@ class NotificationsState extends Equatable {
     this.eodOsChannelEnabled = true,
     this.announcementsInAppEnabled = true,
     this.announcementsOsChannelEnabled = true,
+    this.dueLogsInAppEnabled = true,
+    this.dueLogsOsChannelEnabled = true,
     this.eodTime = NotificationChannels.defaultEodTime,
+    this.dueLogsTime = NotificationChannels.defaultDueLogsTime,
     this.history = const [],
     this.activeFilter = NotificationHistoryFilter.all,
     this.pendingQuickLogNavigation = false,
     this.pendingHistoryNavigation = false,
+    this.pendingLogsNavigation = false,
   });
 
   /// Effective toggle value: true only if both in-app and OS channel are enabled.
@@ -40,6 +48,10 @@ class NotificationsState extends Equatable {
       announcementsInAppEnabled &&
       announcementsOsChannelEnabled &&
       osPermissionGranted;
+
+  /// Effective toggle value for Due Logs start-of-day notifications.
+  bool get isDueLogsEffectivelyEnabled =>
+      dueLogsInAppEnabled && dueLogsOsChannelEnabled && osPermissionGranted;
 
   /// Number of unread notifications in history.
   int get unreadCount => history.where((item) => !item.isRead).length;
@@ -63,11 +75,15 @@ class NotificationsState extends Equatable {
     bool? eodOsChannelEnabled,
     bool? announcementsInAppEnabled,
     bool? announcementsOsChannelEnabled,
+    bool? dueLogsInAppEnabled,
+    bool? dueLogsOsChannelEnabled,
     TimeOfDay? eodTime,
+    TimeOfDay? dueLogsTime,
     List<NotificationHistoryItem>? history,
     NotificationHistoryFilter? activeFilter,
     bool? pendingQuickLogNavigation,
     bool? pendingHistoryNavigation,
+    bool? pendingLogsNavigation,
   }) {
     return NotificationsState(
       isLoaded: isLoaded ?? this.isLoaded,
@@ -78,13 +94,19 @@ class NotificationsState extends Equatable {
           announcementsInAppEnabled ?? this.announcementsInAppEnabled,
       announcementsOsChannelEnabled:
           announcementsOsChannelEnabled ?? this.announcementsOsChannelEnabled,
+      dueLogsInAppEnabled: dueLogsInAppEnabled ?? this.dueLogsInAppEnabled,
+      dueLogsOsChannelEnabled:
+          dueLogsOsChannelEnabled ?? this.dueLogsOsChannelEnabled,
       eodTime: eodTime ?? this.eodTime,
+      dueLogsTime: dueLogsTime ?? this.dueLogsTime,
       history: history ?? this.history,
       activeFilter: activeFilter ?? this.activeFilter,
       pendingQuickLogNavigation:
           pendingQuickLogNavigation ?? this.pendingQuickLogNavigation,
       pendingHistoryNavigation:
           pendingHistoryNavigation ?? this.pendingHistoryNavigation,
+      pendingLogsNavigation:
+          pendingLogsNavigation ?? this.pendingLogsNavigation,
     );
   }
 
@@ -96,11 +118,16 @@ class NotificationsState extends Equatable {
         eodOsChannelEnabled,
         announcementsInAppEnabled,
         announcementsOsChannelEnabled,
+        dueLogsInAppEnabled,
+        dueLogsOsChannelEnabled,
         eodTime.hour,
         eodTime.minute,
+        dueLogsTime.hour,
+        dueLogsTime.minute,
         history,
         activeFilter,
         pendingQuickLogNavigation,
         pendingHistoryNavigation,
+        pendingLogsNavigation,
       ];
 }

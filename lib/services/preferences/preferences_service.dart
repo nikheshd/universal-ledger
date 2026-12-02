@@ -20,6 +20,7 @@ class PreferencesService {
   static const String keySettingsCardOrder = 'pref_settings_card_order';
   static const String keyAutoScrollHorizontalLists = 'pref_auto_scroll_horizontal_lists';
   static const String keyBootupAnimations = 'pref_bootup_animations';
+  static const String keyHapticFeedbackEnabled = 'pref_haptic_feedback_enabled';
   static const String keyShowToastMessages = 'pref_show_toast_messages';
   static const String keyAnimateStreakFire = 'pref_animate_streak_fire';
   static const String keyStreakMediumThreshold = 'pref_streak_medium_threshold';
@@ -77,6 +78,7 @@ class PreferencesService {
     keySettingsCardOrder,
     keyAutoScrollHorizontalLists,
     keyBootupAnimations,
+    keyHapticFeedbackEnabled,
     keyShowToastMessages,
     keyAnimateStreakFire,
     keyStreakMediumThreshold,
@@ -428,6 +430,24 @@ class PreferencesService {
     try {
       final prefs = await _getPrefs();
       await prefs.setBool(keyBootupAnimations, enabled);
+    } catch (_) {}
+  }
+
+  /// Loads whether haptic feedback across the app is enabled (default: true).
+  static Future<bool> getHapticFeedbackEnabled() async {
+    try {
+      final prefs = await _getPrefs();
+      return prefs.getBool(keyHapticFeedbackEnabled) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Persists whether haptic feedback across the app is enabled.
+  static Future<void> setHapticFeedbackEnabled(bool enabled) async {
+    try {
+      final prefs = await _getPrefs();
+      await prefs.setBool(keyHapticFeedbackEnabled, enabled);
     } catch (_) {}
   }
 

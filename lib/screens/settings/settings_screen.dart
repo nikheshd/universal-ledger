@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/auth/auth_bloc.dart';
@@ -12,6 +11,7 @@ import '../../blocs/templates/templates_bloc.dart';
 import '../../services/logging/app_logger.dart';
 import '../../services/preferences/preferences_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/donation_sheet.dart';
@@ -202,7 +202,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         for (final cardId in _cardOrder) ...[
                           GestureDetector(
                             onLongPress: () {
-                              HapticFeedback.mediumImpact();
+                              AppHaptics.heavy();
                               setState(() {
                                 _isReorderMode = true;
                               });
@@ -495,6 +495,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     .formatTimeOfDay(notifState.eodTime);
                 parts.add('Daily at $formattedTime');
               }
+              if (notifState.isDueLogsEffectivelyEnabled) {
+                parts.add('Due Logs');
+              }
               if (notifState.isAnnouncementsEffectivelyEnabled) {
                 parts.add('Updates & Tips');
               }
@@ -565,7 +568,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       color: colorScheme.surfaceContainerHighest,
       child: InkWell(
         borderRadius: BorderRadius.circular(styles.radiusMedium),
-        onTap: onTap,
+        onTap: () {
+          AppHaptics.tap();
+          onTap();
+        },
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: styles.spacingMedium,

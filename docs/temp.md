@@ -3,9 +3,12 @@ Bugs:
 
 
 Features:
-1.Redesign toast messages - Make them more aesthetic with fluid transitions
-2.Timer log screen - opens full screen log creation view with a timer that user can pause and resume, once finished, the time will be logged..
-3.Haptics
+1.Redesign toast messages - Make them more aesthetic with fluid transitions - done
+2.Haptics
+3.Timer log screen - 
+Add a feature to add a duration numeric, which is basically time - hr, min
+For logs with this option to log time, create this functionaly
+Add an icon which user on press, opens full screen log creation view with a timer that user can pause and resume, once finished, the time will be logged..
 
 Phase 1
 Categories, logs, automations, goals 

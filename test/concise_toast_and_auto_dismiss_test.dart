@@ -190,5 +190,101 @@ void main() {
       expect(find.text('First Toast'), findsNothing);
       expect(find.text('Second Toast'), findsOneWidget);
     });
+
+    testWidgets('Displays Vidha tick mark for log created and delete icon for deleted', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          scaffoldMessengerKey: AppNotification.messengerKey,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ElevatedButton(
+                      key: const Key('btn_create'),
+                      onPressed: () => AppNotification.show(context, '1 log created'),
+                      child: const Text('Create'),
+                    ),
+                    ElevatedButton(
+                      key: const Key('btn_delete'),
+                      onPressed: () => AppNotification.show(context, 'Log deleted'),
+                      child: const Text('Delete'),
+                    ),
+                    ElevatedButton(
+                      key: const Key('btn_error'),
+                      onPressed: () => AppNotification.showError(context, 'Name required'),
+                      child: const Text('Error'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // 1. Created -> Vidha tick mark image
+      await tester.tap(find.byKey(const Key('btn_create')));
+      await tester.pump();
+      expect(find.text('1 log created'), findsOneWidget);
+      final imageFinder = find.byType(Image);
+      expect(imageFinder, findsOneWidget);
+      final imageWidget = tester.widget<Image>(imageFinder);
+      expect(
+        (imageWidget.image as AssetImage).assetName,
+        AppNotification.vidhaTickAsset,
+      );
+
+      // 2. Deleted -> Delete icon
+      await tester.tap(find.byKey(const Key('btn_delete')));
+      await tester.pump();
+      expect(find.text('Log deleted'), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
+
+      // 3. Error -> Error icon
+      await tester.tap(find.byKey(const Key('btn_error')));
+      await tester.pump();
+      expect(find.text('Name required'), findsOneWidget);
+      expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+    });
+
+    testWidgets('Toast appears just below vertical middle of screen and auto-dismisses', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          scaffoldMessengerKey: AppNotification.messengerKey,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: ElevatedButton(
+                  onPressed: () => AppNotification.show(
+                    context,
+                    '1 log created',
+                    duration: const Duration(milliseconds: 500),
+                  ),
+                  child: const Text('Trigger'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Trigger'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final toastCenter = tester.getCenter(find.text('1 log created'));
+      final screenSize = tester.view.physicalSize / tester.view.devicePixelRatio;
+      expect(toastCenter.dy, greaterThan(screenSize.height * 0.65));
+      expect(toastCenter.dy, lessThan(screenSize.height * 0.85));
+
+      // Wait for auto-dismiss + reverse transition
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('1 log created'), findsNothing);
+    });
   });
 }

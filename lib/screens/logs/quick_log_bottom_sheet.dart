@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:uuid/uuid.dart';
@@ -16,6 +15,7 @@ import '../../database/database.dart';
 import '../../models/automation_rule.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/planned_log_helper.dart';
 import '../../utils/repetition_calculator.dart';
@@ -1602,7 +1602,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   /// - Pressing 'C' clears the override and resets the field back to auto-calculation.
   void _onKeyPress(String key) {
     if (_fields.isEmpty || !_activeFieldInfo.isEditable) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.tap();
 
     if (key == '✓' || key == 'OK') {
       setState(() {
@@ -1946,6 +1946,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       _isCopiedCreation = true;
       _selectedTime = DateTime.now();
       _selectedTags = _selectedTags.where((t) => !_isSystemTagName(t)).toList();
+      _parentLogs = [];
+      _pendingChildLogIds.clear();
       _stagedChildLogs.clear();
       _stagedChildLogs.addAll(clonedChildren);
       _childLogs = List.from(clonedChildren);
@@ -3682,7 +3684,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   }
 
   Future<void> _refreshParentState() async {
-    if (!mounted || widget.existingLog == null) return;
+    if (!mounted || !isEditing) return;
     try {
       final db = context.read<LogsBloc>().database;
       final logId = widget.existingLog!.id;
@@ -3792,7 +3794,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   }
 
   Future<void> _pickExistingChildLogs() async {
-    final currentIds = widget.existingLog != null
+    final currentIds = isEditing
         ? _childLogs.map((c) => c.id).toSet()
         : _pendingChildLogIds;
 
@@ -3800,14 +3802,14 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
     final selected = await LogsScreen.showPicker(
       context,
-      parentLogId: widget.existingLog?.id ?? 'temp_new_parent',
+      parentLogId: isEditing ? widget.existingLog!.id : 'temp_new_parent',
       initialSelectedLogIds: currentIds,
       allowedTemplateIds: allowedIds,
     );
 
     if (selected == null || !mounted) return;
 
-    if (widget.existingLog != null) {
+    if (isEditing) {
       final db = context.read<LogsBloc>().database;
       final parentId = widget.existingLog!.id;
 
@@ -3868,7 +3870,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     await QuickLogBottomSheet.show(
       context,
       template: selectedTemplate,
-      parentLogId: widget.existingLog?.id,
+      parentLogId: isEditing ? widget.existingLog?.id : null,
       onSaveCustom: (stagedLog) {
         setState(() {
           if (!_childLogs.any((c) => c.id == stagedLog.id)) {
@@ -3882,7 +3884,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       },
     );
 
-    if (widget.existingLog != null) {
+    if (isEditing) {
       await _refreshParentState();
     }
   }
@@ -3897,7 +3899,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       return;
     }
 
-    if (widget.existingLog != null) {
+    if (isEditing) {
       final db = context.read<LogsBloc>().database;
       await db.detachChildLog(parentLogId: widget.existingLog!.id, childLogId: childId);
       await _refreshParentState();
@@ -3966,7 +3968,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         context.read<LogsBloc>().add(DeleteLogRequested(logId: childLog.id));
       }
       await Future.delayed(const Duration(milliseconds: 150));
-      if (widget.existingLog != null) {
+      if (isEditing) {
         await _refreshParentState();
       } else {
         setState(() {
@@ -3979,7 +3981,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   }
 
   Future<void> _detachFromParent(String parentLogId) async {
-    if (widget.existingLog == null) return;
+    if (!isEditing) return;
     final db = context.read<LogsBloc>().database;
     await db.detachChildLog(parentLogId: parentLogId, childLogId: widget.existingLog!.id);
     await _loadRelations();
@@ -4621,7 +4623,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                     },
                     itemBuilder: (context) {
                       final isStagedNewChild = _stagedChildLogs.any((c) => c.id == child.id);
-                      final isCreateMode = widget.existingLog == null && widget.existingScheduledLog == null;
+                      final isCreateMode = !isEditing && !isEditingScheduled;
 
                       if (isCreateMode && isStagedNewChild) {
                         return [
@@ -5001,7 +5003,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                         onTap: () => _onKeyPress(key),
                         onLongPress: key == '⌫'
                             ? () {
-                                HapticFeedback.mediumImpact();
+                                AppHaptics.confirm();
                                 _onKeyPress('C');
                               }
                             : null,

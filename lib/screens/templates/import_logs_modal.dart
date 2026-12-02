@@ -13,6 +13,7 @@ import '../../services/import/cashew_import_service.dart';
 import '../../services/import/category_import_prompt_helper.dart';
 import '../../services/import/log_import_validator.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../widgets/app_notification.dart';
 import 'import_preview_screen.dart';
 
@@ -230,7 +231,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
       setState(() {
         _validationErrors = result.fatalErrors;
       });
-      HapticFeedback.mediumImpact();
+      AppHaptics.confirm();
       if (_cashewScrollController.hasClients) {
         _cashewScrollController.animateTo(
           0.0,
@@ -291,7 +292,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
 
   void _copyPrompt(String promptText) {
     Clipboard.setData(ClipboardData(text: promptText));
-    HapticFeedback.lightImpact();
+    AppHaptics.tap();
     AppNotification.show(context, 'Prompt copied');
   }
 
@@ -301,7 +302,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
       setState(() {
         _validationErrors = ['Please paste your logs data first.'];
       });
-      HapticFeedback.mediumImpact();
+      AppHaptics.confirm();
       if (_pasteScrollController.hasClients) {
         _pasteScrollController.animateTo(
           0.0,
@@ -354,7 +355,7 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
       setState(() {
         _validationErrors = result.fatalErrors;
       });
-      HapticFeedback.mediumImpact();
+      AppHaptics.confirm();
       if (_pasteScrollController.hasClients) {
         _pasteScrollController.animateTo(
           0.0,

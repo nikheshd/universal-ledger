@@ -6,6 +6,7 @@ import '../../blocs/notifications/notifications_event.dart';
 import '../../blocs/notifications/notifications_state.dart';
 import '../../models/notification_models.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../widgets/info_tooltip_icon.dart';
 
 /// Settings screen for configuring Vidha notifications and syncing with Android channels.
@@ -25,6 +26,21 @@ class NotificationSettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _pickDueLogsTime(
+    BuildContext context,
+    TimeOfDay initialTime,
+  ) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+    );
+    if (picked != null && context.mounted) {
+      context
+          .read<NotificationsBloc>()
+          .add(UpdateDueLogsTimeRequested(picked));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
@@ -36,6 +52,8 @@ class NotificationSettingsScreen extends StatelessWidget {
         final bloc = context.read<NotificationsBloc>();
         final formattedTime =
             MaterialLocalizations.of(context).formatTimeOfDay(state.eodTime);
+        final formattedDueLogsTime =
+            MaterialLocalizations.of(context).formatTimeOfDay(state.dueLogsTime);
 
         return Scaffold(
           appBar: AppBar(
@@ -138,6 +156,7 @@ class NotificationSettingsScreen extends StatelessWidget {
                           : null,
                       value: state.isEodEffectivelyEnabled,
                       onChanged: (enabled) {
+                        AppHaptics.selection();
                         bloc.add(ToggleEodReminderRequested(enabled));
                       },
                     ),
@@ -186,6 +205,87 @@ class NotificationSettingsScreen extends StatelessWidget {
                     color: colorScheme.outlineVariant.withValues(alpha: 0.4),
                   ),
                 ),
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      key: const Key('notif_due_logs_toggle'),
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              NotificationChannels.dueLogs.channelName,
+                              style: textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const InfoTooltipIcon(
+                            title: 'Due Logs',
+                            message:
+                                'Checks in the background at the start of your day and notifies you if planned or scheduled logs are due. Syncs with Android System Settings.',
+                          ),
+                        ],
+                      ),
+                      subtitle: !state.dueLogsOsChannelEnabled
+                          ? Text(
+                              'Disabled in Android Settings',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.error,
+                              ),
+                            )
+                          : null,
+                      value: state.isDueLogsEffectivelyEnabled,
+                      onChanged: (enabled) {
+                        AppHaptics.selection();
+                        bloc.add(ToggleDueLogsRequested(enabled));
+                      },
+                    ),
+                    Divider(
+                      height: 1,
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    ),
+                    ListTile(
+                      key: const Key('notif_due_logs_time_tile'),
+                      enabled: state.isDueLogsEffectivelyEnabled,
+                      leading: const Icon(Icons.wb_sunny_outlined),
+                      title: const Row(
+                        children: [
+                          Flexible(child: Text('Start of Day Check')),
+                          SizedBox(width: 6),
+                          InfoTooltipIcon(
+                            title: 'Start of Day Check',
+                            message:
+                                'Approximate time after which Vidha checks for due logs in the background.',
+                          ),
+                        ],
+                      ),
+                      trailing: Text(
+                        formattedDueLogsTime,
+                        style: textTheme.titleSmall?.copyWith(
+                          color: state.isDueLogsEffectivelyEnabled
+                              ? colorScheme.primary
+                              : colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onTap: state.isDueLogsEffectivelyEnabled
+                          ? () => _pickDueLogsTime(context, state.dueLogsTime)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: styles.spacingMedium),
+              Card(
+                margin: EdgeInsets.zero,
+                color: colorScheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(styles.radiusMedium),
+                  side: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                  ),
+                ),
                 child: SwitchListTile(
                   key: const Key('notif_announcements_toggle'),
                   title: Row(
@@ -216,6 +316,7 @@ class NotificationSettingsScreen extends StatelessWidget {
                       : null,
                   value: state.isAnnouncementsEffectivelyEnabled,
                   onChanged: (enabled) {
+                    AppHaptics.selection();
                     bloc.add(ToggleAnnouncementsRequested(enabled));
                   },
                 ),

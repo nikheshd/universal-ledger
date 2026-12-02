@@ -9,6 +9,7 @@ import 'package:universal_ledger/blocs/notifications/notifications_event.dart';
 import 'package:universal_ledger/models/notification_models.dart';
 import 'package:universal_ledger/screens/notifications/notification_history_screen.dart';
 import 'package:universal_ledger/screens/settings/notification_settings_screen.dart';
+import 'package:universal_ledger/services/notifications/due_logs_notification_scheduler.dart';
 import 'package:universal_ledger/services/notifications/fcm_service.dart';
 import 'package:universal_ledger/services/notifications/notification_history_service.dart';
 import 'package:universal_ledger/services/notifications/notification_service.dart';
@@ -18,9 +19,12 @@ class FakeNotificationService extends NotificationService {
   bool osPermissionGranted = true;
   bool osEodChannelEnabled = true;
   bool osAnnouncementsChannelEnabled = true;
+  bool osDueLogsChannelEnabled = true;
   bool inAppEodEnabled = true;
   bool inAppAnnouncementsEnabled = true;
+  bool inAppDueLogsEnabled = true;
   TimeOfDay eodTime = NotificationChannels.defaultEodTime;
+  TimeOfDay dueLogsTime = NotificationChannels.defaultDueLogsTime;
   String? initialPayload;
   int scheduleSyncCount = 0;
   bool? lastSyncedEnabled;
@@ -57,6 +61,9 @@ class FakeNotificationService extends NotificationService {
     if (channelId == NotificationChannels.announcementsId) {
       return osAnnouncementsChannelEnabled;
     }
+    if (channelId == NotificationChannels.dueLogsId) {
+      return osDueLogsChannelEnabled;
+    }
     return osEodChannelEnabled;
   }
 
@@ -84,6 +91,22 @@ class FakeNotificationService extends NotificationService {
   @override
   Future<void> setAnnouncementsEnabled(bool enabled) async {
     inAppAnnouncementsEnabled = enabled;
+  }
+
+  @override
+  Future<bool> getDueLogsEnabled() async => inAppDueLogsEnabled;
+
+  @override
+  Future<void> setDueLogsEnabled(bool enabled) async {
+    inAppDueLogsEnabled = enabled;
+  }
+
+  @override
+  Future<TimeOfDay> getDueLogsTime() async => dueLogsTime;
+
+  @override
+  Future<void> setDueLogsTime(TimeOfDay time) async {
+    dueLogsTime = time;
   }
 
   @override
@@ -160,6 +183,20 @@ class FakeFcmService extends FcmService {
   void dispose() {
     _historyController.close();
     _tapController.close();
+  }
+}
+
+class FakeDueLogsScheduler extends DueLogsNotificationScheduler {
+  bool? lastSyncedEnabled;
+  TimeOfDay? lastSyncedTime;
+
+  @override
+  Future<void> syncSchedule({
+    required bool enabled,
+    required TimeOfDay time,
+  }) async {
+    lastSyncedEnabled = enabled;
+    lastSyncedTime = time;
   }
 }
 
@@ -346,6 +383,46 @@ void main() {
       await bloc.close();
     });
 
+    test('toggling Due Logs syncs WorkManager schedule and opens Logs tab on tap', () async {
+      final fakeService = FakeNotificationService()
+        ..inAppDueLogsEnabled = false
+        ..osDueLogsChannelEnabled = false;
+      final fakeFcm = FakeFcmService(notificationService: fakeService);
+      final fakeDueLogs = FakeDueLogsScheduler();
+      final bloc = NotificationsBloc(
+        notificationService: fakeService,
+        fcmService: fakeFcm,
+        dueLogsScheduler: fakeDueLogs,
+      );
+
+      bloc.add(const LoadNotificationsRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(fakeDueLogs.lastSyncedEnabled, isFalse);
+
+      bloc.add(const ToggleDueLogsRequested(true));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(
+        fakeService.openedChannelSettingsId,
+        NotificationChannels.dueLogsId,
+      );
+
+      fakeService.osDueLogsChannelEnabled = true;
+      bloc.add(const RefreshOsNotificationStateRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(bloc.state.isDueLogsEffectivelyEnabled, isTrue);
+      expect(fakeDueLogs.lastSyncedEnabled, isTrue);
+
+      fakeService.emitTap(NotificationChannels.dueLogsPayload);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(bloc.state.pendingLogsNavigation, isTrue);
+
+      bloc.add(const ConsumeLogsNavigationRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.pendingLogsNavigation, isFalse);
+
+      await bloc.close();
+    });
+
     test('notification tap sets pendingQuickLogNavigation and remote tap sets pendingHistoryNavigation', () async {
       final fakeService = FakeNotificationService();
       final fakeFcm = FakeFcmService(notificationService: fakeService);
@@ -448,6 +525,8 @@ void main() {
       expect(find.byType(NotificationSettingsScreen), findsOneWidget);
       expect(find.byKey(const Key('notif_eod_toggle')), findsOneWidget);
       expect(find.byKey(const Key('notif_eod_time_tile')), findsOneWidget);
+      expect(find.byKey(const Key('notif_due_logs_toggle')), findsOneWidget);
+      expect(find.byKey(const Key('notif_due_logs_time_tile')), findsOneWidget);
       expect(find.byKey(const Key('notif_announcements_toggle')), findsOneWidget);
 
       fakeFcm.dispose();

@@ -8,6 +8,7 @@ import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/date_header_helper.dart';
 import '../../widgets/app_notification.dart';
 import '../logs/edit_log_bottom_sheet.dart';
@@ -258,6 +259,7 @@ class _LogHistorySettingsScreenState extends State<LogHistorySettingsScreen> {
                   ],
                   selected: {_selectedTab},
                   onSelectionChanged: (newSelection) {
+                    AppHaptics.selection();
                     setState(() {
                       _selectedTab = newSelection.first;
                       _displayLimit = 50;

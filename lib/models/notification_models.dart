@@ -48,6 +48,11 @@ class NotificationChannels {
   static const String announcementsTopic = 'announcements';
   static const String announcementsPayload = 'announcements';
 
+  static const String dueLogsId = 'due_logs';
+  static const int dueLogsNotificationId = 1002;
+  static const String dueLogsPayload = 'due_logs';
+  static const TimeOfDay defaultDueLogsTime = TimeOfDay(hour: 8, minute: 0);
+
   static const NotificationTypeConfig eodReminder = NotificationTypeConfig(
     channelId: eodReminderId,
     channelName: 'End of Day Reminder',
@@ -64,8 +69,17 @@ class NotificationChannels {
     defaultEnabled: true,
   );
 
+  static const NotificationTypeConfig dueLogs = NotificationTypeConfig(
+    channelId: dueLogsId,
+    channelName: 'Due Logs',
+    description: 'Start-of-day summary when planned or scheduled logs are due.',
+    payload: dueLogsPayload,
+    defaultEnabled: true,
+  );
+
   static const List<NotificationTypeConfig> all = [
     eodReminder,
+    dueLogs,
     announcements,
   ];
 }

@@ -17,6 +17,7 @@ import '../../blocs/tags/tags_bloc.dart';
 import '../../database/database.dart';
 import '../../models/goal_models.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/date_header_helper.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
@@ -614,6 +615,7 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                   ),
                 ),
                 onPressed: () {
+                  AppHaptics.tap();
                   QuickLogBottomSheet.show(context, template: currentTemplate);
                 },
               ),
@@ -1802,7 +1804,10 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: () => _openAutomationModal(context, currentTemplate: currentTemplate),
+                  onPressed: () {
+                    AppHaptics.tap();
+                    _openAutomationModal(context, currentTemplate: currentTemplate);
+                  },
                   icon: const Icon(Icons.add, size: 16),
                   label: const Text('Add'),
                   style: TextButton.styleFrom(
@@ -2079,7 +2084,10 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                       ],
                     ),
                     TextButton.icon(
-                      onPressed: () => _navigateToCreateGoal(context, currentTemplate),
+                      onPressed: () {
+                        AppHaptics.tap();
+                        _navigateToCreateGoal(context, currentTemplate);
+                      },
                       icon: const Icon(Icons.add, size: 16),
                       label: const Text('Add'),
                       style: TextButton.styleFrom(
@@ -2126,7 +2134,10 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                         ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
-                          onPressed: () => _navigateToCreateGoal(context, currentTemplate),
+                          onPressed: () {
+                            AppHaptics.tap();
+                            _navigateToCreateGoal(context, currentTemplate);
+                          },
                           icon: const Icon(Icons.add, size: 16),
                           label: const Text('Set a Goal'),
                           style: OutlinedButton.styleFrom(

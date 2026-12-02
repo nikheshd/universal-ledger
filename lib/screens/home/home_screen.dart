@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/auth/auth_bloc.dart';
@@ -23,6 +22,7 @@ import '../../models/app_preferences.dart';
 import '../../services/category_order_service.dart';
 import '../../services/home_layout_service.dart';
 import '../../services/overview_config_service.dart';
+import '../../utils/app_haptics.dart';
 import '../../services/preferences/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/greeting_helper.dart';
@@ -288,7 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _refreshHome() {
-    HapticFeedback.lightImpact();
+    AppHaptics.tap();
     setState(() {
       _greetingSeed = DateTime.now().millisecondsSinceEpoch % 100000;
       _bootupCoordinator.bumpEpoch();
@@ -377,7 +377,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _enterEditMode() {
-    HapticFeedback.mediumImpact();
+    AppHaptics.heavy();
     setState(() {
       _isEditMode = true;
     });
@@ -488,6 +488,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: const Icon(Icons.add_rounded, size: 16),
                         label: const Text('Add'),
                         onPressed: () async {
+                          AppHaptics.confirm();
                           Navigator.of(ctx).pop();
                           await HomeLayoutService.addSpacingSection();
                           if (mounted) {
@@ -553,6 +554,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   icon: const Icon(Icons.add_rounded, size: 16),
                                   label: const Text('Add'),
                                   onPressed: () {
+                                    AppHaptics.confirm();
                                     final current = List<HomeSectionConfig>.from(HomeLayoutService.layoutNotifier.value);
                                     final idx = current.indexWhere((s) => s.id == def.id);
                                     if (idx != -1) {
@@ -695,6 +697,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     icon: const Icon(Icons.add_rounded, size: 16),
                                     label: const Text('Add'),
                                     onPressed: () async {
+                                      AppHaptics.confirm();
                                       Navigator.of(ctx).pop();
                                       await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
                                       if (mounted) {
@@ -769,7 +772,7 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           : const Icon(Icons.notifications_outlined),
       onPressed: () {
-        HapticFeedback.lightImpact();
+        AppHaptics.tap();
         Navigator.of(context).push(
           SlidePageRoute(
             child: const NotificationHistoryScreen(),
@@ -849,6 +852,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () {
+                AppHaptics.tap();
                 _handleQuickLog(
                   context: context,
                   templates: templates,
@@ -1016,7 +1020,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                         ),
                                         onPressed: () async {
-                                          HapticFeedback.lightImpact();
+                                          AppHaptics.tap();
                                           await HomeLayoutService.resetToDefault();
                                           if (!mounted) return;
                                           setState(() {});
@@ -1058,7 +1062,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             : (isSigningIn ? 'Signing in with Google...' : 'Sign in with Google to sync'),
                                         onPressed: !isLoading
                                             ? () {
-                                                HapticFeedback.lightImpact();
+                                                AppHaptics.tap();
                                                 final currentAuthBloc = context.read<AuthBloc>();
                                                 if (currentAuthBloc.state is! Authenticated) {
                                                   _interactiveSignInInitiated = true;
@@ -1087,7 +1091,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             // 2. Scrollable Body
                             Expanded(
                               child: RefreshIndicator(
-                                onRefresh: () async => _refreshHome(),
+                                onRefresh: () async {
+                                  AppHaptics.tap();
+                                  _refreshHome();
+                                },
                                 child: ListView(
                                   controller: _scrollController,
                                   padding: EdgeInsets.fromLTRB(
@@ -1232,7 +1239,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     elevation: 4,
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('Add Card', key: Key('home_add_card_button')),
-                    onPressed: () => _showAddSectionSheet(context),
+                    onPressed: () {
+                      AppHaptics.tap();
+                      _showAddSectionSheet(context);
+                    },
                   ),
                 ),
               ),

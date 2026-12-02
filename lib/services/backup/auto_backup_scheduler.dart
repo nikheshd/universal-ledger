@@ -8,6 +8,7 @@ import '../../database/database.dart';
 import '../auth/auth_service.dart';
 import '../auth/drive_token_service.dart';
 import '../logging/app_logger.dart';
+import '../notifications/due_logs_notification_scheduler.dart';
 import '../preferences/preferences_service.dart';
 import 'google_drive_backup_service.dart';
 
@@ -18,14 +19,19 @@ const String kAutoBackupTaskName = 'vidhaAutoBackupTask';
 @pragma('vm:entry-point')
 void autoBackupCallbackDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
-    if (taskName != kAutoBackupTaskName) {
-      return true;
-    }
-
     WidgetsFlutterBinding.ensureInitialized();
 
     final loggingEnabled = await PreferencesService.getDebugLoggingEnabled();
     await AppLogger.instance.init(enabled: loggingEnabled);
+
+    if (taskName == kDueLogsCheckTaskName) {
+      return DueLogsNotificationScheduler.runBackgroundCheck();
+    }
+
+    if (taskName != kAutoBackupTaskName) {
+      return true;
+    }
+
     AppLogger.info('AutoBackup', 'Background auto-backup task started');
 
     AppDatabase? db;

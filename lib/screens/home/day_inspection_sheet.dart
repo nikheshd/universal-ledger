@@ -9,6 +9,7 @@ import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/category_picker_modal.dart';
 import '../logs/logs_screen.dart';
@@ -651,7 +652,10 @@ class _DayInspectionSheetState extends State<DayInspectionSheet> {
                         key: const Key('day_inspection_quick_log_button'),
                         icon: const Icon(Icons.add_rounded, size: 18),
                         label: const Text('Quick Log'),
-                        onPressed: _triggerQuickLog,
+                        onPressed: () {
+                          AppHaptics.tap();
+                          _triggerQuickLog();
+                        },
                       ),
                     ),
                   ],

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../theme/app_theme.dart';
+import '../../../utils/app_haptics.dart';
 import '../../../utils/formula_evaluator.dart';
 
 /// Represents a single token within an arithmetic formula expression.
@@ -287,7 +287,7 @@ class _FormulaEditorBottomSheetState extends State<FormulaEditorBottomSheet> {
   }
 
   void _addFieldToken(int idx, {int? atIndex}) {
-    HapticFeedback.lightImpact();
+    AppHaptics.tap();
     final display = widget.fieldLabels[idx] ?? 'num$idx';
     final rawText = widget.isAutomation ? '[$display]' : 'num$idx';
     final token = FormulaToken(
@@ -309,7 +309,7 @@ class _FormulaEditorBottomSheetState extends State<FormulaEditorBottomSheet> {
   }
 
   void _addHistoricalFunctionToken(String funcName, int idx) {
-    HapticFeedback.lightImpact();
+    AppHaptics.tap();
     final display = widget.fieldLabels[idx]?.trim();
     final fieldDisplay = (display != null && display.isNotEmpty) ? display : 'num$idx';
     final token = FormulaToken(
@@ -383,7 +383,7 @@ class _FormulaEditorBottomSheetState extends State<FormulaEditorBottomSheet> {
   }
 
   void _onKeyPress(String key) {
-    HapticFeedback.lightImpact();
+    AppHaptics.tap();
     if (key == 'C') {
       setState(() => _formulaTokens.clear());
     } else if (key == '⌫') {

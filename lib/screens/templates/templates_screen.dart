@@ -10,6 +10,7 @@ import '../../database/database.dart';
 import '../../models/default_templates.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/card_expansion_page_route.dart';
 import '../../widgets/app_notification.dart';
 import '../logs/logs_screen.dart';
@@ -122,6 +123,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                   tooltip: 'Add Category',
                   padding: EdgeInsets.zero,
                   onPressed: () {
+                    AppHaptics.tap();
                     _showAddCategoryOptions(context);
                   },
                 ),
@@ -349,6 +351,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                           subtitle: const Text('Start from scratch with custom fields and units'),
                           trailing: const Icon(Icons.arrow_forward_ios, size: 14),
                           onTap: () {
+                            AppHaptics.tap();
                             Navigator.of(sheetCtx).pop();
                             _openCustomCategory(context);
                           },
@@ -459,7 +462,10 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                   borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 14.0),
                 ),
               ),
-              onPressed: () => _openCustomCategory(context),
+              onPressed: () {
+                AppHaptics.tap();
+                _openCustomCategory(context);
+              },
             ),
           ),
           const SizedBox(height: 20),
@@ -725,6 +731,7 @@ class _TemplateCard extends StatelessWidget {
         onTap: isReorderMode
             ? null
             : () {
+                AppHaptics.tap();
                 if (GoRouter.maybeOf(context) != null) {
                   context.push('/template-detail', extra: template);
                 } else {
@@ -824,7 +831,10 @@ class _TemplateCard extends StatelessWidget {
                         icon: const Icon(Icons.history_rounded, size: 20),
                         tooltip: 'Category logs',
                         padding: EdgeInsets.zero,
-                        onPressed: () => _openCategoryLogs(context, template),
+                        onPressed: () {
+                          AppHaptics.tap();
+                          _openCategoryLogs(context, template);
+                        },
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -843,6 +853,7 @@ class _TemplateCard extends StatelessWidget {
                         tooltip: 'Quick log',
                         padding: EdgeInsets.zero,
                         onPressed: () {
+                          AppHaptics.tap();
                           QuickLogBottomSheet.show(context, template: template);
                         },
                       ),

@@ -7,6 +7,7 @@ import '../blocs/notifications/notifications_event.dart';
 import '../blocs/notifications/notifications_state.dart';
 import '../blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import '../blocs/repetitive_logs/repetitive_logs_state.dart';
+import '../utils/app_haptics.dart';
 import '../utils/slide_page_route.dart';
 import 'home/home_screen.dart';
 import 'notifications/notification_history_screen.dart';
@@ -54,6 +55,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           _handleNotificationQuickLogNavigation(notifBloc);
         } else if (notifBloc.state.pendingHistoryNavigation) {
           _handleNotificationHistoryNavigation(notifBloc);
+        } else if (notifBloc.state.pendingLogsNavigation) {
+          _handleNotificationLogsNavigation(notifBloc);
         }
       } catch (_) {}
     });
@@ -115,7 +118,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     });
   }
 
+  void _handleNotificationLogsNavigation(NotificationsBloc notifBloc) {
+    notifBloc.add(const ConsumeLogsNavigationRequested());
+    HomeScreen.exitEditModeIfNeeded();
+    LogsScreen.resetToDefaultFilters();
+    _tabHistory.clear();
+    if (_selectedIndex != 2) {
+      setState(() {
+        _selectedIndex = 2;
+      });
+    }
+  }
+
   void _onBottomNavDestinationSelected(int index) {
+    AppHaptics.selection();
     if (index == 0) {
       if (_selectedIndex == 0) {
         HomeScreen.resetToHomeDefaults();
@@ -226,13 +242,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         : BlocListener<NotificationsBloc, NotificationsState>(
             listenWhen: (prev, curr) =>
                 (!prev.pendingQuickLogNavigation && curr.pendingQuickLogNavigation) ||
-                (!prev.pendingHistoryNavigation && curr.pendingHistoryNavigation),
+                (!prev.pendingHistoryNavigation && curr.pendingHistoryNavigation) ||
+                (!prev.pendingLogsNavigation && curr.pendingLogsNavigation),
             listener: (context, state) {
               final notifBloc = context.read<NotificationsBloc>();
               if (state.pendingQuickLogNavigation) {
                 _handleNotificationQuickLogNavigation(notifBloc);
               } else if (state.pendingHistoryNavigation) {
                 _handleNotificationHistoryNavigation(notifBloc);
+              } else if (state.pendingLogsNavigation) {
+                _handleNotificationLogsNavigation(notifBloc);
               }
             },
             child: scaffold,

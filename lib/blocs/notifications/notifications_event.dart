@@ -61,6 +61,26 @@ class ToggleAnnouncementsRequested extends NotificationsEvent {
   List<Object?> get props => [enabled];
 }
 
+/// Toggles Due Logs start-of-day notifications and syncs the WorkManager check.
+class ToggleDueLogsRequested extends NotificationsEvent {
+  final bool enabled;
+
+  const ToggleDueLogsRequested(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
+/// Updates the Start of Day check time for Due Logs notifications.
+class UpdateDueLogsTimeRequested extends NotificationsEvent {
+  final TimeOfDay time;
+
+  const UpdateDueLogsTimeRequested(this.time);
+
+  @override
+  List<Object?> get props => [time.hour, time.minute];
+}
+
 /// Updates the scheduled time for the End of Day reminder.
 class UpdateEodTimeRequested extends NotificationsEvent {
   final TimeOfDay time;
@@ -119,6 +139,11 @@ class ConsumeQuickLogNavigationRequested extends NotificationsEvent {
 /// Clears the pending Notification History navigation flag once the UI has handled it.
 class ConsumeHistoryNavigationRequested extends NotificationsEvent {
   const ConsumeHistoryNavigationRequested();
+}
+
+/// Clears the pending Logs tab navigation flag once the UI has handled it.
+class ConsumeLogsNavigationRequested extends NotificationsEvent {
+  const ConsumeLogsNavigationRequested();
 }
 
 /// Reloads notification history from storage (e.g. after an incoming FCM message).

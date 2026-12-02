@@ -23,7 +23,7 @@ A Flutter project might look overwhelming at first because it contains files for
     * `auth/`: `auth_service.dart` (zero-popup Google/Firebase session management) and `drive_token_service.dart` (Cloud Function OAuth exchange/refresh + `FlutterSecureStorage`).
     * `backup/`: `google_drive_backup_service.dart` (`appDataFolder` sync), `local_backup_service.dart` (SQLite snapshot/restore), and `auto_backup_scheduler.dart` (`WorkManager` periodic background backup).
     * `donation/`: `donation_service.dart` (Google Play Billing wrapper for consumable donation tiers).
-    * `notifications/`: `notification_service.dart` (local notification scheduling & Android channel sync), `fcm_service.dart` (Firebase Cloud Messaging topic sync, foreground display & background handler), and `notification_history_service.dart` (local history storage).
+    * `notifications/`: `notification_service.dart` (local notification scheduling & Android channel sync), `due_logs_notification_scheduler.dart` (`WorkManager` start-of-day due logs summary check), `fcm_service.dart` (Firebase Cloud Messaging topic sync, foreground display & background handler), and `notification_history_service.dart` (local history storage).
 * **`functions/`**: TypeScript Firebase Cloud Functions (`exchangeDriveAuthCode`, `refreshDriveAccessToken`) for stateless Google Drive OAuth token exchange/refresh.
   * **`lib/models/`**: Domain models and cross-cutting enums.
     * `overview_period.dart`: Time periods for overview metrics and streak calculations (`daily`, `weekly`, `monthly`, `yearly`).
@@ -33,10 +33,12 @@ A Flutter project might look overwhelming at first because it contains files for
     * `notification_models.dart`: Notification channel registry and notification history item/filter models.
     * `automation_rule.dart`: Model for automated child-log generation across categories with dynamic formulas.
   * **`lib/utils/`**: Utilities and calculators.
+    * `app_haptics.dart`: Centralized tactile feedback vocabulary (`selection`, `tap`, `confirm`, `heavy`) for tabs, toggles, creations, and deletions.
     * `heatmap_calculator.dart`: Computes calendar distributions, intensity levels, and daily, weekly, monthly, and yearly streaks.
     * `goal_period_calculator.dart`: Calculates frequency period boundaries and labels with global defaults and per-goal overrides.
     * `goal_evaluator.dart`: Evaluates metric formulas, smart parent/child anti-double-counting, and tag filters.
   * **`lib/widgets/`**: Reusable standalone presentation components.
+    * `app_notification.dart`: Custom floating toast overlay positioned below screen center with semantic leading icons (including the Vidha checkmark), scale/fade/slide transition, and instant dismiss on interaction.
     * `streak_fire_widget.dart`: Lottie-animated flame indicating active user streaks with Low, Medium, and High heat tiers.
     * `bootup_animations.dart`: Viewport-aware 900ms bootup animation coordinator, odometer count-up counter, and heatmap grid shuffler for Home dashboard cards.
     * `paced_progress_bar.dart`: Reusable progress bar with semantic limit overrides, customizable height, and period elapsed pace marker.
@@ -53,7 +55,7 @@ A Flutter project might look overwhelming at first because it contains files for
 * **`pubspec.yaml`**: This is the configuration file for your project. You use this to add external packages (like `drift` for your database or `uuid` for generating IDs), manage your app's version number, and declare assets like custom fonts or images.
 * **`assets/`**: Contains static assets bundled with the app.
   * `animations/`: Lottie vector JSON animations (`Calm Flame.json`, `Fire.json`, `Soguk Seri Atesi.json`).
-  * `logo/`: Application logos and branding icons.
+  * `logo/`: Application logos, branding icons, and the Vidha toast checkmark (`vidha_tick.png`).
 * **`AGENTS.md`**: This is a custom file specific to your project containing the architectural guidelines and boundaries for this ledger app (e.g., reminding us not to use Riverpod and to stick to `flutter_bloc`).
 
 ## The Supporting Folders (The platforms and tools)

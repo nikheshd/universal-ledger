@@ -8,6 +8,7 @@ import '../../blocs/cloud_backup/cloud_backup_bloc.dart';
 import '../../models/auth_user.dart';
 import '../../models/drive_backup_file.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../widgets/app_notification.dart';
 
 /// Full page dedicated to Google Sign-In and Google Drive cloud backup.
@@ -99,7 +100,10 @@ class _CloudSyncSettingsScreenState extends State<CloudSyncSettingsScreen> {
           scrolledUnderElevation: 0,
         ),
         body: RefreshIndicator(
-          onRefresh: _refreshCloudBackupsIfAuthenticated,
+          onRefresh: () async {
+            AppHaptics.tap();
+            await _refreshCloudBackupsIfAuthenticated();
+          },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.symmetric(

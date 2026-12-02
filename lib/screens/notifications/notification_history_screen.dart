@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/notifications/notifications_bloc.dart';
@@ -7,6 +6,7 @@ import '../../blocs/notifications/notifications_event.dart';
 import '../../blocs/notifications/notifications_state.dart';
 import '../../models/notification_models.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/slide_page_route.dart';
 import '../settings/notification_settings_screen.dart';
 
@@ -84,7 +84,7 @@ class NotificationHistoryScreen extends StatelessWidget {
                 onPressed: state.history.isEmpty
                     ? null
                     : () {
-                        HapticFeedback.lightImpact();
+                        AppHaptics.tap();
                         _confirmClearAll(context);
                       },
               ),
@@ -93,7 +93,7 @@ class NotificationHistoryScreen extends StatelessWidget {
                 icon: const Icon(Icons.settings_outlined),
                 tooltip: 'Notification settings',
                 onPressed: () {
-                  HapticFeedback.lightImpact();
+                  AppHaptics.tap();
                   Navigator.of(context).push(
                     SlidePageRoute(
                       child: const NotificationSettingsScreen(),
@@ -180,7 +180,9 @@ class NotificationHistoryScreen extends StatelessWidget {
                                 bloc.add(MarkNotificationReadRequested(item.id));
                               }
                               if (item.payload ==
-                                  NotificationChannels.eodPayload) {
+                                      NotificationChannels.eodPayload ||
+                                  item.payload ==
+                                      NotificationChannels.dueLogsPayload) {
                                 bloc.add(NotificationTappedEvent(item.payload));
                                 Navigator.of(context).pop();
                               }

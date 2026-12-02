@@ -13,6 +13,7 @@ import '../../models/goal_models.dart';
 import '../../services/category_order_service.dart';
 import '../../services/home_layout_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/slide_page_route.dart';
@@ -213,6 +214,7 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
                         tooltip: 'Add Goal',
                         padding: EdgeInsets.zero,
                         onPressed: () {
+                          AppHaptics.tap();
                           _showAddGoalOptions(context, templates);
                         },
                       ),

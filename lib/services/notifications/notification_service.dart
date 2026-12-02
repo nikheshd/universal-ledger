@@ -25,6 +25,9 @@ class NotificationService {
   static const String _eodMinuteKey = 'vidha_notif_eod_minute_v1';
   static const String _announcementsEnabledKey =
       'vidha_notif_announcements_enabled_v1';
+  static const String _dueLogsEnabledKey = 'vidha_notif_due_logs_enabled_v1';
+  static const String _dueLogsHourKey = 'vidha_notif_due_logs_hour_v1';
+  static const String _dueLogsMinuteKey = 'vidha_notif_due_logs_minute_v1';
 
   static const String eodTitle = 'End of Day Reminder';
   static const String eodBody = 'Take a moment to log your day in Vidha.';
@@ -115,6 +118,14 @@ class NotificationService {
             NotificationChannels.announcementsId,
             NotificationChannels.announcements.channelName,
             description: NotificationChannels.announcements.description,
+            importance: Importance.defaultImportance,
+          ),
+        );
+        await androidPlugin.createNotificationChannel(
+          AndroidNotificationChannel(
+            NotificationChannels.dueLogsId,
+            NotificationChannels.dueLogs.channelName,
+            description: NotificationChannels.dueLogs.description,
             importance: Importance.defaultImportance,
           ),
         );
@@ -234,6 +245,40 @@ class NotificationService {
     await prefs.setBool(_announcementsEnabledKey, enabled);
   }
 
+  /// Reads the saved in-app toggle for Due Logs start-of-day notifications.
+  Future<bool> getDueLogsEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_dueLogsEnabledKey) ??
+        NotificationChannels.dueLogs.defaultEnabled;
+  }
+
+  /// Persists the in-app toggle for Due Logs start-of-day notifications.
+  Future<void> setDueLogsEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_dueLogsEnabledKey, enabled);
+  }
+
+  /// Reads the saved Start of Day check time for Due Logs, defaulting to 8:00 AM.
+  Future<TimeOfDay> getDueLogsTime() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hour = prefs.getInt(_dueLogsHourKey);
+    final minute = prefs.getInt(_dueLogsMinuteKey);
+    if (hour == null || minute == null) {
+      return NotificationChannels.defaultDueLogsTime;
+    }
+    return TimeOfDay(
+      hour: hour.clamp(0, 23),
+      minute: minute.clamp(0, 59),
+    );
+  }
+
+  /// Persists the Start of Day check time for Due Logs.
+  Future<void> setDueLogsTime(TimeOfDay time) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_dueLogsHourKey, time.hour);
+    await prefs.setInt(_dueLogsMinuteKey, time.minute);
+  }
+
   /// Displays a remote push notification immediately (used when FCM arrives in foreground).
   Future<void> showRemoteNotification({
     required int id,
@@ -247,12 +292,18 @@ class NotificationService {
       await initialize();
     }
 
-    final channelName = channelId == NotificationChannels.eodReminderId
-        ? NotificationChannels.eodReminder.channelName
-        : NotificationChannels.announcements.channelName;
-    final channelDescription = channelId == NotificationChannels.eodReminderId
-        ? NotificationChannels.eodReminder.description
-        : NotificationChannels.announcements.description;
+    final String channelName;
+    final String channelDescription;
+    if (channelId == NotificationChannels.eodReminderId) {
+      channelName = NotificationChannels.eodReminder.channelName;
+      channelDescription = NotificationChannels.eodReminder.description;
+    } else if (channelId == NotificationChannels.dueLogsId) {
+      channelName = NotificationChannels.dueLogs.channelName;
+      channelDescription = NotificationChannels.dueLogs.description;
+    } else {
+      channelName = NotificationChannels.announcements.channelName;
+      channelDescription = NotificationChannels.announcements.description;
+    }
 
     try {
       await _plugin.show(

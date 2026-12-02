@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/settings/settings_bloc.dart';
 import '../../services/backup/local_backup_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../widgets/app_notification.dart';
 
 /// Full page dedicated to local database storage footprint, backup export,
@@ -310,7 +311,10 @@ class _DataStorageSettingsScreenState extends State<DataStorageSettingsScreen> {
             scrolledUnderElevation: 0,
           ),
           body: RefreshIndicator(
-            onRefresh: _refreshStorageMetrics,
+            onRefresh: () async {
+              AppHaptics.tap();
+              await _refreshStorageMetrics();
+            },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.symmetric(

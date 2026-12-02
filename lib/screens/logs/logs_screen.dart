@@ -14,6 +14,7 @@ import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_state.dart';
 import '../../database/database.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/date_header_helper.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/category_picker_modal.dart';
@@ -524,6 +525,7 @@ class _LogsScreenState extends State<LogsScreen> {
   }
 
   Future<void> _openFilterSheet(List<Template> templates, List<Tag> allTags) async {
+    AppHaptics.tap();
     final now = DateTime.now();
     final activeRange = _getActiveDateRange(now);
     final initialCriteria = _filterCriteria.copyWith(dateRange: () => activeRange);
@@ -1033,6 +1035,7 @@ class _LogsScreenState extends State<LogsScreen> {
 
                   return RefreshIndicator(
                     onRefresh: () async {
+                      AppHaptics.tap();
                       context.read<LogsBloc>().add(const LoadLogsRequested());
                       _findRepetitiveLogsBloc(context)?.add(const LoadRepetitiveLogsRequested());
                     },
@@ -1409,7 +1412,10 @@ class _LogsScreenState extends State<LogsScreen> {
           IconButton(
             icon: const Icon(Icons.search),
             tooltip: 'Search logs',
-            onPressed: () => setState(() => _isSearchOpen = true),
+            onPressed: () {
+              AppHaptics.tap();
+              setState(() => _isSearchOpen = true);
+            },
           ),
           IconButton(
             key: const Key('filter_button'),
@@ -1426,6 +1432,7 @@ class _LogsScreenState extends State<LogsScreen> {
             icon: const Icon(Icons.close),
             tooltip: 'Exit selection',
             onPressed: () {
+              AppHaptics.selection();
               setState(() {
                 _isMultiSelectMode = false;
                 _selectedLogIds.clear();
@@ -2144,7 +2151,10 @@ class _LogsScreenState extends State<LogsScreen> {
           IconButton(
             icon: const Icon(Icons.search),
             tooltip: 'Search logs',
-            onPressed: () => setState(() => _isSearchOpen = true),
+            onPressed: () {
+              AppHaptics.tap();
+              setState(() => _isSearchOpen = true);
+            },
           ),
           IconButton(
             key: const Key('filter_button'),
@@ -2265,7 +2275,10 @@ class _LogsScreenState extends State<LogsScreen> {
           IconButton(
             icon: const Icon(Icons.search),
             tooltip: 'Search logs',
-            onPressed: () => setState(() => _isSearchOpen = true),
+            onPressed: () {
+              AppHaptics.tap();
+              setState(() => _isSearchOpen = true);
+            },
           ),
           IconButton(
             key: const Key('filter_button'),
@@ -2292,6 +2305,7 @@ class _LogsScreenState extends State<LogsScreen> {
                 tooltip: 'Add Log',
                 padding: EdgeInsets.zero,
                 onPressed: () async {
+                AppHaptics.tap();
                 Template? template;
                 if (_filterCriteria.selectedCategoryIds.length == 1) {
                   final catId = _filterCriteria.selectedCategoryIds.first;
@@ -2761,6 +2775,7 @@ class _LogsScreenState extends State<LogsScreen> {
       return InkWell(
         borderRadius: BorderRadius.circular(14.0),
         onTap: () {
+          AppHaptics.selection();
           setState(() {
             if (isSelected) {
               _selectedLogIds.remove(log.id);
@@ -2777,6 +2792,7 @@ class _LogsScreenState extends State<LogsScreen> {
                 value: isSelected,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
                 onChanged: (val) {
+                  AppHaptics.selection();
                   setState(() {
                     if (val == true) {
                       _selectedLogIds.add(log.id);
@@ -2805,6 +2821,7 @@ class _LogsScreenState extends State<LogsScreen> {
 
     return GestureDetector(
       onLongPress: () {
+        AppHaptics.heavy();
         setState(() {
           _isMultiSelectMode = true;
           _selectedLogIds.add(log.id);
@@ -2815,7 +2832,10 @@ class _LogsScreenState extends State<LogsScreen> {
         template: template,
         allTags: allTags,
         formattedTime: _formatTime(log.logTime),
-        onTap: () => EditLogBottomSheet.show(context, log: log, template: template),
+        onTap: () {
+          AppHaptics.tap();
+          EditLogBottomSheet.show(context, log: log, template: template);
+        },
         childCount: childCount,
       ),
     );
@@ -3000,6 +3020,7 @@ class _LogsScreenState extends State<LogsScreen> {
           ],
           selected: {_selectedTab},
           onSelectionChanged: (newSelection) {
+            AppHaptics.selection();
             setState(() {
               _selectedTab = newSelection.first;
               final now = DateTime.now();

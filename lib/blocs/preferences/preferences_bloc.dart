@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../services/logging/app_logger.dart';
 import '../../services/preferences/preferences_service.dart';
+import '../../utils/app_haptics.dart';
 import '../../widgets/app_notification.dart';
 import 'preferences_event.dart';
 import 'preferences_state.dart';
@@ -21,6 +22,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     on<UpdateStartOfDayTimeRequested>(_onUpdateStartOfDayTimeRequested);
     on<UpdateEndOfDayTimeRequested>(_onUpdateEndOfDayTimeRequested);
     on<UpdateAutoScrollHorizontalListsRequested>(_onUpdateAutoScrollHorizontalListsRequested);
+    on<UpdateHapticFeedbackEnabledRequested>(_onUpdateHapticFeedbackEnabledRequested);
     on<UpdateShowToastMessagesRequested>(_onUpdateShowToastMessagesRequested);
     on<UpdateAnimateStreakFireRequested>(_onUpdateAnimateStreakFireRequested);
     on<UpdateStreakMediumThresholdRequested>(_onUpdateStreakMediumThresholdRequested);
@@ -51,6 +53,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     final endOfDayTime = await PreferencesService.getEndOfDayTime();
     final autoScroll = await PreferencesService.getAutoScrollHorizontalLists();
     final bootupAnimations = await PreferencesService.getBootupAnimations();
+    final hapticFeedbackEnabled = await PreferencesService.getHapticFeedbackEnabled();
     final showToastMessages = await PreferencesService.getShowToastMessages();
     final animateStreakFire = await PreferencesService.getAnimateStreakFire();
     final streakMediumThreshold = await PreferencesService.getStreakMediumThreshold();
@@ -65,6 +68,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     final numberFormatSystem = await PreferencesService.getNumberFormatSystem();
     final debugLoggingEnabled = await PreferencesService.getDebugLoggingEnabled();
 
+    AppHaptics.enabled = hapticFeedbackEnabled;
     AppNotification.showToasts = showToastMessages;
     await AppLogger.instance.setEnabled(debugLoggingEnabled);
 
@@ -79,6 +83,7 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
       endOfDayTime: endOfDayTime,
       autoScrollHorizontalLists: autoScroll,
       bootupAnimations: bootupAnimations,
+      hapticFeedbackEnabled: hapticFeedbackEnabled,
       showToastMessages: showToastMessages,
       animateStreakFire: animateStreakFire,
       streakMediumThreshold: streakMediumThreshold,
@@ -169,6 +174,15 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
   ) async {
     emit(state.copyWith(autoScrollHorizontalLists: event.autoScrollHorizontalLists));
     await PreferencesService.setAutoScrollHorizontalLists(event.autoScrollHorizontalLists);
+  }
+
+  Future<void> _onUpdateHapticFeedbackEnabledRequested(
+    UpdateHapticFeedbackEnabledRequested event,
+    Emitter<PreferencesState> emit,
+  ) async {
+    AppHaptics.enabled = event.hapticFeedbackEnabled;
+    emit(state.copyWith(hapticFeedbackEnabled: event.hapticFeedbackEnabled));
+    await PreferencesService.setHapticFeedbackEnabled(event.hapticFeedbackEnabled);
   }
 
   Future<void> _onUpdateShowToastMessagesRequested(

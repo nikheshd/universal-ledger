@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../database/database.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 
 /// Supported fields for sorting logs.
 enum LogSortField {
@@ -807,7 +808,10 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                           ),
                         ),
                         value: _conciseLogs,
-                        onChanged: (val) => setState(() => _conciseLogs = val),
+                        onChanged: (val) {
+                          AppHaptics.selection();
+                          setState(() => _conciseLogs = val);
+                        },
                       ),
                     ),
 
@@ -966,6 +970,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                             ),
                             onSelected: (selected) {
                               if (selected) {
+                                AppHaptics.selection();
                                 setState(() => _selectedSortOrder = LogSortOrder.asc);
                               }
                             },
@@ -994,7 +999,10 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                     borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
                   ),
                 ),
-                onPressed: _apply,
+                onPressed: () {
+                  AppHaptics.confirm();
+                  _apply();
+                },
               ),
             ),
           ],

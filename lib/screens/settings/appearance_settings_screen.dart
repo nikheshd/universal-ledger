@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
 import '../../models/app_preferences.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../widgets/info_tooltip_icon.dart';
 import '../main_navigation_screen.dart';
 
@@ -81,7 +82,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
       child: InkWell(
         key: const Key('customize_home_layout_button'),
         onTap: () {
-          HapticFeedback.lightImpact();
+          AppHaptics.tap();
           Navigator.of(context).popUntil((route) => route.isFirst);
           MainNavigationScreen.openHomeEditMode();
         },
@@ -174,6 +175,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
               selected: {state.themeMode},
               onSelectionChanged: (Set<ThemeMode> newSelection) {
                 if (newSelection.isNotEmpty) {
+                  AppHaptics.selection();
                   bloc.add(UpdateThemeModeRequested(newSelection.first));
                 }
               },
@@ -239,6 +241,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
                 ),
                 value: state.useMaterialYou,
                 onChanged: (bool value) {
+                  AppHaptics.selection();
                   bloc.add(UpdateUseMaterialYouRequested(value));
                 },
               ),
@@ -946,6 +949,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
               ),
               value: state.animateStreakFire,
               onChanged: (bool value) {
+                AppHaptics.selection();
                 bloc.add(UpdateAnimateStreakFireRequested(value));
               },
             ),
@@ -994,6 +998,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
               ),
               value: state.autoScrollHorizontalLists,
               onChanged: (bool value) {
+                AppHaptics.selection();
                 bloc.add(UpdateAutoScrollHorizontalListsRequested(value));
               },
             ),
@@ -1013,7 +1018,29 @@ class AppearanceSettingsScreen extends StatelessWidget {
               ),
               value: state.showToastMessages,
               onChanged: (bool value) {
+                AppHaptics.selection();
                 bloc.add(UpdateShowToastMessagesRequested(value));
+              },
+            ),
+            Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.3), height: 16),
+
+            // Haptic Feedback toggle
+            SwitchListTile(
+              key: const Key('haptic_feedback_switch_tile'),
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(Icons.vibration_rounded, color: colorScheme.primary, size: 20),
+              title: Text(
+                'Haptic Feedback',
+                style: textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              value: state.hapticFeedbackEnabled,
+              onChanged: (bool value) {
+                AppHaptics.enabled = value;
+                if (value) AppHaptics.selection();
+                bloc.add(UpdateHapticFeedbackEnabledRequested(value));
               },
             ),
             Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.3), height: 16),
@@ -1032,6 +1059,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
               ),
               value: state.conciseAcrossAllCategories,
               onChanged: (bool value) {
+                AppHaptics.selection();
                 bloc.add(UpdateConciseAcrossAllCategoriesRequested(value));
               },
             ),
@@ -1051,6 +1079,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
               ),
               value: state.bootupAnimations,
               onChanged: (bool value) {
+                AppHaptics.selection();
                 bloc.add(UpdateBootupAnimationsRequested(value));
               },
             ),

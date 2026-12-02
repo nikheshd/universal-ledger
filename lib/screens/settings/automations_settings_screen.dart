@@ -8,6 +8,7 @@ import '../../models/automation_rule.dart';
 import '../../models/default_templates.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
@@ -263,6 +264,7 @@ class _AutomationsSettingsScreenState extends State<AutomationsSettingsScreen> {
                         tooltip: 'Add Automation',
                         padding: EdgeInsets.zero,
                         onPressed: () {
+                          AppHaptics.tap();
                           _showAddAutomationOptions(context, allTemplates);
                         },
                       ),

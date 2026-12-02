@@ -15,6 +15,7 @@ class PreferencesState extends Equatable {
   final TimeOfDay endOfDayTime;
   final bool autoScrollHorizontalLists;
   final bool bootupAnimations;
+  final bool hapticFeedbackEnabled;
   final bool showToastMessages;
   final bool animateStreakFire;
   final int streakMediumThreshold;
@@ -41,6 +42,7 @@ class PreferencesState extends Equatable {
     this.endOfDayTime = const TimeOfDay(hour: 23, minute: 59),
     this.autoScrollHorizontalLists = true,
     this.bootupAnimations = true,
+    this.hapticFeedbackEnabled = true,
     this.showToastMessages = true,
     this.animateStreakFire = true,
     this.streakMediumThreshold = PreferencesService.defaultStreakMediumThreshold,
@@ -68,6 +70,7 @@ class PreferencesState extends Equatable {
     TimeOfDay? endOfDayTime,
     bool? autoScrollHorizontalLists,
     bool? bootupAnimations,
+    bool? hapticFeedbackEnabled,
     bool? showToastMessages,
     bool? animateStreakFire,
     int? streakMediumThreshold,
@@ -94,6 +97,7 @@ class PreferencesState extends Equatable {
       endOfDayTime: endOfDayTime ?? this.endOfDayTime,
       autoScrollHorizontalLists: autoScrollHorizontalLists ?? this.autoScrollHorizontalLists,
       bootupAnimations: bootupAnimations ?? this.bootupAnimations,
+      hapticFeedbackEnabled: hapticFeedbackEnabled ?? this.hapticFeedbackEnabled,
       showToastMessages: showToastMessages ?? this.showToastMessages,
       animateStreakFire: animateStreakFire ?? this.animateStreakFire,
       streakMediumThreshold: streakMediumThreshold ?? this.streakMediumThreshold,
@@ -132,6 +136,7 @@ class PreferencesState extends Equatable {
         endOfDayTime,
         autoScrollHorizontalLists,
         bootupAnimations,
+        hapticFeedbackEnabled,
         showToastMessages,
         animateStreakFire,
         streakMediumThreshold,

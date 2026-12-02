@@ -8,6 +8,7 @@ import 'package:universal_ledger/models/app_preferences.dart';
 import 'package:universal_ledger/screens/settings/appearance_settings_screen.dart';
 import 'package:universal_ledger/services/preferences/preferences_service.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
+import 'package:universal_ledger/utils/app_haptics.dart';
 import 'package:universal_ledger/widgets/app_notification.dart';
 
 class FakePreferencesBloc extends Fake implements PreferencesBloc {
@@ -568,6 +569,41 @@ void main() {
 
       // Restore default
       AppNotification.showToasts = true;
+    });
+
+    testWidgets('toggling Haptic Feedback switch tile dispatches UpdateHapticFeedbackEnabledRequested and updates AppHaptics.enabled', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        AppHaptics.enabled = true;
+      });
+
+      AppHaptics.enabled = true;
+      final fakeBloc = FakePreferencesBloc(
+        state: const PreferencesState(hapticFeedbackEnabled: true),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: BlocProvider<PreferencesBloc>.value(
+            value: fakeBloc,
+            child: const AppearanceSettingsScreen(),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('haptic_feedback_switch_tile')));
+      await tester.pump();
+
+      expect(fakeBloc.lastAddedEvent, isA<UpdateHapticFeedbackEnabledRequested>());
+      final event = fakeBloc.lastAddedEvent as UpdateHapticFeedbackEnabledRequested;
+      expect(event.hapticFeedbackEnabled, isFalse);
+      expect(AppHaptics.enabled, isFalse);
     });
   });
 }

@@ -115,6 +115,16 @@ class UpdateShowToastMessagesRequested extends PreferencesEvent {
   List<Object?> get props => [showToastMessages];
 }
 
+/// Updates whether haptic feedback is enabled across the app.
+class UpdateHapticFeedbackEnabledRequested extends PreferencesEvent {
+  final bool hapticFeedbackEnabled;
+
+  const UpdateHapticFeedbackEnabledRequested(this.hapticFeedbackEnabled);
+
+  @override
+  List<Object?> get props => [hapticFeedbackEnabled];
+}
+
 /// Updates whether streak fire icon animation is enabled.
 class UpdateAnimateStreakFireRequested extends PreferencesEvent {
   final bool animateStreakFire;

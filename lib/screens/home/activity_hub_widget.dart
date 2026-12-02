@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../database/database.dart';
 import '../../models/app_preferences.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/heatmap_calculator.dart';
 import '../../widgets/bootup_animations.dart';
@@ -284,6 +285,7 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
                   ],
                   selected: {_viewMode},
                   onSelectionChanged: (newSelection) {
+                    AppHaptics.selection();
                     setState(() {
                       _viewMode = newSelection.first;
                     });
@@ -506,7 +508,12 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
                                 : Colors.black)
                             : null,
                       ),
-                      onPressed: widget.onQuickLog,
+                      onPressed: widget.onQuickLog == null
+                          ? null
+                          : () {
+                              AppHaptics.tap();
+                              widget.onQuickLog!();
+                            },
                     ),
                   ),
               ],
