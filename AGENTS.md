@@ -62,3 +62,6 @@
 - [ ] No inline explanatory subtexts under settings/toggles (use `InfoTooltipIcon`).
 - [ ] `AppLogger` used in all new services, Blocs, and `catch` blocks (no `print`/`debugPrint`, no user data).
 - [ ] `docs/PROJECT_STRUCTURE.md` updated for any new files/features.
+
+## Build & Release Rules
+- **Always Bump Version Before Building:** Whenever building a release artifact (`flutter build appbundle`, `flutter build apk`, etc.), ALWAYS increment the version code (`+N` in `pubspec.yaml` `version: x.y.z+N`) before running the build.
