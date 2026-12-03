@@ -133,6 +133,37 @@ class MainActivity : FlutterActivity() {
                             result.error("EMAIL_LAUNCH_ERROR", e.message, null)
                         }
                     }
+                    "shareTextFile" -> {
+                        val content = call.argument<String>("content") ?: ""
+                        val fileName = call.argument<String>("fileName") ?: "vidha_export.txt"
+                        val title = call.argument<String>("title") ?: "Share Export"
+
+                        try {
+                            val exportDir = File(cacheDir, "diagnostics").apply {
+                                if (!exists()) mkdirs()
+                            }
+                            val exportFile = File(exportDir, fileName)
+                            exportFile.writeText(content)
+                            val uri = FileProvider.getUriForFile(
+                                this,
+                                "$packageName.fileprovider",
+                                exportFile
+                            )
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                clipData = android.content.ClipData.newRawUri("", uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            val chooser = Intent.createChooser(sendIntent, title).apply {
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(chooser)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("SHARE_ERROR", e.message, null)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }

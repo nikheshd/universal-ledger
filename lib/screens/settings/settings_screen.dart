@@ -15,10 +15,12 @@ import '../../utils/app_haptics.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/donation_sheet.dart';
+import '../../services/goal_dashboard_service.dart';
 import 'about_settings_screen.dart';
 import 'appearance_settings_screen.dart';
 import 'automations_settings_screen.dart';
 import 'cloud_sync_settings_screen.dart';
+import 'dashboards_settings_screen.dart';
 import 'data_storage_settings_screen.dart';
 import 'goals_settings_screen.dart';
 import 'help_settings_screen.dart';
@@ -263,6 +265,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Navigator.of(context).push(
                   SlidePageRoute(
                     child: const GoalsSettingsScreen(),
+                  ),
+                );
+              },
+            );
+          },
+        );
+
+      case 'dashboards':
+        return Builder(
+          builder: (context) {
+            final totalDashboards = GoalDashboardService
+                .dashboardsNotifier.value.values
+                .fold<int>(0, (sum, list) => sum + list.length);
+            return _buildCompactSectionBox(
+              context,
+              icon: Icons.bar_chart_rounded,
+              title: 'Dashboards',
+              subtitle: 'Goal charts, trends & Home pins',
+              badge: totalDashboards > 0 ? '$totalDashboards' : null,
+              isReorderMode: isReorderMode,
+              reorderIndex: reorderIndex,
+              onTap: () {
+                if (isReorderMode) return;
+                Navigator.of(context).push(
+                  SlidePageRoute(
+                    child: const DashboardsSettingsScreen(),
                   ),
                 );
               },

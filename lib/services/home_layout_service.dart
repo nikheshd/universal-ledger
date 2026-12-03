@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/goal_dashboard_models.dart';
+
 /// Section IDs for customizable Home hub widgets.
 class HomeSectionIds {
   static const String greeting = 'greeting';
@@ -62,9 +64,11 @@ class HomeSectionConfig {
       if (def.id == id) return def.title;
     }
     if (id.startsWith('spacing')) return 'Spacing';
-    if (id.startsWith('goal_')) {
-      final goalId = id.substring(5);
-      return HomeLayoutService.goalTitles[goalId] ?? 'Goal Card';
+    final parsed = HomeLayoutService.parseGoalSection(id);
+    if (parsed != null) {
+      final customTitle = HomeLayoutService.dashboardTitles[id];
+      if (customTitle != null && customTitle.isNotEmpty) return customTitle;
+      return HomeLayoutService.goalTitles[parsed.goalId] ?? 'Goal Card';
     }
     return id;
   }
@@ -175,6 +179,47 @@ class HomeLayoutService {
       ValueNotifier<List<HomeSectionConfig>>(defaultSections);
 
   static final Map<String, String> goalTitles = <String, String>{};
+  static final Map<String, String> dashboardTitles = <String, String>{};
+
+  static const String goalDashPrefix = 'goal_dash_';
+
+  /// Builds the canonical Home section ID for a goal dashboard.
+  ///
+  /// Uses `goal_<goalId>` for the default Current Progress dashboard to preserve
+  /// backward compatibility, and `goal_dash_<goalId>::<dashboardId>` for
+  /// additional dashboards.
+  static String goalDashboardSectionId(String goalId, String dashboardId) {
+    if (dashboardId == GoalDashboardConfig.defaultCurrentId) {
+      return 'goal_$goalId';
+    }
+    return '$goalDashPrefix$goalId::$dashboardId';
+  }
+
+  /// Parses a `goal_` or `goal_dash_` Home section ID into `(goalId, dashboardId)`.
+  static ({String goalId, String dashboardId})? parseGoalSection(
+    String sectionId,
+  ) {
+    if (sectionId.startsWith(goalDashPrefix)) {
+      final rest = sectionId.substring(goalDashPrefix.length);
+      final sepIdx = rest.indexOf('::');
+      if (sepIdx > 0 && sepIdx + 2 < rest.length) {
+        return (
+          goalId: rest.substring(0, sepIdx),
+          dashboardId: rest.substring(sepIdx + 2),
+        );
+      }
+      return null;
+    }
+    if (sectionId.startsWith('goal_')) {
+      final goalId = sectionId.substring(5);
+      if (goalId.isEmpty) return null;
+      return (
+        goalId: goalId,
+        dashboardId: GoalDashboardConfig.defaultCurrentId,
+      );
+    }
+    return null;
+  }
 
   /// Retrieves metadata definition for a given [id].
   static HomeSectionDefinition? getDefinition(String id) {
@@ -186,13 +231,15 @@ class HomeLayoutService {
         icon: Icons.space_bar_rounded,
       );
     }
-    if (id.startsWith('goal_')) {
-      final goalId = id.substring(5);
-      final title = goalTitles[goalId] ?? 'Goal Card';
+    final parsed = parseGoalSection(id);
+    if (parsed != null) {
+      final title = dashboardTitles[id] ??
+          goalTitles[parsed.goalId] ??
+          'Goal Card';
       return HomeSectionDefinition(
         id: id,
         title: title,
-        description: 'Goal progress card on your home screen.',
+        description: 'Goal dashboard card on your home screen.',
         icon: Icons.track_changes_rounded,
       );
     }
@@ -204,7 +251,13 @@ class HomeLayoutService {
 
   /// Checks whether a goal is currently pinned/added and visible on Home.
   static bool isGoalAdded(String goalId) {
-    return layoutNotifier.value.any((s) => s.id == 'goal_$goalId' && s.isVisible);
+    return isGoalDashboardAdded(goalId, GoalDashboardConfig.defaultCurrentId);
+  }
+
+  /// Checks whether a specific goal dashboard is pinned and visible on Home.
+  static bool isGoalDashboardAdded(String goalId, String dashboardId) {
+    final targetId = goalDashboardSectionId(goalId, dashboardId);
+    return layoutNotifier.value.any((s) => s.id == targetId && s.isVisible);
   }
 
   /// Adds or unhides a goal card section on Home.
@@ -213,16 +266,44 @@ class HomeLayoutService {
     String? goalTitle,
     SharedPreferences? prefsOverride,
   }) async {
-    if (goalTitle != null && goalTitle.isNotEmpty) {
-      goalTitles[goalId] = goalTitle;
+    await addGoalDashboardSection(
+      goalId,
+      GoalDashboardConfig.defaultCurrentId,
+      title: goalTitle,
+      prefsOverride: prefsOverride,
+    );
+  }
+
+  /// Adds or unhides a specific goal dashboard card on Home.
+  static Future<void> addGoalDashboardSection(
+    String goalId,
+    String dashboardId, {
+    String? title,
+    int colSpan = 3,
+    int rowSpan = 1,
+    SharedPreferences? prefsOverride,
+  }) async {
+    final targetId = goalDashboardSectionId(goalId, dashboardId);
+    if (title != null && title.isNotEmpty) {
+      if (dashboardId == GoalDashboardConfig.defaultCurrentId) {
+        goalTitles[goalId] = title;
+      } else {
+        dashboardTitles[targetId] = title;
+      }
     }
-    final targetId = 'goal_$goalId';
     final current = List<HomeSectionConfig>.from(layoutNotifier.value);
     final idx = current.indexWhere((s) => s.id == targetId);
     if (idx != -1) {
       current[idx] = current[idx].copyWith(isVisible: true, resetHeight: true);
     } else {
-      current.add(HomeSectionConfig(id: targetId, isVisible: true));
+      current.add(
+        HomeSectionConfig(
+          id: targetId,
+          isVisible: true,
+          colSpan: colSpan,
+          rowSpan: rowSpan,
+        ),
+      );
     }
     await saveLayout(current, prefsOverride: prefsOverride);
   }
@@ -232,7 +313,20 @@ class HomeLayoutService {
     String goalId, {
     SharedPreferences? prefsOverride,
   }) async {
-    final targetId = 'goal_$goalId';
+    await removeGoalDashboardSection(
+      goalId,
+      GoalDashboardConfig.defaultCurrentId,
+      prefsOverride: prefsOverride,
+    );
+  }
+
+  /// Removes a specific goal dashboard card section from Home.
+  static Future<void> removeGoalDashboardSection(
+    String goalId,
+    String dashboardId, {
+    SharedPreferences? prefsOverride,
+  }) async {
+    final targetId = goalDashboardSectionId(goalId, dashboardId);
     final current = List<HomeSectionConfig>.from(layoutNotifier.value);
     final idx = current.indexWhere((s) => s.id == targetId);
     if (idx != -1) {

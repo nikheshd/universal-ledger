@@ -118,6 +118,45 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
     super.dispose();
   }
 
+  Future<void> _pickTxtFile() async {
+    try {
+      String? content;
+      String? fileName;
+
+      if (widget.filePickerOverride != null) {
+        final path = await widget.filePickerOverride!();
+        if (path != null) {
+          content = await File(path).readAsString();
+          fileName = p.basename(path);
+        }
+      } else {
+        final file = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: ['txt'],
+        );
+        if (file != null && file.path != null) {
+          fileName = file.name;
+          content = await File(file.path!).readAsString();
+        }
+      }
+
+      if (content != null && mounted) {
+        setState(() {
+          _jsonController.text = content!;
+          _validationErrors.clear();
+        });
+        AppHaptics.tap();
+        AppNotification.show(context, 'Loaded ${fileName ?? '.txt file'}');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _validationErrors = ['Failed to read .txt file: $e'];
+        });
+      }
+    }
+  }
+
   Future<void> _pickCashewFile() async {
     try {
       if (widget.filePickerOverride != null) {
@@ -1001,18 +1040,30 @@ class _ImportLogsModalState extends State<ImportLogsModal> with TickerProviderSt
 
                 // Paste Data Header & Action
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: Text(
-                        'Paste Data',
+                        'Paste or Upload',
                         style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    TextButton.icon(
+                      key: const Key('import_txt_file_button'),
+                      icon: const Icon(Icons.upload_file_outlined, size: 16),
+                      label: const Text('.txt File'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      onPressed: _pickTxtFile,
+                    ),
                     TextButton.icon(
                       icon: const Icon(Icons.paste_rounded, size: 16),
-                      label: const Text('Paste Clipboard'),
+                      label: const Text('Paste'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
                       onPressed: _pasteFromClipboard,
                     ),
                     if (_jsonController.text.isNotEmpty) ...[

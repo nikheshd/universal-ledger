@@ -65,7 +65,7 @@ class StreakFireWidget extends StatelessWidget {
       prefsState = context.watch<PreferencesBloc>().state;
     } catch (_) {}
 
-    final effectiveAnimate = animate ?? prefsState?.animateStreakFire ?? true;
+    final effectiveAnimate = animate ?? prefsState?.bootupAnimations ?? true;
     final isAnimating = effectiveAnimate && !_isTest;
 
     // When streak animation is disabled (or in automated test environments),
@@ -87,12 +87,8 @@ class StreakFireWidget extends StatelessWidget {
       );
     }
 
-    final effectiveMedium = mediumThreshold ??
-        prefsState?.streakMediumThreshold ??
-        PreferencesService.defaultStreakMediumThreshold;
-    final effectiveHigh = highThreshold ??
-        prefsState?.streakHighThreshold ??
-        PreferencesService.defaultStreakHighThreshold;
+    final effectiveMedium = mediumThreshold ?? PreferencesService.defaultStreakMediumThreshold;
+    final effectiveHigh = highThreshold ?? PreferencesService.defaultStreakHighThreshold;
 
     final effectiveLowAnim = lowAnimation ??
         prefsState?.streakLowAnimation ??

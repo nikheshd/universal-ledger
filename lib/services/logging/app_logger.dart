@@ -231,7 +231,7 @@ class AppLogger {
     final logNote = _enabled
         ? 'Debug logs are attached to this email.'
         : 'Debug logging was disabled when this report was created.';
-    return '''Hi Nikhesh,
+    return '''Hi Vidha Support,
 
 I encountered an issue in Vidha. Here are the details:
 

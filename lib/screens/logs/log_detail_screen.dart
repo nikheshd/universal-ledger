@@ -12,6 +12,7 @@ import '../../database/database.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/card_expansion_page_route.dart';
 import '../../utils/display_format_helper.dart';
+import '../../utils/duration_utils.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../widgets/app_notification.dart';
 import '../templates/template_detail_screen.dart';
@@ -560,19 +561,28 @@ class LogDetailScreen extends StatelessWidget {
       currentTemplate.unit5Label,
     ];
 
+    final durationFields = FormulaEvaluator.parseDurationNumericsFromConfig(
+      currentTemplate.fieldsConfigJson,
+    );
+
     final activeFields = <_LoggedField>[];
     for (int i = 0; i < 5; i++) {
       final val = numValues[i];
       final label = numLabels[i];
       final unit = unitLabels[i];
       final formula = formulas[i + 1];
+      final isDuration = durationFields[i + 1] == true;
 
       if (val != null || (label != null && label.isNotEmpty)) {
         activeFields.add(_LoggedField(
           index: i + 1,
           label: (label != null && label.isNotEmpty) ? label : 'Numeric ${i + 1}',
-          value: val != null ? DisplayFormatHelper.formatNumber(val) : '—',
-          unit: unit ?? '',
+          value: val != null
+              ? (isDuration
+                  ? DurationUtils.formatMinutes(val)
+                  : DisplayFormatHelper.formatNumber(val))
+              : '—',
+          unit: isDuration ? '' : (unit ?? ''),
           formula: formula,
         ));
       }

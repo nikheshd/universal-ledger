@@ -13,6 +13,7 @@ import '../../models/default_templates.dart';
 import '../../models/goal_models.dart';
 import '../../services/preferences/preferences_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/duration_utils.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/info_tooltip_icon.dart';
@@ -442,11 +443,6 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
     };
 
     final metricParts = _stagedMetrics.map((m) {
-      if (m.targetCondition == GoalCondition.between) {
-        final min = m.minTarget != null ? _formatNum(m.minTarget!) : '0';
-        final max = m.maxTarget != null ? _formatNum(m.maxTarget!) : '0';
-        return '${m.name} (${m.formula}) $min – $max';
-      }
       final tgt = m.targetValue != null ? _formatNum(m.targetValue!) : '0';
       final condStr = m.targetCondition == GoalCondition.atLeast ? '≥' : '≤';
       return '${m.name} (${m.formula}) $condStr $tgt';
@@ -658,11 +654,9 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
     String formula = existingMetric?.formula ?? '';
     GoalCondition condition = existingMetric?.targetCondition ?? GoalCondition.atLeast;
 
-    final initialDefaultFormat = condition == GoalCondition.between
-        ? '{value} / {target_low} - {target_high}'
-        : (condition == GoalCondition.atMost
-            ? '{value} / ≤ {target_low}'
-            : '{value} / ≥ {target_low}');
+    final initialDefaultFormat = condition == GoalCondition.atMost
+        ? '{value} / ≤ {target_low}'
+        : '{value} / ≥ {target_low}';
     final formatCtrl = TextEditingController(
       text: existingMetric?.displayFormat ?? initialDefaultFormat,
     );
@@ -951,10 +945,10 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                     // Single Target Value Input
                     TextField(
                       controller: targetCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: TextInputType.text,
                       decoration: InputDecoration(
                         labelText: condition == GoalCondition.atLeast ? 'Goal Target Value' : 'Limit Max Target Value',
-                        hintText: 'Enter target number',
+                        hintText: 'Enter target number or duration (e.g. 1:30)',
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -977,8 +971,8 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                             return;
                           }
 
-                          final targetVal = double.tryParse(targetCtrl.text.trim());
-                          final baseVal = double.tryParse(baselineCtrl.text.trim());
+                          final targetVal = DurationUtils.parseDuration(targetCtrl.text.trim());
+                          final baseVal = DurationUtils.parseDuration(baselineCtrl.text.trim());
 
                           if (targetVal == null) {
                             AppNotification.show(modalCtx, 'Please enter a target value.');
@@ -2044,10 +2038,6 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
       final baseFormatted = _formatNum(metric.milestoneStartValue!);
       final targetFormatted = _formatTargetDisplay(metric);
       targetStr = '$baseFormatted to $targetFormatted';
-    } else if (metric.targetCondition == GoalCondition.between) {
-      final minFormatted = metric.minTarget != null ? _formatNum(metric.minTarget!) : '—';
-      final maxFormatted = metric.maxTarget != null ? _formatNum(metric.maxTarget!) : '—';
-      targetStr = '$minFormatted to $maxFormatted';
     } else {
       final targetFormatted = _formatTargetDisplay(metric);
       targetStr = targetFormatted;
@@ -2167,11 +2157,6 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
   }
 
   String _formatTargetDisplay(_MetricStagingItem metric) {
-    if (metric.targetCondition == GoalCondition.between) {
-      final minStr = metric.minTarget != null ? _formatNum(metric.minTarget!) : '?';
-      final maxStr = metric.maxTarget != null ? _formatNum(metric.maxTarget!) : '?';
-      return '$minStr – $maxStr';
-    }
     final prefix = metric.targetCondition == GoalCondition.atMost ? '≤ ' : '≥ ';
     final val = metric.targetValue ?? (metric.targetCondition == GoalCondition.atMost ? metric.maxTarget : metric.minTarget);
     final valStr = val != null ? _formatNum(val) : '?';

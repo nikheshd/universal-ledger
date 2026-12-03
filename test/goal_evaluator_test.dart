@@ -311,70 +311,7 @@ void main() {
       expect(evalLoss.daysRemaining, greaterThan(0));
     });
 
-    test('GoalCondition.between calculates progress percentage based on min', () {
-      final now = DateTime(2026, 11, 21, 12, 0);
-      final goal = _makeGoal(
-        id: 'between-goal',
-        templateId: 'nutrition',
-        title: 'Protein Range',
-        formula: 'SUM(numeric1)',
-        targetCondition: 'between',
-      );
-
-      final version = GoalVersion(
-        id: 'v-between',
-        goalId: 'between-goal',
-        effectiveFrom: now,
-        minTarget: 100.0,
-        maxTarget: 150.0,
-        createdAt: now,
-        updatedAt: now,
-      );
-
-      final window = GoalPeriodWindow(
-        start: now.subtract(const Duration(hours: 12)),
-        end: now.add(const Duration(hours: 12)),
-        label: 'Today',
-        isCurrent: true,
-        isPast: false,
-        isFuture: false,
-      );
-
-      final log = Log(
-        id: 'p-1',
-        templateId: 'nutrition',
-        logTime: now,
-        numeric1: 80.0,
-        createdAt: now,
-        updatedAt: now,
-      );
-
-      final eval = GoalEvaluator.evaluatePeriod(
-        goal: goal,
-        period: window,
-        logsInWindow: [log],
-        activeVersion: version,
-      );
-
-      // Progress should be val / minTarget = 80 / 100 = 0.8
-      expect(eval.progress, closeTo(0.8, 0.001));
-      expect(eval.status, PeriodEvaluationStatus.inProgress);
-    });
-
-    test('GoalMetricDefinition.formatValue handles tokens and default condition patterns', () {
-      const metricBetween = GoalMetricDefinition(
-        id: 'm1',
-        name: 'Protein',
-        formula: 'SUM(numeric1)',
-        targetCondition: GoalCondition.between,
-      );
-
-      // Default between pattern: {value} / {target_low} - {target_high}
-      expect(
-        metricBetween.formatValue(80, minTarget: 100, maxTarget: 150),
-        '80 / 100 - 150',
-      );
-
+    test('GoalMetricDefinition.formatValue handles default condition patterns', () {
       const metricAtMost = GoalMetricDefinition(
         id: 'm2',
         name: 'Calories',

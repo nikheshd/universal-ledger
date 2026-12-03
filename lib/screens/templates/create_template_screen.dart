@@ -14,6 +14,7 @@ import '../../blocs/repetitive_logs/repetitive_logs_event.dart';
 import '../../database/database.dart';
 import '../../models/default_templates.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_haptics.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../services/category_order_service.dart';
@@ -128,6 +129,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   Map<int, String> _numFormulas = {};
   Map<int, String> _numAggregations = {};
   Map<int, bool> _numEditable = {};
+  Map<int, bool> _numDuration = {};
   List<int?> _slotOriginalIndices = [];
   final Set<int> _deletedOriginalIndices = {};
   Map<int, String> _originalFieldLabels = {};
@@ -149,6 +151,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   late final Map<int, String> _initialFormulas;
   late final Map<int, String> _initialAggregations;
   late final Map<int, bool> _initialEditable;
+  late final Map<int, bool> _initialDuration;
   late final List<String>? _initialAllowedChildCategories;
   late final Map<int, String> _initialTagDescriptions;
   late List<String> _initialCategoryTagNames;
@@ -305,6 +308,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       _numFormulas = FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson);
       _numAggregations = FormulaEvaluator.parseAggregationsFromConfig(t.fieldsConfigJson);
       _numEditable = FormulaEvaluator.parseEditableFromConfig(t.fieldsConfigJson);
+      _numDuration = FormulaEvaluator.parseDurationNumericsFromConfig(t.fieldsConfigJson);
       _allowedChildCategories = FormulaEvaluator.parseAllowedChildCategoriesFromConfig(t.fieldsConfigJson);
       _tagDescriptions = FormulaEvaluator.parseTagDescriptionsFromConfig(t.fieldsConfigJson);
 
@@ -345,6 +349,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     _initialFormulas = Map.from(_numFormulas);
     _initialAggregations = Map.from(_numAggregations);
     _initialEditable = Map.from(_numEditable);
+    _initialDuration = Map.from(_numDuration);
     _initialAllowedChildCategories = _allowedChildCategories != null ? List.from(_allowedChildCategories!) : null;
     _initialTagDescriptions = Map.from(_tagDescriptions);
     for (int i = 1; i <= 5; i++) {
@@ -420,6 +425,10 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     if (_numEditable.length != _initialEditable.length) return true;
     for (final e in _numEditable.entries) {
       if (_initialEditable[e.key] != e.value) return true;
+    }
+    if (_numDuration.length != _initialDuration.length) return true;
+    for (final e in _numDuration.entries) {
+      if (_initialDuration[e.key] != e.value) return true;
     }
     final currentTagNames = _categoryTags.map((t) => t.name.trim().toLowerCase()).toList();
     if (currentTagNames.length != _initialCategoryTagNames.length ||
@@ -971,6 +980,10 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       editable: _numEditable,
       existingJson: savedFieldsConfig,
     );
+    savedFieldsConfig = FormulaEvaluator.encodeDurationNumericsToConfig(
+      durationNumerics: _numDuration,
+      existingJson: savedFieldsConfig,
+    );
     savedFieldsConfig = FormulaEvaluator.encodeAllowedChildCategoriesToConfig(
       allowedCategoryIds: _allowedChildCategories,
       existingJson: savedFieldsConfig,
@@ -1147,6 +1160,10 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       );
       clonedFieldsConfig = FormulaEvaluator.encodeEditableToConfig(
         editable: _numEditable,
+        existingJson: clonedFieldsConfig,
+      );
+      clonedFieldsConfig = FormulaEvaluator.encodeDurationNumericsToConfig(
+        durationNumerics: _numDuration,
         existingJson: clonedFieldsConfig,
       );
       clonedFieldsConfig = FormulaEvaluator.encodeAllowedChildCategoriesToConfig(
@@ -1612,6 +1629,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     final label = _numLabelControllers[numIndex - 1].text.trim();
     final unit = _unitLabelControllers[numIndex - 1].text.trim();
     final isEditable = _numEditable[numIndex] ?? true;
+    final isDuration = _numDuration[numIndex] == true;
     final aggregation = (_numAggregations[numIndex] ?? 'SUM').toUpperCase();
     final formula = _numFormulas[numIndex];
     final displayFormula = (formula != null && formula.isNotEmpty)
@@ -1733,7 +1751,20 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                     ],
                   ),
                 ),
-                if (unit.isNotEmpty) ...[
+                if (isDuration) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.schedule_rounded,
+                      size: 16,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                ] else if (unit.isNotEmpty) ...[
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
@@ -1781,6 +1812,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     );
 
     bool isEditable = isNew ? true : (_numEditable[numIndex] ?? true);
+    bool isDuration = isNew ? false : (_numDuration[numIndex] ?? false);
     String selectedAgg = _numAggregations[numIndex] ?? 'SUM';
     String currentFormula = isEditable ? '' : (_numFormulas[numIndex] ?? '');
     String? formulaError;
@@ -1788,6 +1820,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
     final initialLabel = modalLabelController.text;
     final initialUnit = modalUnitController.text;
     final initialEditable = isEditable;
+    final initialDuration = isDuration;
     final initialAgg = selectedAgg;
     final initialFormula = currentFormula;
 
@@ -1795,6 +1828,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       return modalLabelController.text != initialLabel ||
           modalUnitController.text != initialUnit ||
           isEditable != initialEditable ||
+          isDuration != initialDuration ||
           selectedAgg != initialAgg ||
           currentFormula != initialFormula;
     }
@@ -1939,19 +1973,56 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                           ),
                           const SizedBox(height: 12),
 
-                          TextField(
-                            controller: modalUnitController,
-                            decoration: InputDecoration(
-                              labelText: 'Unit',
-                              hintText: 'e.g. kg, km, \$',
-                              prefixIcon: const Icon(Icons.straighten_rounded),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          // Field Type Selector: Number vs Duration (hr:min)
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<bool>(
+                              key: const Key('numeric_field_type_segmented'),
+                              segments: const [
+                                ButtonSegment<bool>(
+                                  value: false,
+                                  icon: Icon(Icons.numbers_rounded, size: 18),
+                                  label: Text('Number'),
+                                ),
+                                ButtonSegment<bool>(
+                                  value: true,
+                                  icon: Icon(Icons.schedule_rounded, size: 18),
+                                  label: Text('Duration (hr:min)'),
+                                ),
+                              ],
+                              selected: {isDuration},
+                              onSelectionChanged: (selection) {
+                                if (selection.isNotEmpty) {
+                                  AppHaptics.selection();
+                                  setModalState(() {
+                                    isDuration = selection.first;
+                                    if (isDuration) {
+                                      isEditable = true;
+                                      currentFormula = '';
+                                      formulaError = null;
+                                    }
+                                  });
+                                }
+                              },
                             ),
-                            onChanged: (_) {
-                              setModalState(() {});
-                            },
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
+
+                          if (!isDuration) ...[
+                            TextField(
+                              controller: modalUnitController,
+                              decoration: InputDecoration(
+                                labelText: 'Unit',
+                                hintText: 'e.g. kg, km, \$',
+                                prefixIcon: const Icon(Icons.straighten_rounded),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              onChanged: (_) {
+                                setModalState(() {});
+                              },
+                            ),
+                            const SizedBox(height: 16),
+                          ],
 
                           Material(
                             color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
@@ -1961,24 +2032,28 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                               title: const Text('Editable Field', style: TextStyle(fontWeight: FontWeight.w600)),
                               subtitle: Text(
-                                isEditable
-                                    ? 'User can enter value directly during logging'
-                                    : 'Non-editable: auto-calculated via formula',
+                                isDuration
+                                    ? 'Duration fields are always editable'
+                                    : (isEditable
+                                        ? 'User can enter value directly during logging'
+                                        : 'Non-editable: auto-calculated via formula'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                              value: isEditable,
-                              onChanged: (val) {
-                                setModalState(() {
-                                  isEditable = val;
-                                  if (isEditable) {
-                                    // If edit is enabled, whatever function is there, it should be removed
-                                    currentFormula = '';
-                                    formulaError = null;
-                                  }
-                                });
-                              },
+                              value: isDuration ? true : isEditable,
+                              onChanged: isDuration
+                                  ? null
+                                  : (val) {
+                                      setModalState(() {
+                                        isEditable = val;
+                                        if (isEditable) {
+                                          // If edit is enabled, whatever function is there, it should be removed
+                                          currentFormula = '';
+                                          formulaError = null;
+                                        }
+                                      });
+                                    },
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -2208,8 +2283,14 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                                     }
 
                                     _numLabelControllers[numIndex - 1].text = modalLabelController.text.trim();
-                                    _unitLabelControllers[numIndex - 1].text = modalUnitController.text.trim();
+                                    _unitLabelControllers[numIndex - 1].text =
+                                        isDuration ? '' : modalUnitController.text.trim();
                                     _numEditable[numIndex] = isEditable;
+                                    if (isDuration) {
+                                      _numDuration[numIndex] = true;
+                                    } else {
+                                      _numDuration.remove(numIndex);
+                                    }
                                     _numAggregations[numIndex] = selectedAgg;
                                     if (currentFormula.isNotEmpty) {
                                       _numFormulas[numIndex] = currentFormula;
@@ -2281,6 +2362,11 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
         _numLabelControllers[i - 1].text = _numLabelControllers[i].text;
         _unitLabelControllers[i - 1].text = _unitLabelControllers[i].text;
         _numEditable[i] = _numEditable[i + 1] ?? true;
+        if (_numDuration[i + 1] == true) {
+          _numDuration[i] = true;
+        } else {
+          _numDuration.remove(i);
+        }
         if (_numAggregations.containsKey(i + 1)) {
           _numAggregations[i] = _numAggregations[i + 1]!;
         } else {
@@ -2295,6 +2381,7 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
       _numLabelControllers[_activeNumerics - 1].clear();
       _unitLabelControllers[_activeNumerics - 1].clear();
       _numEditable.remove(_activeNumerics);
+      _numDuration.remove(_activeNumerics);
       _numAggregations.remove(_activeNumerics);
       _numFormulas.remove(_activeNumerics);
       _activeNumerics--;

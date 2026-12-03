@@ -879,6 +879,7 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
     final formulas = FormulaEvaluator.parseFormulasFromConfig(currentTemplate.fieldsConfigJson);
     final aggregations = FormulaEvaluator.parseAggregationsFromConfig(currentTemplate.fieldsConfigJson);
     final editableMap = FormulaEvaluator.parseEditableFromConfig(currentTemplate.fieldsConfigJson);
+    final durationMap = FormulaEvaluator.parseDurationNumericsFromConfig(currentTemplate.fieldsConfigJson);
 
     // Collect all active fields
     final fields = <_FieldConfig>[];
@@ -891,6 +892,7 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
           formula: formulas[idx],
           aggregation: aggregations[idx],
           isEditable: editableMap[idx] ?? true,
+          isDuration: durationMap[idx] ?? false,
         ));
       }
     }
@@ -1052,7 +1054,21 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                           ],
                         ),
                       ),
-                      if (f.unit != null && f.unit!.isNotEmpty) ...[
+                      if (f.isDuration) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            Icons.schedule_rounded,
+                            size: 16,
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ] else if (f.unit != null && f.unit!.isNotEmpty) ...[
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
@@ -2524,6 +2540,7 @@ class _FieldConfig {
   final String? formula;
   final String? aggregation;
   final bool isEditable;
+  final bool isDuration;
 
   const _FieldConfig({
     required this.index,
@@ -2532,5 +2549,6 @@ class _FieldConfig {
     this.formula,
     this.aggregation,
     this.isEditable = true,
+    this.isDuration = false,
   });
 }

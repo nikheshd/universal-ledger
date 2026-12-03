@@ -572,6 +572,58 @@ class FormulaEvaluator {
     return jsonEncode(map);
   }
 
+  /// Parses duration-mode configuration for numeric fields (1..10) from [fieldsConfigJson].
+  static Map<int, bool> parseDurationNumericsFromConfig(String? fieldsConfigJson) {
+    if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) return {};
+    try {
+      final decoded = jsonDecode(fieldsConfigJson);
+      if (decoded is! Map<String, dynamic>) return {};
+      final raw = decoded['durationNumerics'];
+      if (raw is! Map) return {};
+      final result = <int, bool>{};
+      for (int i = 1; i <= 10; i++) {
+        final val = raw['numeric$i'];
+        if (val is bool && val) {
+          result[i] = true;
+        }
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Encodes duration-mode configuration for numeric fields into [fieldsConfigJson].
+  static String? encodeDurationNumericsToConfig({
+    required Map<int, bool> durationNumerics,
+    String? existingJson,
+  }) {
+    Map<String, dynamic> map = {};
+    if (existingJson != null && existingJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(existingJson);
+        if (decoded is Map<String, dynamic>) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
+    final durMap = <String, bool>{};
+    for (int i = 1; i <= 10; i++) {
+      if (durationNumerics[i] == true) {
+        durMap['numeric$i'] = true;
+      }
+    }
+    if (durMap.isNotEmpty) {
+      map['durationNumerics'] = durMap;
+    } else {
+      map.remove('durationNumerics');
+    }
+
+    if (map.isEmpty) return null;
+    return jsonEncode(map);
+  }
+
   /// Parses all automation rules stored in [fieldsConfigJson].
   static List<AutomationRule> parseAutomationsFromConfig(String? fieldsConfigJson) {
     if (fieldsConfigJson == null || fieldsConfigJson.trim().isEmpty) return [];

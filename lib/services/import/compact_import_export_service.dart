@@ -1,5 +1,7 @@
 import 'dart:convert';
 import '../../database/database.dart';
+import '../../models/goal_models.dart';
+import '../../utils/duration_utils.dart';
 import '../../utils/formula_evaluator.dart';
 import 'log_import_models.dart';
 
@@ -182,18 +184,28 @@ class CompactImportExportService {
 
     final nameStr = log.name?.trim() ?? '';
 
+    final durationFields = FormulaEvaluator.parseDurationNumericsFromConfig(
+      template.fieldsConfigJson,
+    );
+
+    String fmtNum(int slot, double? val) {
+      if (val == null) return '';
+      if (durationFields[slot] == true) return DurationUtils.formatMinutes(val);
+      return _formatNumber(val);
+    }
+
     // Active numeric columns based on template configuration (up to 10)
     final numCols = <String>[];
-    numCols.add(log.numeric1 != null ? _formatNumber(log.numeric1!) : '');
-    if (_hasField(template.numeric2Label)) numCols.add(log.numeric2 != null ? _formatNumber(log.numeric2!) : '');
-    if (_hasField(template.numeric3Label)) numCols.add(log.numeric3 != null ? _formatNumber(log.numeric3!) : '');
-    if (_hasField(template.numeric4Label)) numCols.add(log.numeric4 != null ? _formatNumber(log.numeric4!) : '');
-    if (_hasField(template.numeric5Label)) numCols.add(log.numeric5 != null ? _formatNumber(log.numeric5!) : '');
-    if (_hasField(template.numeric6Label)) numCols.add(log.numeric6 != null ? _formatNumber(log.numeric6!) : '');
-    if (_hasField(template.numeric7Label)) numCols.add(log.numeric7 != null ? _formatNumber(log.numeric7!) : '');
-    if (_hasField(template.numeric8Label)) numCols.add(log.numeric8 != null ? _formatNumber(log.numeric8!) : '');
-    if (_hasField(template.numeric9Label)) numCols.add(log.numeric9 != null ? _formatNumber(log.numeric9!) : '');
-    if (_hasField(template.numeric10Label)) numCols.add(log.numeric10 != null ? _formatNumber(log.numeric10!) : '');
+    numCols.add(fmtNum(1, log.numeric1));
+    if (_hasField(template.numeric2Label)) numCols.add(fmtNum(2, log.numeric2));
+    if (_hasField(template.numeric3Label)) numCols.add(fmtNum(3, log.numeric3));
+    if (_hasField(template.numeric4Label)) numCols.add(fmtNum(4, log.numeric4));
+    if (_hasField(template.numeric5Label)) numCols.add(fmtNum(5, log.numeric5));
+    if (_hasField(template.numeric6Label)) numCols.add(fmtNum(6, log.numeric6));
+    if (_hasField(template.numeric7Label)) numCols.add(fmtNum(7, log.numeric7));
+    if (_hasField(template.numeric8Label)) numCols.add(fmtNum(8, log.numeric8));
+    if (_hasField(template.numeric9Label)) numCols.add(fmtNum(9, log.numeric9));
+    if (_hasField(template.numeric10Label)) numCols.add(fmtNum(10, log.numeric10));
 
     // Tags (excluding system tags, up to 10)
     final tags = [
@@ -943,7 +955,12 @@ class CompactImportExportService {
 
   static double? _tryParseNumber(String s) {
     if (s.trim().isEmpty) return null;
-    final cleaned = s.replaceAll(RegExp(r'[\$,₹,€,£]'), '').trim();
+    final trimmed = s.trim();
+    if (trimmed.contains(':') || RegExp(r'\d+\s*[hm]', caseSensitive: false).hasMatch(trimmed)) {
+      final dur = DurationUtils.parseDuration(trimmed);
+      if (dur != null) return dur;
+    }
+    final cleaned = trimmed.replaceAll(RegExp(r'[\$,₹,€,£]'), '').trim();
     return double.tryParse(cleaned);
   }
 
@@ -1035,5 +1052,200 @@ class CompactImportExportService {
     }
 
     return (cleanName: trimmed, emoji: null);
+  }
+
+  /// Exports a [goal], its metrics/targets, selectable [selectedEvaluations] status history,
+  /// optional [milestoneEvaluation], and deduplicated contributing logs into an AI-friendly
+  /// compact text format.
+  static String exportGoalToCompressedString({
+    required Goal goal,
+    required Template template,
+    GoalVersion? activeVersion,
+    List<GoalVersion> allVersions = const [],
+    List<GoalPeriodEvaluation> selectedEvaluations = const [],
+    MilestoneEvaluation? milestoneEvaluation,
+    bool includeTargetVersions = true,
+    bool includeContributingLogs = true,
+    List<Tag> categoryTags = const [],
+    List<Tag> allTags = const [],
+  }) {
+    final buffer = StringBuffer();
+    String fmtDate(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+    String fmtTarget(GoalCondition cond, GoalMetricTarget t) {
+      final v = t.targetValue ?? (cond == GoalCondition.atMost ? t.maxTarget ?? t.minTarget : t.minTarget ?? t.maxTarget);
+      return '${cond.symbol} ${GoalMetricDefinition.formatNumber(v)}';
+    }
+
+    final metrics = GoalMetricDefinition.parseList(
+      goal.metricsJson,
+      fallbackTitle: goal.title,
+      fallbackFormula: goal.formula,
+      fallbackUnit: goal.unitLabel,
+      fallbackCondition: goal.targetCondition,
+    );
+    final unit = goal.unitLabel?.trim();
+    final unitSuffix = (unit != null && unit.isNotEmpty) ? ' $unit' : '';
+
+    // 1. Goal Details
+    buffer.writeln('=== GOAL DETAILS ===');
+    buffer.writeln('Title: ${goal.title}');
+    buffer.writeln('Category: ${template.name}');
+    buffer.writeln('Type: ${goal.goalType}');
+    if (goal.frequency != null && goal.frequency!.isNotEmpty) {
+      buffer.writeln('Frequency: ${goal.frequency}');
+    }
+    buffer.writeln('Status: ${goal.status}');
+    if (unit != null && unit.isNotEmpty) {
+      buffer.writeln('Unit: $unit');
+    }
+    final tagFilterMode = TagFilterMode.fromString(goal.tagFilterMode);
+    if (tagFilterMode != TagFilterMode.none) {
+      final tags = _parseTagList(goal.tagFiltersJson);
+      buffer.writeln('Tag Filter: ${tagFilterMode.label}${tags.isNotEmpty ? ' (${tags.join(', ')})' : ''}');
+    }
+    if (goal.notes != null && goal.notes!.trim().isNotEmpty) {
+      buffer.writeln('Notes: ${goal.notes!.trim()}');
+    }
+    buffer.writeln('Created: ${fmtDate(goal.createdAt)}');
+    buffer.writeln();
+
+    // 2. Metrics & Active Targets
+    buffer.writeln('=== GOAL METRICS & TARGETS ===');
+    final activeTargets = activeVersion != null
+        ? GoalMetricTarget.parseMap(
+            activeVersion.metricsTargetsJson,
+            fallbackTarget: activeVersion.targetValue,
+            fallbackMin: activeVersion.minTarget,
+            fallbackMax: activeVersion.maxTarget,
+            fallbackStart: activeVersion.startValue,
+          )
+        : <String, GoalMetricTarget>{};
+
+    for (final m in metrics) {
+      final t = activeTargets[m.id] ?? activeTargets['default'] ?? const GoalMetricTarget();
+      final cond = t.condition ?? m.targetCondition;
+      final targetStr = activeVersion != null ? fmtTarget(cond, t) : 'No active target';
+      final startStr = (goal.goalType == 'milestone' && (t.startValue ?? activeVersion?.startValue) != null)
+          ? ' | Start: ${GoalMetricDefinition.formatNumber(t.startValue ?? activeVersion?.startValue)}$unitSuffix'
+          : '';
+      buffer.writeln('${m.name} | Formula: ${m.formula} | Target: $targetStr$unitSuffix$startStr');
+    }
+    if (activeVersion?.targetDate != null) {
+      buffer.writeln('Target Date: ${fmtDate(activeVersion!.targetDate!)}');
+    }
+    buffer.writeln();
+
+    // 3. Target Versions (optional)
+    if (includeTargetVersions && allVersions.isNotEmpty) {
+      buffer.writeln('=== TARGET VERSIONS (${allVersions.length}) ===');
+      for (final v in allVersions) {
+        final fromStr = fmtDate(v.effectiveFrom);
+        final toStr = v.effectiveTo != null ? fmtDate(v.effectiveTo!) : 'Present';
+        final vTargets = GoalMetricTarget.parseMap(
+          v.metricsTargetsJson,
+          fallbackTarget: v.targetValue,
+          fallbackMin: v.minTarget,
+          fallbackMax: v.maxTarget,
+          fallbackStart: v.startValue,
+        );
+        final parts = metrics.map((m) {
+          final t = vTargets[m.id] ?? vTargets['default'] ?? const GoalMetricTarget();
+          final cond = t.condition ?? m.targetCondition;
+          return '${m.name}: ${fmtTarget(cond, t)}$unitSuffix';
+        }).join(', ');
+        buffer.writeln('$fromStr..$toStr | $parts');
+      }
+      buffer.writeln();
+    }
+
+    // 4. Milestone Progress (if milestone goal)
+    if (milestoneEvaluation != null) {
+      buffer.writeln('=== MILESTONE PROGRESS ===');
+      buffer.writeln(
+        'Start: ${GoalMetricDefinition.formatNumber(milestoneEvaluation.startValue)}$unitSuffix | '
+        'Current: ${GoalMetricDefinition.formatNumber(milestoneEvaluation.currentValue)}$unitSuffix | '
+        'Target: ${GoalMetricDefinition.formatNumber(milestoneEvaluation.targetValue)}$unitSuffix | '
+        'Progress: ${milestoneEvaluation.progressPercentage.toStringAsFixed(1)}% | '
+        'Days Left: ${milestoneEvaluation.daysRemaining}',
+      );
+      for (final me in milestoneEvaluation.metricEvaluations) {
+        final cond = me.target.condition ?? me.metric.targetCondition;
+        buffer.writeln(
+          '  ${me.metric.name}: ${GoalMetricDefinition.formatNumber(me.evaluatedValue)}$unitSuffix '
+          '(${fmtTarget(cond, me.target)}$unitSuffix) [${me.status.name}]',
+        );
+      }
+      buffer.writeln();
+    }
+
+    // 5. Selectable Status History (for recurring goals)
+    if (selectedEvaluations.isNotEmpty) {
+      buffer.writeln('=== GOAL STATUS HISTORY (${selectedEvaluations.length} periods) ===');
+      for (final ev in selectedEvaluations) {
+        final range = '${fmtDate(ev.period.start)}..${fmtDate(ev.period.end)}';
+        final metricParts = ev.metricEvaluations.isNotEmpty
+            ? ev.metricEvaluations.map((me) {
+                final cond = me.target.condition ?? me.metric.targetCondition;
+                return '${me.metric.name}: ${GoalMetricDefinition.formatNumber(me.evaluatedValue)}$unitSuffix (${fmtTarget(cond, me.target)}$unitSuffix, ${me.status.name})';
+              }).join('; ')
+            : 'Value: ${GoalMetricDefinition.formatNumber(ev.evaluatedValue)}$unitSuffix';
+        buffer.writeln(
+          '${ev.period.label} ($range) | ${ev.status.name} | ${(ev.progress * 100).toStringAsFixed(0)}% | '
+          'Logs: ${ev.contributingLogs.length} | $metricParts',
+        );
+      }
+      buffer.writeln();
+    }
+
+    // 6. Contributing Logs (compressed format matching normal log export)
+    if (includeContributingLogs) {
+      final seenIds = <String>{};
+      final contributing = <Log>[];
+      for (final ev in selectedEvaluations) {
+        for (final l in ev.contributingLogs) {
+          if (seenIds.add(l.id)) {
+            contributing.add(l);
+          }
+        }
+      }
+      if (milestoneEvaluation != null) {
+        for (final l in milestoneEvaluation.consideredLogs) {
+          if (seenIds.add(l.id)) {
+            contributing.add(l);
+          }
+        }
+      }
+      contributing.sort((a, b) => b.logTime.compareTo(a.logTime));
+
+      buffer.writeln('=== CONTRIBUTING LOGS (${contributing.length}) ===');
+      if (contributing.isEmpty) {
+        buffer.writeln('(No contributing logs in selected scope)');
+      } else {
+        buffer.write(
+          exportLogsToCompressedString(
+            template: template,
+            templates: [template],
+            logs: contributing,
+            categoryTags: categoryTags,
+            allTags: allTags,
+          ),
+        );
+      }
+    }
+
+    return buffer.toString().trimRight();
+  }
+
+  static List<String> _parseTagList(String? jsonStr) {
+    if (jsonStr == null || jsonStr.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(jsonStr);
+      if (decoded is List) {
+        return decoded.map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList();
+      }
+    } catch (_) {}
+    return const [];
   }
 }

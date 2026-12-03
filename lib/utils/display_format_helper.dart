@@ -1,4 +1,6 @@
 import '../database/database.dart';
+import 'duration_utils.dart';
+import 'formula_evaluator.dart';
 
 /// Utility for interpolating, evaluating, and generating log display format patterns.
 ///
@@ -63,10 +65,24 @@ class DisplayFormatHelper {
       template?.unit10Label,
     ];
 
+    final durationFields = FormulaEvaluator.parseDurationNumericsFromConfig(
+      template?.fieldsConfigJson,
+    );
+
+    String formatSlot(int oneBasedIndex, double value) {
+      if (durationFields[oneBasedIndex] == true) {
+        return DurationUtils.formatMinutes(value);
+      }
+      return formatNumber(value);
+    }
+
     if (format != null && format.trim().isNotEmpty) {
       final evaluated = evaluateFormat(
         format: format,
-        numericValues: numValues.map((v) => v != null ? formatNumber(v) : '').toList(),
+        numericValues: [
+          for (int i = 0; i < numValues.length; i++)
+            numValues[i] != null ? formatSlot(i + 1, numValues[i]!) : '',
+        ],
         numericLabels: numLabels,
         unitLabels: unitLabels,
       );
@@ -78,8 +94,9 @@ class DisplayFormatHelper {
     for (int i = 0; i < numValues.length; i++) {
       final v = numValues[i];
       if (v != null) {
-        final unit = unitLabels[i]?.trim() ?? '';
-        parts.add('${formatNumber(v)}${unit.isNotEmpty ? ' $unit' : ''}');
+        final isDuration = durationFields[i + 1] == true;
+        final unit = isDuration ? '' : (unitLabels[i]?.trim() ?? '');
+        parts.add('${formatSlot(i + 1, v)}${unit.isNotEmpty ? ' $unit' : ''}');
       }
     }
 

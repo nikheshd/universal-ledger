@@ -16,11 +16,13 @@ import '../../models/automation_rule.dart';
 import '../../services/category_order_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_haptics.dart';
+import '../../utils/duration_utils.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/planned_log_helper.dart';
 import '../../utils/repetition_calculator.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/category_picker_modal.dart';
+import '../../widgets/duration_timer_card.dart';
 import '../../widgets/tag_box.dart';
 import '../tags/tag_manager_modal.dart';
 import 'logs_screen.dart';
@@ -66,6 +68,18 @@ class QuickLogBottomSheet extends StatefulWidget {
   /// Optional pre-selected date and time when creating a new log from calendar inspection.
   final DateTime? initialDateTime;
 
+  /// When non-null, renders this sheet in full-screen timer mode for the given
+  /// 1-based Duration numeric slot, pinning [DurationTimerCard] at the top.
+  final int? fullScreenTimerFieldIndex;
+
+  /// Optional draft overrides when transitioning from Quick Log sheet to full-screen timer.
+  final Map<int, String>? initialDraftExpressions;
+  final String? initialDraftName;
+  final String? initialDraftNotes;
+  final List<String>? initialDraftTags;
+  final List<Log>? initialDraftChildLogs;
+  final DateTime? initialDraftTime;
+
   /// Creates a [QuickLogBottomSheet] for the specified [template] and optional [existingLog] or [existingRepetitiveLog].
   const QuickLogBottomSheet({
     super.key,
@@ -81,6 +95,13 @@ class QuickLogBottomSheet extends StatefulWidget {
     this.initialChildLogs,
     this.initialParentLogs,
     this.initialDateTime,
+    this.fullScreenTimerFieldIndex,
+    this.initialDraftExpressions,
+    this.initialDraftName,
+    this.initialDraftNotes,
+    this.initialDraftTags,
+    this.initialDraftChildLogs,
+    this.initialDraftTime,
   });
 
   /// Displays the [QuickLogBottomSheet] for the given [template] and optional [existingLog] or [existingRepetitiveLog].
@@ -171,12 +192,16 @@ class _NumericFieldInfo {
   /// Whether this numeric field can be edited by the user directly.
   final bool isEditable;
 
+  /// Whether this numeric field represents a duration (hr:min stored in minutes).
+  final bool isDuration;
+
   /// Creates a configuration description for a numeric tab.
   const _NumericFieldInfo({
     required this.index,
     required this.label,
     required this.unit,
     this.isEditable = true,
+    this.isDuration = false,
   });
 }
 
@@ -225,6 +250,12 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   late DateTime _selectedTime;
   late final List<_NumericFieldInfo> _fields;
   late int _activeFieldIndex;
+  final Map<int, String> _durationHrExprs = {};
+  final Map<int, String> _durationMinExprs = {};
+  bool _editingDurationMinutes = false;
+  final DurationTimerController _timerController = DurationTimerController();
+
+  bool get _isFullScreenTimer => widget.fullScreenTimerFieldIndex != null;
 
   bool _isCopiedCreation = false;
 
@@ -507,11 +538,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   void _onCountChanged(String val) {
     final count = int.tryParse(val.trim());
     if (count != null && count > 0) {
+      final completed = isEditingRepetitive ? widget.existingRepetitiveLog!.completedCount : 0;
+      final remainingCount = (count - completed).clamp(1, count);
       setState(() {
         _tillDate = RepetitionCalculator.calculateEndDate(
           startDate: _selectedTime,
           frequency: _frequency,
-          count: count,
+          count: remainingCount,
           dayOfWeek: _dayOfWeek,
           dayOfMonth: _dayOfMonth,
           monthOfYear: _monthOfYear,
@@ -533,7 +566,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       setState(() {
         _tillDate = picked;
         _showRepetitionValidation = false;
-        final count = RepetitionCalculator.calculateCount(
+        final remainingCount = RepetitionCalculator.calculateCount(
           startDate: _selectedTime,
           frequency: _frequency,
           endDate: picked,
@@ -542,7 +575,8 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           monthOfYear: _monthOfYear,
           time: _scheduledTime,
         );
-        _countController.text = count.toString();
+        final completed = isEditingRepetitive ? widget.existingRepetitiveLog!.completedCount : 0;
+        _countController.text = (completed + remainingCount).toString();
       });
     }
   }
@@ -587,11 +621,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   void _recalculateLinkedDuration() {
     final count = int.tryParse(_countController.text.trim());
+    final completed = isEditingRepetitive ? widget.existingRepetitiveLog!.completedCount : 0;
     if (count != null && count > 0) {
+      final remainingCount = (count - completed).clamp(1, count);
       _tillDate = RepetitionCalculator.calculateEndDate(
         startDate: _selectedTime,
         frequency: _frequency,
-        count: count,
+        count: remainingCount,
         dayOfWeek: _dayOfWeek,
         dayOfMonth: _dayOfMonth,
         monthOfYear: _monthOfYear,
@@ -609,7 +645,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         daysOfWeek: _frequency == RepetitionFrequency.selectedDays ? _selectedDaysOfWeek.toList() : null,
         time: _scheduledTime,
       );
-      _countController.text = newCount.toString();
+      _countController.text = (completed + newCount).toString();
     }
   }
 
@@ -1098,18 +1134,99 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
 
   bool _isHandlingBackPress = false;
   bool _isPopped = false;
+  bool _savedInFullScreen = false;
 
-  void _safePop() {
+  void _safePop([dynamic result]) {
     if (_isPopped || !mounted) return;
     _isPopped = true;
     _canPopNow = true;
-    Navigator.of(context).pop();
+    final effectiveResult =
+        (result == null && _isFullScreenTimer && _savedInFullScreen)
+            ? {'saved': true}
+            : result;
+    Navigator.of(context).pop(effectiveResult);
+  }
+
+  bool get _shouldStampTimeFromTimer =>
+      _isFullScreenTimer &&
+      _timerController.hasStartedOrResumed &&
+      widget.onSaveCustom == null &&
+      widget.onSaveCustomWithChildren == null;
+
+  Map<String, dynamic> _buildDraftResult() {
+    if (_isFullScreenTimer) {
+      _timerController.pause();
+      final timerIdx = widget.fullScreenTimerFieldIndex!;
+      final floored = _timerController.elapsedSeconds ~/ 60;
+      if (floored > 0 || _timerController.hasInteracted) {
+        _expressions[timerIdx] = '$floored';
+      }
+      if (_shouldStampTimeFromTimer) {
+        _selectedTime = DateTime.now();
+      }
+    }
+    return {
+      'saved': false,
+      'expressions': Map<int, String>.from(_expressions),
+      'name': _logNameController.text,
+      'notes': _notesController.text,
+      'tags': List<String>.from(_selectedTags),
+      'childLogs': List<Log>.from(_childLogs),
+      'time': _selectedTime,
+    };
   }
 
   Future<void> _handleBackPress() async {
     if (_isHandlingBackPress || _isPopped || !mounted) return;
     _isHandlingBackPress = true;
     try {
+      if (_isFullScreenTimer) {
+        final hasTimerActivity = _timerController.isRunning ||
+            _timerController.hasInteracted ||
+            _hasUserModifiedInput();
+        if (!hasTimerActivity) {
+          _safePop();
+          return;
+        }
+
+        final action = await showDialog<String>(
+          context: context,
+          builder: (dialogCtx) => AlertDialog(
+            title: const Text('Leave timer?'),
+            content: const Text(
+              'Apply the current timer value back to your log draft, or discard timer changes?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop('stay'),
+                child: const Text('Stay'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(dialogCtx).colorScheme.error,
+                ),
+                onPressed: () => Navigator.of(dialogCtx).pop('discard'),
+                child: const Text('Discard'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogCtx).pop('apply'),
+                child: const Text('Apply & Return'),
+              ),
+            ],
+          ),
+        );
+
+        if (!mounted || _isPopped) return;
+        if (action == 'apply') {
+          AppHaptics.confirm();
+          _safePop(_buildDraftResult());
+        } else if (action == 'discard') {
+          AppHaptics.heavy();
+          _safePop();
+        }
+        return;
+      }
+
       if (!_hasUserModifiedInput()) {
         _safePop();
         return;
@@ -1408,6 +1525,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     final t = widget.template;
     _formulas = FormulaEvaluator.parseFormulasFromConfig(t.fieldsConfigJson);
     final editableMap = FormulaEvaluator.parseEditableFromConfig(t.fieldsConfigJson);
+    final durationMap = FormulaEvaluator.parseDurationNumericsFromConfig(t.fieldsConfigJson);
 
     final list = <_NumericFieldInfo>[];
     void addSlot(int i, String? label, String? unit) {
@@ -1417,6 +1535,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           label: label,
           unit: unit ?? '',
           isEditable: editableMap[i] ?? true,
+          isDuration: durationMap[i] ?? false,
         ));
       }
     }
@@ -1432,9 +1551,43 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     addSlot(9, t.numeric9Label, t.unit9Label);
     addSlot(10, t.numeric10Label, t.unit10Label);
 
+    if (widget.initialDraftExpressions != null) {
+      _expressions
+        ..clear()
+        ..addAll(widget.initialDraftExpressions!);
+    }
+    if (widget.initialDraftName != null) {
+      _logNameController.text = widget.initialDraftName!;
+    }
+    if (widget.initialDraftNotes != null) {
+      _notesController.text = widget.initialDraftNotes!;
+      if (widget.initialDraftNotes!.trim().isNotEmpty) {
+        _showNotes = true;
+      }
+    }
+    if (widget.initialDraftTags != null) {
+      _selectedTags = List.from(widget.initialDraftTags!);
+    }
+    if (widget.initialDraftChildLogs != null) {
+      _childLogs = List.from(widget.initialDraftChildLogs!);
+      _showChildLogs = _childLogs.isNotEmpty;
+    }
+    if (widget.initialDraftTime != null) {
+      _selectedTime = widget.initialDraftTime!;
+    }
+
     _fields = list;
     if (list.isNotEmpty) {
-      _activeFieldIndex = list.firstWhere((f) => f.isEditable, orElse: () => list.first).index;
+      final candidateList = _isFullScreenTimer
+          ? list.where((f) => f.index != widget.fullScreenTimerFieldIndex).toList()
+          : list;
+      if (candidateList.isNotEmpty) {
+        _activeFieldIndex = candidateList
+            .firstWhere((f) => f.isEditable, orElse: () => candidateList.first)
+            .index;
+      } else {
+        _activeFieldIndex = list.first.index;
+      }
     } else {
       _activeFieldIndex = 1;
     }
@@ -1454,6 +1607,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           if (matches.isNotEmpty) {
             final t = matches.first;
             final enrichedEditMap = FormulaEvaluator.parseEditableFromConfig(t.fieldsConfigJson);
+            final enrichedDurationMap = FormulaEvaluator.parseDurationNumericsFromConfig(t.fieldsConfigJson);
             final list = <_NumericFieldInfo>[];
             void addSlot(int i, String? label, String? unit) {
               if (label != null && label.isNotEmpty) {
@@ -1462,6 +1616,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                   label: label,
                   unit: unit ?? '',
                   isEditable: enrichedEditMap[i] ?? true,
+                  isDuration: enrichedDurationMap[i] ?? false,
                 ));
               }
             }
@@ -1600,9 +1755,208 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   /// If the active field has an auto-calculating formula:
   /// - Typing a numeric key or decimal replaces the auto-calculated value (manual override).
   /// - Pressing 'C' clears the override and resets the field back to auto-calculation.
+  void _ensureDurationParts(int fieldIndex) {
+    if (_durationHrExprs.containsKey(fieldIndex) ||
+        _durationMinExprs.containsKey(fieldIndex)) {
+      return;
+    }
+    final expr = _expressions[fieldIndex] ?? '';
+    final eval = _evaluate(expr);
+    if (eval != null) {
+      final split = DurationUtils.splitMinutes(eval);
+      _durationHrExprs[fieldIndex] = split.hours > 0 ? '${split.hours}' : '';
+      _durationMinExprs[fieldIndex] =
+          split.minutes > 0 ? '${split.minutes}' : (split.hours == 0 ? '0' : '');
+    }
+  }
+
+  Future<void> _openFullScreenTimer() async {
+    if (!_activeFieldInfo.isDuration || !_activeFieldInfo.isEditable) return;
+    AppHaptics.tap();
+    FocusScope.of(context).unfocus();
+    if (_showNumpad) {
+      setState(() => _showNumpad = false);
+    }
+
+    final logsBloc = context.read<LogsBloc>();
+    TagsBloc? tagsBloc;
+    try {
+      tagsBloc = context.read<TagsBloc>();
+    } catch (_) {}
+    TemplatesBloc? templatesBloc;
+    try {
+      templatesBloc = context.read<TemplatesBloc>();
+    } catch (_) {}
+    RepetitiveLogsBloc? repBloc;
+    try {
+      repBloc = context.read<RepetitiveLogsBloc>();
+    } catch (_) {}
+
+    final result = await Navigator.of(context).push<dynamic>(
+      MaterialPageRoute(
+        builder: (_) => MultiBlocProvider(
+          providers: [
+            BlocProvider<LogsBloc>.value(value: logsBloc),
+            if (tagsBloc != null) BlocProvider<TagsBloc>.value(value: tagsBloc),
+            if (templatesBloc != null)
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+            if (repBloc != null)
+              BlocProvider<RepetitiveLogsBloc>.value(value: repBloc),
+          ],
+          child: QuickLogBottomSheet(
+            template: widget.template,
+            existingLog: widget.existingLog,
+            existingRepetitiveLog: widget.existingRepetitiveLog,
+            existingScheduledLog: widget.existingScheduledLog,
+            copiedFromLog: widget.copiedFromLog,
+            parentLogId: widget.parentLogId,
+            onSaveCustom: widget.onSaveCustom,
+            onSaveCustomWithChildren: widget.onSaveCustomWithChildren,
+            onDeleteCustom: widget.onDeleteCustom,
+            initialChildLogs: widget.initialChildLogs,
+            initialParentLogs: widget.initialParentLogs,
+            initialDateTime: widget.initialDateTime,
+            fullScreenTimerFieldIndex: _activeFieldIndex,
+            initialDraftExpressions: Map<int, String>.from(_expressions),
+            initialDraftName: _logNameController.text,
+            initialDraftNotes: _notesController.text,
+            initialDraftTags: List<String>.from(_selectedTags),
+            initialDraftChildLogs: List<Log>.from(_childLogs),
+            initialDraftTime: _selectedTime,
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+    if (result is Map<String, dynamic>) {
+      if (result['saved'] == true) {
+        _safePop();
+        return;
+      }
+      setState(() {
+        final exprs = result['expressions'] as Map<int, String>?;
+        if (exprs != null) {
+          _expressions
+            ..clear()
+            ..addAll(exprs);
+          _durationHrExprs.clear();
+          _durationMinExprs.clear();
+        }
+        if (result['name'] is String) {
+          _logNameController.text = result['name'] as String;
+        }
+        if (result['notes'] is String) {
+          _notesController.text = result['notes'] as String;
+          _showNotes = _notesController.text.trim().isNotEmpty;
+        }
+        if (result['tags'] is List<String>) {
+          _selectedTags = List<String>.from(result['tags'] as List<String>);
+        }
+        if (result['childLogs'] is List<Log>) {
+          _childLogs = List<Log>.from(result['childLogs'] as List<Log>);
+          _showChildLogs = _childLogs.isNotEmpty;
+        }
+        if (result['time'] is DateTime) {
+          _selectedTime = result['time'] as DateTime;
+        }
+        _recomputeFormulas();
+      });
+    }
+  }
+
+  void _handleDurationKeyPress(String key) {
+    _ensureDurationParts(_activeFieldIndex);
+
+    if (key == '✓' || key == 'OK') {
+      if (!_editingDurationMinutes) {
+        setState(() {
+          _editingDurationMinutes = true;
+        });
+        return;
+      }
+      setState(() {
+        _recomputeFormulas();
+        final isLogCreation = !isEditing &&
+            !isEditingRepetitive &&
+            !isEditingScheduled &&
+            widget.copiedFromLog == null;
+        if (isLogCreation) {
+          final currentIdx = _fields.indexWhere((f) => f.index == _activeFieldIndex);
+          int nextIndex = -1;
+          for (int i = currentIdx + 1; i < _fields.length; i++) {
+            if (_fields[i].isEditable) {
+              nextIndex = _fields[i].index;
+              break;
+            }
+          }
+          if (nextIndex != -1) {
+            _activeFieldIndex = nextIndex;
+            _editingDurationMinutes = false;
+            _showNumpad = true;
+            _scrollToActiveField();
+          } else {
+            _showNumpad = false;
+          }
+        } else {
+          _showNumpad = false;
+        }
+      });
+      return;
+    }
+
+    setState(() {
+      if (key == 'C') {
+        _durationHrExprs[_activeFieldIndex] = '';
+        _durationMinExprs[_activeFieldIndex] = '';
+        _currentExpr = '';
+        _recomputeFormulas();
+        return;
+      }
+
+      final targetMap = _editingDurationMinutes ? _durationMinExprs : _durationHrExprs;
+      var current = targetMap[_activeFieldIndex] ?? '';
+
+      if (key == '⌫') {
+        if (current.isNotEmpty) {
+          targetMap[_activeFieldIndex] = current.substring(0, current.length - 1);
+        }
+      } else if (RegExp(r'^[0-9]$').hasMatch(key)) {
+        final next = (current == '0') ? key : '$current$key';
+        final parsed = int.tryParse(next);
+        if (parsed == null) return;
+        if (_editingDurationMinutes) {
+          if (parsed > 59 || next.length > 2) return;
+        } else {
+          if (parsed > 999 || next.length > 3) return;
+        }
+        targetMap[_activeFieldIndex] = next;
+      } else {
+        // Ignore operators/decimals in duration hr/min mode
+        return;
+      }
+
+      final hStr = _durationHrExprs[_activeFieldIndex] ?? '';
+      final mStr = _durationMinExprs[_activeFieldIndex] ?? '';
+      if (hStr.isEmpty && mStr.isEmpty) {
+        _currentExpr = '';
+      } else {
+        final h = int.tryParse(hStr) ?? 0;
+        final m = int.tryParse(mStr) ?? 0;
+        _currentExpr = '${h * 60 + m}';
+      }
+      _recomputeFormulas();
+    });
+  }
+
   void _onKeyPress(String key) {
     if (_fields.isEmpty || !_activeFieldInfo.isEditable) return;
     AppHaptics.tap();
+
+    if (_activeFieldInfo.isDuration) {
+      _handleDurationKeyPress(key);
+      return;
+    }
 
     if (key == '✓' || key == 'OK') {
       setState(() {
@@ -1762,6 +2116,10 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   ///
   /// Shows [evaluated] when an expression was computed, or raw [_currentExpr].
   String _getDisplayText(double? evaluated, bool hasExpr) {
+    if (_activeFieldInfo.isDuration) {
+      if (_currentExpr.isEmpty) return '0:00';
+      if (evaluated != null) return DurationUtils.formatMinutes(evaluated);
+    }
     if (_currentExpr.isEmpty) return '0';
     if (!hasExpr) {
       return _currentExpr;
@@ -1776,6 +2134,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     return _currentExpr;
   }
 
+  /// Formats [dt] into human-readable relative time (e.g. `'Today, 2:30 PM'`).
   /// Formats [dt] into human-readable relative time (e.g. `'Today, 2:30 PM'`).
   String _formatTime(DateTime dt) {
     final now = DateTime.now();
@@ -1856,7 +2215,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         content: Text(
           isEditingRepetitive
               ? 'Are you sure you want to cancel this repetitive schedule?'
-              : 'Are you sure you want to delete this log?',
+              : (widget.existingScheduledLog != null && _childLogs.isNotEmpty
+                  ? 'Are you sure you want to delete this scheduled log and its ${_childLogs.length} child ${_childLogs.length == 1 ? 'log' : 'logs'}?'
+                  : 'Are you sure you want to delete this log?'),
         ),
         actions: [
           TextButton(
@@ -1963,6 +2324,19 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   /// Evaluates all tab calculations and dispatches either [UpdateLogRequested] or [SaveLogRequested].
   void _onConfirm() {
     if (_isPopped) return;
+    if (_isFullScreenTimer) {
+      _timerController.pause();
+      final timerIdx = widget.fullScreenTimerFieldIndex!;
+      final floored = _timerController.elapsedSeconds ~/ 60;
+      if (floored > 0 || _timerController.hasInteracted) {
+        _expressions[timerIdx] = '$floored';
+      }
+      if (_shouldStampTimeFromTimer) {
+        _selectedTime = DateTime.now();
+      }
+      _recomputeFormulas();
+      _savedInFullScreen = true;
+    }
     final num1 = _evaluate(_expressions[1] ?? '');
     final num2 = _evaluate(_expressions[2] ?? '');
     final num3 = _evaluate(_expressions[3] ?? '');
@@ -2919,8 +3293,17 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       }
     }
     final titleSuggestions = _getTitleSuggestions(sourceLogs, _logNameController.text);
+    final visibleFields = _isFullScreenTimer
+        ? _fields.where((f) => f.index != widget.fullScreenTimerFieldIndex).toList()
+        : _fields;
+    final timerFieldInfo = _isFullScreenTimer
+        ? _fields.firstWhere(
+            (f) => f.index == widget.fullScreenTimerFieldIndex,
+            orElse: () => _activeFieldInfo,
+          )
+        : null;
 
-    return PopScope(
+    final bodyContent = PopScope(
       canPop: _canPopNow,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
@@ -2938,16 +3321,34 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           }
         },
         child: SafeArea(
+          top: !_isFullScreenTimer,
           child: Padding(
           padding: EdgeInsets.only(
             left: styles?.spacingMedium ?? 16.0,
             right: styles?.spacingMedium ?? 16.0,
-            top: styles?.spacingLarge ?? 24.0,
-            bottom: bottomInset + (styles?.spacingSmall ?? 8.0),
+            top: _isFullScreenTimer ? (styles?.spacingSmall ?? 8.0) : (styles?.spacingLarge ?? 24.0),
+            bottom: _isFullScreenTimer ? (styles?.spacingMedium ?? 16.0) : (bottomInset + (styles?.spacingSmall ?? 8.0)),
           ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: _isFullScreenTimer ? MainAxisSize.max : MainAxisSize.min,
             children: [
+              if (_isFullScreenTimer && timerFieldInfo != null) ...[
+                DurationTimerCard(
+                  fieldLabel: timerFieldInfo.label,
+                  accentColor: accentColor,
+                  initialMinutes: _evaluate(_expressions[timerFieldInfo.index] ?? ''),
+                  controller: _timerController,
+                  onFlooredMinutesChanged: (floored) {
+                    setState(() {
+                      _expressions[timerFieldInfo.index] = '$floored';
+                      _durationHrExprs.remove(timerFieldInfo.index);
+                      _durationMinExprs.remove(timerFieldInfo.index);
+                      _recomputeFormulas();
+                    });
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
               // Scrollable Content Area: Header, Name, Notes, Tags, Parents, Children, Field Tabs, Value Display
               Flexible(
                 child: SingleChildScrollView(
@@ -3318,21 +3719,23 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         ),
 
               // If multi-field template, show field selector tabs
-              if (_fields.length > 1) ...[
+              if (visibleFields.length > 1) ...[
                 const SizedBox(height: 10),
                 SizedBox(
                   height: 36,
                   child: ListView.separated(
                     controller: _fieldTabsScrollController,
                     scrollDirection: Axis.horizontal,
-                    itemCount: _fields.length,
+                    itemCount: visibleFields.length,
                     separatorBuilder: (_, index) => const SizedBox(width: 8),
                     itemBuilder: (context, idx) {
-                      final field = _fields[idx];
+                      final field = visibleFields[idx];
                       final tabKey = _fieldTabKeys.putIfAbsent(field.index, () => GlobalKey());
                       final isSelected = field.index == _activeFieldIndex;
                       final fieldVal = _evaluate(_expressions[field.index] ?? '');
-                      final valText = fieldVal != null ? ' (${_formatNumber(fieldVal)})' : '';
+                      final valText = fieldVal != null
+                          ? ' (${field.isDuration ? DurationUtils.formatMinutes(fieldVal) : _formatNumber(fieldVal)})'
+                          : '';
                       final hasFormula = _formulas.containsKey(field.index);
                       final isAuto = hasFormula && !_manuallyOverridden.contains(field.index);
                       final fxTag = !field.isEditable
@@ -3376,7 +3779,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                 ),
               ],
 
-              if (_fields.isNotEmpty) ...[
+              if (visibleFields.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 GestureDetector(
                   key: const Key('numeric_value_display'),
@@ -3449,7 +3852,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                               ),
                             ),
                           ),
-                        if (hasExpression)
+                        if (hasExpression && !_activeFieldInfo.isDuration)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 2.0),
                             child: Text(
@@ -3462,43 +3865,179 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                _getDisplayText(evaluatedCurrent, hasExpression),
-                                style: theme.textTheme.headlineLarge?.copyWith(
-                                  fontSize: 40,
-                                  fontWeight: FontWeight.bold,
-                                  color: _currentExpr.isEmpty
-                                      ? colorScheme.onSurface.withValues(alpha: 0.3)
-                                      : colorScheme.onSurface,
+                        if (_activeFieldInfo.isDuration) ...[
+                          Builder(
+                            builder: (context) {
+                              _ensureDurationParts(_activeFieldIndex);
+                              final hStr = _durationHrExprs[_activeFieldIndex] ?? '';
+                              final mStr = _durationMinExprs[_activeFieldIndex] ?? '';
+                              final hrSelected = _showNumpad && !_editingDurationMinutes;
+                              final minSelected = _showNumpad && _editingDurationMinutes;
+
+                              Widget buildUnitBox({
+                                required Key boxKey,
+                                required String valueText,
+                                required bool isEmpty,
+                                required String unitLabel,
+                                required bool isSelected,
+                                required VoidCallback onTap,
+                              }) {
+                                return GestureDetector(
+                                  key: boxKey,
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: onTap,
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 150),
+                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? accentColor.withValues(alpha: 0.14)
+                                          : colorScheme.surface.withValues(alpha: 0.55),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? accentColor
+                                            : colorScheme.outlineVariant.withValues(alpha: 0.45),
+                                        width: isSelected ? 2.0 : 1.0,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                                      textBaseline: TextBaseline.alphabetic,
+                                      children: [
+                                        Text(
+                                          valueText,
+                                          style: theme.textTheme.headlineLarge?.copyWith(
+                                            fontSize: 36,
+                                            fontWeight: FontWeight.bold,
+                                            color: isEmpty
+                                                ? colorScheme.onSurface.withValues(alpha: 0.3)
+                                                : colorScheme.onSurface,
+                                            fontFeatures: const [FontFeature.tabularFigures()],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          unitLabel,
+                                          style: theme.textTheme.titleMedium?.copyWith(
+                                            color: isSelected ? accentColor : colorScheme.onSurfaceVariant,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              return Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  buildUnitBox(
+                                    boxKey: const Key('duration_hr_selector'),
+                                    valueText: hStr.isEmpty ? '0' : hStr,
+                                    isEmpty: hStr.isEmpty,
+                                    unitLabel: 'hr',
+                                    isSelected: hrSelected,
+                                    onTap: () {
+                                      AppHaptics.selection();
+                                      setState(() => _editingDurationMinutes = false);
+                                      _openNumpad();
+                                    },
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    child: Text(
+                                      ':',
+                                      style: theme.textTheme.headlineMedium?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  buildUnitBox(
+                                    boxKey: const Key('duration_min_selector'),
+                                    valueText: mStr.isEmpty ? '00' : mStr,
+                                    isEmpty: mStr.isEmpty,
+                                    unitLabel: 'min',
+                                    isSelected: minSelected,
+                                    onTap: () {
+                                      AppHaptics.selection();
+                                      setState(() => _editingDurationMinutes = true);
+                                      _openNumpad();
+                                    },
+                                  ),
+                                  if (!_isFullScreenTimer && _activeFieldInfo.isEditable) ...[
+                                    const SizedBox(width: 10),
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        color: accentColor.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: accentColor.withValues(alpha: 0.35),
+                                        ),
+                                      ),
+                                      child: IconButton(
+                                        key: const Key('open_duration_timer_button'),
+                                        tooltip: 'Open Full-Screen Timer',
+                                        icon: Icon(
+                                          Icons.timer_outlined,
+                                          color: accentColor,
+                                        ),
+                                        onPressed: _openFullScreenTimer,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
+                          ),
+                        ] else ...[
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  _getDisplayText(evaluatedCurrent, hasExpression),
+                                  style: theme.textTheme.headlineLarge?.copyWith(
+                                    fontSize: 40,
+                                    fontWeight: FontWeight.bold,
+                                    color: _currentExpr.isEmpty
+                                        ? colorScheme.onSurface.withValues(alpha: 0.3)
+                                        : colorScheme.onSurface,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                            if (_activeField.unit.isNotEmpty) ...[
-                              const SizedBox(width: 8),
-                              Text(
-                                _activeField.unit,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  color: accentColor,
-                                  fontWeight: FontWeight.bold,
+                              if (_activeField.unit.isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  _activeField.unit,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    color: accentColor,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
-                          ],
-                        ),
+                          ),
+                        ],
                         if (!_showNumpad && _activeFieldInfo.isEditable) ...[
                           const SizedBox(height: 4),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.edit_outlined, size: 12, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
+                              Icon(
+                                _activeFieldInfo.isDuration
+                                    ? Icons.schedule_rounded
+                                    : Icons.edit_outlined,
+                                size: 12,
+                                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                              ),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
@@ -3524,7 +4063,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             ),
 
             // Fixed / Docked Numpad (attached to bottom of screen at all times when open)
-            if (_fields.isNotEmpty && _showNumpad) ...[
+            if (visibleFields.isNotEmpty && _showNumpad) ...[
               const SizedBox(height: 10),
               _buildKeypad(context, accentColor),
             ],
@@ -3578,7 +4117,42 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     ),
   ),
 );
-}
+
+    if (_isFullScreenTimer) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: _handleBackPress,
+          ),
+          title: Row(
+            children: [
+              Text(widget.template.icon ?? '📁', style: const TextStyle(fontSize: 20)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.template.name,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              key: const Key('timer_apply_return_button'),
+              onPressed: () {
+                AppHaptics.confirm();
+                _safePop(_buildDraftResult());
+              },
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+        body: bodyContent,
+      );
+    }
+    return bodyContent;
+  }
 
   Future<void> _loadRelations() async {
     if (!mounted) return;

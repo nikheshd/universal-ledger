@@ -573,11 +573,15 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
         }
       }
 
+      final normalizedEnd = event.endDate != null
+          ? DateTime(event.endDate!.year, event.endDate!.month, event.endDate!.day, 23, 59, 59, 999)
+          : null;
+
       bool isNowFinished = false;
       if (event.totalCount != null && existing.completedCount >= event.totalCount!) {
         isNowFinished = true;
       }
-      if (event.endDate != null && nextDue.isAfter(event.endDate!)) {
+      if (normalizedEnd != null && nextDue.isAfter(normalizedEnd)) {
         isNowFinished = true;
       }
 

@@ -198,7 +198,7 @@ class _HomeOverviewCardState extends State<HomeOverviewCard>
         ? widget.templateMap[widget.selectedTemplateId]
         : null;
 
-    final bool animateStreakFire = prefState?.animateStreakFire ?? true;
+    final bool animateStreakFire = prefState?.bootupAnimations ?? true;
     final bool bootupEnabled = prefState?.bootupAnimations ?? widget.bootupAnimationsEnabled;
 
     return AnimatedBuilder(

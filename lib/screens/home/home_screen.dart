@@ -39,6 +39,9 @@ import '../templates/import_logs_modal.dart';
 import 'activity_hub_widget.dart';
 import 'calendar_card.dart';
 import 'day_inspection_sheet.dart';
+import '../../models/goal_dashboard_models.dart';
+import '../../services/goal_dashboard_service.dart';
+import '../../widgets/goal_charts/goal_dashboard_card.dart';
 import 'home_goal_card.dart';
 import 'overview_card.dart';
 
@@ -123,6 +126,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) setState(() {});
     });
     HomeLayoutService.loadLayout().then((_) {
+      if (mounted) setState(() {});
+    });
+    GoalDashboardService.loadDashboards().then((_) {
       if (mounted) setState(() {});
     });
     OverviewConfigService.loadConfig().then((_) {
@@ -297,6 +303,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) setState(() {});
     });
     HomeLayoutService.loadLayout().then((_) {
+      if (mounted) setState(() {});
+    });
+    GoalDashboardService.loadDashboards().then((_) {
       if (mounted) setState(() {});
     });
     OverviewConfigService.loadConfig().then((_) {
@@ -654,14 +663,73 @@ class _HomeScreenState extends State<HomeScreen> {
                         itemBuilder: (_, index) {
                           final goal = allGoals[index];
                           final template = templateMap[goal.templateId];
-                          final isAlreadyAdded = HomeLayoutService.isGoalAdded(goal.id);
+                          final dashboards = GoalDashboardService.getDashboardsForGoal(goal);
                           final catColor = template?.colorSeed != null
                               ? Color(template!.colorSeed!)
                               : colorScheme.primary;
 
-                          return ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
+                          if (dashboards.length == 1) {
+                            final isAlreadyAdded = HomeLayoutService.isGoalAdded(goal.id);
+                            return ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: CircleAvatar(
+                                radius: 16,
+                                backgroundColor: catColor.withValues(alpha: 0.15),
+                                child: template?.icon != null
+                                    ? Text(template!.icon!, style: const TextStyle(fontSize: 14))
+                                    : Icon(Icons.track_changes_rounded, color: catColor, size: 16),
+                              ),
+                              title: Text(
+                                goal.title,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: isAlreadyAdded ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
+                                ),
+                              ),
+                              subtitle: Text(
+                                template?.name ?? 'Category',
+                                style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                              ),
+                              trailing: isAlreadyAdded
+                                  ? Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.surfaceContainerHighest,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        'Added',
+                                        style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                                      ),
+                                    )
+                                  : FilledButton.tonalIcon(
+                                      style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+                                      icon: const Icon(Icons.add_rounded, size: 16),
+                                      label: const Text('Add'),
+                                      onPressed: () async {
+                                        AppHaptics.confirm();
+                                        Navigator.of(ctx).pop();
+                                        await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
+                                        if (mounted) {
+                                          setState(() {});
+                                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                                            if (_scrollController.hasClients) {
+                                              _scrollController.animateTo(
+                                                _scrollController.position.maxScrollExtent,
+                                                duration: const Duration(milliseconds: 300),
+                                                curve: Curves.easeOut,
+                                              );
+                                            }
+                                          });
+                                        }
+                                      },
+                                    ),
+                            );
+                          }
+
+                          return ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
                             leading: CircleAvatar(
                               radius: 16,
                               backgroundColor: catColor.withValues(alpha: 0.15),
@@ -671,49 +739,63 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             title: Text(
                               goal.title,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: isAlreadyAdded ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
-                              ),
+                              style: const TextStyle(fontWeight: FontWeight.w600),
                             ),
                             subtitle: Text(
-                              template?.name ?? 'Category',
+                              '${dashboards.length} dashboards',
                               style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                             ),
-                            trailing: isAlreadyAdded
-                                ? Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.surfaceContainerHighest,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      'Added',
-                                      style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                                    ),
-                                  )
-                                : FilledButton.tonalIcon(
-                                    style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-                                    icon: const Icon(Icons.add_rounded, size: 16),
-                                    label: const Text('Add'),
-                                    onPressed: () async {
-                                      AppHaptics.confirm();
-                                      Navigator.of(ctx).pop();
-                                      await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
-                                      if (mounted) {
-                                        setState(() {});
-                                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                                          if (_scrollController.hasClients) {
-                                            _scrollController.animateTo(
-                                              _scrollController.position.maxScrollExtent,
-                                              duration: const Duration(milliseconds: 300),
-                                              curve: Curves.easeOut,
-                                            );
-                                          }
-                                        });
-                                      }
-                                    },
-                                  ),
+                            children: [
+                              for (final dash in dashboards)
+                                Builder(builder: (context) {
+                                  final isDashAdded = HomeLayoutService.isGoalDashboardAdded(goal.id, dash.id);
+                                  return ListTile(
+                                    dense: true,
+                                    contentPadding: const EdgeInsets.only(left: 44, right: 0),
+                                    title: Text(dash.effectiveTitle),
+                                    trailing: isDashAdded
+                                        ? Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: colorScheme.surfaceContainerHighest,
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              'Added',
+                                              style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                                            ),
+                                          )
+                                        : FilledButton.tonalIcon(
+                                            style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+                                            icon: const Icon(Icons.add_rounded, size: 16),
+                                            label: const Text('Add'),
+                                            onPressed: () async {
+                                              AppHaptics.confirm();
+                                              Navigator.of(ctx).pop();
+                                              await HomeLayoutService.addGoalDashboardSection(
+                                                goal.id,
+                                                dash.id,
+                                                title: dash.isDefaultCurrent
+                                                    ? goal.title
+                                                    : '${goal.title} · ${dash.effectiveTitle}',
+                                              );
+                                              if (mounted) {
+                                                setState(() {});
+                                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                                  if (_scrollController.hasClients) {
+                                                    _scrollController.animateTo(
+                                                      _scrollController.position.maxScrollExtent,
+                                                      duration: const Duration(milliseconds: 300),
+                                                      curve: Curves.easeOut,
+                                                    );
+                                                  }
+                                                });
+                                              }
+                                            },
+                                          ),
+                                  );
+                                }),
+                            ],
                           );
                         },
                       ),
@@ -1322,8 +1404,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     final sectionId = section.id;
 
-    if (sectionId.startsWith('goal_')) {
-      final goalId = sectionId.substring(5);
+    final parsedGoal = HomeLayoutService.parseGoalSection(sectionId);
+    if (parsedGoal != null) {
+      final goalId = parsedGoal.goalId;
       Goal? goal;
       if (goalsState != null) {
         for (final g in goalsState.goals) {
@@ -1346,47 +1429,83 @@ class _HomeScreenState extends State<HomeScreen> {
         return const SizedBox.shrink();
       }
       final currentGoal = goal;
-      return HomeGoalCard(
-        goal: currentGoal,
-        template: template,
-        goalsState: goalsState!,
-        logs: allLogs,
-        nowOverride: now,
-        bootupEpoch: _bootupCoordinator.epoch,
-        bootupCoordinator: _bootupCoordinator,
-        scrollController: _scrollController,
-        bootupAnimationsEnabled: bootupAnimationsEnabled && !_isEditMode,
-        bootupDataReady: bootupDataReady,
-        onOpenGoalDetail: () {
-          Navigator.of(context).push(
-            SlidePageRoute(
-              child: GoalDetailScreen(
-                initialGoal: currentGoal,
+      return ValueListenableBuilder<Map<String, List<GoalDashboardConfig>>>(
+        valueListenable: GoalDashboardService.dashboardsNotifier,
+        builder: (context, _, _) {
+          final dashConfig = GoalDashboardService.findDashboard(
+            currentGoal,
+            parsedGoal.dashboardId,
+          );
+          if (dashConfig != null &&
+              dashConfig.variant != GoalDashboardVariant.currentProgress) {
+            return GoalDashboardChartCard(
+              goal: currentGoal,
+              template: template,
+              goalsState: goalsState!,
+              logs: allLogs,
+              config: dashConfig,
+              nowOverride: now,
+              bootupEpoch: _bootupCoordinator.epoch,
+              bootupCoordinator: _bootupCoordinator,
+              scrollController: _scrollController,
+              bootupAnimationsEnabled: bootupAnimationsEnabled && !_isEditMode,
+              bootupDataReady: bootupDataReady,
+              onOpenGoalDetail: () {
+                Navigator.of(context).push(
+                  SlidePageRoute(
+                    child: GoalDetailScreen(
+                      initialGoal: currentGoal,
+                      template: template,
+                    ),
+                  ),
+                );
+              },
+            );
+          }
+
+          return HomeGoalCard(
+            goal: currentGoal,
+            template: template,
+            goalsState: goalsState!,
+            logs: allLogs,
+            nowOverride: now,
+            bootupEpoch: _bootupCoordinator.epoch,
+            bootupCoordinator: _bootupCoordinator,
+            scrollController: _scrollController,
+            bootupAnimationsEnabled: bootupAnimationsEnabled && !_isEditMode,
+            bootupDataReady: bootupDataReady,
+            onOpenGoalDetail: () {
+              Navigator.of(context).push(
+                SlidePageRoute(
+                  child: GoalDetailScreen(
+                    initialGoal: currentGoal,
+                    template: template,
+                  ),
+                ),
+              );
+            },
+            onTap: () {
+              GoalPeriodDrillDownSheet.showFromHome(
+                context: context,
+                goal: currentGoal,
                 template: template,
-              ),
-            ),
-          );
-        },
-        onTap: () {
-          GoalPeriodDrillDownSheet.showFromHome(
-            context: context,
-            goal: currentGoal,
-            template: template,
-            logs: allLogs,
-            allVersions: goalsState.getVersions(currentGoal.id),
-            activeVersion: goalsState.getActiveVersion(currentGoal.id),
-            nowOverride: now,
-          );
-        },
-        onOpenStatusHistory: () {
-          GoalPeriodDrillDownSheet.showFromHome(
-            context: context,
-            goal: currentGoal,
-            template: template,
-            logs: allLogs,
-            allVersions: goalsState.getVersions(currentGoal.id),
-            activeVersion: goalsState.getActiveVersion(currentGoal.id),
-            nowOverride: now,
+                logs: allLogs,
+                allVersions: goalsState.getVersions(currentGoal.id),
+                activeVersion: goalsState.getActiveVersion(currentGoal.id),
+                nowOverride: now,
+              );
+            },
+            onOpenStatusHistory: () {
+              GoalPeriodDrillDownSheet.showFromHome(
+                context: context,
+                goal: currentGoal,
+                template: template,
+                logs: allLogs,
+                allVersions: goalsState.getVersions(currentGoal.id),
+                activeVersion: goalsState.getActiveVersion(currentGoal.id),
+                nowOverride: now,
+              );
+            },
           );
         },
       );

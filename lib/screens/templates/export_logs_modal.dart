@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/logs/logs_bloc.dart';
@@ -7,9 +6,8 @@ import '../../blocs/tags/tags_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
 import '../../services/import/compact_import_export_service.dart';
+import '../../services/import/text_export_helper.dart';
 import '../../theme/app_theme.dart';
-import '../../utils/app_haptics.dart';
-import '../../widgets/app_notification.dart';
 
 /// Modal bottom sheet allowing users to preview and export category logs
 /// in an ultra-compact, token-efficient delimited format without JSON boilerplate.
@@ -118,9 +116,20 @@ class _ExportLogsModalState extends State<ExportLogsModal> {
   }
 
   void _copyToClipboard() {
-    Clipboard.setData(ClipboardData(text: _exportedData));
-    AppHaptics.tap();
-    AppNotification.show(context, '$_logCount logs copied');
+    TextExportHelper.copyWithWarning(
+      context,
+      _exportedData,
+      defaultSuccessMessage: '$_logCount logs copied',
+    );
+  }
+
+  String _buildDefaultFileName() {
+    final now = DateTime.now();
+    final date = '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
+    final isMulti = widget.templates != null && widget.templates!.length > 1;
+    final rawName = isMulti ? 'logs' : (widget.template?.name ?? 'logs');
+    final safeName = rawName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_|_$'), '');
+    return 'vidha_${safeName.isEmpty ? 'logs' : safeName}_$date.txt';
   }
 
   @override
@@ -280,27 +289,70 @@ class _ExportLogsModalState extends State<ExportLogsModal> {
             ),
           ),
 
-          // Pinned bottom action
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton.icon(
-                key: const Key('copy_export_button'),
-                icon: const Icon(Icons.copy_rounded, size: 20),
-                label: const Text(
-                  'Copy to Clipboard',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: accentColor,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+          // Pinned bottom actions
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('export_logs_save_txt_button'),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text('.txt'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+                      ),
+                    ),
+                    onPressed: () => TextExportHelper.saveTxtFile(
+                      context,
+                      content: _exportedData,
+                      defaultFileName: _buildDefaultFileName(),
+                    ),
                   ),
-                ),
-                onPressed: _copyToClipboard,
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    key: const Key('export_logs_share_button'),
+                    icon: const Icon(Icons.share_outlined, size: 18),
+                    label: const Text('Share'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+                      ),
+                    ),
+                    onPressed: () => TextExportHelper.shareTxtFile(
+                      context,
+                      content: _exportedData,
+                      fileName: _buildDefaultFileName(),
+                      title: 'Share Logs Export',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: FilledButton.icon(
+                        key: const Key('copy_export_button'),
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        label: const Text(
+                          'Copy',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accentColor,
+                          foregroundColor: colorScheme.onPrimary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
+                          ),
+                        ),
+                        onPressed: _copyToClipboard,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

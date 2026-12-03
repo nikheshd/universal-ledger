@@ -34,6 +34,7 @@ void main() {
       expect(Uri.decodeComponent(query), contains('What happened?'));
       expect(Uri.decodeComponent(query), contains('Steps to reproduce'));
       expect(Uri.decodeComponent(query), contains('Device & App Info'));
+      expect(Uri.decodeComponent(query).toLowerCase(), isNot(contains('nikhesh')));
     });
 
     testWidgets('AboutSettingsScreen shows Debug Logging toggle disabled by default', (tester) async {

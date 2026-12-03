@@ -40,7 +40,7 @@ class PreferencesService {
   static const int defaultSignInPromptCooldownDays = 7;
 
   static const int defaultStreakMediumThreshold = 3;
-  static const int defaultStreakHighThreshold = 7;
+  static const int defaultStreakHighThreshold = 11;
   static const String defaultStreakLowAnimation = 'Calm Flame';
   static const String defaultStreakMediumAnimation = 'Fire';
   static const String defaultStreakHighAnimation = 'Soguk Seri Atesi';
@@ -360,6 +360,7 @@ class PreferencesService {
 
   static const List<String> kDefaultSettingsCardOrder = [
     'goals',
+    'dashboards',
     'automations',
     'notifications',
     'log_history',

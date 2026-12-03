@@ -378,17 +378,6 @@ class GoalEvaluator {
             progress = isMet ? 1.0 : 0.0;
           }
           break;
-
-        case GoalCondition.between:
-          final minT = target.minTarget ?? activeVersion.minTarget ?? 0.0;
-          final maxT = target.maxTarget ?? activeVersion.maxTarget ?? 0.0;
-          isMet = val >= minT && val <= maxT;
-          if (minT > 0) {
-            progress = (val / minT) < 0.0 ? 0.0 : (val / minT);
-          } else {
-            progress = isMet ? 1.0 : 0.0;
-          }
-          break;
       }
 
       PeriodEvaluationStatus mStatus;
@@ -400,15 +389,6 @@ class GoalEvaluator {
         } else {
           // Within upper limit -> Met!
           mStatus = PeriodEvaluationStatus.met;
-        }
-      } else if (cond == GoalCondition.between) {
-        final maxT = target.maxTarget ?? activeVersion.maxTarget;
-        if (maxT != null && maxT > 0 && val > maxT) {
-          mStatus = PeriodEvaluationStatus.exceeded;
-        } else if (period.isCurrent) {
-          mStatus = isMet ? PeriodEvaluationStatus.met : PeriodEvaluationStatus.inProgress;
-        } else {
-          mStatus = isMet ? PeriodEvaluationStatus.met : PeriodEvaluationStatus.missed;
         }
       } else {
         if (period.isCurrent) {

@@ -25,8 +25,7 @@ enum GoalType {
 /// The evaluation condition required to meet the goal.
 enum GoalCondition {
   atLeast('At least', '≥', 'Target minimum threshold'),
-  atMost('At most', '≤', 'Target maximum ceiling'),
-  between('Between', '↔', 'Target value range');
+  atMost('At most', '≤', 'Target maximum ceiling');
 
   final String label;
   final String symbol;
@@ -38,7 +37,6 @@ enum GoalCondition {
     final raw = val.trim();
     if (raw == '<=' || raw == '≤') return GoalCondition.atMost;
     if (raw == '>=' || raw == '≥') return GoalCondition.atLeast;
-    if (raw == '↔') return GoalCondition.between;
     final normalized = raw.replaceAll('_', '').replaceAll('-', '').toLowerCase();
     return GoalCondition.values.firstWhere(
       (c) => c.name.toLowerCase() == normalized,
@@ -226,20 +224,6 @@ class GoalMetricDefinition {
           final left = limit - evaluatedValue;
           return '${_formatDeltaNumber(left, system: system)} left';
         }
-      case GoalCondition.between:
-        final minT = minTarget ?? targetValue;
-        final maxT = maxTarget;
-        if (minT != null && evaluatedValue < minT) {
-          final toGo = minT - evaluatedValue;
-          return '${_formatDeltaNumber(toGo, system: system)} to go';
-        } else if (maxT != null && evaluatedValue > maxT) {
-          final over = evaluatedValue - maxT;
-          return '${_formatDeltaNumber(over, system: system)} over';
-        } else if (maxT != null) {
-          final left = maxT - evaluatedValue;
-          return '${_formatDeltaNumber(left, system: system)} left';
-        }
-        return 'Met';
       case GoalCondition.atLeast:
         if (targetValue == null) return '';
         if (evaluatedValue >= targetValue) {
@@ -326,13 +310,6 @@ class GoalMetricDefinition {
   }) {
     final formattedVal = formatNumber(val, system: system);
     final effectiveCond = condition ?? targetCondition;
-    if (effectiveCond == GoalCondition.between) {
-      final tLow = target ?? minTarget;
-      final tHigh = maxTarget;
-      if (tLow != null && tHigh != null) {
-        return '$formattedVal / ${formatNumber(tLow, system: system)} - ${formatNumber(tHigh, system: system)}';
-      }
-    }
     final targetVal = target ?? (effectiveCond == GoalCondition.atMost ? maxTarget ?? minTarget : minTarget ?? maxTarget);
     if (targetVal != null) {
       return '$formattedVal / ${formatNumber(targetVal, system: system)}';

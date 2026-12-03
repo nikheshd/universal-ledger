@@ -261,7 +261,7 @@ void main() {
       expect(find.text('Start of Month'), findsOneWidget);
       expect(find.text('Horizontal Auto-scroll'), findsOneWidget);
       expect(find.text('Toast Messages'), findsOneWidget);
-      expect(find.text('Streak Fire Animation'), findsOneWidget);
+      expect(find.text('Streak Fire Animation'), findsNothing);
       expect(find.text('Regional & Formats'), findsNothing);
       expect(find.text('Live Format Preview'), findsNothing);
     });
@@ -501,7 +501,7 @@ void main() {
       expect(event.showToastMessages, isFalse);
     });
 
-    testWidgets('toggling Streak Fire Animation switch tile dispatches UpdateAnimateStreakFireRequested', (tester) async {
+    testWidgets('Streak Fire Animation switch tile is removed from AppearanceSettingsScreen', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -510,7 +510,7 @@ void main() {
       });
 
       final fakeBloc = FakePreferencesBloc(
-        state: const PreferencesState(animateStreakFire: true),
+        state: const PreferencesState(bootupAnimations: true),
       );
 
       await tester.pumpWidget(
@@ -525,12 +525,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('streak_fire_animation_switch_tile')));
-      await tester.pump();
-
-      expect(fakeBloc.lastAddedEvent, isA<UpdateAnimateStreakFireRequested>());
-      final event = fakeBloc.lastAddedEvent as UpdateAnimateStreakFireRequested;
-      expect(event.animateStreakFire, isFalse);
+      expect(find.byKey(const Key('streak_fire_animation_switch_tile')), findsNothing);
     });
 
     testWidgets('AppNotification respects showToasts flag', (tester) async {

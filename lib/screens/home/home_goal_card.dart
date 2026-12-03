@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../widgets/bootup_animations.dart';
+import '../../widgets/goal_charts/segmented_count_progress.dart';
 import '../../widgets/paced_progress_bar.dart';
 
 /// Card widget displayed on the Home screen to track live progress of an individual pinned goal.
@@ -67,6 +68,8 @@ class HomeGoalCard extends StatelessWidget {
     Color statusColor = colorScheme.secondary;
     List<GoalMetricEvaluation> metricEvals = [];
     double? periodPace; // Pace tick position [0.0..1.0] for period progress marker
+    GoalPeriodWindow? activeWindow;
+    int activeFirstDayOfWeek = DateTime.monday;
     String? timeLeftStr;
     double? milestoneBaselineStart;
     double? milestoneTargetVal;
@@ -99,6 +102,8 @@ class HomeGoalCard extends StatelessWidget {
         startOfMonthDay: som,
         startOfYearMonth: soy,
       );
+      activeWindow = currentWindow;
+      activeFirstDayOfWeek = fdow;
 
       // Compute period pace across all recurring goals (including daily) so UI matches goal history cards.
       periodPace = GoalPeriodCalculator.computePeriodPace(
@@ -440,6 +445,8 @@ class HomeGoalCard extends StatelessWidget {
                             : _resolveMetricStatusColor(metricEvals[i], catColor, colorScheme),
                         barProgress: barProgress,
                         pace: periodPace,
+                        currentWindow: activeWindow,
+                        firstDayOfWeek: activeFirstDayOfWeek,
                         milestoneStart: i == 0 ? milestoneBaselineStart : null,
                         milestoneTarget: i == 0 ? milestoneTargetVal : null,
                       ),
@@ -478,6 +485,8 @@ class HomeGoalCard extends StatelessWidget {
     Color metricStatusColor, {
     required double barProgress,
     double? pace,
+    GoalPeriodWindow? currentWindow,
+    int firstDayOfWeek = DateTime.monday,
     double? milestoneStart,
     double? milestoneTarget,
   }) {
@@ -581,12 +590,29 @@ class HomeGoalCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        PacedProgressBar(
-          progress: progressClamp,
-          pace: pace,
-          color: metricStatusColor,
-          backgroundColor: colorScheme.surfaceContainerHighest,
-        ),
+        if (goal.goalType == 'recurring' &&
+            metric.formula.trim().toUpperCase() == 'COUNT' &&
+            (target.targetValue ?? target.minTarget ?? target.maxTarget) != null &&
+            (target.targetValue ?? target.minTarget ?? target.maxTarget)! >= 1 &&
+            (target.targetValue ?? target.minTarget ?? target.maxTarget)! <= 7)
+          SegmentedCountProgress(
+            goal: goal,
+            currentCount: (mEval.evaluatedValue ?? 0).round(),
+            targetCount:
+                (target.targetValue ?? target.minTarget ?? target.maxTarget)!.round(),
+            currentWindow: currentWindow,
+            logsInWindow: logs,
+            firstDayOfWeek: firstDayOfWeek,
+            accentColor: metricStatusColor,
+            animationProgress: barProgress,
+          )
+        else
+          PacedProgressBar(
+            progress: progressClamp,
+            pace: pace,
+            color: metricStatusColor,
+            backgroundColor: colorScheme.surfaceContainerHighest,
+          ),
       ],
     );
   }

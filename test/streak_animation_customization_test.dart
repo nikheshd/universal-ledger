@@ -59,7 +59,7 @@ void main() {
 
     test('PreferencesService persists and retrieves streak thresholds and animations', () async {
       expect(await PreferencesService.getStreakMediumThreshold(), 3);
-      expect(await PreferencesService.getStreakHighThreshold(), 7);
+      expect(await PreferencesService.getStreakHighThreshold(), 11);
       expect(await PreferencesService.getStreakLowAnimation(), 'Calm Flame');
       expect(await PreferencesService.getStreakMediumAnimation(), 'Fire');
       expect(await PreferencesService.getStreakHighAnimation(), 'Soguk Seri Atesi');
@@ -135,7 +135,7 @@ void main() {
       expect(find.text('🔥'), findsNWidgets(3));
     });
 
-    testWidgets('AppearanceSettingsScreen renders compact single-row Streak thresholds with validation', (tester) async {
+    testWidgets('AppearanceSettingsScreen omits removed streak customization card', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -157,41 +157,9 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Verify Streak card exists
-      expect(find.byKey(const Key('streak_customization_card')), findsOneWidget);
-      expect(find.text('Streak Fire Animation'), findsOneWidget);
-
-      // Verify compact single-row threshold inputs and labels (without 'd')
-      // Medium's max is 1 lower than High's min (3-6 when high is 7)
-      expect(find.text('Medium (3–6)'), findsOneWidget);
-      expect(find.text('High (7+)'), findsOneWidget);
-      expect(find.byKey(const Key('streak_medium_threshold_input')), findsOneWidget);
-      expect(find.byKey(const Key('streak_high_threshold_input')), findsOneWidget);
-
-      // Test validation: enter medium value greater than high (e.g. 8 >= 7)
-      await tester.enterText(find.byKey(const Key('streak_medium_threshold_input')), '8');
-      await tester.pumpAndSettle();
-      expect(find.text('Must be < High (7)'), findsOneWidget);
-      expect(fakeBloc.lastAddedEvent, isNull);
-
-      // Enter valid medium threshold (e.g. 5 < 7)
-      await tester.enterText(find.byKey(const Key('streak_medium_threshold_input')), '5');
-      await tester.pumpAndSettle();
-      expect(find.text('Must be < High (7)'), findsNothing);
-      expect(fakeBloc.lastAddedEvent, isA<UpdateStreakMediumThresholdRequested>());
-      expect((fakeBloc.lastAddedEvent as UpdateStreakMediumThresholdRequested).threshold, 5);
-
-      // Test validation: enter high value less than medium (e.g. 4 <= 5)
-      await tester.enterText(find.byKey(const Key('streak_high_threshold_input')), '4');
-      await tester.pumpAndSettle();
-      expect(find.text('Must be > Medium (5)'), findsOneWidget);
-
-      // Enter valid high threshold (e.g. 10 > 5)
-      await tester.enterText(find.byKey(const Key('streak_high_threshold_input')), '10');
-      await tester.pumpAndSettle();
-      expect(find.text('Must be > Medium (5)'), findsNothing);
-      expect(fakeBloc.lastAddedEvent, isA<UpdateStreakHighThresholdRequested>());
-      expect((fakeBloc.lastAddedEvent as UpdateStreakHighThresholdRequested).threshold, 10);
+      // Verify Streak customization card and toggle are removed
+      expect(find.byKey(const Key('streak_customization_card')), findsNothing);
+      expect(find.text('Streak Fire Animation'), findsNothing);
     });
 
     test('HeatmapCalculator calculates daily, weekly, monthly, and yearly streaks accurately', () {

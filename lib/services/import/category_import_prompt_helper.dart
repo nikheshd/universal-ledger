@@ -60,11 +60,17 @@ class CategoryImportPromptHelper {
       ];
       final formulas = FormulaEvaluator.parseFormulasFromConfig(template.fieldsConfigJson);
       final editableMap = FormulaEvaluator.parseEditableFromConfig(template.fieldsConfigJson);
+      final durationMap = FormulaEvaluator.parseDurationNumericsFromConfig(template.fieldsConfigJson);
 
       for (int i = 0; i < numLabels.length; i++) {
         final l = numLabels[i];
         if (l != null && l.trim().isNotEmpty) {
-          final u = (unitLabels[i] != null && unitLabels[i]!.trim().isNotEmpty) ? ' (Unit: ${unitLabels[i]!.trim()})' : '';
+          final isDuration = durationMap[i + 1] == true;
+          final u = isDuration
+              ? ' (Duration: h:mm or total minutes, e.g. 1:30 or 90)'
+              : ((unitLabels[i] != null && unitLabels[i]!.trim().isNotEmpty)
+                  ? ' (Unit: ${unitLabels[i]!.trim()})'
+                  : '');
           final isEditable = editableMap[i + 1] ?? true;
           final formula = formulas[i + 1];
           final editTag = !isEditable
@@ -119,6 +125,7 @@ class CategoryImportPromptHelper {
     buffer.writeln('### One-Click Copy Requirement:');
     buffer.writeln('Always wrap the entire output in a single markdown text code block (```text ... ```) so that the user can copy all data with one tap.');
     buffer.writeln('Output ONLY this code block. Do NOT include any commentary outside the code block.');
+    buffer.writeln('If the output is too large for the clipboard limit, provide it as a downloadable `.txt` file instead (using the exact same format).');
     buffer.writeln();
     buffer.writeln('### Example Multi-Category Output:');
     buffer.writeln('```text');
@@ -187,10 +194,14 @@ class CategoryImportPromptHelper {
     final exampleFields = <String, dynamic>{};
     final formulas = FormulaEvaluator.parseFormulasFromConfig(template.fieldsConfigJson);
     final editableMap = FormulaEvaluator.parseEditableFromConfig(template.fieldsConfigJson);
+    final durationMap = FormulaEvaluator.parseDurationNumericsFromConfig(template.fieldsConfigJson);
 
     void checkField(int index, String? label, String? unit) {
       if (label != null && label.trim().isNotEmpty) {
-        final unitStr = (unit != null && unit.trim().isNotEmpty) ? ' (Unit: $unit)' : '';
+        final isDuration = durationMap[index] == true;
+        final unitStr = isDuration
+            ? ' (Duration: h:mm or total minutes, e.g. 1:30 or 90)'
+            : ((unit != null && unit.trim().isNotEmpty) ? ' (Unit: $unit)' : '');
         final isEditable = editableMap[index] ?? true;
         final formula = formulas[index];
         final editTag = !isEditable
@@ -351,7 +362,7 @@ class CategoryImportPromptHelper {
     buffer.writeln('   - **Creating new tags with icons**: You are strongly encouraged to categorize entries with relevant new tags and matching emojis! You can declare them at the top on `@tags: TagName Emoji` (e.g. `@tags: Action 💥, Multiplayer 👥`), or include them directly in the entries (e.g. `Multiplayer 👥` or `👥 Multiplayer`). The app will automatically extract the emoji and create the new tag with its icon for this category! Supports up to 10 tags per entry.');
     buffer.writeln('   - Do not include "Imported" tag; the app automatically tags all imported logs.');
     buffer.writeln('8. **Notes**: Any extra context, comments, or remarks. Omit trailing pipe if notes are empty.');
-    buffer.writeln('9. **Single Code Block**: Output must be exclusively within a single ```text code block for easy one-click copying.');
+    buffer.writeln('9. **Single Code Block**: Output must be exclusively within a single ```text code block for easy one-click copying. If the output is too large for the clipboard limit, provide it as a downloadable `.txt` file instead (using the exact same format).');
 
     return buffer.toString();
   }

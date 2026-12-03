@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../../database/database.dart';
+import '../../utils/duration_utils.dart';
 import 'compact_import_export_service.dart';
 import 'log_import_models.dart';
 
@@ -257,6 +258,11 @@ class LogImportValidator {
           return val.toDouble();
         }
         if (val is String) {
+          final trimmed = val.trim();
+          if (trimmed.contains(':') || RegExp(r'\d+\s*[hm]', caseSensitive: false).hasMatch(trimmed)) {
+            final dur = DurationUtils.parseDuration(trimmed);
+            if (dur != null && !dur.isNaN && !dur.isInfinite) return dur;
+          }
           final sanitized = val.replaceAll(RegExp(r'[^0-9.-]'), '').trim();
           if (sanitized.isEmpty) return null;
           final d = double.tryParse(sanitized);

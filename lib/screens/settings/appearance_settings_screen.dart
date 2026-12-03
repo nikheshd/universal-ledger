@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/preferences/preferences_bloc.dart';
@@ -54,11 +53,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
               _buildNumberFormattingCard(context, state, bloc),
               SizedBox(height: styles.spacingMedium),
 
-              // 5. Streak & Heat Customization Card
-              _buildStreakCard(context, state, bloc),
-              SizedBox(height: styles.spacingMedium),
-
-              // 6. Scrolling & Interaction Card
+              // 5. Scrolling & Interaction Card
               _buildScrollingCard(context, state, bloc),
               SizedBox(height: styles.spacingMedium),
 
@@ -781,7 +776,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Select which day of the month starts your monthly tracking period (1–28).',
+                  'Select which day of the month starts your monthly tracking period (1â€“28).',
                   style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 14),
@@ -919,56 +914,6 @@ class AppearanceSettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildStreakCard(
-    BuildContext context,
-    PreferencesState state,
-    PreferencesBloc bloc,
-  ) {
-    final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Card(
-      key: const Key('streak_customization_card'),
-      child: Padding(
-        padding: EdgeInsets.all(styles.spacingMedium),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. Streak animation toggle: one row
-            SwitchListTile(
-              key: const Key('streak_fire_animation_switch_tile'),
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(Icons.local_fire_department_rounded, color: colorScheme.primary, size: 20),
-              title: Text(
-                'Streak Fire Animation',
-                style: textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              value: state.animateStreakFire,
-              onChanged: (bool value) {
-                AppHaptics.selection();
-                bloc.add(UpdateAnimateStreakFireRequested(value));
-              },
-            ),
-
-            if (state.animateStreakFire) ...[
-              Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.3), height: 16),
-
-              // 2. Streak thresholds: single row and compact direct input fields
-              _StreakThresholdRow(
-                state: state,
-                bloc: bloc,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildScrollingCard(
     BuildContext context,
     PreferencesState state,
@@ -1086,185 +1031,6 @@ class AppearanceSettingsScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Compact single-row widget allowing user to directly enter Medium and High streak thresholds
-/// with validation (Medium must be >= 1 and < High, High must be > Medium).
-class _StreakThresholdRow extends StatefulWidget {
-  final PreferencesState state;
-  final PreferencesBloc bloc;
-
-  const _StreakThresholdRow({
-    required this.state,
-    required this.bloc,
-  });
-
-  @override
-  State<_StreakThresholdRow> createState() => _StreakThresholdRowState();
-}
-
-class _StreakThresholdRowState extends State<_StreakThresholdRow> {
-  late TextEditingController _mediumController;
-  late TextEditingController _highController;
-  String? _mediumError;
-  String? _highError;
-
-  @override
-  void initState() {
-    super.initState();
-    _mediumController = TextEditingController(text: widget.state.streakMediumThreshold.toString());
-    _highController = TextEditingController(text: widget.state.streakHighThreshold.toString());
-  }
-
-  @override
-  void didUpdateWidget(covariant _StreakThresholdRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.state.streakMediumThreshold != widget.state.streakMediumThreshold) {
-      if (_mediumController.text != widget.state.streakMediumThreshold.toString()) {
-        _mediumController.text = widget.state.streakMediumThreshold.toString();
-      }
-    }
-    if (oldWidget.state.streakHighThreshold != widget.state.streakHighThreshold) {
-      if (_highController.text != widget.state.streakHighThreshold.toString()) {
-        _highController.text = widget.state.streakHighThreshold.toString();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _mediumController.dispose();
-    _highController.dispose();
-    super.dispose();
-  }
-
-  void _onMediumChanged(String text) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) {
-      setState(() => _mediumError = 'Required');
-      return;
-    }
-    final val = int.tryParse(trimmed);
-    if (val == null) {
-      setState(() => _mediumError = 'Enter a valid number');
-      return;
-    }
-    if (val < 1) {
-      setState(() => _mediumError = 'Must be ≥ 1');
-      return;
-    }
-    if (val >= widget.state.streakHighThreshold) {
-      setState(() => _mediumError = 'Must be < High (${widget.state.streakHighThreshold})');
-      return;
-    }
-    setState(() => _mediumError = null);
-    widget.bloc.add(UpdateStreakMediumThresholdRequested(val));
-  }
-
-  void _onHighChanged(String text) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) {
-      setState(() => _highError = 'Required');
-      return;
-    }
-    final val = int.tryParse(trimmed);
-    if (val == null) {
-      setState(() => _highError = 'Enter a valid number');
-      return;
-    }
-    if (val <= widget.state.streakMediumThreshold) {
-      setState(() => _highError = 'Must be > Medium (${widget.state.streakMediumThreshold})');
-      return;
-    }
-    setState(() => _highError = null);
-    widget.bloc.add(UpdateStreakHighThresholdRequested(val));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Medium Threshold Input
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Medium (${widget.state.streakMediumThreshold}–${widget.state.streakHighThreshold - 1})',
-                style: textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 6),
-              TextFormField(
-                key: const Key('streak_medium_threshold_input'),
-                controller: _mediumController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: textTheme.bodyMedium,
-                decoration: InputDecoration(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(styles.radiusSmall),
-                  ),
-                  filled: true,
-                  fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                  errorText: _mediumError,
-                  errorMaxLines: 2,
-                ),
-                onChanged: _onMediumChanged,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        // High Threshold Input
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'High (${widget.state.streakHighThreshold}+)',
-                style: textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 6),
-              TextFormField(
-                key: const Key('streak_high_threshold_input'),
-                controller: _highController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: textTheme.bodyMedium,
-                decoration: InputDecoration(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(styles.radiusSmall),
-                  ),
-                  filled: true,
-                  fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                  errorText: _highError,
-                  errorMaxLines: 2,
-                ),
-                onChanged: _onHighChanged,
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

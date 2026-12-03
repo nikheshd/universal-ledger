@@ -29,6 +29,7 @@
 2. **Strict Bloc Isolation:** State management (Bloc) must only emit raw business data and never contain UI configuration (like pixel heights or colors). This decouples the logic from the pixels, allowing for massive UI redesigns later without touching the core engine.
 3. **No Sparkle Icons or Animations:** Never use sparkle icons (such as `Icons.auto_awesome` or `Icons.auto_awesome_rounded`) or sparkle animations anywhere in the UI unless explicitly specified by the user.
 4. **No Inline Explanatory Subtexts (Use `InfoTooltipIcon`):** Do not add explanatory subtexts or subtitles beneath settings titles, toggles, or section headers. Keep labels clean and place an `InfoTooltipIcon` (`lib/widgets/info_tooltip_icon.dart`) beside the label when extra explanation is helpful.
+5. **Safe Vertical Bounds & Padding (Screens & Bottom Sheets):** All screens, scrollable pages, and modal bottom sheets must include adequate top and bottom padding (respecting `SafeArea` / `useSafeArea: true` / `MediaQuery.paddingOf(context)` and `AppStyles` spacing) so content never sits too close to the top status bar or bottom navigation/gesture bar. (Exceptions are allowed only where edge-to-edge layout is intentionally required.)
 
 ## Code Documentation & Maintenance
 - **Doc Comments:** Use Dart's `///` syntax (not block comments `/* */`) to document members, classes, and types. Start the doc comment with a brief, single-sentence summary ending with a period.

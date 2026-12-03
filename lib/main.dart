@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -15,7 +17,9 @@ import 'blocs/preferences/preferences_bloc.dart';
 import 'blocs/templates/templates_bloc.dart';
 import 'blocs/logs/logs_bloc.dart';
 import 'blocs/templates/templates_event.dart';
+import 'blocs/templates/templates_state.dart';
 import 'blocs/logs/logs_event.dart';
+import 'blocs/logs/logs_state.dart';
 import 'blocs/tags/tags_bloc.dart';
 import 'blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import 'blocs/repetitive_logs/repetitive_logs_event.dart';
@@ -33,6 +37,7 @@ import 'services/backup/auto_backup_scheduler.dart';
 import 'services/backup/google_drive_backup_service.dart';
 import 'services/category_order_service.dart';
 import 'services/donation/donation_service.dart';
+import 'services/home_widget_service.dart';
 import 'services/logging/app_bloc_observer.dart';
 import 'services/logging/app_logger.dart';
 import 'services/preferences/preferences_service.dart';
@@ -97,6 +102,9 @@ void main() async {
       AppLogger.error('Main', 'Firebase initialization failed', e, st);
     }
     await AutoBackupScheduler.initialize();
+    if (Platform.isAndroid) {
+      await HomeWidgetService.initialize();
+    }
   }
 
   // Initialize the database singleton
@@ -322,6 +330,7 @@ class MyApp extends StatelessWidget {
           ),
         ],
         child: _NotificationLifecycleObserver(
+          router: _router,
           child: BlocBuilder<PreferencesBloc, PreferencesState>(
           builder: (context, prefState) {
             return DynamicColorBuilder(
@@ -349,9 +358,31 @@ class MyApp extends StatelessWidget {
                   ),
                   scaffoldMessengerKey: AppNotification.messengerKey,
                   routerConfig: _router,
-                  builder: (context, child) => GlobalToastDismissWrapper(
-                    child: child ?? const SizedBox.shrink(),
-                  ),
+                  builder: (context, child) {
+                    final activePrimary = Theme.of(context).colorScheme.primary.toARGB32();
+                    HomeWidgetService.updatePrimaryColorIfChanged(
+                      activePrimary,
+                      onChanged: () {
+                        if (!Platform.isAndroid) return;
+                        final templatesState = context.read<TemplatesBloc>().state;
+                        final logsState = context.read<LogsBloc>().state;
+                        final pState = context.read<PreferencesBloc>().state;
+                        if (templatesState.status == TemplatesStatus.success &&
+                            logsState.status == LogsStatus.success) {
+                          HomeWidgetService.syncHeatmap(
+                            templates: templatesState.templates,
+                            logs: logsState.logs,
+                            scheduledLogs: logsState.scheduledLogs,
+                            firstDayOfWeek: pState.firstDayOfWeek,
+                            primaryColorValue: activePrimary,
+                          );
+                        }
+                      },
+                    );
+                    return GlobalToastDismissWrapper(
+                      child: child ?? const SizedBox.shrink(),
+                    );
+                  },
                 );
               },
             );
@@ -363,11 +394,16 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// Refreshes OS notification permission & channel state whenever the app returns to foreground.
+/// Refreshes OS notification permission & channel state whenever the app returns to foreground,
+/// and keeps Android home screen widgets synced with logs, goals, and deep-links.
 class _NotificationLifecycleObserver extends StatefulWidget {
+  final GoRouter router;
   final Widget child;
 
-  const _NotificationLifecycleObserver({required this.child});
+  const _NotificationLifecycleObserver({
+    required this.router,
+    required this.child,
+  });
 
   @override
   State<_NotificationLifecycleObserver> createState() =>
@@ -376,14 +412,22 @@ class _NotificationLifecycleObserver extends StatefulWidget {
 
 class _NotificationLifecycleObserverState
     extends State<_NotificationLifecycleObserver> with WidgetsBindingObserver {
+  StreamSubscription<Uri?>? _widgetClickSub;
+  Uri? _pendingWidgetUri;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (Platform.isAndroid) {
+      HomeWidget.initiallyLaunchedFromHomeWidget().then(_handleWidgetUri);
+      _widgetClickSub = HomeWidget.widgetClicked.listen(_handleWidgetUri);
+    }
   }
 
   @override
   void dispose() {
+    _widgetClickSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -394,9 +438,73 @@ class _NotificationLifecycleObserverState
       context
           .read<NotificationsBloc>()
           .add(const RefreshOsNotificationStateRequested());
+      _syncHomeWidgets();
     }
   }
 
+  void _handleWidgetUri(Uri? uri) {
+    if (uri == null || !mounted) return;
+    _pendingWidgetUri = uri;
+    _tryResolvePendingWidgetUri();
+  }
+
+  void _tryResolvePendingWidgetUri() {
+    final uri = _pendingWidgetUri;
+    if (uri == null || !mounted) return;
+
+    final templatesState = context.read<TemplatesBloc>().state;
+    if (templatesState.status != TemplatesStatus.success) {
+      return;
+    }
+
+    _pendingWidgetUri = null;
+
+    if (uri.host == 'heatmap') {
+      final templateId = uri.queryParameters['templateId'];
+      if (templateId != null && templateId.isNotEmpty && templateId != 'all') {
+        widget.router.push('/logs', extra: templateId);
+      }
+    }
+  }
+
+  void _syncHomeWidgets() {
+    if (!Platform.isAndroid || !mounted) return;
+    final templatesState = context.read<TemplatesBloc>().state;
+    final logsState = context.read<LogsBloc>().state;
+    final prefState = context.read<PreferencesBloc>().state;
+
+    if (templatesState.status != TemplatesStatus.success ||
+        logsState.status != LogsStatus.success) {
+      return;
+    }
+
+    HomeWidgetService.syncHeatmap(
+      templates: templatesState.templates,
+      logs: logsState.logs,
+      scheduledLogs: logsState.scheduledLogs,
+      firstDayOfWeek: prefState.firstDayOfWeek,
+      primaryColorValue: HomeWidgetService.activePrimaryColor,
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<TemplatesBloc, TemplatesState>(
+          listener: (context, state) {
+            _syncHomeWidgets();
+            _tryResolvePendingWidgetUri();
+          },
+        ),
+        BlocListener<LogsBloc, LogsState>(
+          listener: (context, state) => _syncHomeWidgets(),
+        ),
+        BlocListener<PreferencesBloc, PreferencesState>(
+          listener: (context, state) => _syncHomeWidgets(),
+        ),
+      ],
+      child: widget.child,
+    );
+  }
 }
