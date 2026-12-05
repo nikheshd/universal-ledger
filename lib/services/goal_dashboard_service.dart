@@ -70,19 +70,44 @@ class GoalDashboardService {
     }
   }
 
-  /// Returns all dashboards for [goal], guaranteeing the default
-  /// [GoalDashboardVariant.currentProgress] card is always first.
+  /// Returns all dashboards for [goal], auto-populating every variant
+  /// compatible with [goal]'s shape (plus any saved customizations).
   static List<GoalDashboardConfig> getDashboardsForGoal(Goal goal) {
     final saved = dashboardsNotifier.value[goal.id] ?? const [];
-    final hasDefault =
-        saved.any((d) => d.id == GoalDashboardConfig.defaultCurrentId);
-    if (hasDefault) {
-      return saved;
+    final eligible = GoalDashboardEligibility.eligibleVariants(goal);
+    final result = <GoalDashboardConfig>[];
+    final seenIds = <String>{};
+
+    for (final variant in eligible) {
+      final defaultId = variant == GoalDashboardVariant.currentProgress
+          ? GoalDashboardConfig.defaultCurrentId
+          : 'default_${variant.name}';
+      final existing = saved.cast<GoalDashboardConfig?>().firstWhere(
+            (d) => d?.id == defaultId || d?.variant == variant,
+            orElse: () => null,
+          );
+      if (existing != null) {
+        if (seenIds.add(existing.id)) {
+          result.add(existing);
+        }
+      } else {
+        seenIds.add(defaultId);
+        result.add(
+          GoalDashboardEligibility.createWithDefaults(
+            id: defaultId,
+            goal: goal,
+            variant: variant,
+          ),
+        );
+      }
     }
-    return [
-      GoalDashboardEligibility.defaultCurrentDashboard(goal),
-      ...saved,
-    ];
+
+    for (final extra in saved) {
+      if (seenIds.add(extra.id)) {
+        result.add(extra);
+      }
+    }
+    return result;
   }
 
   /// Looks up a specific dashboard by [goalId] and [dashboardId].

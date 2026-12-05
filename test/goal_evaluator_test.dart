@@ -124,6 +124,61 @@ void main() {
       expect(eval.result, equals(800.0)); // Exactly 800 kcal, not doubled to 1600!
     });
 
+    test('Cross-category child log (Finance child of Nutrition parent) is included even if parent is absent', () {
+      final now = DateTime(2026, 12, 5, 13, 0);
+
+      final nutritionParent = Log(
+        id: 'nutr-parent-1',
+        templateId: 'nutrition-cat',
+        name: 'Lunch',
+        logTime: now,
+        numeric1: 600.0,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final financeChild = Log(
+        id: 'fin-child-1',
+        templateId: 'finance-cat',
+        parentLogId: 'nutr-parent-1',
+        name: 'Lunch Expense',
+        logTime: now,
+        numeric1: 250.0,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final financeGoal = _makeGoal(
+        id: 'goal-fin',
+        templateId: 'finance-cat',
+        title: 'Monthly Spend',
+        formula: 'SUM(numeric1)',
+        targetCondition: 'atMost',
+        tagFilterMode: 'none',
+        now: now,
+      );
+
+      // 1. With Nutrition parent present in allLogs
+      final withParent = GoalEvaluator.filterLogsForGoal(
+        allLogs: [nutritionParent, financeChild],
+        goal: financeGoal,
+        windowStart: now.subtract(const Duration(hours: 1)),
+        windowEnd: now.add(const Duration(hours: 1)),
+      );
+      expect(withParent.filteredLogs.map((l) => l.id), equals(['fin-child-1']));
+      expect(withParent.excludedChildLogCount, equals(0));
+
+      // 2. With Nutrition parent absent from allLogs (e.g. deleted or category-scoped list)
+      final withoutParent = GoalEvaluator.filterLogsForGoal(
+        allLogs: [financeChild],
+        goal: financeGoal,
+        windowStart: now.subtract(const Duration(hours: 1)),
+        windowEnd: now.add(const Duration(hours: 1)),
+      );
+      expect(withoutParent.filteredLogs.map((l) => l.id), equals(['fin-child-1']));
+      expect(withoutParent.excludedChildLogCount, equals(0));
+    });
+
     test('Tag filtering properly handles include and exclude modes', () {
       final now = DateTime(2026, 11, 21, 10, 0);
 
@@ -198,6 +253,85 @@ void main() {
       );
       expect(excResult.filteredLogs.length, equals(2));
       expect(excResult.filteredLogs.any((l) => l.id == 'l3'), isFalse);
+    });
+
+    test('Combined Include & Exclude (TagFilterMode.both) includes Dining without Office', () {
+      final now = DateTime(2026, 12, 5, 13, 0);
+
+      final diningPersonal = Log(
+        id: 'l-dining',
+        templateId: 'finance-cat',
+        name: 'Dinner Out',
+        tag1: 'Dining',
+        logTime: now,
+        numeric1: 450.0,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final diningOffice = Log(
+        id: 'l-dining-office',
+        templateId: 'finance-cat',
+        name: 'Team Lunch',
+        tag1: 'Dining',
+        tag2: 'Office',
+        logTime: now,
+        numeric1: 900.0,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final coffeeOffice = Log(
+        id: 'l-coffee-office',
+        templateId: 'finance-cat',
+        name: 'Office Coffee',
+        tag1: 'Office',
+        logTime: now,
+        numeric1: 120.0,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final groceries = Log(
+        id: 'l-groceries',
+        templateId: 'finance-cat',
+        name: 'Groceries',
+        tag1: 'Groceries',
+        logTime: now,
+        numeric1: 600.0,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final encodedJson = GoalTagFilters.encodeJson(
+        TagFilterMode.both,
+        ['Dining'],
+        ['Office'],
+      );
+      expect(
+        GoalTagFilters.resolveMode(['Dining'], ['Office']),
+        equals(TagFilterMode.both),
+      );
+
+      final combinedGoal = _makeGoal(
+        id: 'goal-dining-personal',
+        templateId: 'finance-cat',
+        title: 'Personal Dining',
+        formula: 'SUM(numeric1)',
+        targetCondition: 'atMost',
+        tagFilterMode: TagFilterMode.both.name,
+        tagFiltersJson: encodedJson,
+        now: now,
+      );
+
+      final res = GoalEvaluator.filterLogsForGoal(
+        allLogs: [diningPersonal, diningOffice, coffeeOffice, groceries],
+        goal: combinedGoal,
+        windowStart: now.subtract(const Duration(hours: 1)),
+        windowEnd: now.add(const Duration(hours: 1)),
+      );
+
+      expect(res.filteredLogs.map((l) => l.id), equals(['l-dining']));
     });
 
     test('Formula evaluation with field labels and compound expressions', () {

@@ -59,11 +59,16 @@
             android:label="@string/widget_heatmap_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.vidha.ACTION_WIDGET_CONTROL" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/heatmap_widget_info" />
         </receiver>
+        <service
+            android:name=".WeekHourlyWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

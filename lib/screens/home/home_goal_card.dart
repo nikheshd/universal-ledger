@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../widgets/bootup_animations.dart';
+import '../../widgets/goal_charts/goal_chart_shared.dart';
 import '../../widgets/goal_charts/segmented_count_progress.dart';
 import '../../widgets/paced_progress_bar.dart';
 
@@ -21,6 +22,9 @@ class HomeGoalCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onOpenGoalDetail;
   final VoidCallback? onOpenStatusHistory;
+  final VoidCallback? onTogglePin;
+  final bool isPinned;
+  final bool hideProgressBar;
   final DateTime? nowOverride;
   final double? animationProgress;
   final int bootupEpoch;
@@ -38,6 +42,9 @@ class HomeGoalCard extends StatelessWidget {
     this.onTap,
     this.onOpenGoalDetail,
     this.onOpenStatusHistory,
+    this.onTogglePin,
+    this.isPinned = false,
+    this.hideProgressBar = false,
     this.nowOverride,
     this.animationProgress,
     this.bootupEpoch = 0,
@@ -238,8 +245,12 @@ class HomeGoalCard extends StatelessWidget {
             : 'Recurring')
         : 'Milestone';
 
-    return Container(
-      key: Key('home_goal_card_${goal.id}'),
+    return GoalDashboardPinOverlay(
+      isPinned: isPinned,
+      onTogglePin: onTogglePin,
+      accentColor: catColor,
+      child: Container(
+        key: Key('home_goal_card_${goal.id}'),
       width: double.infinity,
       decoration: BoxDecoration(
         color: catColor.withValues(alpha: 0.06),
@@ -327,7 +338,7 @@ class HomeGoalCard extends StatelessWidget {
                       children: [
                         if (timeLeftStr != null &&
                             timeLeftStr.isNotEmpty &&
-                            (multiMetricMetLabel != null || statusLabel == 'Exceeded')) ...[
+                            statusLabel != timeLeftStr) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                             decoration: BoxDecoration(
@@ -417,18 +428,20 @@ class HomeGoalCard extends StatelessWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: (overallProgress * barProgress).clamp(0.0, 1.0),
-                            minHeight: 4,
-                            backgroundColor: colorScheme.surfaceContainerHighest,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              isPaused || isArchived ? colorScheme.outlineVariant : statusColor,
+                        if (!hideProgressBar) ...[
+                          const SizedBox(height: 4),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: (overallProgress * barProgress).clamp(0.0, 1.0),
+                              minHeight: 4,
+                              backgroundColor: colorScheme.surfaceContainerHighest,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                isPaused || isArchived ? colorScheme.outlineVariant : statusColor,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -445,8 +458,10 @@ class HomeGoalCard extends StatelessWidget {
                             : _resolveMetricStatusColor(metricEvals[i], catColor, colorScheme),
                         barProgress: barProgress,
                         pace: periodPace,
+                        categoryColor: catColor,
                         currentWindow: activeWindow,
                         firstDayOfWeek: activeFirstDayOfWeek,
+                        isSingleMetric: metricEvals.length == 1,
                         milestoneStart: i == 0 ? milestoneBaselineStart : null,
                         milestoneTarget: i == 0 ? milestoneTargetVal : null,
                       ),
@@ -458,6 +473,7 @@ class HomeGoalCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -483,10 +499,12 @@ class HomeGoalCard extends StatelessWidget {
     BuildContext context,
     GoalMetricEvaluation mEval,
     Color metricStatusColor, {
-    required double barProgress,
+    double barProgress = 1.0,
     double? pace,
+    Color? categoryColor,
     GoalPeriodWindow? currentWindow,
     int firstDayOfWeek = DateTime.monday,
+    bool isSingleMetric = true,
     double? milestoneStart,
     double? milestoneTarget,
   }) {
@@ -507,7 +525,8 @@ class HomeGoalCard extends StatelessWidget {
       maxTarget: target.maxTarget,
     );
 
-    final percentWithDelta = deltaStr.isNotEmpty
+    final suppressRedundantMet = isSingleMetric && deltaStr == 'Met';
+    final percentWithDelta = (deltaStr.isNotEmpty && !suppressRedundantMet)
         ? '$percentVal% • $deltaStr'
         : '$percentVal%';
 
@@ -524,17 +543,18 @@ class HomeGoalCard extends StatelessWidget {
           children: [
             TextSpan(
               text: '$currStr$unitSuffix',
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.bold,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
                 color: colorScheme.onSurface,
-                fontSize: 11,
+                fontSize: 20,
+                letterSpacing: -0.4,
               ),
             ),
             TextSpan(
               text: ' / $baseStr → $tgtStr',
-              style: theme.textTheme.bodySmall?.copyWith(
+              style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
-                fontSize: 11,
+                fontSize: 14,
               ),
             ),
           ],
@@ -549,13 +569,46 @@ class HomeGoalCard extends StatelessWidget {
         minTarget: target.minTarget,
         maxTarget: target.maxTarget,
       );
-      metricDisplayWidget = Text(
-        metricDisplayStr,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: colorScheme.onSurfaceVariant,
-          fontSize: 11,
-        ),
-      );
+      final slashIdx = metricDisplayStr.indexOf(' / ');
+      if (slashIdx != -1) {
+        final xPart = metricDisplayStr.substring(0, slashIdx);
+        final yPart = metricDisplayStr.substring(slashIdx);
+        metricDisplayWidget = Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: xPart,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: colorScheme.onSurface,
+                  fontSize: 20,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              TextSpan(
+                text: yPart,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: colorScheme.onSurfaceVariant,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        );
+      } else {
+        metricDisplayWidget = Text(
+          metricDisplayStr,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: colorScheme.onSurface,
+            fontSize: 20,
+            letterSpacing: -0.4,
+          ),
+        );
+      }
     }
 
     return Column(
@@ -589,30 +642,33 @@ class HomeGoalCard extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        if (goal.goalType == 'recurring' &&
-            metric.formula.trim().toUpperCase() == 'COUNT' &&
-            (target.targetValue ?? target.minTarget ?? target.maxTarget) != null &&
-            (target.targetValue ?? target.minTarget ?? target.maxTarget)! >= 1 &&
-            (target.targetValue ?? target.minTarget ?? target.maxTarget)! <= 7)
-          SegmentedCountProgress(
-            goal: goal,
-            currentCount: (mEval.evaluatedValue ?? 0).round(),
-            targetCount:
-                (target.targetValue ?? target.minTarget ?? target.maxTarget)!.round(),
-            currentWindow: currentWindow,
-            logsInWindow: logs,
-            firstDayOfWeek: firstDayOfWeek,
-            accentColor: metricStatusColor,
-            animationProgress: barProgress,
-          )
-        else
-          PacedProgressBar(
-            progress: progressClamp,
-            pace: pace,
-            color: metricStatusColor,
-            backgroundColor: colorScheme.surfaceContainerHighest,
-          ),
+        if (!hideProgressBar) ...[
+          const SizedBox(height: 4),
+          if (goal.goalType == 'recurring' &&
+              metric.formula.trim().toUpperCase() == 'COUNT' &&
+              (target.targetValue ?? target.minTarget ?? target.maxTarget) != null &&
+              (target.targetValue ?? target.minTarget ?? target.maxTarget)! >= 1 &&
+              (target.targetValue ?? target.minTarget ?? target.maxTarget)! <= 7)
+            SegmentedCountProgress(
+              goal: goal,
+              currentCount: (mEval.evaluatedValue ?? 0).round(),
+              targetCount:
+                  (target.targetValue ?? target.minTarget ?? target.maxTarget)!.round(),
+              currentWindow: currentWindow,
+              logsInWindow: logs,
+              firstDayOfWeek: firstDayOfWeek,
+              accentColor: categoryColor ?? metricStatusColor,
+              animationProgress: barProgress,
+              nowOverride: nowOverride,
+            )
+          else
+            PacedProgressBar(
+              progress: progressClamp,
+              pace: pace,
+              color: metricStatusColor,
+              backgroundColor: colorScheme.surfaceContainerHighest,
+            ),
+        ],
       ],
     );
   }

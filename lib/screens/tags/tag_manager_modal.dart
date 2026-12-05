@@ -188,6 +188,9 @@ class _TagManagerModalState extends State<TagManagerModal> {
         _inMemoryNames.add(trimmed.toLowerCase());
       }
     });
+    if (widget.onTagSelected != null) {
+      _saveChanges();
+    }
   }
 
   void _addOtherTagToCategory(Tag tag) {
@@ -202,6 +205,9 @@ class _TagManagerModalState extends State<TagManagerModal> {
         _inMemoryNames.add(tag.name.toLowerCase());
       }
     });
+    if (widget.onTagSelected != null) {
+      _saveChanges();
+    }
   }
 
   void _removeOrUnselectTag(Tag tag) {

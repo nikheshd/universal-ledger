@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="26dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingTop="0.5dp"
+    android:paddingBottom="0.5dp">
+    <TextView
+        android:id="@+id/week_hour_label"
+        android:layout_width="34dp"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical|start"
+        android:text="00:00"
+        android:textColor="@color/widget_text_secondary"
+        android:textSize="9sp" />
+    <FrameLayout android:id="@+id/week_hour_cell_0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="0.75dp" android:layout_marginEnd="0.75dp" android:layout_weight="1" android:background="@drawable/widget_day_ripple">
+        <ImageView android:id="@+id/week_hour_bg_0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_cell_shape" />
+        <ImageView android:id="@+id/week_hour_border_0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_current_hour_border" android:visibility="gone" />
+        <TextView android:id="@+id/week_hour_count_0" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="" android:textSize="10sp" android:textStyle="bold" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/week_hour_cell_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="0.75dp" android:layout_marginEnd="0.75dp" android:layout_weight="1" android:background="@drawable/widget_day_ripple">
+        <ImageView android:id="@+id/week_hour_bg_1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_cell_shape" />
+        <ImageView android:id="@+id/week_hour_border_1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_current_hour_border" android:visibility="gone" />
+        <TextView android:id="@+id/week_hour_count_1" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="" android:textSize="10sp" android:textStyle="bold" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/week_hour_cell_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="0.75dp" android:layout_marginEnd="0.75dp" android:layout_weight="1" android:background="@drawable/widget_day_ripple">
+        <ImageView android:id="@+id/week_hour_bg_2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_cell_shape" />
+        <ImageView android:id="@+id/week_hour_border_2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_current_hour_border" android:visibility="gone" />
+        <TextView android:id="@+id/week_hour_count_2" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="" android:textSize="10sp" android:textStyle="bold" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/week_hour_cell_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="0.75dp" android:layout_marginEnd="0.75dp" android:layout_weight="1" android:background="@drawable/widget_day_ripple">
+        <ImageView android:id="@+id/week_hour_bg_3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_cell_shape" />
+        <ImageView android:id="@+id/week_hour_border_3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_current_hour_border" android:visibility="gone" />
+        <TextView android:id="@+id/week_hour_count_3" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="" android:textSize="10sp" android:textStyle="bold" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/week_hour_cell_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="0.75dp" android:layout_marginEnd="0.75dp" android:layout_weight="1" android:background="@drawable/widget_day_ripple">
+        <ImageView android:id="@+id/week_hour_bg_4" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_cell_shape" />
+        <ImageView android:id="@+id/week_hour_border_4" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_current_hour_border" android:visibility="gone" />
+        <TextView android:id="@+id/week_hour_count_4" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="" android:textSize="10sp" android:textStyle="bold" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/week_hour_cell_5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="0.75dp" android:layout_marginEnd="0.75dp" android:layout_weight="1" android:background="@drawable/widget_day_ripple">
+        <ImageView android:id="@+id/week_hour_bg_5" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_cell_shape" />
+        <ImageView android:id="@+id/week_hour_border_5" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_current_hour_border" android:visibility="gone" />
+        <TextView android:id="@+id/week_hour_count_5" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="" android:textSize="10sp" android:textStyle="bold" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/week_hour_cell_6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="0.75dp" android:layout_marginEnd="0.75dp" android:layout_weight="1" android:background="@drawable/widget_day_ripple">
+        <ImageView android:id="@+id/week_hour_bg_6" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_cell_shape" />
+        <ImageView android:id="@+id/week_hour_border_6" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_current_hour_border" android:visibility="gone" />
+        <TextView android:id="@+id/week_hour_count_6" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="" android:textSize="10sp" android:textStyle="bold" />
+    </FrameLayout>
+</LinearLayout>

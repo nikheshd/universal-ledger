@@ -26,6 +26,7 @@ import 'create_goal_screen.dart';
 import 'export_goal_modal.dart';
 import 'goal_period_drill_down_sheet.dart';
 import 'template_detail_screen.dart';
+import '../home/home_goal_card.dart';
 import '../logs/edit_log_bottom_sheet.dart';
 import '../logs/log_card.dart';
 import '../../utils/date_header_helper.dart';
@@ -90,11 +91,17 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
   }
 
   Future<DateTime?> _pickDateTime(BuildContext context, DateTime current, {DateTime? firstDate, DateTime? lastDate}) async {
+    final effectiveFirst = firstDate ?? DateTime(2020);
+    final effectiveLast = lastDate ?? DateTime.now().add(const Duration(days: 365));
+    final safeInitial = current.isBefore(effectiveFirst)
+        ? effectiveFirst
+        : (current.isAfter(effectiveLast) ? effectiveLast : current);
+
     final pickedDate = await showDatePicker(
       context: context,
-      initialDate: current,
-      firstDate: firstDate ?? DateTime(2020),
-      lastDate: lastDate ?? DateTime.now().add(const Duration(days: 365)),
+      initialDate: safeInitial,
+      firstDate: effectiveFirst,
+      lastDate: effectiveLast,
     );
     if (pickedDate == null || !context.mounted) return null;
 
@@ -190,7 +197,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
 
             if (isMilestone) {
               final oldTargetDate = existingVersionToEdit?.targetDate ?? activeVersion?.targetDate;
-              if (oldTargetDate != null && !milestoneTargetDate.isAtSameMomentAs(oldTargetDate)) {
+              if (oldTargetDate == null || !milestoneTargetDate.isAtSameMomentAs(oldTargetDate)) {
                 return true;
               }
             }
@@ -369,6 +376,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                                         minTarget: primaryMin,
                                         maxTarget: primaryMax,
                                         startValue: primaryStart,
+                                        targetDate: isMilestone ? milestoneTargetDate : null,
                                         effectiveFrom: effectiveDate,
                                         metricsTargetsJson: jsonEncode(newTargetsMap),
                                         targetCondition: primaryCond.name,
@@ -680,33 +688,6 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             actions: [
-              ValueListenableBuilder<List<HomeSectionConfig>>(
-                valueListenable: HomeLayoutService.layoutNotifier,
-                builder: (context, sections, _) {
-                  final isPinned = HomeLayoutService.isGoalAdded(goal.id);
-                  return IconButton(
-                    key: const Key('goal_detail_pin_home_button'),
-                    icon: Icon(
-                      isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                      color: isPinned ? accent : colorScheme.onSurfaceVariant,
-                    ),
-                    tooltip: isPinned ? 'Remove from Home' : 'Pin to Home',
-                    onPressed: () async {
-                      if (isPinned) {
-                        await HomeLayoutService.removeGoalSection(goal.id);
-                        if (context.mounted) {
-                          AppNotification.show(context, 'Removed from Home');
-                        }
-                      } else {
-                        await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
-                        if (context.mounted) {
-                          AppNotification.show(context, 'Pinned to Home');
-                        }
-                      }
-                    },
-                  );
-                },
-              ),
               IconButton(
                 key: const Key('goal_detail_export_button'),
                 icon: const Icon(Icons.file_upload_outlined),
@@ -721,16 +702,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert),
                 onSelected: (val) {
-                  if (val == 'toggle_home') {
-                    final isPinned = HomeLayoutService.isGoalAdded(goal.id);
-                    if (isPinned) {
-                      HomeLayoutService.removeGoalSection(goal.id);
-                      AppNotification.show(context, 'Removed from Home');
-                    } else {
-                      HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
-                      AppNotification.show(context, 'Pinned to Home');
-                    }
-                  } else if (val == 'edit') {
+                  if (val == 'edit') {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -752,21 +724,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   }
                 },
                 itemBuilder: (context) {
-                  final isPinned = HomeLayoutService.isGoalAdded(goal.id);
                   return [
-                    PopupMenuItem(
-                      value: 'toggle_home',
-                      child: Row(
-                        children: [
-                          Icon(
-                            isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(isPinned ? 'Remove from Home' : 'Pin to Home'),
-                        ],
-                      ),
-                    ),
                     const PopupMenuItem(
                       value: 'edit',
                       child: Row(
@@ -823,6 +781,9 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 _buildHeroBanner(context, goal, accent, isPaused),
                 const SizedBox(height: 12),
 
+                // 2. All Compatible Dashboards (under description, above View More)
+                _buildDashboardsSection(context, goal, goalsState, accent),
+
                 // View More / View Less Toggle
                 Center(
                   child: OutlinedButton.icon(
@@ -859,17 +820,15 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   const SizedBox(height: 18),
                 ],
 
-                // 5. Segmented Tabs: Status History | Target Versions | Dashboards
+                // 5. Segmented Tabs: Status History | Target Versions
                 _buildSegmentedTabBar(context, accent),
                 const SizedBox(height: 14),
 
                 // 6. Active Tab Content
                 if (_selectedTabIndex == 0)
                   _buildStatusHistoryContent(context, goal, activeVersion, allVersions, accent, isRecurring)
-                else if (_selectedTabIndex == 1)
-                  _buildTargetVersionsContent(context, goal, activeVersion, allVersions, metrics, accent)
                 else
-                  _buildDashboardsContent(context, goal, goalsState, accent),
+                  _buildTargetVersionsContent(context, goal, activeVersion, allVersions, metrics, accent),
 
                 const SizedBox(height: 24),
               ],
@@ -1053,9 +1012,8 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     final colorScheme = theme.colorScheme;
 
     final tagFilterMode = TagFilterMode.fromString(goal.tagFilterMode);
-    final tags = goal.tagFiltersJson != null && goal.tagFiltersJson!.isNotEmpty
-        ? (jsonDecode(goal.tagFiltersJson!) as List).cast<String>()
-        : <String>[];
+    final parsedFilters =
+        GoalTagFilters.parse(goal.tagFilterMode, goal.tagFiltersJson);
 
     final String infoMessage = switch (tagFilterMode) {
       TagFilterMode.none =>
@@ -1066,6 +1024,9 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
             'Anti-Double-Counting: Child logs of the same category are automatically excluded.',
       TagFilterMode.exclude =>
         'Logs with any of these tags are excluded.\n\n'
+            'Anti-Double-Counting: Child logs of the same category are automatically excluded.',
+      TagFilterMode.both =>
+        'Includes logs matching any included tag, while excluding logs that also have any excluded tag.\n\n'
             'Anti-Double-Counting: Child logs of the same category are automatically excluded.',
     };
 
@@ -1105,17 +1066,25 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 ),
               ],
             ),
-            if (tagFilterMode != TagFilterMode.none && tags.isNotEmpty) ...[
+            if (!parsedFilters.isEmpty) ...[
               const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
                 runSpacing: 4,
-                children: tags.map((tag) {
-                  return Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(tag, style: const TextStyle(fontSize: 12)),
-                  );
-                }).toList(),
+                children: [
+                  for (final tag in parsedFilters.includeTags)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: Icon(Icons.check_circle_rounded, size: 14, color: accentColor),
+                      label: Text(tag, style: const TextStyle(fontSize: 12)),
+                    ),
+                  for (final tag in parsedFilters.excludeTags)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: Icon(Icons.close_rounded, size: 14, color: colorScheme.error),
+                      label: Text(tag, style: const TextStyle(fontSize: 12)),
+                    ),
+                ],
               ),
             ],
           ],
@@ -1586,52 +1555,19 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               ),
             ),
           ),
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(9),
-              onTap: () => setState(() => _selectedTabIndex = 2),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: _selectedTabIndex == 2 ? colorScheme.surface : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
-                  boxShadow: _selectedTabIndex == 2
-                      ? [
-                          BoxShadow(
-                            color: colorScheme.shadow.withValues(alpha: 0.08),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ]
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'Dashboards',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: _selectedTabIndex == 2 ? FontWeight.bold : FontWeight.w500,
-                    color: _selectedTabIndex == 2 ? accentColor : colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  // ==================== DASHBOARDS TAB ====================
+  // ==================== DASHBOARDS SECTION ====================
 
-  Widget _buildDashboardsContent(
+  Widget _buildDashboardsSection(
     BuildContext context,
     Goal goal,
     GoalsState goalsState,
     Color accentColor,
   ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final logs = context.watch<LogsBloc>().state.logs;
 
     return ValueListenableBuilder<Map<String, List<GoalDashboardConfig>>>(
@@ -1644,31 +1580,41 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Available Dashboards',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    FilledButton.tonalIcon(
-                      key: const Key('add_goal_dashboard_button'),
-                      onPressed: () => _showAddDashboardSheet(context, goal, accentColor),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add Dashboard'),
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
                 for (final cfg in dashboards) ...[
-                  if (cfg.variant == GoalDashboardVariant.currentProgress)
-                    _buildCompactCurrentDashboardTile(context, goal, cfg, accentColor)
+                  if (cfg.variant == GoalDashboardVariant.currentProgress ||
+                      cfg.variant == GoalDashboardVariant.ultraCompact)
+                    HomeGoalCard(
+                      goal: goal,
+                      template: widget.template,
+                      goalsState: goalsState,
+                      logs: logs,
+                      hideProgressBar:
+                          cfg.variant == GoalDashboardVariant.ultraCompact,
+                      bootupAnimationsEnabled: false,
+                      isPinned: HomeLayoutService.isGoalDashboardAdded(goal.id, cfg.id),
+                      onTogglePin: () async {
+                        final pinned = HomeLayoutService.isGoalDashboardAdded(goal.id, cfg.id);
+                        if (pinned) {
+                          await HomeLayoutService.removeGoalDashboardSection(goal.id, cfg.id);
+                        } else {
+                          await HomeLayoutService.addGoalDashboardSection(
+                            goal.id,
+                            cfg.id,
+                            title: goal.title,
+                          );
+                        }
+                      },
+                      onTap: () {
+                        GoalPeriodDrillDownSheet.showFromHome(
+                          context: context,
+                          goal: goal,
+                          template: widget.template,
+                          logs: logs,
+                          allVersions: goalsState.getVersions(goal.id),
+                          activeVersion: goalsState.getActiveVersion(goal.id),
+                        );
+                      },
+                    )
                   else
                     GoalDashboardChartCard(
                       goal: goal,
@@ -1690,9 +1636,16 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                           );
                         }
                       },
-                      onDelete: () async {
-                        await HomeLayoutService.removeGoalDashboardSection(goal.id, cfg.id);
-                        await GoalDashboardService.deleteDashboard(goal, cfg.id);
+                      onTap: () {
+                        GoalPeriodDrillDownSheet.showFromHome(
+                          context: context,
+                          goal: goal,
+                          template: widget.template,
+                          logs: logs,
+                          allVersions: goalsState.getVersions(goal.id),
+                          activeVersion: goalsState.getActiveVersion(goal.id),
+                          dashboardConfig: cfg,
+                        );
                       },
                     ),
                   const SizedBox(height: 12),
@@ -1702,126 +1655,6 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
           },
         );
       },
-    );
-  }
-
-  Widget _buildCompactCurrentDashboardTile(
-    BuildContext context,
-    Goal goal,
-    GoalDashboardConfig cfg,
-    Color accentColor,
-  ) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isPinned = HomeLayoutService.isGoalDashboardAdded(goal.id, cfg.id);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.linear_scale_rounded, size: 20, color: accentColor),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              cfg.effectiveTitle,
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ),
-          IconButton(
-            tooltip: isPinned ? 'Unpin from Home' : 'Pin to Home',
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-              size: 18,
-              color: isPinned ? accentColor : cs.onSurfaceVariant,
-            ),
-            onPressed: () async {
-              if (isPinned) {
-                await HomeLayoutService.removeGoalDashboardSection(goal.id, cfg.id);
-              } else {
-                await HomeLayoutService.addGoalDashboardSection(
-                  goal.id,
-                  cfg.id,
-                  title: goal.title,
-                );
-              }
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAddDashboardSheet(
-    BuildContext context,
-    Goal goal,
-    Color accentColor,
-  ) {
-    final variants = GoalDashboardEligibility.eligibleVariants(goal)
-        .where((v) => v != GoalDashboardVariant.currentProgress)
-        .toList();
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Add Dashboard',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            for (final variant in variants)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: accentColor.withValues(alpha: 0.14),
-                  child: Icon(
-                    variant == GoalDashboardVariant.pacingBurnUp
-                        ? Icons.trending_up_rounded
-                        : (variant == GoalDashboardVariant.historicSeries
-                            ? Icons.bar_chart_rounded
-                            : Icons.show_chart_rounded),
-                    color: accentColor,
-                    size: 20,
-                  ),
-                ),
-                title: Text(variant.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                trailing: Icon(Icons.add_circle_outline_rounded, color: cs.primary),
-                onTap: () async {
-                  Navigator.of(ctx).pop();
-                  final created = await GoalDashboardService.addDashboard(
-                    goal,
-                    GoalDashboardEligibility.createWithDefaults(
-                      id: GoalDashboardService.generateDashboardId(),
-                      goal: goal,
-                      variant: variant,
-                    ),
-                  );
-                  if (context.mounted) {
-                    showGoalDashboardSettingsSheet(
-                      context: context,
-                      goal: goal,
-                      config: created,
-                      accentColor: accentColor,
-                    );
-                  }
-                },
-              ),
-          ],
-        ),
-      ),
     );
   }
 

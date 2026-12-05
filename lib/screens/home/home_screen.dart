@@ -30,6 +30,7 @@ import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
 import '../../widgets/bootup_animations.dart';
 import '../../widgets/category_picker_modal.dart';
+import '../../widgets/dotted_add_card.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import '../notifications/notification_history_screen.dart';
 import '../settings/about_settings_screen.dart';
@@ -1294,6 +1295,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                 },
                               ),
 
+                                    if (!_isEditMode) ...[
+                                      DottedAddCard(
+                                        key: const Key('home_bottom_add_card_button'),
+                                        label: 'Add Card',
+                                        onTap: () => _showAddSectionSheet(context),
+                                      ),
+                                      const SizedBox(height: 16),
+                                    ],
+
                                     const SizedBox(height: 24),
                                   ],
                                 ),
@@ -1437,7 +1447,8 @@ class _HomeScreenState extends State<HomeScreen> {
             parsedGoal.dashboardId,
           );
           if (dashConfig != null &&
-              dashConfig.variant != GoalDashboardVariant.currentProgress) {
+              dashConfig.variant != GoalDashboardVariant.currentProgress &&
+              dashConfig.variant != GoalDashboardVariant.ultraCompact) {
             return GoalDashboardChartCard(
               goal: currentGoal,
               template: template,
@@ -1450,6 +1461,18 @@ class _HomeScreenState extends State<HomeScreen> {
               scrollController: _scrollController,
               bootupAnimationsEnabled: bootupAnimationsEnabled && !_isEditMode,
               bootupDataReady: bootupDataReady,
+              onTap: () {
+                GoalPeriodDrillDownSheet.showFromHome(
+                  context: context,
+                  goal: currentGoal,
+                  template: template,
+                  logs: allLogs,
+                  allVersions: goalsState.getVersions(currentGoal.id),
+                  activeVersion: goalsState.getActiveVersion(currentGoal.id),
+                  dashboardConfig: dashConfig,
+                  nowOverride: now,
+                );
+              },
               onOpenGoalDetail: () {
                 Navigator.of(context).push(
                   SlidePageRoute(
@@ -1468,6 +1491,8 @@ class _HomeScreenState extends State<HomeScreen> {
             template: template,
             goalsState: goalsState!,
             logs: allLogs,
+            hideProgressBar:
+                dashConfig?.variant == GoalDashboardVariant.ultraCompact,
             nowOverride: now,
             bootupEpoch: _bootupCoordinator.epoch,
             bootupCoordinator: _bootupCoordinator,

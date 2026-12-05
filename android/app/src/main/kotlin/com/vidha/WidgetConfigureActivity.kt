@@ -57,8 +57,19 @@ class WidgetConfigureActivity : Activity() {
             .setTitle("Heatmap Category")
             .setItems(labels.toTypedArray()) { _, which ->
                 val selectedId = ids[which]
-                prefs.edit().putString("widget_heatmap_template_$appWidgetId", selectedId).apply()
-                HeatmapWidgetProvider().onUpdate(
+                prefs.edit()
+                    .putString("widget_heatmap_template_$appWidgetId", selectedId)
+                    .remove("widget_heatmap_payload_$appWidgetId")
+                    .apply()
+
+                val cal = java.util.Calendar.getInstance()
+                val year = prefs.getInt("widget_heatmap_year_$appWidgetId", cal.get(java.util.Calendar.YEAR))
+                val month = prefs.getInt("widget_heatmap_month_$appWidgetId", cal.get(java.util.Calendar.MONTH) + 1)
+                val day = prefs.getInt("widget_heatmap_day_$appWidgetId", cal.get(java.util.Calendar.DAY_OF_MONTH))
+
+                val provider = HeatmapWidgetProvider()
+                provider.resolveFromCache(this, prefs, appWidgetId, selectedId, year, month, day)
+                provider.onUpdate(
                     this,
                     appWidgetManager,
                     intArrayOf(appWidgetId),

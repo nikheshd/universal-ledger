@@ -99,3 +99,11 @@ The core principle is **shape-driven visualization**: instead of hardcoding dash
 - **Scrubbing & Zoom Ergonomics:** Ensuring horizontal pinch/drag on charts doesn't fight vertical `HomeScreen` scrolling.
 - **Empty & Sparse Data States:** Clean visual treatment when a goal has 0 logs, 1 log, or is paused/archived.
 - **Quick-Flip Interaction:** Whether Home chart cards should include a subtle header icon to toggle settings or flip back to Current Progress in-place.
+
+---
+
+## Phase 5: Performance & Polish (Once Designs Settle)
+- [x] **Pre-filter `allLogs` once per goal** in `GoalDashboardCalculator.computeHistoricSeries` (and build `parentTemplateLookup` once) before looping over period buckets to eliminate repeated $N \times \text{periods}$ scans.
+- [x] **Incremental accumulation** in `GoalDashboardCalculator.computePacingBurnUp` for `SUM` / `COUNT` formulas instead of re-evaluating growing prefix lists.
+- [ ] **Memoization & lazy rendering:** Cache computed chart series keyed on `(goal, config, logs signature, versions)` and consider `SliverList` virtualization on `HomeScreen` once all goal and non-goal dashboard card designs settle.
+

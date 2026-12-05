@@ -6,7 +6,8 @@ import '../../theme/app_theme.dart';
 import '../../utils/goal_evaluator.dart';
 
 /// Segmented block progress bar for small `COUNT` goals (`target <= 7`),
-/// paired with an `M T W Th F Sa Su` day dot strip for weekly goals.
+/// paired with a compact single-row `M Tu W Th F Sa Su` day indicator strip
+/// for weekly goals.
 class SegmentedCountProgress extends StatelessWidget {
   final Goal goal;
   final int currentCount;
@@ -16,6 +17,7 @@ class SegmentedCountProgress extends StatelessWidget {
   final int firstDayOfWeek;
   final Color accentColor;
   final double animationProgress;
+  final DateTime? nowOverride;
 
   const SegmentedCountProgress({
     super.key,
@@ -27,11 +29,12 @@ class SegmentedCountProgress extends StatelessWidget {
     this.firstDayOfWeek = DateTime.monday,
     required this.accentColor,
     this.animationProgress = 1.0,
+    this.nowOverride,
   });
 
   static const List<String> _weekdayLetters = [
     'M',
-    'T',
+    'Tu',
     'W',
     'Th',
     'F',
@@ -49,6 +52,7 @@ class SegmentedCountProgress extends StatelessWidget {
     final freq = GoalFrequency.fromString(goal.frequency);
     final showWeeklyStrip =
         freq == GoalFrequency.weekly && currentWindow != null;
+    final now = nowOverride ?? DateTime.now();
 
     // Determine which weekdays (1..7) have at least one matching log.
     final activeWeekdays = <int>{};
@@ -91,9 +95,12 @@ class SegmentedCountProgress extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (var offset = 0; offset < 7; offset++)
-                _buildDayDot(
+                _buildCompactDayCircle(
                   context,
                   weekday: ((firstDayOfWeek - 1 + offset) % 7) + 1,
+                  isToday:
+                      (((firstDayOfWeek - 1 + offset) % 7) + 1) == now.weekday &&
+                          currentWindow!.isCurrent,
                   activeWeekdays: activeWeekdays,
                   accentColor: accentColor,
                 ),
@@ -114,7 +121,7 @@ class SegmentedCountProgress extends StatelessWidget {
   }) {
     // Stagger each block's fill across the bootup animation [0..1].
     final stepStart = (index / total) * 0.65;
-    final stepSpan = 0.35;
+    const stepSpan = 0.35;
     final localT =
         ((animationProgress - stepStart) / stepSpan).clamp(0.0, 1.0);
     final effectiveFill = isFilled ? localT : 0.0;
@@ -139,9 +146,10 @@ class SegmentedCountProgress extends StatelessWidget {
     );
   }
 
-  Widget _buildDayDot(
+  Widget _buildCompactDayCircle(
     BuildContext context, {
     required int weekday,
+    required bool isToday,
     required Set<int> activeWeekdays,
     required Color accentColor,
   }) {
@@ -149,30 +157,35 @@ class SegmentedCountProgress extends StatelessWidget {
     final cs = theme.colorScheme;
     final hasLog = activeWeekdays.contains(weekday);
     final label = _weekdayLetters[weekday - 1];
+    final todayRingColor = cs.tertiary;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            fontSize: 10,
-            color: hasLog ? cs.onSurface : cs.onSurfaceVariant,
-            fontWeight: hasLog ? FontWeight.w700 : FontWeight.w500,
-          ),
+    return Container(
+      width: 26,
+      height: 26,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: hasLog
+            ? accentColor
+            : cs.surfaceContainerHighest.withValues(alpha: 0.25),
+        border: isToday
+            ? Border.all(
+                color: todayRingColor,
+                width: 2.0,
+              )
+            : null,
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontSize: 10,
+          height: 1.0,
+          color: hasLog
+              ? cs.onPrimary
+              : (isToday ? todayRingColor : cs.onSurfaceVariant),
+          fontWeight: (hasLog || isToday) ? FontWeight.w700 : FontWeight.w500,
         ),
-        const SizedBox(height: 3),
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: hasLog
-                ? accentColor
-                : cs.outlineVariant.withValues(alpha: 0.45),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

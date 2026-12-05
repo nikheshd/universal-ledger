@@ -49,6 +49,7 @@ A Flutter project might look overwhelming at first because it contains files for
     * `category_filter_bar.dart`: Reusable horizontal category filter bar styled with category icons and accent color seeds.
     * `category_picker_modal.dart`: Unified category picker sheet modal used across Add Log, Goals, and Automations.
     * `donation_sheet.dart`: Reusable donate action icon (`DonateIconButton`) and themed optional donation bottom sheet.
+    * `dotted_add_card.dart`: Full-width dotted-border action card used at the bottom of Home and Categories lists.
     * `duration_timer_card.dart`: Live `hh:mm:ss` wall-clock timer card (`Start`, `Pause`, `Resume`, `Reset`) used in full-screen duration log mode.
     * `goal_charts/`: Native `CustomPaint` Goal Dashboard widgets (`segmented_count_progress.dart`, `pacing_burnup_chart.dart`, `historic_series_chart.dart`, `milestone_trajectory_chart.dart`, `goal_dashboard_card.dart`, `goal_chart_shared.dart`).
   * **`lib/screens/`**: Contains the UI layout and visual components.

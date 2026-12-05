@@ -9,176 +9,177 @@ import 'goal_chart_shared.dart';
 /// Variant 2: Cumulative Pacing / Burn-Up curve from period start to period end.
 class PacingBurnUpChart extends StatelessWidget {
   final PacingBurnUpData data;
-  final List<DashboardMetricInfo> allMetrics;
-  final String? selectedMetricId;
-  final ValueChanged<String?>? onSelectMetric;
+  final GoalFrequency frequency;
+  final int firstDayOfWeek;
   final Color accentColor;
   final double animationProgress;
   final double height;
+  final GoalChartInteractionController? interactionController;
 
   const PacingBurnUpChart({
     super.key,
     required this.data,
-    required this.allMetrics,
-    this.selectedMetricId,
-    this.onSelectMetric,
+    this.frequency = GoalFrequency.monthly,
+    this.firstDayOfWeek = DateTime.monday,
     required this.accentColor,
     this.animationProgress = 1.0,
-    this.height = 170,
+    this.height = 155,
+    this.interactionController,
   });
+
+  static const List<String> _weekdayLetters = [
+    'M', 'Tu', 'W', 'Th', 'F', 'Sa', 'Su',
+  ];
+  static const List<String> _monthNames = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final styles = theme.extension<AppStyles>() ?? const AppStyles();
-    final palette = GoalChartPalette.seriesColors(context, accentColor);
+
+    final verticalGridTicks = switch (frequency) {
+      GoalFrequency.weekly => 6,
+      GoalFrequency.monthly => 5,
+      GoalFrequency.yearly => 6,
+      GoalFrequency.daily => 4,
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (allMetrics.length > 1 && onSelectMetric != null) ...[
-          GoalChartMetricFilterBar(
-            allMetrics: allMetrics,
-            selectedMetricId: selectedMetricId,
-            onSelectMetric: onSelectMetric!,
-            accentColor: accentColor,
-          ),
-          SizedBox(height: styles.spacingSmall),
-        ],
         GoalChartInteractiveViewport(
           height: height,
+          controller: interactionController,
           builder: (context, zoomScale, panFraction, scrubXFraction) {
-            return Stack(
-              children: [
-                CustomPaint(
-                  size: Size.infinite,
-                  painter: _PacingBurnUpPainter(
-                    data: data,
-                    palette: palette,
-                    gridColor: cs.outlineVariant,
-                    labelColor: cs.onSurfaceVariant,
-                    labelStyle: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                          color: cs.onSurfaceVariant,
-                        ) ??
-                        const TextStyle(fontSize: 10),
-                    zoomScale: zoomScale,
-                    panFraction: panFraction,
-                    scrubXFraction: scrubXFraction,
-                    animationProgress: animationProgress,
-                  ),
-                ),
-                if (scrubXFraction != null)
-                  _buildScrubBanner(
-                    context,
-                    zoomScale: zoomScale,
-                    panFraction: panFraction,
-                    scrubXFraction: scrubXFraction,
-                    palette: palette,
-                  ),
-              ],
+            return CustomPaint(
+              size: Size.infinite,
+              painter: _PacingBurnUpPainter(
+                data: data,
+                positiveColor: cs.primary,
+                negativeColor: cs.error,
+                gridColor: cs.outlineVariant,
+                labelColor: cs.onSurfaceVariant,
+                verticalTicks: verticalGridTicks,
+                zoomScale: zoomScale,
+                panFraction: panFraction,
+                scrubXFraction: scrubXFraction,
+                animationProgress: animationProgress,
+              ),
+            );
+          },
+          overlayBuilder: (context, controller, zoomScale, panFraction,
+              scrubXFraction) {
+            if (scrubXFraction == null) return const SizedBox.shrink();
+            return _buildScrubBanner(
+              context,
+              controller: controller,
+              zoomScale: zoomScale,
+              panFraction: panFraction,
+              scrubXFraction: scrubXFraction,
             );
           },
         ),
         SizedBox(height: styles.spacingSmall * 0.5),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              _fmtDate(data.period.start),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: cs.onSurfaceVariant,
-                fontSize: 10,
-              ),
-            ),
-            Text(
-              data.period.label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: cs.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-                fontSize: 10,
-              ),
-            ),
-            Text(
-              _fmtDate(data.period.end),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: cs.onSurfaceVariant,
-                fontSize: 10,
-              ),
-            ),
-          ],
+          children: _buildXAxisLabels(context),
         ),
       ],
     );
   }
 
+  List<Widget> _buildXAxisLabels(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final style = theme.textTheme.labelSmall?.copyWith(
+      color: cs.onSurfaceVariant,
+      fontSize: 10,
+    );
+
+    switch (frequency) {
+      case GoalFrequency.weekly:
+        return [
+          for (var offset = 0; offset < 7; offset++)
+            Text(
+              _weekdayLetters[(firstDayOfWeek - 1 + offset) % 7],
+              style: style,
+            ),
+        ];
+      case GoalFrequency.monthly:
+        final totalMs = data.period.end.difference(data.period.start).inMilliseconds;
+        return [
+          for (var i = 0; i < 5; i++)
+            Text(
+              '${data.period.start.add(Duration(milliseconds: ((totalMs * i) / 4).round())).day}',
+              style: style,
+            ),
+        ];
+      case GoalFrequency.yearly:
+        final startMonth = data.period.start.month;
+        return [
+          for (var i = 0; i < 6; i++)
+            Text(
+              _monthNames[(startMonth - 1 + i * 2) % 12],
+              style: style,
+            ),
+        ];
+      case GoalFrequency.daily:
+        return [
+          Text('Start', style: style),
+          Text('Mid', style: style),
+          Text('End', style: style),
+        ];
+    }
+  }
+
   Widget _buildScrubBanner(
     BuildContext context, {
+    required GoalChartInteractionController controller,
     required double zoomScale,
     required double panFraction,
     required double scrubXFraction,
-    required List<Color> palette,
   }) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final viewSpan = 1.0 / zoomScale;
     final domainX = (panFraction + scrubXFraction * viewSpan).clamp(0.0, 1.0);
 
-    final parts = <String>[];
-    for (final s in data.series) {
-      if (s.points.isEmpty) continue;
-      PacingPoint nearest = s.points.first;
-      double bestDist = (nearest.xFraction - domainX).abs();
-      for (final p in s.points) {
-        final d = (p.xFraction - domainX).abs();
-        if (d < bestDist) {
-          bestDist = d;
-          nearest = p;
-        }
+    if (data.series.isEmpty || data.series.first.points.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final s = data.series.first;
+    PacingPoint nearest = s.points.first;
+    double bestDist = (nearest.xFraction - domainX).abs();
+    for (final p in s.points) {
+      final d = (p.xFraction - domainX).abs();
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = p;
       }
-      final valStr = GoalMetricDefinition.formatNumber(nearest.value);
-      parts.add(
-        data.series.length > 1 ? '${s.metric.name}: $valStr' : valStr,
-      );
     }
 
-    if (parts.isEmpty) return const SizedBox.shrink();
+    final valStr = GoalMetricDefinition.formatNumber(nearest.value);
+    final dateStr =
+        '${_monthNames[nearest.time.month - 1]} ${nearest.time.day}';
 
-    return Positioned(
-      top: 2,
-      right: 4,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: 0.4),
-          ),
-        ),
-        child: Text(
-          parts.join(' · '),
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: cs.onSurface,
-            fontWeight: FontWeight.w600,
-            fontSize: 10,
-          ),
-        ),
-      ),
+    return GoalChartScrubPill(
+      primaryText: '$dateStr · $valStr',
+      accentColor: accentColor,
+      onClearPin: controller.clearPin,
     );
   }
-
-  String _fmtDate(DateTime d) => '${d.month}/${d.day}';
 }
 
 class _PacingBurnUpPainter extends CustomPainter {
   final PacingBurnUpData data;
-  final List<Color> palette;
+  final Color positiveColor;
+  final Color negativeColor;
   final Color gridColor;
   final Color labelColor;
-  final TextStyle labelStyle;
+  final int verticalTicks;
   final double zoomScale;
   final double panFraction;
   final double? scrubXFraction;
@@ -186,10 +187,11 @@ class _PacingBurnUpPainter extends CustomPainter {
 
   _PacingBurnUpPainter({
     required this.data,
-    required this.palette,
+    required this.positiveColor,
+    required this.negativeColor,
     required this.gridColor,
     required this.labelColor,
-    required this.labelStyle,
+    required this.verticalTicks,
     required this.zoomScale,
     required this.panFraction,
     required this.scrubXFraction,
@@ -198,10 +200,10 @@ class _PacingBurnUpPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const leftPad = 38.0;
-    const rightPad = 10.0;
-    const topPad = 12.0;
-    const bottomPad = 10.0;
+    const leftPad = 6.0;
+    const rightPad = 6.0;
+    const topPad = 28.0;
+    const bottomPad = 4.0;
 
     final plotRect = Rect.fromLTWH(
       leftPad,
@@ -219,18 +221,17 @@ class _PacingBurnUpPainter extends CustomPainter {
     }
     final bounds = computeChartYBounds(allValues, anchorZero: true);
 
-    paintChartGridAndYAxis(
-      canvas: canvas,
-      plotRect: plotRect,
-      minY: bounds.minY,
-      maxY: bounds.maxY,
-      gridColor: gridColor,
-      labelStyle: labelStyle,
+    // Subtle bottom baseline rule
+    canvas.drawLine(
+      Offset(plotRect.left, plotRect.bottom),
+      Offset(plotRect.right, plotRect.bottom),
+      Paint()
+        ..color = gridColor.withValues(alpha: 0.4)
+        ..strokeWidth = 1.0,
     );
 
     final viewSpan = 1.0 / zoomScale;
     final viewStart = panFraction;
-    final viewEnd = (viewStart + viewSpan).clamp(0.0, 1.0);
 
     double mapX(double domainFrac) {
       final rel = (domainFrac - viewStart) / math.max(1e-6, viewSpan);
@@ -238,100 +239,89 @@ class _PacingBurnUpPainter extends CustomPainter {
     }
 
     double mapY(double val) {
-      final norm = (val - bounds.minY) / math.max(1e-6, bounds.maxY - bounds.minY);
+      final norm =
+          (val - bounds.minY) / math.max(1e-6, bounds.maxY - bounds.minY);
       return plotRect.bottom - norm.clamp(0.0, 1.0) * plotRect.height;
     }
 
     canvas.save();
     canvas.clipRect(plotRect.inflate(4));
 
-    // Draw target lines & pace lines + cumulative curves
-    for (var i = 0; i < data.series.length; i++) {
-      final series = data.series[i];
-      final color = GoalChartPalette.colorAt(palette, i);
+    final maxVisibleX =
+        data.elapsedFraction * animationProgress.clamp(0.0, 1.0);
 
-      if (series.targetValue != null) {
-        final ty = mapY(series.targetValue!);
-        final targetPaint = Paint()
-          ..color = color.withValues(alpha: 0.45)
-          ..strokeWidth = 1.5;
+    if (data.series.isNotEmpty) {
+      final series = data.series.first;
+      final targetVal = series.targetValue;
+      final isAtMost = series.metric.condition == GoalCondition.atMost;
+
+      // Dashed straight pace diagonal from (0, 0) to (1, targetValue)
+      if (targetVal != null) {
         drawDashedLine(
           canvas,
-          Offset(plotRect.left, ty),
-          Offset(plotRect.right, ty),
-          targetPaint,
+          Offset(mapX(0.0), mapY(0.0)),
+          Offset(mapX(1.0), mapY(targetVal)),
+          Paint()
+            ..color = labelColor.withValues(alpha: 0.5)
+            ..strokeWidth = 1.6,
         );
       }
 
-      if (series.points.isEmpty) continue;
-
-      final path = Path();
-      final fillPath = Path();
-      final maxVisibleX =
-          data.elapsedFraction * animationProgress.clamp(0.0, 1.0);
-
-      Offset? firstPt;
-      Offset? lastPt;
+      final visiblePoints = <PacingPoint>[];
       for (final p in series.points) {
         if (p.xFraction > maxVisibleX + 1e-6) break;
-        final pt = Offset(mapX(p.xFraction), mapY(p.value));
-        if (firstPt == null) {
-          firstPt = pt;
-          path.moveTo(pt.dx, pt.dy);
-          fillPath.moveTo(pt.dx, plotRect.bottom);
-          fillPath.lineTo(pt.dx, pt.dy);
-        } else {
-          path.lineTo(pt.dx, pt.dy);
-          fillPath.lineTo(pt.dx, pt.dy);
-        }
-        lastPt = pt;
+        visiblePoints.add(p);
       }
 
-      if (firstPt != null && lastPt != null) {
-        fillPath.lineTo(lastPt.dx, plotRect.bottom);
-        fillPath.close();
+      for (var k = 0; k < visiblePoints.length - 1; k++) {
+        final p1 = visiblePoints[k];
+        final p2 = visiblePoints[k + 1];
+        final o1 = Offset(mapX(p1.xFraction), mapY(p1.value));
+        final o2 = Offset(mapX(p2.xFraction), mapY(p2.value));
+
+        final paceAtMid = targetVal != null
+            ? targetVal * ((p1.xFraction + p2.xFraction) / 2.0)
+            : null;
+        final valAtMid = (p1.value + p2.value) / 2.0;
+
+        bool isPositive = true;
+        if (paceAtMid != null) {
+          isPositive = isAtMost ? valAtMid <= paceAtMid : valAtMid >= paceAtMid;
+        }
+        final segColor = isPositive ? positiveColor : negativeColor;
+
+        final segFill = Path()
+          ..moveTo(o1.dx, plotRect.bottom)
+          ..lineTo(o1.dx, o1.dy)
+          ..lineTo(o2.dx, o2.dy)
+          ..lineTo(o2.dx, plotRect.bottom)
+          ..close();
 
         canvas.drawPath(
-          fillPath,
+          segFill,
           Paint()
-            ..color = color.withValues(alpha: 0.12)
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                segColor.withValues(alpha: 0.28),
+                segColor.withValues(alpha: 0.02),
+              ],
+            ).createShader(plotRect)
             ..style = PaintingStyle.fill,
         );
 
-        canvas.drawPath(
-          path,
+        canvas.drawLine(
+          o1,
+          o2,
           Paint()
-            ..color = color
-            ..strokeWidth = 2.4
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round,
-        );
-
-        canvas.drawCircle(
-          lastPt,
-          3.5,
-          Paint()..color = color,
+            ..color = segColor
+            ..strokeWidth = 2.6
+            ..strokeCap = StrokeCap.round,
         );
       }
     }
 
-    // Current-time vertical marker
-    if (data.elapsedFraction >= viewStart && data.elapsedFraction <= viewEnd) {
-      final nowX = mapX(data.elapsedFraction);
-      drawDashedLine(
-        canvas,
-        Offset(nowX, plotRect.top),
-        Offset(nowX, plotRect.bottom),
-        Paint()
-          ..color = gridColor.withValues(alpha: 0.5)
-          ..strokeWidth = 1.0,
-        dashWidth: 3,
-        dashGap: 3,
-      );
-    }
-
-    // Scrub crosshair
     if (scrubXFraction != null) {
       final sx = plotRect.left + scrubXFraction! * plotRect.width;
       canvas.drawLine(

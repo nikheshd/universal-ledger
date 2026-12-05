@@ -26,8 +26,12 @@ class GoalEvaluator {
     Map<String, String>? parentTemplateIdsById,
   }) {
     final templateId = goal.templateId;
-    final tagFilterMode = TagFilterMode.fromString(goal.tagFilterMode);
-    final targetTags = _parseTagFilters(goal.tagFiltersJson);
+    final parsedFilters =
+        GoalTagFilters.parse(goal.tagFilterMode, goal.tagFiltersJson);
+    final includeTags =
+        parsedFilters.includeTags.map((t) => t.toLowerCase()).toSet();
+    final excludeTags =
+        parsedFilters.excludeTags.map((t) => t.toLowerCase()).toSet();
 
     // Build fast lookup for parent template IDs from allLogs if not provided
     final parentTemplateLookup = <String, String>{};
@@ -51,20 +55,21 @@ class GoalEvaluator {
 
       // 3. Parent-child anti-double-counting:
       // If this is a child log and its parent belongs to the SAME category, exclude it!
+      // Cross-category or orphaned child logs (parent absent or different category) must be included.
       if (log.parentLogId != null && log.parentLogId!.isNotEmpty) {
         final parentCat = parentTemplateLookup[log.parentLogId!];
-        if (parentCat == null || parentCat == templateId) {
+        if (parentCat == templateId) {
           excludedChildren++;
           continue;
         }
       }
 
-      // 4. Tag filtering
-      if (tagFilterMode != TagFilterMode.none && targetTags.isNotEmpty) {
+      // 4. Tag filtering (supports include, exclude, or both together)
+      if (includeTags.isNotEmpty || excludeTags.isNotEmpty) {
         final logTags = extractLogTags(log);
-        final hasAny = logTags.any((t) => targetTags.contains(t.toLowerCase()));
-        if (tagFilterMode == TagFilterMode.include && !hasAny) continue;
-        if (tagFilterMode == TagFilterMode.exclude && hasAny) continue;
+        if (!GoalTagFilters.matchesTags(logTags, includeTags, excludeTags)) {
+          continue;
+        }
       }
 
       filtered.add(log);
@@ -82,18 +87,6 @@ class GoalEvaluator {
         .where((t) => t != null && t.trim().isNotEmpty)
         .map((t) => t!.trim())
         .toList();
-  }
-
-  /// Parses JSON array string of tags into lowercased Set for quick matching.
-  static Set<String> _parseTagFilters(String? tagFiltersJson) {
-    if (tagFiltersJson == null || tagFiltersJson.trim().isEmpty) return {};
-    try {
-      final decoded = jsonDecode(tagFiltersJson);
-      if (decoded is List) {
-        return decoded.map((e) => e.toString().trim().toLowerCase()).toSet();
-      }
-    } catch (_) {}
-    return {};
   }
 
   /// Extracts the field labels map (1..10 -> label) from a [Template].

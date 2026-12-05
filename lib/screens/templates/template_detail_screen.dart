@@ -15,7 +15,10 @@ import '../../blocs/templates/templates_event.dart';
 import '../../blocs/templates/templates_state.dart';
 import '../../blocs/tags/tags_bloc.dart';
 import '../../database/database.dart';
+import '../../models/goal_dashboard_models.dart';
 import '../../models/goal_models.dart';
+import '../../services/goal_dashboard_service.dart';
+import '../../services/home_layout_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_haptics.dart';
 import '../../utils/date_header_helper.dart';
@@ -23,6 +26,8 @@ import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/goal_evaluator.dart';
+import '../../widgets/goal_charts/goal_dashboard_card.dart';
+import '../home/home_goal_card.dart';
 import '../logs/logs_screen.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import '../tags/tag_manager_modal.dart';
@@ -33,10 +38,13 @@ import '../../widgets/tag_box.dart';
 import 'create_template_screen.dart';
 import 'create_goal_screen.dart';
 import 'goal_detail_screen.dart';
+import 'goal_period_drill_down_sheet.dart';
 import 'import_logs_modal.dart';
 import '../../models/default_templates.dart';
 import '../../models/automation_rule.dart';
 import '../../services/category_order_service.dart';
+import '../../utils/slide_page_route.dart';
+import '../settings/dashboards_settings_screen.dart';
 import 'automation_bottom_sheet.dart';
 
 /// Arguments passed when navigating to [TemplateDetailScreen].
@@ -98,44 +106,6 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
     final minute = dt.minute.toString().padLeft(2, '0');
     final ampm = dt.hour >= 12 ? 'PM' : 'AM';
     return '$hour:$minute $ampm';
-  }
-
-  String _formatDateOnly(DateTime dt) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${months[dt.month - 1]} ${dt.day}';
-  }
-
-  Log _scheduledLogToTempLog(ScheduledLog s) {
-    return Log(
-      id: s.id,
-      templateId: s.templateId,
-      name: s.name,
-      logTime: s.scheduledDate,
-      numeric1: s.numeric1,
-      numeric2: s.numeric2,
-      numeric3: s.numeric3,
-      numeric4: s.numeric4,
-      numeric5: s.numeric5,
-      numeric6: s.numeric6,
-      numeric7: s.numeric7,
-      numeric8: s.numeric8,
-      numeric9: s.numeric9,
-      numeric10: s.numeric10,
-      string1: s.string1,
-      tag1: s.tag1,
-      tag2: s.tag2,
-      tag3: s.tag3,
-      tag4: s.tag4,
-      tag5: s.tag5,
-      tag6: s.tag6,
-      tag7: s.tag7,
-      tag8: s.tag8,
-      tag9: s.tag9,
-      tag10: s.tag10,
-      createdAt: s.createdAt,
-      updatedAt: s.updatedAt,
-      metadataJson: s.metadataJson,
-    );
   }
 
   TagsBloc? _findTagsBloc(BuildContext context) {
@@ -429,7 +399,14 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                     _buildImportExportSection(context, currentTemplate, accentColor),
                     const SizedBox(height: 16),
 
-                    // 3. Goals
+                    // 3. Pinned non-default dashboards (shown above Goals)
+                    _buildPinnedDashboardsAboveViewMore(
+                      context,
+                      currentTemplate,
+                      accentColor,
+                    ),
+
+                    // 4. Goals
                     _buildGoalsSection(context, currentTemplate, accentColor),
                     const SizedBox(height: 12),
 
@@ -474,7 +451,11 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                     const SizedBox(height: 16),
 
                     if (!isPreview) ...[
-                      // 8. Automations
+                      // 8. Dashboards
+                      _buildDashboardsSection(context, currentTemplate, accentColor),
+                      const SizedBox(height: 16),
+
+                      // 9. Automations
                       _buildAutomationsSection(context, currentTemplate, accentColor),
                       const SizedBox(height: 16),
                     ],
@@ -1240,12 +1221,7 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
               .where((l) => l.templateId == currentTemplate.id)
               .toList();
 
-          final categoryScheduled = logsState.scheduledLogs
-              .where((s) => s.templateId == currentTemplate.id)
-              .toList()
-            ..sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate));
-
-          final totalCount = categoryLogs.length + categoryScheduled.length;
+          final totalCount = categoryLogs.length;
           final recentLogs = categoryLogs.take(5).toList();
 
           return Column(
@@ -1282,7 +1258,7 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              if (recentLogs.isEmpty && categoryScheduled.isEmpty)
+              if (recentLogs.isEmpty)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
@@ -1312,52 +1288,6 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                   ),
                 )
               else ...[
-                ...categoryScheduled.map((s) {
-                  final now = DateTime.now();
-                  final isDue = !s.scheduledDate.isAfter(DateTime(now.year, now.month, now.day, 23, 59, 59));
-                  final desc = isDue
-                      ? (s.scheduledDate.isAfter(now)
-                          ? 'Scheduled at ${_formatTime(s.scheduledDate)}'
-                          : 'Due Today')
-                      : 'Scheduled • ${_formatDateOnly(s.scheduledDate)}';
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: LogCard.fromLog(
-                      log: _scheduledLogToTempLog(s),
-                      template: currentTemplate,
-                      allTags: tags,
-                      formattedTime: desc,
-                      leading: Material(
-                        color: colorScheme.surfaceContainerHighest,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10.0),
-                          side: BorderSide(
-                            color: colorScheme.primary.withValues(alpha: 0.6),
-                            width: 1.2,
-                          ),
-                        ),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(10.0),
-                          onTap: () {
-                            context.read<LogsBloc>().add(ConfirmScheduledLogRequested(s.id));
-                            AppNotification.show(context, '1 log created');
-                          },
-                          child: const SizedBox(
-                            width: 38,
-                            height: 38,
-                            child: Icon(Icons.check, size: 18),
-                          ),
-                        ),
-                      ),
-                      onCategoryTap: () {},
-                      onTap: () => QuickLogBottomSheet.show(
-                        context,
-                        template: currentTemplate,
-                        existingScheduledLog: s,
-                      ),
-                    ),
-                  );
-                }),
                 Builder(
                   builder: (context) {
                     final Map<String, List<Log>> grouped = {};
@@ -1770,6 +1700,236 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
               ),
             ),
           ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPinnedDashboardsAboveViewMore(
+    BuildContext context,
+    Template currentTemplate,
+    Color accentColor,
+  ) {
+    final goalsBloc = _findGoalsBloc(context);
+    if (goalsBloc == null) return const SizedBox.shrink();
+
+    final goalsState = context.watch<GoalsBloc>().state;
+    final logs = context.watch<LogsBloc>().state.logs;
+    final goals = goalsState.goalsForTemplate(currentTemplate.id);
+    if (goals.isEmpty) return const SizedBox.shrink();
+
+    return ValueListenableBuilder<Map<String, List<GoalDashboardConfig>>>(
+      valueListenable: GoalDashboardService.dashboardsNotifier,
+      builder: (context, _, _) {
+        return ValueListenableBuilder<List<HomeSectionConfig>>(
+          valueListenable: HomeLayoutService.layoutNotifier,
+          builder: (context, _, _) {
+            final pinnedItems = <({Goal goal, GoalDashboardConfig config})>[];
+            for (final goal in goals) {
+              final dashboards = GoalDashboardService.getDashboardsForGoal(goal);
+              for (final cfg in dashboards) {
+                if (cfg.isDefaultCurrent) continue;
+                if (HomeLayoutService.isGoalDashboardAdded(goal.id, cfg.id)) {
+                  pinnedItems.add((goal: goal, config: cfg));
+                }
+              }
+            }
+            if (pinnedItems.isEmpty) return const SizedBox.shrink();
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (int i = 0; i < pinnedItems.length; i++) ...[
+                  _buildCategoryDashboardCard(
+                    context: context,
+                    goal: pinnedItems[i].goal,
+                    currentTemplate: currentTemplate,
+                    goalsState: goalsState,
+                    logs: logs,
+                    config: pinnedItems[i].config,
+                    showPinControls: false,
+                  ),
+                  if (i < pinnedItems.length - 1) const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 12),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildDashboardsSection(
+    BuildContext context,
+    Template currentTemplate,
+    Color accentColor,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final goalsBloc = _findGoalsBloc(context);
+    final goalsState =
+        goalsBloc != null ? context.watch<GoalsBloc>().state : const GoalsState();
+    final goals = goalsState.goalsForTemplate(currentTemplate.id);
+
+    return ValueListenableBuilder<Map<String, List<GoalDashboardConfig>>>(
+      valueListenable: GoalDashboardService.dashboardsNotifier,
+      builder: (context, _, _) {
+        int totalDashboards = 0;
+        for (final goal in goals) {
+          totalDashboards += GoalDashboardService.getDashboardsForGoal(goal).length;
+        }
+
+        return Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              AppHaptics.tap();
+              Navigator.of(context).push(
+                SlidePageRoute(
+                  child: DashboardsSettingsScreen(
+                    initialTemplateId: currentTemplate.id,
+                  ),
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(14.0),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.dashboard_customize_outlined,
+                    size: 20,
+                    color: accentColor,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Text(
+                          'Dashboards',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const InfoTooltipIcon(
+                          title: 'Dashboards',
+                          message:
+                              'Open Dashboards settings filtered to this category to view and pin goal charts.',
+                        ),
+                        if (totalDashboards > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accentColor.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$totalDashboards',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: accentColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCategoryDashboardCard({
+    required BuildContext context,
+    required Goal goal,
+    required Template currentTemplate,
+    required GoalsState goalsState,
+    required List<Log> logs,
+    required GoalDashboardConfig config,
+    required bool showPinControls,
+  }) {
+    final isPinned = HomeLayoutService.isGoalDashboardAdded(goal.id, config.id);
+
+    Future<void> togglePin() async {
+      if (isPinned) {
+        await HomeLayoutService.removeGoalDashboardSection(goal.id, config.id);
+      } else {
+        await HomeLayoutService.addGoalDashboardSection(
+          goal.id,
+          config.id,
+          title: config.isDefaultCurrent
+              ? goal.title
+              : '${goal.title} · ${config.effectiveTitle}',
+        );
+      }
+    }
+
+    if (config.variant == GoalDashboardVariant.currentProgress ||
+        config.variant == GoalDashboardVariant.ultraCompact) {
+      return HomeGoalCard(
+        goal: goal,
+        template: currentTemplate,
+        goalsState: goalsState,
+        logs: logs,
+        hideProgressBar: config.variant == GoalDashboardVariant.ultraCompact,
+        bootupAnimationsEnabled: false,
+        isPinned: isPinned,
+        onTogglePin: showPinControls ? togglePin : null,
+        onOpenGoalDetail: () => _navigateToGoalDetail(context, goal, currentTemplate),
+        onTap: () {
+          GoalPeriodDrillDownSheet.showFromHome(
+            context: context,
+            goal: goal,
+            template: currentTemplate,
+            logs: logs,
+            allVersions: goalsState.getVersions(goal.id),
+            activeVersion: goalsState.getActiveVersion(goal.id),
+          );
+        },
+      );
+    }
+
+    return GoalDashboardChartCard(
+      goal: goal,
+      template: currentTemplate,
+      goalsState: goalsState,
+      logs: logs,
+      config: config,
+      isPinned: isPinned,
+      animationProgress: 1.0,
+      onTogglePin: showPinControls ? togglePin : null,
+      onDelete: showPinControls && !config.isDefaultCurrent
+          ? () async {
+              await GoalDashboardService.deleteDashboard(goal, config.id);
+              await HomeLayoutService.removeGoalDashboardSection(goal.id, config.id);
+            }
+          : null,
+      onOpenGoalDetail: () => _navigateToGoalDetail(context, goal, currentTemplate),
+      onTap: () {
+        GoalPeriodDrillDownSheet.showFromHome(
+          context: context,
+          goal: goal,
+          template: currentTemplate,
+          logs: logs,
+          allVersions: goalsState.getVersions(goal.id),
+          activeVersion: goalsState.getActiveVersion(goal.id),
+          dashboardConfig: config,
         );
       },
     );

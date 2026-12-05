@@ -1,19 +1,24 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../blocs/goals/goals_bloc.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/tags/tags_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../database/database.dart';
+import '../../models/goal_dashboard_models.dart';
 import '../../models/goal_models.dart';
 import '../../utils/date_header_helper.dart';
+import '../../utils/goal_dashboard_calculator.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/slide_page_route.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/goal_charts/historic_series_chart.dart';
+import '../../widgets/goal_charts/milestone_trajectory_chart.dart';
+import '../../widgets/goal_charts/pacing_burnup_chart.dart';
 import '../../widgets/paced_progress_bar.dart';
 import '../logs/logs_screen.dart';
 
@@ -25,6 +30,8 @@ class GoalPeriodDrillDownSheet extends StatefulWidget {
   final List<GoalPeriodEvaluation> allEvals;
   final int initialIndex;
   final Color accent;
+  final GoalDashboardConfig? dashboardConfig;
+  final List<GoalVersion> allVersions;
 
   const GoalPeriodDrillDownSheet({
     super.key,
@@ -33,6 +40,8 @@ class GoalPeriodDrillDownSheet extends StatefulWidget {
     required this.allEvals,
     this.initialIndex = 0,
     required this.accent,
+    this.dashboardConfig,
+    this.allVersions = const [],
   });
 
   @override
@@ -47,6 +56,7 @@ class GoalPeriodDrillDownSheet extends StatefulWidget {
     required List<GoalVersion> allVersions,
     GoalVersion? activeVersion,
     Color? accent,
+    GoalDashboardConfig? dashboardConfig,
     DateTime? nowOverride,
   }) async {
     final effectiveAccent = accent ??
@@ -81,6 +91,8 @@ class GoalPeriodDrillDownSheet extends StatefulWidget {
       allEvals: evals,
       initialIndex: 0,
       accent: effectiveAccent,
+      dashboardConfig: dashboardConfig,
+      allVersions: allVersions,
     );
   }
 
@@ -92,6 +104,8 @@ class GoalPeriodDrillDownSheet extends StatefulWidget {
     required List<GoalPeriodEvaluation> allEvals,
     int initialIndex = 0,
     required Color accent,
+    GoalDashboardConfig? dashboardConfig,
+    List<GoalVersion> allVersions = const [],
   }) async {
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -108,6 +122,8 @@ class GoalPeriodDrillDownSheet extends StatefulWidget {
         allEvals: allEvals,
         initialIndex: initialIndex,
         accent: accent,
+        dashboardConfig: dashboardConfig,
+        allVersions: allVersions,
       ),
     );
   }
@@ -231,38 +247,37 @@ class GoalPeriodDrillDownSheet extends StatefulWidget {
     Template template,
   ) {
     Set<String>? tags;
-    if (goal.tagFilterMode == 'include' && goal.tagFiltersJson != null && goal.tagFiltersJson!.trim().isNotEmpty) {
+    final parsedFilters =
+        GoalTagFilters.parse(goal.tagFilterMode, goal.tagFiltersJson);
+    if (parsedFilters.includeTags.isNotEmpty) {
+      final excludeLower =
+          parsedFilters.excludeTags.map((e) => e.toLowerCase()).toSet();
+      tags = parsedFilters.includeTags
+          .where((t) => !excludeLower.contains(t.toLowerCase()))
+          .toSet();
+    } else if (parsedFilters.excludeTags.isNotEmpty) {
+      final excluded =
+          parsedFilters.excludeTags.map((e) => e.toLowerCase()).toSet();
+      TagsBloc? tagsBloc;
       try {
-        final decoded = jsonDecode(goal.tagFiltersJson!);
-        if (decoded is List) {
-          tags = decoded.map((e) => e.toString().trim()).toSet();
-        }
+        tagsBloc = context.read<TagsBloc>();
       } catch (_) {}
-    } else if (goal.tagFilterMode == 'exclude' && goal.tagFiltersJson != null && goal.tagFiltersJson!.trim().isNotEmpty) {
-      try {
-        final decoded = jsonDecode(goal.tagFiltersJson!);
-        if (decoded is List) {
-          final excluded = decoded.map((e) => e.toString().trim().toLowerCase()).toSet();
-          TagsBloc? tagsBloc;
-          try {
-            tagsBloc = context.read<TagsBloc>();
-          } catch (_) {}
-          final allCategoryTags = tagsBloc?.state
-                  .tagsForTemplate(template.id)
-                  .where((t) {
-                    final nameLower = t.name.trim().toLowerCase();
-                    return nameLower != 'imported' &&
-                        nameLower != 'repetitive' &&
-                        nameLower != 'automation' &&
-                        nameLower != 'no tag' &&
-                        nameLower != 'notag';
-                  })
-                  .map((t) => t.name)
-                  .toList() ??
-              const <String>[];
-          tags = allCategoryTags.where((t) => !excluded.contains(t.toLowerCase())).toSet();
-        }
-      } catch (_) {}
+      final allCategoryTags = tagsBloc?.state
+              .tagsForTemplate(template.id)
+              .where((t) {
+                final nameLower = t.name.trim().toLowerCase();
+                return nameLower != 'imported' &&
+                    nameLower != 'repetitive' &&
+                    nameLower != 'automation' &&
+                    nameLower != 'no tag' &&
+                    nameLower != 'notag';
+              })
+              .map((t) => t.name)
+              .toList() ??
+          const <String>[];
+      tags = allCategoryTags
+          .where((t) => !excluded.contains(t.toLowerCase()))
+          .toSet();
     }
 
     LogsScreen.applyExternalFilter(
@@ -459,8 +474,12 @@ class _GoalPeriodDrillDownSheetState extends State<GoalPeriodDrillDownSheet> {
                   ),
                   const SizedBox(height: 14),
 
-                  // Metrics Breakdown Cards (compact layout matching Goal Status History)
-                  if (eval.metricEvaluations.isNotEmpty) ...[
+                  // Top Visual: Dashboard Chart (when opened from a chart card) or Compact Metrics Breakdown
+                  if (widget.dashboardConfig != null &&
+                      widget.dashboardConfig!.variant !=
+                          GoalDashboardVariant.currentProgress) ...[
+                    _buildDrillDownChart(context, eval, accent),
+                  ] else if (eval.metricEvaluations.isNotEmpty) ...[
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 250),
                       curve: Curves.easeOutCubic,
@@ -613,6 +632,178 @@ class _GoalPeriodDrillDownSheetState extends State<GoalPeriodDrillDownSheet> {
       case PeriodEvaluationStatus.noData:
         return colorScheme.outlineVariant;
     }
+  }
+
+  Widget _buildDrillDownChart(
+    BuildContext context,
+    GoalPeriodEvaluation eval,
+    Color accent,
+  ) {
+    final cfg = widget.dashboardConfig!;
+    final allLogs = context.watch<LogsBloc>().state.logs;
+    PreferencesState? prefs;
+    try {
+      prefs = context.watch<PreferencesBloc>().state;
+    } catch (_) {}
+    List<GoalVersion> versions = widget.allVersions;
+    if (versions.isEmpty) {
+      try {
+        versions = context.watch<GoalsBloc>().state.getVersions(widget.goal.id);
+      } catch (_) {}
+    }
+    final activeVersion = GoalDashboardCalculator.resolveVersionForDate(
+      versions,
+      eval.period.end,
+    );
+    final effectiveFreq = GoalDashboardCalculator.resolveEffectiveFrequency(
+      widget.goal,
+      cfg.aggregation,
+    );
+    final bounds = GoalPeriodCalculator.resolveBoundaries(
+      widget.goal,
+      prefs: prefs,
+    );
+
+    final chartWidget = switch (cfg.variant) {
+      GoalDashboardVariant.pacingBurnUp => PacingBurnUpChart(
+          data: GoalDashboardCalculator.computePacingBurnUp(
+            goal: widget.goal,
+            template: widget.template,
+            allLogs: allLogs,
+            activeVersion: activeVersion,
+            config: cfg,
+            prefs: prefs,
+            periodOverride: eval.period,
+          ),
+          frequency: effectiveFreq,
+          firstDayOfWeek: bounds.firstDayOfWeek,
+          accentColor: accent,
+          height: 155,
+        ),
+      GoalDashboardVariant.historicSeries => HistoricSeriesChart(
+          data: GoalDashboardCalculator.computeHistoricSeries(
+            goal: widget.goal,
+            template: widget.template,
+            allLogs: allLogs,
+            versions: versions,
+            fallbackActiveVersion: activeVersion,
+            config: cfg,
+            prefs: prefs,
+          ),
+          frequency: effectiveFreq,
+          chartStyle: cfg.chartStyle,
+          accentColor: accent,
+          height: 155,
+        ),
+      GoalDashboardVariant.milestoneTrajectory => MilestoneTrajectoryChart(
+          data: GoalDashboardCalculator.computeMilestoneTrajectory(
+            goal: widget.goal,
+            template: widget.template,
+            allLogs: allLogs,
+            activeVersion: activeVersion,
+            config: cfg,
+          ),
+          smoothing: cfg.smoothing,
+          accentColor: accent,
+          height: 155,
+        ),
+      GoalDashboardVariant.currentProgress ||
+      GoalDashboardVariant.ultraCompact =>
+        const SizedBox.shrink(),
+    };
+
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final unit = widget.goal.unitLabel?.trim();
+    final unitSuffix = (unit != null && unit.isNotEmpty) ? ' $unit' : '';
+    final mEval = eval.metricEvaluations.isNotEmpty
+        ? eval.metricEvaluations.first
+        : null;
+
+    Widget? metricHeader;
+    if (mEval != null) {
+      final t = mEval.target;
+      final tgtVal = t.targetValue ?? t.minTarget ?? t.maxTarget;
+      final currStr =
+          '${GoalMetricDefinition.formatNumber(mEval.evaluatedValue)}$unitSuffix';
+      final tgtStr = tgtVal != null
+          ? ' / ${GoalMetricDefinition.formatNumber(tgtVal)}$unitSuffix'
+          : '';
+      final pct = (mEval.progress * 100).round();
+      final delta = GoalMetricDefinition.computeDelta(
+        evaluatedValue: mEval.evaluatedValue,
+        targetValue: tgtVal,
+        condition: t.condition ?? mEval.metric.targetCondition,
+      );
+      final pctDelta = delta.isNotEmpty ? '$pct% • $delta' : '$pct%';
+      final statusColor = _resolveMetricColor(mEval, accent, colorScheme);
+
+      metricHeader = Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          if (mEval.metric.name.trim().isNotEmpty) ...[
+            Flexible(
+              child: Text(
+                mEval.metric.name,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: currStr,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: colorScheme.onSurface,
+                    fontSize: 20,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                if (tgtStr.isNotEmpty)
+                  TextSpan(
+                    text: tgtStr,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurfaceVariant,
+                      fontSize: 14,
+                    ),
+                  ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            pctDelta,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: statusColor,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (metricHeader != null) ...[
+          metricHeader,
+          const SizedBox(height: 6),
+        ],
+        chartWidget,
+      ],
+    );
   }
 
   Widget _buildMetricPeriodRow(

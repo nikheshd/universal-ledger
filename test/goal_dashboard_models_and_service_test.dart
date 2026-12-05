@@ -49,6 +49,7 @@ void main() {
         GoalDashboardEligibility.eligibleVariants(goal),
         [
           GoalDashboardVariant.currentProgress,
+          GoalDashboardVariant.ultraCompact,
           GoalDashboardVariant.milestoneTrajectory,
         ],
       );
@@ -69,6 +70,7 @@ void main() {
         GoalDashboardEligibility.eligibleVariants(sumGoal),
         [
           GoalDashboardVariant.currentProgress,
+          GoalDashboardVariant.ultraCompact,
           GoalDashboardVariant.pacingBurnUp,
           GoalDashboardVariant.historicSeries,
         ],
@@ -87,6 +89,7 @@ void main() {
         GoalDashboardEligibility.eligibleVariants(countGoal),
         [
           GoalDashboardVariant.currentProgress,
+          GoalDashboardVariant.ultraCompact,
           GoalDashboardVariant.pacingBurnUp,
           GoalDashboardVariant.historicSeries,
         ],
@@ -103,6 +106,7 @@ void main() {
         GoalDashboardEligibility.eligibleVariants(dailyGoal),
         [
           GoalDashboardVariant.currentProgress,
+          GoalDashboardVariant.ultraCompact,
           GoalDashboardVariant.historicSeries,
         ],
       );
@@ -116,6 +120,7 @@ void main() {
         GoalDashboardEligibility.eligibleVariants(weeklyAvgGoal),
         [
           GoalDashboardVariant.currentProgress,
+          GoalDashboardVariant.ultraCompact,
           GoalDashboardVariant.historicSeries,
         ],
       );
@@ -149,8 +154,17 @@ void main() {
     test('Service guarantees default_current, supports CRUD, and persists', () async {
       final goal = _makeGoal(id: 'goal_with_underscores');
       final initial = GoalDashboardService.getDashboardsForGoal(goal);
-      expect(initial.length, 1);
+      expect(initial.length, 4);
       expect(initial.first.id, GoalDashboardConfig.defaultCurrentId);
+      expect(
+        initial.map((d) => d.variant).toList(),
+        [
+          GoalDashboardVariant.currentProgress,
+          GoalDashboardVariant.ultraCompact,
+          GoalDashboardVariant.pacingBurnUp,
+          GoalDashboardVariant.historicSeries,
+        ],
+      );
 
       final created = await GoalDashboardService.addDashboard(
         goal,
@@ -162,7 +176,7 @@ void main() {
         ),
       );
 
-      expect(GoalDashboardService.getDashboardsForGoal(goal).length, 2);
+      expect(GoalDashboardService.getDashboardsForGoal(goal).length, 4);
       expect(
         GoalDashboardService.findDashboard(goal, 'hist_1')?.effectiveTitle,
         'Trend',
@@ -190,7 +204,8 @@ void main() {
         await GoalDashboardService.deleteDashboard(goal, 'hist_1'),
         isTrue,
       );
-      expect(GoalDashboardService.getDashboardsForGoal(goal).length, 1);
+      // Still auto-populates the 4 compatible defaults
+      expect(GoalDashboardService.getDashboardsForGoal(goal).length, 4);
     });
   });
 

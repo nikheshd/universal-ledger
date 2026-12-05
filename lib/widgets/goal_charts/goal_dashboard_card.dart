@@ -10,15 +10,17 @@ import '../../services/goal_dashboard_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_haptics.dart';
 import '../../utils/goal_dashboard_calculator.dart';
+import '../../utils/goal_period_calculator.dart';
 import '../bootup_animations.dart';
 import '../info_tooltip_icon.dart';
+import 'goal_chart_shared.dart';
 import 'historic_series_chart.dart';
 import 'milestone_trajectory_chart.dart';
 import 'pacing_burnup_chart.dart';
 
 /// Unified chart card rendering any non-compact [GoalDashboardConfig]
 /// (`pacingBurnUp`, `historicSeries`, `milestoneTrajectory`).
-class GoalDashboardChartCard extends StatelessWidget {
+class GoalDashboardChartCard extends StatefulWidget {
   final Goal goal;
   final Template template;
   final GoalsState goalsState;
@@ -28,6 +30,7 @@ class GoalDashboardChartCard extends StatelessWidget {
   final VoidCallback? onTogglePin;
   final VoidCallback? onDelete;
   final VoidCallback? onOpenGoalDetail;
+  final VoidCallback? onTap;
   final DateTime? nowOverride;
   final double? animationProgress;
   final int bootupEpoch;
@@ -48,6 +51,7 @@ class GoalDashboardChartCard extends StatelessWidget {
     this.onTogglePin,
     this.onDelete,
     this.onOpenGoalDetail,
+    this.onTap,
     this.nowOverride,
     this.animationProgress,
     this.bootupEpoch = 0,
@@ -55,16 +59,60 @@ class GoalDashboardChartCard extends StatelessWidget {
     this.scrollController,
     this.bootupAnimationsEnabled = true,
     this.bootupDataReady = true,
-    this.chartHeight = 165,
+    this.chartHeight = 155,
   });
+
+  @override
+  State<GoalDashboardChartCard> createState() => _GoalDashboardChartCardState();
+}
+
+class _GoalDashboardChartCardState extends State<GoalDashboardChartCard> {
+  late final GoalChartInteractionController _interactionController;
+
+  @override
+  void initState() {
+    super.initState();
+    _interactionController = GoalChartInteractionController()
+      ..addListener(_onInteractionChanged);
+    widget.scrollController?.addListener(_onScrollClearPin);
+  }
+
+  @override
+  void didUpdateWidget(covariant GoalDashboardChartCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollController != widget.scrollController) {
+      oldWidget.scrollController?.removeListener(_onScrollClearPin);
+      widget.scrollController?.addListener(_onScrollClearPin);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.scrollController?.removeListener(_onScrollClearPin);
+    _interactionController
+      ..removeListener(_onInteractionChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onScrollClearPin() {
+    if (_interactionController.hasPin) {
+      _interactionController.clearPin();
+    }
+  }
+
+  void _onInteractionChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final styles = theme.extension<AppStyles>() ?? const AppStyles();
-    final catColor =
-        template.colorSeed != null ? Color(template.colorSeed!) : cs.primary;
+    final catColor = widget.template.colorSeed != null
+        ? Color(widget.template.colorSeed!)
+        : cs.primary;
 
     PreferencesState? prefs;
     try {
@@ -72,11 +120,11 @@ class GoalDashboardChartCard extends StatelessWidget {
     } catch (_) {}
 
     final allMetrics = GoalMetricDefinition.parseList(
-      goal.metricsJson,
-      fallbackTitle: goal.title,
-      fallbackFormula: goal.formula,
-      fallbackUnit: goal.unitLabel,
-      fallbackCondition: goal.targetCondition,
+      widget.goal.metricsJson,
+      fallbackTitle: widget.goal.title,
+      fallbackFormula: widget.goal.formula,
+      fallbackUnit: widget.goal.unitLabel,
+      fallbackCondition: widget.goal.targetCondition,
     )
         .map(
           (m) => DashboardMetricInfo(
@@ -89,121 +137,466 @@ class GoalDashboardChartCard extends StatelessWidget {
         )
         .toList();
 
-    final sectionId = '${goal.id}_dash_${config.id}';
+    final sectionId = '${widget.goal.id}_dash_${widget.config.id}';
 
-    return Container(
-      key: Key('goal_dashboard_card_${goal.id}_${config.id}'),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(styles.radiusMedium),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.45),
+    PacingBurnUpData? pacingData;
+    HistoricSeriesData? historicData;
+    MilestoneTrajectoryData? milestoneData;
+
+    switch (widget.config.variant) {
+      case GoalDashboardVariant.pacingBurnUp:
+        pacingData = GoalDashboardCalculator.computePacingBurnUp(
+          goal: widget.goal,
+          template: widget.template,
+          allLogs: widget.logs,
+          activeVersion: widget.goalsState.getActiveVersion(widget.goal.id),
+          config: widget.config,
+          prefs: prefs,
+          nowOverride: widget.nowOverride,
+        );
+      case GoalDashboardVariant.historicSeries:
+        historicData = GoalDashboardCalculator.computeHistoricSeries(
+          goal: widget.goal,
+          template: widget.template,
+          allLogs: widget.logs,
+          versions: widget.goalsState.getVersions(widget.goal.id),
+          fallbackActiveVersion:
+              widget.goalsState.getActiveVersion(widget.goal.id),
+          config: widget.config,
+          prefs: prefs,
+          nowOverride: widget.nowOverride,
+        );
+      case GoalDashboardVariant.milestoneTrajectory:
+        milestoneData = GoalDashboardCalculator.computeMilestoneTrajectory(
+          goal: widget.goal,
+          template: widget.template,
+          allLogs: widget.logs,
+          activeVersion: widget.goalsState.getActiveVersion(widget.goal.id),
+          config: widget.config,
+          nowOverride: widget.nowOverride,
+        );
+      case GoalDashboardVariant.currentProgress:
+      case GoalDashboardVariant.ultraCompact:
+        break;
+    }
+
+    final isPacingExceeded = _isPacingExceeded(pacingData);
+    final borderAccent = isPacingExceeded ? cs.error : catColor;
+    final tintedBg = Color.alphaBlend(
+      borderAccent.withValues(alpha: 0.06),
+      cs.surface,
+    );
+
+    return GoalDashboardPinOverlay(
+      isPinned: widget.isPinned,
+      onTogglePin: widget.onTogglePin != null
+          ? () {
+              AppHaptics.selection();
+              widget.onTogglePin!();
+            }
+          : null,
+      accentColor: catColor,
+      child: TapRegion(
+        onTapOutside: (_) => _interactionController.clearPin(),
+      child: Container(
+        key: Key('goal_dashboard_card_${widget.goal.id}_${widget.config.id}'),
+        decoration: BoxDecoration(
+          color: tintedBg,
+          borderRadius: BorderRadius.circular(styles.radiusMedium),
+          border: Border.all(
+            color: borderAccent.withValues(alpha: 0.40),
+            width: 1.2,
+          ),
         ),
-      ),
-      child: Padding(
-        padding: EdgeInsets.all(styles.spacingMedium),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildHeader(context, catColor),
-            SizedBox(height: styles.spacingSmall),
-            _buildAnimatedChart(
-              context,
-              sectionId: sectionId,
-              catColor: catColor,
-              allMetrics: allMetrics,
-              prefs: prefs,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(styles.radiusMedium),
+            onTap: widget.onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Row 1: Category, Frequency | days left + action icons
+                  _buildRow1(
+                    context,
+                    catColor: catColor,
+                    pacingData: pacingData,
+                    milestoneData: milestoneData,
+                  ),
+                  const SizedBox(height: 6),
+                  // Row 2: Goal title | Metric selector (when >1 metric)
+                  _buildRow2(
+                    context,
+                    catColor: catColor,
+                    allMetrics: allMetrics,
+                  ),
+                  const SizedBox(height: 2),
+                  // Chart with metric KPI row overlaid cleanly at the top
+                  Stack(
+                    children: [
+                      _buildAnimatedChart(
+                        context,
+                        sectionId: sectionId,
+                        catColor: catColor,
+                        prefs: prefs,
+                        pacingData: pacingData,
+                        historicData: historicData,
+                        milestoneData: milestoneData,
+                      ),
+                      Positioned(
+                        top: 0,
+                        left: 2,
+                        right: 2,
+                        child: IgnorePointer(
+                          child: _buildRow3(
+                            context,
+                            catColor: catColor,
+                            allMetrics: allMetrics,
+                            pacingData: pacingData,
+                            historicData: historicData,
+                            milestoneData: milestoneData,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
+    ),
     );
   }
 
-  Widget _buildHeader(BuildContext context, Color catColor) {
+  bool _isPacingExceeded(PacingBurnUpData? pacingData) {
+    if (pacingData == null || pacingData.series.isEmpty) return false;
+    final s = pacingData.series.first;
+    if (s.metric.condition != GoalCondition.atMost || s.targetValue == null) {
+      return false;
+    }
+    return s.currentValue > s.targetValue!;
+  }
+
+  Widget _buildRow1(
+    BuildContext context, {
+    required Color catColor,
+    required PacingBurnUpData? pacingData,
+    required MilestoneTrajectoryData? milestoneData,
+  }) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isMilestone =
+        GoalType.fromString(widget.goal.goalType) == GoalType.milestone;
+    final freq = GoalFrequency.fromString(widget.goal.frequency);
+    final typeLabel = isMilestone ? 'Milestone' : (freq?.label ?? 'Recurring');
+
+    String? daysLeftLabel;
+    if (pacingData != null) {
+      daysLeftLabel = GoalMetricDefinition.formatTimeLeft(
+        goal: widget.goal,
+        period: pacingData.period,
+        nowOverride: widget.nowOverride,
+      );
+    } else if (milestoneData != null) {
+      final daysLeft = milestoneData.targetDate
+          .difference(widget.nowOverride ?? DateTime.now())
+          .inDays;
+      daysLeftLabel =
+          daysLeft >= 0 ? '${daysLeft}d left' : '${daysLeft.abs()}d overdue';
+    }
 
     return Row(
       children: [
-        Expanded(
-          child: InkWell(
-            onTap: onOpenGoalDetail,
-            borderRadius: BorderRadius.circular(8),
-            child: Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: catColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${goal.title} · ${config.effectiveTitle}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: catColor.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: catColor.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.template.icon != null &&
+                  widget.template.icon!.isNotEmpty) ...[
+                Text(widget.template.icon!, style: const TextStyle(fontSize: 11)),
+                const SizedBox(width: 4),
               ],
+              Text(
+                widget.template.name,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: catColor,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Text(
+            typeLabel,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: cs.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+              fontSize: 10,
             ),
           ),
         ),
-        if (onTogglePin != null)
-          IconButton(
-            tooltip: isPinned ? 'Unpin from Home' : 'Pin to Home',
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-              size: 18,
-              color: isPinned ? catColor : cs.onSurfaceVariant,
+        const Spacer(),
+        if (daysLeftLabel != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(10),
             ),
-            onPressed: () {
-              AppHaptics.selection();
-              onTogglePin!();
-            },
+            child: Text(
+              daysLeftLabel,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 10,
+                color: cs.onSurfaceVariant,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
-        IconButton(
-          tooltip: 'Dashboard settings',
-          visualDensity: VisualDensity.compact,
-          icon: Icon(
-            Icons.tune_rounded,
-            size: 18,
-            color: cs.onSurfaceVariant,
-          ),
-          onPressed: () {
-            AppHaptics.selection();
-            showGoalDashboardSettingsSheet(
-              context: context,
-              goal: goal,
-              config: config,
-              accentColor: catColor,
-            );
-          },
-        ),
-        if (onDelete != null && !config.isDefaultCurrent)
-          IconButton(
+        if (widget.onDelete != null && !widget.config.isDefaultCurrent)
+          _compactIconButton(
             tooltip: 'Remove dashboard',
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.delete_outline_rounded,
-              size: 18,
-              color: cs.error,
-            ),
-            onPressed: () {
+            icon: Icons.delete_outline_rounded,
+            color: cs.error,
+            onTap: () {
               AppHaptics.tap();
-              onDelete!();
+              widget.onDelete!();
             },
           ),
       ],
+    );
+  }
+
+  Widget _buildRow2(
+    BuildContext context, {
+    required Color catColor,
+    required List<DashboardMetricInfo> allMetrics,
+  }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final titleText = widget.goal.title;
+
+    return Row(
+      children: [
+        Flexible(
+          child: InkWell(
+            onTap: widget.onOpenGoalDetail,
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 1),
+              child: Text(
+                titleText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: cs.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const Spacer(),
+        if (allMetrics.length > 1) ...[
+          const SizedBox(width: 8),
+          GoalChartMetricSelector(
+            allMetrics: allMetrics,
+            selectedMetricId: widget.config.selectedMetricId,
+            onSelectMetric: (id) => _updateMetricFilter(id),
+            accentColor: catColor,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildRow3(
+    BuildContext context, {
+    required Color catColor,
+    required List<DashboardMetricInfo> allMetrics,
+    required PacingBurnUpData? pacingData,
+    required HistoricSeriesData? historicData,
+    required MilestoneTrajectoryData? milestoneData,
+  }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final unit = widget.goal.unitLabel?.trim();
+    final unitSuffix = (unit != null && unit.isNotEmpty) ? ' $unit' : '';
+
+    String metricName = allMetrics.isNotEmpty ? allMetrics.first.name : '';
+    String currentPartStr = '';
+    String targetPartStr = '';
+    String percentDeltaStr = '';
+    Color statusColor = catColor;
+
+    if (pacingData != null && pacingData.series.isNotEmpty) {
+      final s = pacingData.series.first;
+      metricName = s.metric.name;
+      currentPartStr =
+          '${GoalMetricDefinition.formatNumber(s.currentValue)}$unitSuffix';
+      targetPartStr = s.targetValue != null
+          ? ' / ${GoalMetricDefinition.formatNumber(s.targetValue)}$unitSuffix'
+          : '';
+
+      final pct = (s.targetValue != null && s.targetValue! > 0)
+          ? ((s.currentValue / s.targetValue!) * 100).round()
+          : 0;
+      final delta = GoalMetricDefinition.computeDelta(
+        evaluatedValue: s.currentValue,
+        targetValue: s.targetValue,
+        condition: s.metric.condition,
+      );
+      percentDeltaStr = delta.isNotEmpty ? '$pct% · $delta' : '$pct%';
+
+      final isOver = s.metric.condition == GoalCondition.atMost &&
+          s.targetValue != null &&
+          s.currentValue > s.targetValue!;
+      final isMet = s.metric.condition == GoalCondition.atLeast
+          ? (s.targetValue != null && s.currentValue >= s.targetValue!)
+          : !isOver;
+      statusColor = isOver
+          ? cs.error
+          : (isMet ? cs.primary : catColor);
+    } else if (milestoneData != null && milestoneData.series.isNotEmpty) {
+      final s = milestoneData.series.first;
+      metricName = s.metric.name;
+      final latest =
+          s.rawPoints.isNotEmpty ? s.rawPoints.last.value : s.startValue;
+      currentPartStr = '${GoalMetricDefinition.formatNumber(latest)}$unitSuffix';
+      targetPartStr = s.targetValue != null
+          ? ' / ${GoalMetricDefinition.formatNumber(s.targetValue)}$unitSuffix'
+          : '';
+
+      final span = ((s.targetValue ?? 0) - (s.startValue ?? 0)).abs();
+      final done = ((latest ?? 0) - (s.startValue ?? 0)).abs();
+      final pct = span > 1e-6 ? ((done / span) * 100).round().clamp(0, 999) : 0;
+      final delta = GoalMetricDefinition.computeDelta(
+        evaluatedValue: latest,
+        targetValue: s.targetValue,
+        condition: s.metric.condition,
+      );
+      percentDeltaStr = delta.isNotEmpty ? '$pct% · $delta' : '$pct%';
+      statusColor = catColor;
+    } else if (historicData != null &&
+        historicData.buckets.isNotEmpty &&
+        historicData.metrics.isNotEmpty) {
+      final m = historicData.metrics.first;
+      metricName = m.name;
+      double sum = 0;
+      int count = 0;
+      for (final b in historicData.buckets) {
+        final v = b.metricValues[m.metricId];
+        if (v != null) {
+          sum += v;
+          count++;
+        }
+      }
+      final avg = count > 0 ? sum / count : 0.0;
+      final avgStr = GoalMetricDefinition.formatNumber(avg);
+      final latestVal = historicData.buckets.last.metricValues[m.metricId];
+      final latestTgt = historicData.buckets.last.metricTargets[m.metricId];
+      currentPartStr = latestVal != null
+          ? '${GoalMetricDefinition.formatNumber(latestVal)}$unitSuffix'
+          : '—';
+      targetPartStr = latestTgt != null
+          ? ' / ${GoalMetricDefinition.formatNumber(latestTgt)}$unitSuffix'
+          : '';
+      percentDeltaStr = 'Avg $avgStr$unitSuffix';
+      statusColor = catColor;
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        if (metricName.trim().isNotEmpty) ...[
+          Flexible(
+            child: Text(
+              metricName,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+        if (currentPartStr.isNotEmpty)
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: currentPartStr,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: cs.onSurface,
+                    fontSize: 20,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                if (targetPartStr.isNotEmpty)
+                  TextSpan(
+                    text: targetPartStr,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: cs.onSurfaceVariant,
+                      fontSize: 14,
+                    ),
+                  ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        if (percentDeltaStr.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Text(
+            percentDeltaStr,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: statusColor,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _compactIconButton({
+    required String tooltip,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Icon(icon, size: 16, color: color),
+        ),
+      ),
     );
   }
 
@@ -211,89 +604,73 @@ class GoalDashboardChartCard extends StatelessWidget {
     BuildContext context, {
     required String sectionId,
     required Color catColor,
-    required List<DashboardMetricInfo> allMetrics,
     required PreferencesState? prefs,
+    required PacingBurnUpData? pacingData,
+    required HistoricSeriesData? historicData,
+    required MilestoneTrajectoryData? milestoneData,
   }) {
+    final effectiveFreq = GoalDashboardCalculator.resolveEffectiveFrequency(
+      widget.goal,
+      widget.config.aggregation,
+    );
+    final bounds = GoalPeriodCalculator.resolveBoundaries(
+      widget.goal,
+      prefs: prefs,
+    );
+
     Widget buildForProgress(BuildContext ctx, double progress) {
-      switch (config.variant) {
+      switch (widget.config.variant) {
         case GoalDashboardVariant.pacingBurnUp:
-          final data = GoalDashboardCalculator.computePacingBurnUp(
-            goal: goal,
-            template: template,
-            allLogs: logs,
-            activeVersion: goalsState.getActiveVersion(goal.id),
-            config: config,
-            prefs: prefs,
-            nowOverride: nowOverride,
-          );
           return PacingBurnUpChart(
-            data: data,
-            allMetrics: allMetrics,
-            selectedMetricId: config.selectedMetricId,
-            onSelectMetric: (id) => _updateMetricFilter(id),
+            data: pacingData!,
+            frequency: effectiveFreq,
+            firstDayOfWeek: bounds.firstDayOfWeek,
             accentColor: catColor,
             animationProgress: progress,
-            height: chartHeight,
+            height: widget.chartHeight,
+            interactionController: _interactionController,
           );
 
         case GoalDashboardVariant.historicSeries:
-          final data = GoalDashboardCalculator.computeHistoricSeries(
-            goal: goal,
-            template: template,
-            allLogs: logs,
-            versions: goalsState.getVersions(goal.id),
-            fallbackActiveVersion: goalsState.getActiveVersion(goal.id),
-            config: config,
-            prefs: prefs,
-            nowOverride: nowOverride,
-          );
           return HistoricSeriesChart(
-            data: data,
-            allMetrics: allMetrics,
-            selectedMetricId: config.selectedMetricId,
-            onSelectMetric: (id) => _updateMetricFilter(id),
-            chartStyle: config.chartStyle,
+            data: historicData!,
+            frequency: effectiveFreq,
+            chartStyle: widget.config.chartStyle,
             accentColor: catColor,
             animationProgress: progress,
-            height: chartHeight,
+            height: widget.chartHeight,
+            interactionController: _interactionController,
           );
 
         case GoalDashboardVariant.milestoneTrajectory:
-          final data = GoalDashboardCalculator.computeMilestoneTrajectory(
-            goal: goal,
-            template: template,
-            allLogs: logs,
-            activeVersion: goalsState.getActiveVersion(goal.id),
-            config: config,
-            nowOverride: nowOverride,
-          );
           return MilestoneTrajectoryChart(
-            data: data,
-            allMetrics: allMetrics,
-            selectedMetricId: config.selectedMetricId,
-            onSelectMetric: (id) => _updateMetricFilter(id),
-            smoothing: config.smoothing,
+            data: milestoneData!,
+            smoothing: widget.config.smoothing,
             accentColor: catColor,
             animationProgress: progress,
-            height: chartHeight,
+            height: widget.chartHeight,
+            interactionController: _interactionController,
           );
 
         case GoalDashboardVariant.currentProgress:
+        case GoalDashboardVariant.ultraCompact:
           return const SizedBox.shrink();
       }
     }
 
-    if (animationProgress != null) {
-      return Builder(builder: (ctx) => buildForProgress(ctx, animationProgress!));
+    if (widget.animationProgress != null) {
+      return Builder(
+        builder: (ctx) => buildForProgress(ctx, widget.animationProgress!),
+      );
     }
 
     return BootupAnimatedCard(
       sectionId: sectionId,
-      bootupEpoch: bootupEpoch,
-      coordinator: bootupCoordinator,
-      scrollController: scrollController,
-      enabled: bootupAnimationsEnabled,
-      dataReady: bootupDataReady,
+      bootupEpoch: widget.bootupEpoch,
+      coordinator: widget.bootupCoordinator,
+      scrollController: widget.scrollController,
+      enabled: widget.bootupAnimationsEnabled,
+      dataReady: widget.bootupDataReady,
       builder: buildForProgress,
     );
   }
@@ -301,10 +678,10 @@ class GoalDashboardChartCard extends StatelessWidget {
   void _updateMetricFilter(String? metricId) {
     AppHaptics.selection();
     GoalDashboardService.updateDashboard(
-      goal,
+      widget.goal,
       metricId == null
-          ? config.copyWith(clearSelectedMetricId: true)
-          : config.copyWith(selectedMetricId: metricId),
+          ? widget.config.copyWith(clearSelectedMetricId: true)
+          : widget.config.copyWith(selectedMetricId: metricId),
     );
   }
 }
@@ -347,27 +724,15 @@ class _GoalDashboardSettingsSheet extends StatefulWidget {
 class _GoalDashboardSettingsSheetState
     extends State<_GoalDashboardSettingsSheet> {
   late GoalDashboardConfig _draft;
-  late TextEditingController _titleController;
 
   @override
   void initState() {
     super.initState();
     _draft = widget.initialConfig;
-    _titleController = TextEditingController(text: _draft.title ?? '');
-  }
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    super.dispose();
   }
 
   Future<void> _saveAndClose() async {
-    final trimmed = _titleController.text.trim();
-    final updated = trimmed.isEmpty
-        ? _draft.copyWith(clearTitle: true)
-        : _draft.copyWith(title: trimmed);
-    await GoalDashboardService.updateDashboard(widget.goal, updated);
+    await GoalDashboardService.updateDashboard(widget.goal, _draft);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -394,14 +759,6 @@ class _GoalDashboardSettingsSheetState
               '${_draft.variant.label} Settings',
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(height: styles.spacingMedium),
-            TextField(
-              controller: _titleController,
-              decoration: const InputDecoration(
-                labelText: 'Dashboard Label (optional)',
-                border: OutlineInputBorder(),
               ),
             ),
             if (_draft.variant == GoalDashboardVariant.historicSeries) ...[
@@ -464,7 +821,7 @@ class _GoalDashboardSettingsSheetState
               SizedBox(height: styles.spacingSmall),
               Wrap(
                 spacing: 8,
-                children: [6, 12, 24, 30].map((cnt) {
+                children: [7, 14, 30].map((cnt) {
                   final selected = _draft.lookbackPeriods == cnt;
                   return ChoiceChip(
                     label: Text('$cnt'),

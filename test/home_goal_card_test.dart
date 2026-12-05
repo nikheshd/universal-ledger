@@ -552,8 +552,8 @@ void main() {
     });
   });
 
-  group('GoalDetailScreen Pin to Home Toggle', () {
-    testWidgets('toggling pin button adds and removes goal from home layout', (tester) async {
+  group('GoalDetailScreen Pin to Home Removed', () {
+    testWidgets('does not render goal-level pin to home button', (tester) async {
       tester.view.physicalSize = const Size(800, 1800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -614,24 +614,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       final pinButtonFinder = find.byKey(const Key('goal_detail_pin_home_button'));
-      expect(pinButtonFinder, findsOneWidget);
-
-      // Initially not pinned
-      expect(HomeLayoutService.isGoalAdded(goal.id), isFalse);
-
-      // Tap to pin
-      await tester.tap(pinButtonFinder);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(HomeLayoutService.isGoalAdded(goal.id), isTrue);
-
-      // Tap again to unpin
-      await tester.tap(pinButtonFinder);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(HomeLayoutService.isGoalAdded(goal.id), isFalse);
+      expect(pinButtonFinder, findsNothing);
     });
 
     testWidgets('pinned goal card appears on HomeScreen and displays goal info', (tester) async {

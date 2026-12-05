@@ -13,6 +13,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/app_haptics.dart';
 import '../../utils/card_expansion_page_route.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/dotted_add_card.dart';
 import '../logs/logs_screen.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import 'create_template_screen.dart';
@@ -50,6 +51,10 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   }
 
   void _onReorder(int oldIndex, int newIndex, List<Template> currentTemplates) {
+    if (oldIndex < 0 || oldIndex >= currentTemplates.length) return;
+    if (newIndex > currentTemplates.length) {
+      newIndex = currentTemplates.length;
+    }
     final list = List<Template>.from(currentTemplates);
     final item = list.removeAt(oldIndex);
     list.insert(newIndex, item);
@@ -635,10 +640,23 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                             styles?.spacingMedium ?? 16.0,
                             24.0,
                           ),
-                          itemCount: orderedTemplates.length,
+                          itemCount: _isReorderMode
+                              ? orderedTemplates.length
+                              : orderedTemplates.length + 1,
                           onReorderItem: (oldIndex, newIndex) =>
                               _onReorder(oldIndex, newIndex, orderedTemplates),
                           itemBuilder: (context, index) {
+                            if (!_isReorderMode && index == orderedTemplates.length) {
+                              return Padding(
+                                key: const ValueKey('categories_bottom_add_card'),
+                                padding: const EdgeInsets.only(top: 4.0, bottom: 12.0),
+                                child: DottedAddCard(
+                                  key: const Key('categories_bottom_add_category_button'),
+                                  label: 'Add Category',
+                                  onTap: () => _showAddCategoryOptions(context),
+                                ),
+                              );
+                            }
                             final template = orderedTemplates[index];
                             return Padding(
                               key: ValueKey(template.id),

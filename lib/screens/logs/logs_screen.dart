@@ -145,6 +145,7 @@ class _LogsScreenState extends State<LogsScreen> {
   bool _isMultiSelectMode = false;
   bool _isSearchOpen = false;
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   int _selectedTab = 0; // 0 = Logs, 1 = Upcoming
   int _timeExpansionStage = 0; // 0 = Last 7 days, 1 = This Month, 2 = Last 2 Months, 3 = Last 3 Months...
 
@@ -498,6 +499,7 @@ class _LogsScreenState extends State<LogsScreen> {
       resetToDefaultFiltersNotifier.removeListener(_handleResetToDefaultFilters);
     }
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -524,7 +526,25 @@ class _LogsScreenState extends State<LogsScreen> {
     return 'Logs';
   }
 
+  void _openSearch() {
+    setState(() => _isSearchOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isSearchOpen) {
+        _searchFocusNode.requestFocus();
+      }
+    });
+  }
+
+  void _closeSearch() {
+    _searchFocusNode.unfocus();
+    setState(() {
+      _isSearchOpen = false;
+      _searchController.clear();
+    });
+  }
+
   Future<void> _openFilterSheet(List<Template> templates, List<Tag> allTags) async {
+    _searchFocusNode.unfocus();
     AppHaptics.tap();
     final now = DateTime.now();
     final activeRange = _getActiveDateRange(now);
@@ -906,8 +926,10 @@ class _LogsScreenState extends State<LogsScreen> {
                       if (matchesScheduled(s)) s.id
                   };
 
-                  // Precompute due scheduled logs for the Logs tab (only scheduled logs can appear in logs tab when due today or overdue)
-                  final dueScheduledLogs = logsState.scheduledLogs.where((s) {
+                  // Precompute due scheduled logs for the Logs tab (hidden when opened from Category View)
+                  final dueScheduledLogs = widget.initialTemplateId != null
+                      ? <ScheduledLog>[]
+                      : (logsState.scheduledLogs.where((s) {
                     if (!matchingScheduledIds.contains(s.id)) return false;
                     if (_filterCriteria.conciseLogs && s.parentLogId != null && s.repetitiveLogId == null) {
                       final parentAppears = matchingScheduledIds.contains(s.parentLogId) || matchingHistoricalLogIds.contains(s.parentLogId);
@@ -922,7 +944,7 @@ class _LogsScreenState extends State<LogsScreen> {
                     }
                     return true;
                   }).toList()
-                    ..sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate));
+                    ..sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate)));
 
                   final totalDueCount = dueScheduledLogs.length;
 
@@ -1354,7 +1376,7 @@ class _LogsScreenState extends State<LogsScreen> {
             Expanded(
               child: TextField(
                 controller: _searchController,
-                autofocus: true,
+                focusNode: _searchFocusNode,
                 decoration: InputDecoration(
                   hintText: 'Search filtered logs...',
                   prefixIcon: const Icon(Icons.search, size: 20),
@@ -1371,12 +1393,7 @@ class _LogsScreenState extends State<LogsScreen> {
             IconButton(
               icon: const Icon(Icons.close),
               tooltip: 'Close search',
-              onPressed: () {
-                setState(() {
-                  _isSearchOpen = false;
-                  _searchController.clear();
-                });
-              },
+              onPressed: _closeSearch,
             ),
             IconButton(
               icon: Badge(
@@ -1414,7 +1431,7 @@ class _LogsScreenState extends State<LogsScreen> {
             tooltip: 'Search logs',
             onPressed: () {
               AppHaptics.tap();
-              setState(() => _isSearchOpen = true);
+              _openSearch();
             },
           ),
           IconButton(
@@ -2089,7 +2106,7 @@ class _LogsScreenState extends State<LogsScreen> {
             Expanded(
               child: TextField(
                 controller: _searchController,
-                autofocus: true,
+                focusNode: _searchFocusNode,
                 decoration: InputDecoration(
                   hintText: 'Search by title...',
                   prefixIcon: const Icon(Icons.search, size: 20),
@@ -2106,12 +2123,7 @@ class _LogsScreenState extends State<LogsScreen> {
             IconButton(
               icon: const Icon(Icons.close),
               tooltip: 'Close search',
-              onPressed: () {
-                setState(() {
-                  _isSearchOpen = false;
-                  _searchController.clear();
-                });
-              },
+              onPressed: _closeSearch,
             ),
             IconButton(
               icon: Badge(
@@ -2153,7 +2165,7 @@ class _LogsScreenState extends State<LogsScreen> {
             tooltip: 'Search logs',
             onPressed: () {
               AppHaptics.tap();
-              setState(() => _isSearchOpen = true);
+              _openSearch();
             },
           ),
           IconButton(
@@ -2195,7 +2207,7 @@ class _LogsScreenState extends State<LogsScreen> {
             Expanded(
               child: TextField(
                 controller: _searchController,
-                autofocus: true,
+                focusNode: _searchFocusNode,
                 decoration: InputDecoration(
                   hintText: 'Search by title...',
                   prefixIcon: const Icon(Icons.search, size: 20),
@@ -2212,12 +2224,7 @@ class _LogsScreenState extends State<LogsScreen> {
             IconButton(
               icon: const Icon(Icons.close),
               tooltip: 'Close search',
-              onPressed: () {
-                setState(() {
-                  _isSearchOpen = false;
-                  _searchController.clear();
-                });
-              },
+              onPressed: _closeSearch,
             ),
             IconButton(
               icon: Badge(
@@ -2277,7 +2284,7 @@ class _LogsScreenState extends State<LogsScreen> {
             tooltip: 'Search logs',
             onPressed: () {
               AppHaptics.tap();
-              setState(() => _isSearchOpen = true);
+              _openSearch();
             },
           ),
           IconButton(
@@ -2775,6 +2782,7 @@ class _LogsScreenState extends State<LogsScreen> {
       return InkWell(
         borderRadius: BorderRadius.circular(14.0),
         onTap: () {
+          _searchFocusNode.unfocus();
           AppHaptics.selection();
           setState(() {
             if (isSelected) {
@@ -2792,6 +2800,7 @@ class _LogsScreenState extends State<LogsScreen> {
                 value: isSelected,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
                 onChanged: (val) {
+                  _searchFocusNode.unfocus();
                   AppHaptics.selection();
                   setState(() {
                     if (val == true) {
@@ -2833,6 +2842,7 @@ class _LogsScreenState extends State<LogsScreen> {
         allTags: allTags,
         formattedTime: _formatTime(log.logTime),
         onTap: () {
+          _searchFocusNode.unfocus();
           AppHaptics.tap();
           EditLogBottomSheet.show(context, log: log, template: template);
         },
@@ -3238,6 +3248,7 @@ class _LogsScreenState extends State<LogsScreen> {
     ScheduledLog scheduledLog,
     Template? template,
   ) {
+    _searchFocusNode.unfocus();
     context.read<LogsBloc>().add(
           ConfirmScheduledLogRequested(scheduledLog.id),
         );
@@ -3281,6 +3292,7 @@ class _LogsScreenState extends State<LogsScreen> {
       isPinnedToDashboard: false,
     );
 
+    _searchFocusNode.unfocus();
     QuickLogBottomSheet.show(
       context,
       template: targetTemplate,
@@ -3469,6 +3481,7 @@ class _LogsScreenState extends State<LogsScreen> {
       isPinnedToDashboard: false,
     );
 
+    _searchFocusNode.unfocus();
     QuickLogBottomSheet.show(
       context,
       template: targetTemplate,

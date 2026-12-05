@@ -113,7 +113,8 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
   late GoalType _goalType;
   GoalFrequency _frequency = GoalFrequency.daily;
   TagFilterMode _tagFilterMode = TagFilterMode.none;
-  final Set<String> _selectedTags = {};
+  final Set<String> _includedTags = {};
+  final Set<String> _excludedTags = {};
 
   // Custom period boundary overrides
   TimeOfDay? _customStartOfDay;
@@ -156,16 +157,15 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
 
     _goalType = GoalType.fromString(existing?.goalType);
     _frequency = GoalFrequency.fromString(existing?.frequency ?? preset?.frequency) ?? GoalFrequency.daily;
-    _tagFilterMode = TagFilterMode.fromString(existing?.tagFilterMode);
-
-    if (existing?.tagFiltersJson != null && existing!.tagFiltersJson!.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(existing.tagFiltersJson!);
-        if (decoded is List) {
-          _selectedTags.addAll(decoded.map((e) => e.toString()));
-        }
-      } catch (_) {}
-    }
+    final parsedTagFilters = GoalTagFilters.parse(
+      existing?.tagFilterMode,
+      existing?.tagFiltersJson,
+    );
+    _includedTags.addAll(parsedTagFilters.includeTags);
+    _excludedTags.addAll(parsedTagFilters.excludeTags);
+    final savedMode = TagFilterMode.fromString(existing?.tagFilterMode);
+    _tagFilterMode =
+        savedMode == TagFilterMode.both ? TagFilterMode.include : savedMode;
 
     if (existing?.customStartOfDay != null && existing!.customStartOfDay!.contains(':')) {
       final parts = existing.customStartOfDay!.split(':');
@@ -302,7 +302,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
   bool _hasUnsavedChanges() {
     final title = _titleController.text.trim();
     final notes = _notesController.text.trim();
-    if (title.isNotEmpty || notes.isNotEmpty || _stagedMetrics.isNotEmpty || _selectedTags.isNotEmpty) {
+    if (title.isNotEmpty || notes.isNotEmpty || _stagedMetrics.isNotEmpty || _includedTags.isNotEmpty || _excludedTags.isNotEmpty) {
       return true;
     }
     return false;
@@ -386,13 +386,19 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
             ..orderBy([(l) => drift.OrderingTerm.desc(l.logTime)]))
           .get();
 
+      final includeLower =
+          _includedTags.map((t) => t.trim().toLowerCase()).toSet();
+      final excludeLower =
+          _excludedTags.map((t) => t.trim().toLowerCase()).toSet();
       final filteredLogs = <Log>[];
       for (final log in logs) {
-        if (_tagFilterMode != TagFilterMode.none && _selectedTags.isNotEmpty) {
+        if (_tagFilterMode != TagFilterMode.none &&
+            (includeLower.isNotEmpty || excludeLower.isNotEmpty)) {
           final logTags = GoalEvaluator.extractLogTags(log);
-          final hasAny = logTags.any((t) => _selectedTags.contains(t.toLowerCase()));
-          if (_tagFilterMode == TagFilterMode.include && !hasAny) continue;
-          if (_tagFilterMode == TagFilterMode.exclude && hasAny) continue;
+          if (!GoalTagFilters.matchesTags(
+              logTags, includeLower, excludeLower)) {
+            continue;
+          }
         }
         filteredLogs.add(log);
       }
@@ -473,9 +479,14 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
           ? '${_customStartOfDay!.hour.toString().padLeft(2, '0')}:${_customStartOfDay!.minute.toString().padLeft(2, '0')}'
           : null;
 
-      final tagsJson = _tagFilterMode != TagFilterMode.none && _selectedTags.isNotEmpty
-          ? jsonEncode(_selectedTags.toList())
-          : null;
+      final effectiveTagMode = _tagFilterMode == TagFilterMode.none
+          ? TagFilterMode.none
+          : GoalTagFilters.resolveMode(_includedTags, _excludedTags);
+      final tagsJson = GoalTagFilters.encodeJson(
+        effectiveTagMode,
+        _includedTags,
+        _excludedTags,
+      );
 
       // Primary metric values for top-level schema fallback
       final primary = _stagedMetrics.first;
@@ -506,7 +517,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
         final updatedGoal = widget.existingGoal!.copyWith(
           title: title,
           notes: drift.Value(notes),
-          tagFilterMode: _tagFilterMode.name,
+          tagFilterMode: effectiveTagMode.name,
           tagFiltersJson: drift.Value(tagsJson),
           customStartOfDay: drift.Value(startOfDayStr),
           customStartOfWeek: drift.Value(_customStartOfWeek),
@@ -567,7 +578,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
           formula: primary.formula,
           unitLabel: const drift.Value(null),
           metricsJson: drift.Value(metricsJson),
-          tagFilterMode: drift.Value(_tagFilterMode.name),
+          tagFilterMode: drift.Value(effectiveTagMode.name),
           tagFiltersJson: drift.Value(tagsJson),
           customStartOfDay: drift.Value(startOfDayStr),
           customStartOfWeek: drift.Value(_customStartOfWeek),
@@ -604,7 +615,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
           frequency: _goalType == GoalType.recurring ? _frequency.name : null,
           formula: primary.formula,
           metricsJson: metricsJson,
-          tagFilterMode: _tagFilterMode.name,
+          tagFilterMode: effectiveTagMode.name,
           tagFiltersJson: tagsJson,
           customStartOfDay: startOfDayStr,
           customStartOfWeek: _customStartOfWeek,
@@ -1294,22 +1305,32 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                   title: 'Tag Filter',
                   message: _tagFilterMode == TagFilterMode.none
                       ? 'All logs under this category will be considered.'
-                      : (_tagFilterMode == TagFilterMode.include
-                          ? 'Only logs with any selected tag will be considered.'
-                          : 'Logs containing any selected tag will be excluded.'),
+                      : 'Select tags under Include and/or Exclude. Combined filters match logs with any included tag and none of the excluded tags.',
                 ),
               ],
             ),
             const SizedBox(height: 10),
 
-            // 3-way toggle: All, Include, Exclude
+            // 3-way toggle: All, Include, Exclude (Include & Exclude can be combined)
             Row(
               children: [
                 _buildTagModeOption('All', TagFilterMode.none, accent),
                 const SizedBox(width: 8),
-                _buildTagModeOption('Include', TagFilterMode.include, accent),
+                _buildTagModeOption(
+                  _includedTags.isNotEmpty
+                      ? 'Include (${_includedTags.length})'
+                      : 'Include',
+                  TagFilterMode.include,
+                  accent,
+                ),
                 const SizedBox(width: 8),
-                _buildTagModeOption('Exclude', TagFilterMode.exclude, accent),
+                _buildTagModeOption(
+                  _excludedTags.isNotEmpty
+                      ? 'Exclude (${_excludedTags.length})'
+                      : 'Exclude',
+                  TagFilterMode.exclude,
+                  accent,
+                ),
               ],
             ),
 
@@ -1333,18 +1354,29 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                   itemCount: allCategoryTags.length,
                   itemBuilder: (ctx, idx) {
                     final tag = allCategoryTags[idx];
-                    final isSelected = _selectedTags.contains(tag);
-                    final isExclude = _tagFilterMode == TagFilterMode.exclude;
-                    final activeColor = isExclude ? colorScheme.error : accent;
+                    final isIncluded = _includedTags.contains(tag);
+                    final isExcluded = _excludedTags.contains(tag);
+                    final isSelected = isIncluded || isExcluded;
+                    final activeColor = isExcluded ? colorScheme.error : accent;
 
                     return InkWell(
                       borderRadius: BorderRadius.circular(8),
                       onTap: () {
                         setState(() {
-                          if (isSelected) {
-                            _selectedTags.remove(tag);
-                          } else {
-                            _selectedTags.add(tag);
+                          if (_tagFilterMode == TagFilterMode.include) {
+                            if (isIncluded) {
+                              _includedTags.remove(tag);
+                            } else {
+                              _excludedTags.remove(tag);
+                              _includedTags.add(tag);
+                            }
+                          } else if (_tagFilterMode == TagFilterMode.exclude) {
+                            if (isExcluded) {
+                              _excludedTags.remove(tag);
+                            } else {
+                              _includedTags.remove(tag);
+                              _excludedTags.add(tag);
+                            }
                           }
                         });
                       },
@@ -1364,7 +1396,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                           children: [
                             Icon(
                               isSelected
-                                  ? (isExclude ? Icons.close_rounded : Icons.check_circle_rounded)
+                                  ? (isExcluded ? Icons.close_rounded : Icons.check_circle_rounded)
                                   : Icons.tag_rounded,
                               size: 13,
                               color: isSelected ? activeColor : colorScheme.onSurfaceVariant,
@@ -1406,7 +1438,10 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
         onTap: () {
           setState(() {
             if (_tagFilterMode != mode) {
-              _selectedTags.clear();
+              if (mode == TagFilterMode.none) {
+                _includedTags.clear();
+                _excludedTags.clear();
+              }
               _tagFilterMode = mode;
             }
           });

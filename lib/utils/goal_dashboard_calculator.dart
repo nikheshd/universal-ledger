@@ -200,7 +200,7 @@ class GoalDashboardCalculator {
     }
   }
 
-  /// Computes [PacingBurnUpData] for the active (or specified) period window.
+  /// Computes [PacingBurnUpData] for the active (or specified [periodOverride]) window.
   static PacingBurnUpData computePacingBurnUp({
     required Goal goal,
     required Template template,
@@ -208,6 +208,7 @@ class GoalDashboardCalculator {
     required GoalVersion? activeVersion,
     GoalDashboardConfig? config,
     PreferencesState? prefs,
+    GoalPeriodWindow? periodOverride,
     DateTime? nowOverride,
   }) {
     final now = nowOverride ?? DateTime.now();
@@ -216,26 +217,30 @@ class GoalDashboardCalculator {
       config?.aggregation ?? DashboardAggregation.auto,
     );
     final bounds = GoalPeriodCalculator.resolveBoundaries(goal, prefs: prefs);
-    final period = GoalPeriodCalculator.computeWindowForDate(
-      frequency: freq,
-      targetDate: now,
-      startOfDay: bounds.startOfDay,
-      firstDayOfWeek: bounds.firstDayOfWeek,
-      startOfMonthDay: bounds.startOfMonthDay,
-      startOfYearMonth: bounds.startOfYearMonth,
-    );
+    final period = periodOverride ??
+        GoalPeriodCalculator.computeWindowForDate(
+          frequency: freq,
+          targetDate: now,
+          referenceNow: now,
+          startOfDay: bounds.startOfDay,
+          firstDayOfWeek: bounds.firstDayOfWeek,
+          startOfMonthDay: bounds.startOfMonthDay,
+          startOfYearMonth: bounds.startOfYearMonth,
+        );
 
     final totalMs =
         period.end.difference(period.start).inMilliseconds.clamp(1, 1 << 52);
+    final effectiveEnd =
+        period.isCurrent && now.isBefore(period.end) ? now : period.end;
     final elapsedMs =
-        now.difference(period.start).inMilliseconds.clamp(0, totalMs);
+        effectiveEnd.difference(period.start).inMilliseconds.clamp(0, totalMs);
     final elapsedFraction = (elapsedMs / totalMs).clamp(0.0, 1.0);
 
     final filterResult = GoalEvaluator.filterLogsForGoal(
       allLogs: allLogs,
       goal: goal,
       windowStart: period.start,
-      windowEnd: now.isBefore(period.end) ? now : period.end,
+      windowEnd: effectiveEnd,
     );
     final logsAsc = List<Log>.from(filterResult.filteredLogs)
       ..sort((a, b) => a.logTime.compareTo(b.logTime));
@@ -253,17 +258,34 @@ class GoalDashboardCalculator {
         PacingPoint(time: period.start, xFraction: 0.0, value: 0.0),
       ];
 
+      final trimmedFormula = metric.formula.trim();
+      final isSimpleCount = trimmedFormula.toUpperCase() == 'COUNT';
+      final sumMatch = RegExp(
+        r'^SUM\s*\(\s*([^)]+)\s*\)$',
+        caseSensitive: false,
+      ).firstMatch(trimmedFormula);
+      final sumFieldIndex = sumMatch != null
+          ? GoalEvaluator.resolveFieldIndex(sumMatch.group(1)!, fieldLabels)
+          : null;
+
       final runningLogs = <Log>[];
       double latestVal = 0.0;
 
       for (final log in logsAsc) {
-        runningLogs.add(log);
-        final eval = GoalEvaluator.evaluateFormula(
-          formula: metric.formula,
-          logs: runningLogs,
-          fieldLabels: fieldLabels,
-        );
-        final val = eval.result ?? latestVal;
+        double val;
+        if (isSimpleCount) {
+          val = latestVal + 1.0;
+        } else if (sumFieldIndex != null) {
+          val = latestVal + (_extractNumericField(log, sumFieldIndex) ?? 0.0);
+        } else {
+          runningLogs.add(log);
+          final eval = GoalEvaluator.evaluateFormula(
+            formula: metric.formula,
+            logs: runningLogs,
+            fieldLabels: fieldLabels,
+          );
+          val = eval.result ?? latestVal;
+        }
         latestVal = val;
         final xFrac = (log.logTime.difference(period.start).inMilliseconds /
                 totalMs)
@@ -339,6 +361,25 @@ class GoalDashboardCalculator {
 
     final fieldLabels = GoalEvaluator.extractFieldLabels(template);
     final metrics = _parseSelectedMetrics(goal, config?.selectedMetricId);
+    if (filteredWindows.isEmpty) {
+      return HistoricSeriesData(
+        metrics: metrics,
+        buckets: const [],
+        versionMarkers: const [],
+      );
+    }
+
+    // Pre-filter logs once across the full span (eliminates N * windows scans).
+    final spanFilter = GoalEvaluator.filterLogsForGoal(
+      allLogs: allLogs,
+      goal: goal,
+      windowStart: filteredWindows.first.start,
+      windowEnd: filteredWindows.last.end,
+    );
+    final preFilteredAsc = List<Log>.from(spanFilter.filteredLogs)
+      ..sort((a, b) => a.logTime.compareTo(b.logTime));
+    int logCursor = 0;
+
     final averageMode =
         config?.averageMode ?? GoalDashboardEligibility.defaultAverageMode(goal);
     final nativeFreq =
@@ -358,23 +399,29 @@ class GoalDashboardCalculator {
         fallbackActive: fallbackActiveVersion,
       );
 
-      final filterResult = GoalEvaluator.filterLogsForGoal(
-        allLogs: allLogs,
-        goal: goal,
-        windowStart: window.start,
-        windowEnd: window.end,
-      );
+      while (logCursor < preFilteredAsc.length &&
+          preFilteredAsc[logCursor].logTime.isBefore(window.start)) {
+        logCursor++;
+      }
+      final logsInWindow = <Log>[];
+      var scan = logCursor;
+      while (scan < preFilteredAsc.length &&
+          !preFilteredAsc[scan].logTime.isAfter(window.end)) {
+        logsInWindow.add(preFilteredAsc[scan]);
+        scan++;
+      }
+      logCursor = scan;
 
       final eval = GoalEvaluator.evaluatePeriod(
         goal: goal,
         period: window,
-        logsInWindow: filterResult.filteredLogs,
+        logsInWindow: logsInWindow,
         activeVersion: version,
-        excludedChildLogCount: filterResult.excludedChildLogCount,
+        excludedChildLogCount: 0,
         fieldLabels: fieldLabels,
       );
 
-      final logCount = filterResult.filteredLogs.length;
+      final logCount = logsInWindow.length;
       final daysInPeriod =
           (window.end.difference(window.start).inHours / 24.0).ceil().clamp(1, 366);
 
@@ -587,10 +634,11 @@ class GoalDashboardCalculator {
       fallbackUnit: goal.unitLabel,
       fallbackCondition: goal.targetCondition,
     );
-    final filtered = (selectedMetricId != null && selectedMetricId.isNotEmpty)
+    if (all.isEmpty) return const [];
+    final matched = (selectedMetricId != null && selectedMetricId.isNotEmpty)
         ? all.where((m) => m.id == selectedMetricId).toList()
-        : all;
-    final effective = filtered.isNotEmpty ? filtered : all;
+        : <GoalMetricDefinition>[all.first];
+    final effective = matched.isNotEmpty ? matched : <GoalMetricDefinition>[all.first];
 
     return effective
         .map(
@@ -674,6 +722,33 @@ class GoalDashboardCalculator {
         return Duration(days: count * 31);
       case GoalFrequency.yearly:
         return Duration(days: count * 366);
+    }
+  }
+
+  static double? _extractNumericField(Log log, int index) {
+    switch (index) {
+      case 1:
+        return log.numeric1;
+      case 2:
+        return log.numeric2;
+      case 3:
+        return log.numeric3;
+      case 4:
+        return log.numeric4;
+      case 5:
+        return log.numeric5;
+      case 6:
+        return log.numeric6;
+      case 7:
+        return log.numeric7;
+      case 8:
+        return log.numeric8;
+      case 9:
+        return log.numeric9;
+      case 10:
+        return log.numeric10;
+      default:
+        return null;
     }
   }
 }

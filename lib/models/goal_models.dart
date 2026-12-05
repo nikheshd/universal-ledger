@@ -87,7 +87,8 @@ enum GoalStatus {
 enum TagFilterMode {
   none('All Logs'),
   include('Include Tags'),
-  exclude('Exclude Tags');
+  exclude('Exclude Tags'),
+  both('Include & Exclude');
 
   final String label;
   const TagFilterMode(this.label);
@@ -98,6 +99,110 @@ enum TagFilterMode {
       (m) => m.name.toLowerCase() == val.trim().toLowerCase(),
       orElse: () => TagFilterMode.none,
     );
+  }
+}
+
+/// Parsed include and exclude tag filter lists for a goal.
+class GoalTagFilters {
+  final List<String> includeTags;
+  final List<String> excludeTags;
+
+  const GoalTagFilters({
+    this.includeTags = const [],
+    this.excludeTags = const [],
+  });
+
+  bool get isEmpty => includeTags.isEmpty && excludeTags.isEmpty;
+
+  /// Parses both legacy JSON list format (`["Tag1"]`) and combined map format
+  /// (`{"include": ["Dining"], "exclude": ["Office"]}`).
+  static GoalTagFilters parse(String? modeStr, String? jsonStr) {
+    final mode = TagFilterMode.fromString(modeStr);
+    if (mode == TagFilterMode.none ||
+        jsonStr == null ||
+        jsonStr.trim().isEmpty) {
+      return const GoalTagFilters();
+    }
+
+    try {
+      final decoded = jsonDecode(jsonStr);
+      if (decoded is Map) {
+        final inc = (decoded['include'] as List?)
+                ?.map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty)
+                .toList() ??
+            const <String>[];
+        final exc = (decoded['exclude'] as List?)
+                ?.map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty)
+                .toList() ??
+            const <String>[];
+        return GoalTagFilters(includeTags: inc, excludeTags: exc);
+      }
+      if (decoded is List) {
+        final list = decoded
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        if (mode == TagFilterMode.include) {
+          return GoalTagFilters(includeTags: list);
+        } else if (mode == TagFilterMode.exclude) {
+          return GoalTagFilters(excludeTags: list);
+        }
+      }
+    } catch (_) {}
+    return const GoalTagFilters();
+  }
+
+  /// Resolves the canonical [TagFilterMode] from populated include/exclude sets.
+  static TagFilterMode resolveMode(
+    Iterable<String> includeTags,
+    Iterable<String> excludeTags,
+  ) {
+    final hasInc = includeTags.isNotEmpty;
+    final hasExc = excludeTags.isNotEmpty;
+    if (hasInc && hasExc) return TagFilterMode.both;
+    if (hasInc) return TagFilterMode.include;
+    if (hasExc) return TagFilterMode.exclude;
+    return TagFilterMode.none;
+  }
+
+  /// Encodes include/exclude tags into JSON matching [mode].
+  static String? encodeJson(
+    TagFilterMode mode,
+    Iterable<String> includeTags,
+    Iterable<String> excludeTags,
+  ) {
+    final inc = includeTags.toList();
+    final exc = excludeTags.toList();
+    switch (mode) {
+      case TagFilterMode.none:
+        return null;
+      case TagFilterMode.include:
+        return inc.isEmpty ? null : jsonEncode(inc);
+      case TagFilterMode.exclude:
+        return exc.isEmpty ? null : jsonEncode(exc);
+      case TagFilterMode.both:
+        if (inc.isEmpty && exc.isEmpty) return null;
+        return jsonEncode({'include': inc, 'exclude': exc});
+    }
+  }
+
+  /// Returns true if [logTags] satisfies [includeLower] (if non-empty) and
+  /// contains none of [excludeLower].
+  static bool matchesTags(
+    List<String> logTags,
+    Set<String> includeLower,
+    Set<String> excludeLower,
+  ) {
+    final lowerTags = logTags.map((t) => t.trim().toLowerCase()).toList();
+    if (includeLower.isNotEmpty && !lowerTags.any(includeLower.contains)) {
+      return false;
+    }
+    if (excludeLower.isNotEmpty && lowerTags.any(excludeLower.contains)) {
+      return false;
+    }
+    return true;
   }
 }
 

@@ -430,28 +430,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         final db = context.read<LogsBloc>().database;
         final children = await db.getChildLogsForParent(suggestionLog.id);
         if (children.isNotEmpty && mounted) {
-          final cloned = children.map((c) {
-            final cTags = [
-              c.tag1, c.tag2, c.tag3, c.tag4, c.tag5,
-              c.tag6, c.tag7, c.tag8, c.tag9, c.tag10,
-            ].where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t)).cast<String>().toList();
-            return c.copyWith(
-              id: const Uuid().v4(),
-              parentLogId: const Value(null),
-              tag1: Value(cTags.isNotEmpty ? cTags[0] : null),
-              tag2: Value(cTags.length > 1 ? cTags[1] : null),
-              tag3: Value(cTags.length > 2 ? cTags[2] : null),
-              tag4: Value(cTags.length > 3 ? cTags[3] : null),
-              tag5: Value(cTags.length > 4 ? cTags[4] : null),
-              tag6: Value(cTags.length > 5 ? cTags[5] : null),
-              tag7: Value(cTags.length > 6 ? cTags[6] : null),
-              tag8: Value(cTags.length > 7 ? cTags[7] : null),
-              tag9: Value(cTags.length > 8 ? cTags[8] : null),
-              tag10: Value(cTags.length > 9 ? cTags[9] : null),
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-            );
-          }).toList();
+          final cloned = _cloneChildLogs(children, _selectedTime);
           setState(() {
             _stagedChildLogs.clear();
             _stagedChildLogs.addAll(cloned);
@@ -1310,28 +1289,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           final db = context.read<LogsBloc>().database;
           final children = await db.getChildLogsForParent(copied.id);
           if (children.isNotEmpty && mounted) {
-            final cloned = children.map((c) {
-              final cTags = [
-                c.tag1, c.tag2, c.tag3, c.tag4, c.tag5,
-                c.tag6, c.tag7, c.tag8, c.tag9, c.tag10,
-              ].where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t)).cast<String>().toList();
-              return c.copyWith(
-                id: const Uuid().v4(),
-                parentLogId: const Value(null),
-                tag1: Value(cTags.isNotEmpty ? cTags[0] : null),
-                tag2: Value(cTags.length > 1 ? cTags[1] : null),
-                tag3: Value(cTags.length > 2 ? cTags[2] : null),
-                tag4: Value(cTags.length > 3 ? cTags[3] : null),
-                tag5: Value(cTags.length > 4 ? cTags[4] : null),
-                tag6: Value(cTags.length > 5 ? cTags[5] : null),
-                tag7: Value(cTags.length > 6 ? cTags[6] : null),
-                tag8: Value(cTags.length > 7 ? cTags[7] : null),
-                tag9: Value(cTags.length > 8 ? cTags[8] : null),
-                tag10: Value(cTags.length > 9 ? cTags[9] : null),
-                createdAt: DateTime.now(),
-                updatedAt: DateTime.now(),
-              );
-            }).toList();
+            final cloned = _cloneChildLogs(children, _selectedTime);
             setState(() {
               _stagedChildLogs.clear();
               _stagedChildLogs.addAll(cloned);
@@ -2276,18 +2234,22 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
     });
   }
 
-  /// Prepares a new log creation pre-filled with the current values and current timestamp.
-  void _copyLog() {
-    if (!isEditing && !isEditingRepetitive && !isEditingScheduled) return;
-
-    final clonedChildren = _childLogs.map((c) {
+  /// Clones [children] into fresh staged child logs with [targetTime] and stripped system tags.
+  List<Log> _cloneChildLogs(List<Log> children, DateTime targetTime) {
+    final now = DateTime.now();
+    return children.map((c) {
       final cTags = [
         c.tag1, c.tag2, c.tag3, c.tag4, c.tag5,
         c.tag6, c.tag7, c.tag8, c.tag9, c.tag10,
-      ].where((t) => t != null && t.trim().isNotEmpty && !_isSystemTagName(t)).cast<String>().toList();
+      ]
+          .where((t) =>
+              t != null && t.trim().isNotEmpty && !_isSystemTagName(t))
+          .cast<String>()
+          .toList();
       return c.copyWith(
         id: const Uuid().v4(),
         parentLogId: const Value(null),
+        logTime: targetTime,
         tag1: Value(cTags.isNotEmpty ? cTags[0] : null),
         tag2: Value(cTags.length > 1 ? cTags[1] : null),
         tag3: Value(cTags.length > 2 ? cTags[2] : null),
@@ -2298,14 +2260,22 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         tag8: Value(cTags.length > 7 ? cTags[7] : null),
         tag9: Value(cTags.length > 8 ? cTags[8] : null),
         tag10: Value(cTags.length > 9 ? cTags[9] : null),
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
+        createdAt: now,
+        updatedAt: now,
       );
     }).toList();
+  }
+
+  /// Prepares a new log creation pre-filled with the current values and current timestamp.
+  void _copyLog() {
+    if (!isEditing && !isEditingRepetitive && !isEditingScheduled) return;
+
+    final newTime = DateTime.now();
+    final clonedChildren = _cloneChildLogs(_childLogs, newTime);
 
     setState(() {
       _isCopiedCreation = true;
-      _selectedTime = DateTime.now();
+      _selectedTime = newTime;
       _selectedTags = _selectedTags.where((t) => !_isSystemTagName(t)).toList();
       _parentLogs = [];
       _pendingChildLogIds.clear();
@@ -3103,7 +3073,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       for (final c in _stagedChildLogs) {
         stagedEvents.add(SaveLogRequested(
           templateId: c.templateId,
-          logTime: c.logTime,
+          logTime: (_isCopiedCreation || widget.copiedFromLog != null)
+              ? _selectedTime
+              : c.logTime,
           name: c.name,
           numeric1: c.numeric1,
           numeric2: c.numeric2,
@@ -5775,6 +5747,13 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                           key: const Key('add_tag_icon_button'),
                           borderRadius: BorderRadius.circular(8),
                           onTap: () {
+                            if (_isTagSearchOpen) {
+                              setState(() {
+                                _isTagSearchOpen = false;
+                                _tagSearchController.clear();
+                                _tagSearchFocusNode.unfocus();
+                              });
+                            }
                             TagManagerModal.show(
                               context,
                               templateId: targetTemplateId,
@@ -6072,6 +6051,9 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                               _selectedTags.removeWhere((st) =>
                                   st.trim().toLowerCase() == tag.name.trim().toLowerCase());
                             }
+                            _isTagSearchOpen = false;
+                            _tagSearchController.clear();
+                            _tagSearchFocusNode.unfocus();
                           });
                         },
                       );

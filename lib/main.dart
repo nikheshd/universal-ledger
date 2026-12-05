@@ -43,6 +43,7 @@ import 'services/logging/app_logger.dart';
 import 'services/preferences/preferences_service.dart';
 import 'services/notifications/fcm_service.dart';
 import 'services/notifications/notification_service.dart';
+import 'screens/home/day_inspection_sheet.dart';
 import 'screens/main_navigation_screen.dart';
 import 'widgets/app_notification.dart';
 import 'screens/templates/create_template_screen.dart';
@@ -341,27 +342,30 @@ class MyApp extends StatelessWidget {
                 final isMonochrome =
                     prefState.accentPreset == AccentPreset.monochrome;
 
+                final lightTheme = AppTheme.buildTheme(
+                  brightness: Brightness.light,
+                  dynamicColorScheme: effectiveLight,
+                  seedColor: seed,
+                  isMonochrome: isMonochrome,
+                );
+                final darkTheme = AppTheme.buildTheme(
+                  brightness: Brightness.dark,
+                  dynamicColorScheme: effectiveDark,
+                  seedColor: seed,
+                  isMonochrome: isMonochrome,
+                );
+
                 return MaterialApp.router(
                   title: 'Vidha',
                   themeMode: prefState.themeMode,
-                  theme: AppTheme.buildTheme(
-                    brightness: Brightness.light,
-                    dynamicColorScheme: effectiveLight,
-                    seedColor: seed,
-                    isMonochrome: isMonochrome,
-                  ),
-                  darkTheme: AppTheme.buildTheme(
-                    brightness: Brightness.dark,
-                    dynamicColorScheme: effectiveDark,
-                    seedColor: seed,
-                    isMonochrome: isMonochrome,
-                  ),
+                  theme: lightTheme,
+                  darkTheme: darkTheme,
                   scaffoldMessengerKey: AppNotification.messengerKey,
                   routerConfig: _router,
                   builder: (context, child) {
-                    final activePrimary = Theme.of(context).colorScheme.primary.toARGB32();
-                    HomeWidgetService.updatePrimaryColorIfChanged(
-                      activePrimary,
+                    HomeWidgetService.updateThemePalettesIfChanged(
+                      lightScheme: lightTheme.colorScheme,
+                      darkScheme: darkTheme.colorScheme,
                       onChanged: () {
                         if (!Platform.isAndroid) return;
                         final templatesState = context.read<TemplatesBloc>().state;
@@ -374,7 +378,6 @@ class MyApp extends StatelessWidget {
                             logs: logsState.logs,
                             scheduledLogs: logsState.scheduledLogs,
                             firstDayOfWeek: pState.firstDayOfWeek,
-                            primaryColorValue: activePrimary,
                           );
                         }
                       },
@@ -453,13 +456,44 @@ class _NotificationLifecycleObserverState
     if (uri == null || !mounted) return;
 
     final templatesState = context.read<TemplatesBloc>().state;
-    if (templatesState.status != TemplatesStatus.success) {
+    final logsState = context.read<LogsBloc>().state;
+    if (templatesState.status != TemplatesStatus.success ||
+        logsState.status != LogsStatus.success) {
       return;
     }
 
     _pendingWidgetUri = null;
 
-    if (uri.host == 'heatmap') {
+    if (uri.host == 'day') {
+      final dateStr = uri.queryParameters['date'];
+      final hourStr = uri.queryParameters['hour'];
+      final templateId = uri.queryParameters['templateId'];
+      final parsedDate = dateStr != null ? DateTime.tryParse(dateStr) : null;
+      final selectedHour = hourStr != null ? int.tryParse(hourStr) : null;
+      final navContext = widget.router.routerDelegate.navigatorKey.currentContext;
+
+      if (parsedDate != null && navContext != null && navContext.mounted) {
+        final effectiveTemplateId =
+            (templateId != null && templateId.isNotEmpty && templateId != 'all')
+                ? templateId
+                : null;
+        final templateMap = {for (final t in templatesState.templates) t.id: t};
+        final filteredLogs = effectiveTemplateId != null
+            ? logsState.logs.where((l) => l.templateId == effectiveTemplateId).toList()
+            : logsState.logs;
+
+        DayInspectionSheet.show(
+          navContext,
+          date: parsedDate,
+          selectedHour: selectedHour,
+          allLogs: filteredLogs,
+          scheduledLogs: logsState.scheduledLogs,
+          templateMap: templateMap,
+          templates: templatesState.templates,
+          initialSelectedCategoryId: effectiveTemplateId,
+        );
+      }
+    } else if (uri.host == 'heatmap') {
       final templateId = uri.queryParameters['templateId'];
       if (templateId != null && templateId.isNotEmpty && templateId != 'all') {
         widget.router.push('/logs', extra: templateId);
@@ -483,7 +517,6 @@ class _NotificationLifecycleObserverState
       logs: logsState.logs,
       scheduledLogs: logsState.scheduledLogs,
       firstDayOfWeek: prefState.firstDayOfWeek,
-      primaryColorValue: HomeWidgetService.activePrimaryColor,
     );
   }
 
@@ -498,7 +531,10 @@ class _NotificationLifecycleObserverState
           },
         ),
         BlocListener<LogsBloc, LogsState>(
-          listener: (context, state) => _syncHomeWidgets(),
+          listener: (context, state) {
+            _syncHomeWidgets();
+            _tryResolvePendingWidgetUri();
+          },
         ),
         BlocListener<PreferencesBloc, PreferencesState>(
           listener: (context, state) => _syncHomeWidgets(),

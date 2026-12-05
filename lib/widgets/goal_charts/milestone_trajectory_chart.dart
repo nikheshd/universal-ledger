@@ -10,171 +10,142 @@ import 'goal_chart_shared.dart';
 /// Variant 4: Milestone `Baseline → Target` linear slope against actual/smoothed trend.
 class MilestoneTrajectoryChart extends StatelessWidget {
   final MilestoneTrajectoryData data;
-  final List<DashboardMetricInfo> allMetrics;
-  final String? selectedMetricId;
-  final ValueChanged<String?>? onSelectMetric;
   final MilestoneSmoothing smoothing;
   final Color accentColor;
   final double animationProgress;
   final double height;
+  final GoalChartInteractionController? interactionController;
 
   const MilestoneTrajectoryChart({
     super.key,
     required this.data,
-    required this.allMetrics,
-    this.selectedMetricId,
-    this.onSelectMetric,
     this.smoothing = MilestoneSmoothing.none,
     required this.accentColor,
     this.animationProgress = 1.0,
-    this.height = 175,
+    this.height = 160,
+    this.interactionController,
   });
+
+  static const List<String> _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final styles = theme.extension<AppStyles>() ?? const AppStyles();
-    final palette = GoalChartPalette.seriesColors(context, accentColor);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (allMetrics.length > 1 && onSelectMetric != null) ...[
-          GoalChartMetricFilterBar(
-            allMetrics: allMetrics,
-            selectedMetricId: selectedMetricId,
-            onSelectMetric: onSelectMetric!,
-            accentColor: accentColor,
-          ),
-          SizedBox(height: styles.spacingSmall),
-        ],
         GoalChartInteractiveViewport(
           height: height,
+          controller: interactionController,
           builder: (context, zoomScale, panFraction, scrubXFraction) {
-            return Stack(
-              children: [
-                CustomPaint(
-                  size: Size.infinite,
-                  painter: _MilestoneTrajectoryPainter(
-                    data: data,
-                    smoothing: smoothing,
-                    palette: palette,
-                    gridColor: cs.outlineVariant,
-                    labelColor: cs.onSurfaceVariant,
-                    labelStyle: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                          color: cs.onSurfaceVariant,
-                        ) ??
-                        const TextStyle(fontSize: 10),
-                    zoomScale: zoomScale,
-                    panFraction: panFraction,
-                    scrubXFraction: scrubXFraction,
-                    animationProgress: animationProgress,
-                  ),
-                ),
-                if (scrubXFraction != null)
-                  _buildScrubTooltip(
-                    context,
-                    zoomScale: zoomScale,
-                    panFraction: panFraction,
-                    scrubXFraction: scrubXFraction,
-                  ),
-              ],
+            return CustomPaint(
+              size: Size.infinite,
+              painter: _MilestoneTrajectoryPainter(
+                data: data,
+                smoothing: smoothing,
+                accentColor: accentColor,
+                gridColor: cs.outlineVariant,
+                labelColor: cs.onSurfaceVariant,
+                zoomScale: zoomScale,
+                panFraction: panFraction,
+                scrubXFraction: scrubXFraction,
+                animationProgress: animationProgress,
+              ),
+            );
+          },
+          overlayBuilder: (context, controller, zoomScale, panFraction,
+              scrubXFraction) {
+            if (scrubXFraction == null) return const SizedBox.shrink();
+            return _buildScrubCallout(
+              context,
+              controller: controller,
+              zoomScale: zoomScale,
+              panFraction: panFraction,
+              scrubXFraction: scrubXFraction,
             );
           },
         ),
         SizedBox(height: styles.spacingSmall * 0.5),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Start · ${_fmtDate(data.startDate)}',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: cs.onSurfaceVariant,
-                fontSize: 10,
-              ),
-            ),
-            Text(
-              'Target · ${_fmtDate(data.targetDate)}',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: cs.onSurfaceVariant,
-                fontSize: 10,
-              ),
-            ),
-          ],
+          children: _buildAxisDateTicks(context),
         ),
       ],
     );
   }
 
-  Widget _buildScrubTooltip(
+  List<Widget> _buildAxisDateTicks(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final totalMs = data.targetDate.difference(data.startDate).inMilliseconds;
+    final ticks = <Widget>[];
+    for (var i = 0; i < 4; i++) {
+      final dt = data.startDate
+          .add(Duration(milliseconds: ((totalMs * i) / 3).round()));
+      final label = '${_months[dt.month - 1]} ${dt.day}';
+      ticks.add(
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: cs.onSurfaceVariant,
+            fontSize: 10,
+          ),
+        ),
+      );
+    }
+    return ticks;
+  }
+
+  Widget _buildScrubCallout(
     BuildContext context, {
+    required GoalChartInteractionController controller,
     required double zoomScale,
     required double panFraction,
     required double scrubXFraction,
   }) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final viewSpan = 1.0 / zoomScale;
     final domainX = (panFraction + scrubXFraction * viewSpan).clamp(0.0, 1.0);
 
-    final parts = <String>[];
-    for (final s in data.series) {
-      final pts =
-          smoothing == MilestoneSmoothing.none ? s.rawPoints : s.smoothedPoints;
-      if (pts.isEmpty) continue;
-      MilestonePoint nearest = pts.first;
-      double bestDist = (nearest.xFraction - domainX).abs();
-      for (final p in pts) {
-        final d = (p.xFraction - domainX).abs();
-        if (d < bestDist) {
-          bestDist = d;
-          nearest = p;
-        }
-      }
-      final valStr = GoalMetricDefinition.formatNumber(nearest.value);
-      parts.add(
-        data.series.length > 1 ? '${s.metric.name}: $valStr' : valStr,
-      );
-    }
-    if (parts.isEmpty) return const SizedBox.shrink();
+    if (data.series.isEmpty) return const SizedBox.shrink();
+    final s = data.series.first;
+    final pts =
+        smoothing == MilestoneSmoothing.none ? s.rawPoints : s.smoothedPoints;
+    if (pts.isEmpty) return const SizedBox.shrink();
 
-    return Positioned(
-      top: 2,
-      right: 4,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: 0.4),
-          ),
-        ),
-        child: Text(
-          parts.join(' · '),
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: cs.onSurface,
-            fontWeight: FontWeight.w600,
-            fontSize: 10,
-          ),
-        ),
-      ),
+    MilestonePoint nearest = pts.first;
+    double bestDist = (pts.first.xFraction - domainX).abs();
+    for (final p in pts) {
+      final d = (p.xFraction - domainX).abs();
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = p;
+      }
+    }
+
+    final valStr = GoalMetricDefinition.formatNumber(nearest.value);
+    final dateStr = '${_months[nearest.time.month - 1]} ${nearest.time.day}';
+
+    return GoalChartScrubPill(
+      primaryText: '$dateStr · $valStr',
+      accentColor: accentColor,
+      onClearPin: controller.clearPin,
     );
   }
-
-  String _fmtDate(DateTime d) => '${d.month}/${d.day}/${d.year % 100}';
 }
 
 class _MilestoneTrajectoryPainter extends CustomPainter {
   final MilestoneTrajectoryData data;
   final MilestoneSmoothing smoothing;
-  final List<Color> palette;
+  final Color accentColor;
   final Color gridColor;
   final Color labelColor;
-  final TextStyle labelStyle;
   final double zoomScale;
   final double panFraction;
   final double? scrubXFraction;
@@ -183,10 +154,9 @@ class _MilestoneTrajectoryPainter extends CustomPainter {
   _MilestoneTrajectoryPainter({
     required this.data,
     required this.smoothing,
-    required this.palette,
+    required this.accentColor,
     required this.gridColor,
     required this.labelColor,
-    required this.labelStyle,
     required this.zoomScale,
     required this.panFraction,
     required this.scrubXFraction,
@@ -195,10 +165,10 @@ class _MilestoneTrajectoryPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const leftPad = 38.0;
-    const rightPad = 10.0;
-    const topPad = 12.0;
-    const bottomPad = 10.0;
+    const leftPad = 6.0;
+    const rightPad = 6.0;
+    const topPad = 28.0;
+    const bottomPad = 4.0;
 
     final plotRect = Rect.fromLTWH(
       leftPad,
@@ -220,13 +190,12 @@ class _MilestoneTrajectoryPainter extends CustomPainter {
     }
     final bounds = computeChartYBounds(allValues, anchorZero: false);
 
-    paintChartGridAndYAxis(
-      canvas: canvas,
-      plotRect: plotRect,
-      minY: bounds.minY,
-      maxY: bounds.maxY,
-      gridColor: gridColor,
-      labelStyle: labelStyle,
+    canvas.drawLine(
+      Offset(plotRect.left, plotRect.bottom),
+      Offset(plotRect.right, plotRect.bottom),
+      Paint()
+        ..color = gridColor.withValues(alpha: 0.4)
+        ..strokeWidth = 1.0,
     );
 
     final viewSpan = 1.0 / zoomScale;
@@ -248,9 +217,8 @@ class _MilestoneTrajectoryPainter extends CustomPainter {
 
     final maxVisibleX = animationProgress.clamp(0.0, 1.0);
 
-    for (var i = 0; i < data.series.length; i++) {
-      final series = data.series[i];
-      final color = GoalChartPalette.colorAt(palette, i);
+    if (data.series.isNotEmpty) {
+      final series = data.series.first;
 
       // Baseline -> Target linear slope
       if (series.startValue != null && series.targetValue != null) {
@@ -259,55 +227,63 @@ class _MilestoneTrajectoryPainter extends CustomPainter {
           Offset(mapX(0.0), mapY(series.startValue!)),
           Offset(mapX(1.0), mapY(series.targetValue!)),
           Paint()
-            ..color = color.withValues(alpha: 0.45)
-            ..strokeWidth = 1.5,
+            ..color = labelColor.withValues(alpha: 0.45)
+            ..strokeWidth = 1.6,
         );
-      }
-
-      // Faint raw points when smoothing is active
-      if (smoothing != MilestoneSmoothing.none) {
-        for (final rp in series.rawPoints) {
-          if (rp.xFraction > maxVisibleX + 1e-6) break;
-          canvas.drawCircle(
-            Offset(mapX(rp.xFraction), mapY(rp.value)),
-            2.2,
-            Paint()..color = color.withValues(alpha: 0.28),
-          );
-        }
       }
 
       final pts = smoothing == MilestoneSmoothing.none
           ? series.rawPoints
           : series.smoothedPoints;
-      if (pts.isEmpty) continue;
 
-      final path = Path();
-      bool started = false;
-      Offset? lastPt;
-      for (final p in pts) {
-        if (p.xFraction > maxVisibleX + 1e-6) break;
-        final pt = Offset(mapX(p.xFraction), mapY(p.value));
-        if (!started) {
-          path.moveTo(pt.dx, pt.dy);
-          started = true;
-        } else {
-          path.lineTo(pt.dx, pt.dy);
+      if (pts.isNotEmpty) {
+        final linePath = Path();
+        final fillPath = Path();
+        Offset? firstPt;
+        Offset? lastPt;
+
+        for (final p in pts) {
+          if (p.xFraction > maxVisibleX + 1e-6) break;
+          final pt = Offset(mapX(p.xFraction), mapY(p.value));
+          if (firstPt == null) {
+            firstPt = pt;
+            linePath.moveTo(pt.dx, pt.dy);
+            fillPath.moveTo(pt.dx, plotRect.bottom);
+            fillPath.lineTo(pt.dx, pt.dy);
+          } else {
+            linePath.lineTo(pt.dx, pt.dy);
+            fillPath.lineTo(pt.dx, pt.dy);
+          }
+          lastPt = pt;
         }
-        lastPt = pt;
-      }
 
-      if (started) {
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = color
-            ..strokeWidth = 2.4
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round,
-        );
-        if (lastPt != null) {
-          canvas.drawCircle(lastPt, 3.5, Paint()..color = color);
+        if (firstPt != null && lastPt != null) {
+          fillPath.lineTo(lastPt.dx, plotRect.bottom);
+          fillPath.close();
+
+          canvas.drawPath(
+            fillPath,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  accentColor.withValues(alpha: 0.24),
+                  accentColor.withValues(alpha: 0.01),
+                ],
+              ).createShader(plotRect)
+              ..style = PaintingStyle.fill,
+          );
+
+          canvas.drawPath(
+            linePath,
+            Paint()
+              ..color = accentColor
+              ..strokeWidth = 2.6
+              ..style = PaintingStyle.stroke
+              ..strokeCap = StrokeCap.round
+              ..strokeJoin = StrokeJoin.round,
+          );
         }
       }
     }

@@ -10,6 +10,10 @@ enum GoalDashboardVariant {
     'Current Progress',
     'Live progress bar or segmented blocks for the active period.',
   ),
+  ultraCompact(
+    'Compact Summary',
+    'Minimal goal card showing title, value, and status without a progress bar.',
+  ),
   pacingBurnUp(
     'Pacing / Burn-Up',
     'Cumulative progress curve against the period target line.',
@@ -259,6 +263,7 @@ class GoalDashboardEligibility {
   static List<GoalDashboardVariant> eligibleVariants(Goal goal) {
     final variants = <GoalDashboardVariant>[
       GoalDashboardVariant.currentProgress,
+      GoalDashboardVariant.ultraCompact,
     ];
 
     final isMilestone =

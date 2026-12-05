@@ -1,9 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-import '../../models/goal_models.dart';
-import '../../theme/app_theme.dart';
 import '../../utils/goal_dashboard_calculator.dart';
+import '../app_notification.dart';
 
 /// Shared theme-derived palette, axis scaling, and canvas helpers for Goal Charts.
 class GoalChartPalette {
@@ -87,55 +86,48 @@ void drawDashedLine(
   }
 }
 
-/// Paints subtle horizontal grid lines and left-edge Y-axis labels.
-void paintChartGridAndYAxis({
+/// Paints a clean horizontal + vertical grid system without Y-axis numbers.
+void paintChartGrid({
   required Canvas canvas,
   required Rect plotRect,
-  required double minY,
-  required double maxY,
   required Color gridColor,
-  required TextStyle labelStyle,
-  int ticks = 3,
+  int horizontalTicks = 3,
+  int verticalTicks = 4,
 }) {
   final gridPaint = Paint()
-    ..color = gridColor.withValues(alpha: 0.22)
+    ..color = gridColor.withValues(alpha: 0.18)
     ..strokeWidth = 1.0;
 
-  for (var i = 0; i <= ticks; i++) {
-    final frac = i / ticks;
+  for (var i = 0; i <= horizontalTicks; i++) {
+    final frac = i / horizontalTicks;
     final y = plotRect.bottom - frac * plotRect.height;
     canvas.drawLine(
       Offset(plotRect.left, y),
       Offset(plotRect.right, y),
       gridPaint,
     );
+  }
 
-    final val = minY + (maxY - minY) * frac;
-    final tp = TextPainter(
-      text: TextSpan(
-        text: GoalMetricDefinition.formatNumber(val),
-        style: labelStyle,
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(
-      canvas,
-      Offset(
-        (plotRect.left - tp.width - 6).clamp(0.0, plotRect.left),
-        y - tp.height / 2,
-      ),
+  for (var j = 1; j < verticalTicks; j++) {
+    final frac = j / verticalTicks;
+    final x = plotRect.left + frac * plotRect.width;
+    canvas.drawLine(
+      Offset(x, plotRect.top),
+      Offset(x, plotRect.bottom),
+      gridPaint,
     );
   }
 }
 
-/// Compact multi-metric filter pill bar (`All` + individual metric names).
-class GoalChartMetricFilterBar extends StatelessWidget {
+/// Compact metric selector dropdown pill placed on the right side of the Goal Title
+/// when a goal has multiple metrics.
+class GoalChartMetricSelector extends StatelessWidget {
   final List<DashboardMetricInfo> allMetrics;
   final String? selectedMetricId;
   final ValueChanged<String?> onSelectMetric;
   final Color accentColor;
 
-  const GoalChartMetricFilterBar({
+  const GoalChartMetricSelector({
     super.key,
     required this.allMetrics,
     required this.selectedMetricId,
@@ -149,82 +141,127 @@ class GoalChartMetricFilterBar extends StatelessWidget {
 
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final palette = GoalChartPalette.seriesColors(context, accentColor);
+    final active = allMetrics.firstWhere(
+      (m) => m.metricId == selectedMetricId,
+      orElse: () => allMetrics.first,
+    );
 
-    Widget buildChip({
-      required String label,
-      required bool selected,
-      required Color chipColor,
-      required VoidCallback onTap,
-    }) {
-      return GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: selected
-                ? chipColor.withValues(alpha: 0.16)
-                : cs.surfaceContainerHighest.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected
-                  ? chipColor.withValues(alpha: 0.6)
-                  : cs.outlineVariant.withValues(alpha: 0.3),
+    return PopupMenuButton<String>(
+      tooltip: 'Select metric',
+      onSelected: (id) => onSelectMetric(id),
+      itemBuilder: (ctx) => allMetrics
+          .map(
+            (m) => PopupMenuItem<String>(
+              value: m.metricId,
+              child: Row(
+                children: [
+                  Icon(
+                    m.metricId == active.metricId
+                        ? Icons.check_circle_rounded
+                        : Icons.circle_outlined,
+                    size: 16,
+                    color: m.metricId == active.metricId
+                        ? accentColor
+                        : cs.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(m.name),
+                ],
+              ),
             ),
-          ),
-          child: Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: selected ? chipColor : cs.onSurfaceVariant,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
+          )
+          .toList(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: accentColor.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: accentColor.withValues(alpha: 0.35)),
         ),
-      );
-    }
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          buildChip(
-            label: 'All',
-            selected: selectedMetricId == null,
-            chipColor: accentColor,
-            onTap: () => onSelectMetric(null),
-          ),
-          for (var i = 0; i < allMetrics.length; i++) ...[
-            const SizedBox(width: 6),
-            buildChip(
-              label: allMetrics[i].name,
-              selected: selectedMetricId == allMetrics[i].metricId,
-              chipColor: GoalChartPalette.colorAt(palette, i),
-              onTap: () => onSelectMetric(allMetrics[i].metricId),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              active.name,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: accentColor,
+                fontWeight: FontWeight.w700,
+                fontSize: 10,
+              ),
             ),
+            const SizedBox(width: 2),
+            Icon(Icons.arrow_drop_down_rounded, size: 15, color: accentColor),
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Interactive zoom + scrub wrapper shared across Pacing, Historic, and Milestone charts.
-///
-/// Supports pinch-to-zoom (1x..4x), horizontal panning while zoomed, and tap/drag
-/// scrubbing to inspect exact data points without fighting vertical scroll.
+/// Controller allowing a parent card header to inspect or clear scrub/zoom state
+/// without changing the chart's height.
+class GoalChartInteractionController extends ChangeNotifier {
+  double _zoomScale = 1.0;
+  double _panFraction = 0.0;
+  double? _scrubXFraction;
+
+  double get zoomScale => _zoomScale;
+  double get panFraction => _panFraction;
+  double? get scrubXFraction => _scrubXFraction;
+  bool get hasPin => _scrubXFraction != null;
+  bool get isZoomed => _zoomScale > 1.05;
+
+  void setScrub(double? xFrac) {
+    if (_scrubXFraction == xFrac) return;
+    _scrubXFraction = xFrac;
+    notifyListeners();
+  }
+
+  void setZoomPan(double scale, double pan) {
+    if (_zoomScale == scale && _panFraction == pan) return;
+    _zoomScale = scale;
+    _panFraction = pan;
+    notifyListeners();
+  }
+
+  void clearPin() {
+    if (_scrubXFraction == null) return;
+    _scrubXFraction = null;
+    notifyListeners();
+  }
+
+  void resetZoom() {
+    if (_zoomScale == 1.0 && _panFraction == 0.0) return;
+    _zoomScale = 1.0;
+    _panFraction = 0.0;
+    notifyListeners();
+  }
+}
+
+/// Interactive zoom + scrub wrapper with fixed height (no bottom toolbar).
 class GoalChartInteractiveViewport extends StatefulWidget {
   final double height;
+  final GoalChartInteractionController? controller;
   final Widget Function(
     BuildContext context,
     double zoomScale,
     double panFraction,
     double? scrubXFraction,
   ) builder;
+  final Widget Function(
+    BuildContext context,
+    GoalChartInteractionController controller,
+    double zoomScale,
+    double panFraction,
+    double? scrubXFraction,
+  )? overlayBuilder;
 
   const GoalChartInteractiveViewport({
     super.key,
-    this.height = 170,
+    this.height = 160,
+    this.controller,
     required this.builder,
+    this.overlayBuilder,
   });
 
   @override
@@ -234,165 +271,303 @@ class GoalChartInteractiveViewport extends StatefulWidget {
 
 class _GoalChartInteractiveViewportState
     extends State<GoalChartInteractiveViewport> {
-  double _zoomScale = 1.0;
+  late GoalChartInteractionController _internalController;
   double _baseScale = 1.0;
-  double _panFraction = 0.0;
-  double? _scrubXFraction;
+
+  GoalChartInteractionController get _ctrl =>
+      widget.controller ?? _internalController;
+
+  @override
+  void initState() {
+    super.initState();
+    _internalController = GoalChartInteractionController();
+    _ctrl.addListener(_onChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant GoalChartInteractiveViewport oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      (oldWidget.controller ?? _internalController).removeListener(_onChanged);
+      _ctrl.addListener(_onChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.removeListener(_onChanged);
+    _internalController.dispose();
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
 
   void _updateScrub(Offset localPosition, double width) {
     if (width <= 0) return;
-    final frac = (localPosition.dx / width).clamp(0.0, 1.0);
-    setState(() {
-      _scrubXFraction = frac;
-    });
+    _ctrl.setScrub((localPosition.dx / width).clamp(0.0, 1.0));
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final styles = theme.extension<AppStyles>() ?? const AppStyles();
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (details) => _updateScrub(details.localPosition, width),
-              onLongPressStart: (details) =>
-                  _updateScrub(details.localPosition, width),
-              onLongPressMoveUpdate: (details) =>
-                  _updateScrub(details.localPosition, width),
-              onScaleStart: (details) {
-                _baseScale = _zoomScale;
+    return SizedBox(
+      height: widget.height,
+      width: double.infinity,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (details) =>
+                      _updateScrub(details.localPosition, width),
+                  onLongPressStart: (details) =>
+                      _updateScrub(details.localPosition, width),
+                  onLongPressMoveUpdate: (details) =>
+                      _updateScrub(details.localPosition, width),
+                  onScaleStart: (details) {
+                    _baseScale = _ctrl.zoomScale;
+                  },
+                  onScaleUpdate: (details) {
+                    if (details.pointerCount >= 2 || _ctrl.zoomScale > 1.01) {
+                      final nextScale =
+                          (_baseScale * details.scale).clamp(1.0, 4.0);
+                      final deltaPan = width > 0
+                          ? -details.focalPointDelta.dx / (width * nextScale)
+                          : 0.0;
+                      final maxPan =
+                          (1.0 - (1.0 / nextScale)).clamp(0.0, 1.0);
+                      _ctrl.setZoomPan(
+                        nextScale,
+                        (_ctrl.panFraction + deltaPan).clamp(0.0, maxPan),
+                      );
+                    } else {
+                      _updateScrub(details.localFocalPoint, width);
+                    }
+                  },
+                  child: widget.builder(
+                    context,
+                    _ctrl.zoomScale,
+                    _ctrl.panFraction,
+                    _ctrl.scrubXFraction,
+                  ),
+                );
               },
-              onScaleUpdate: (details) {
-                if (details.pointerCount >= 2 || _zoomScale > 1.01) {
-                  final nextScale = (_baseScale * details.scale).clamp(1.0, 4.0);
-                  final deltaPan = width > 0
-                      ? -details.focalPointDelta.dx / (width * nextScale)
-                      : 0.0;
-                  final maxPan = (1.0 - (1.0 / nextScale)).clamp(0.0, 1.0);
-                  setState(() {
-                    _zoomScale = nextScale;
-                    _panFraction = (_panFraction + deltaPan).clamp(0.0, maxPan);
-                  });
-                } else {
-                  _updateScrub(details.localFocalPoint, width);
-                }
-              },
-              child: SizedBox(
-                height: widget.height,
-                width: double.infinity,
-                child: widget.builder(
-                  context,
-                  _zoomScale,
-                  _panFraction,
-                  _scrubXFraction,
+            ),
+          ),
+          if (widget.overlayBuilder != null)
+            widget.overlayBuilder!(
+              context,
+              _ctrl,
+              _ctrl.zoomScale,
+              _ctrl.panFraction,
+              _ctrl.scrubXFraction,
+            ),
+          if (_ctrl.isZoomed)
+            Positioned(
+              bottom: 6,
+              right: 6,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _ctrl.resetZoom,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest
+                        .withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .outlineVariant
+                          .withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.zoom_out_map_rounded,
+                        size: 12,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        '${_ctrl.zoomScale.toStringAsFixed(1)}×',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            );
-          },
-        ),
-        if (_zoomScale > 1.05 || _scrubXFraction != null) ...[
-          SizedBox(height: styles.spacingSmall * 0.5),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (_zoomScale > 1.05)
-                GestureDetector(
-                  onTap: () => setState(() {
-                    _zoomScale = 1.0;
-                    _panFraction = 0.0;
-                  }),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'Reset zoom (${_zoomScale.toStringAsFixed(1)}×)',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              if (_zoomScale > 1.05 && _scrubXFraction != null)
-                const SizedBox(width: 8),
-              if (_scrubXFraction != null)
-                GestureDetector(
-                  onTap: () => setState(() => _scrubXFraction = null),
-                  child: Text(
-                    'Clear pin',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+            ),
         ],
-      ],
+      ),
     );
   }
 }
 
-/// Compact period-count selector pill (`6`, `12`, `24`, `30`) used across charts.
-class GoalChartPeriodPillRow extends StatelessWidget {
-  final int lookbackPeriods;
-  final ValueChanged<int> onChangeLookback;
+/// Compact floating scrub tooltip pill with an inline clear-pin icon.
+class GoalChartScrubPill extends StatelessWidget {
+  final String primaryText;
+  final String? secondaryText;
   final Color accentColor;
-  final List<int> options;
+  final VoidCallback onClearPin;
 
-  const GoalChartPeriodPillRow({
+  const GoalChartScrubPill({
     super.key,
-    required this.lookbackPeriods,
-    required this.onChangeLookback,
+    required this.primaryText,
+    this.secondaryText,
     required this.accentColor,
-    this.options = const [6, 12, 24],
+    required this.onClearPin,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final opt in options) ...[
-          GestureDetector(
-            onTap: () => onChangeLookback(opt),
-            child: Container(
-              margin: const EdgeInsets.only(left: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: lookbackPeriods == opt
-                    ? accentColor.withValues(alpha: 0.16)
-                    : cs.surfaceContainerHighest.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(8),
+
+    return Positioned(
+      top: 28,
+      right: 6,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 3, 4, 3),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: accentColor.withValues(alpha: 0.38),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  primaryText,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: cs.onSurface,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 10,
+                  ),
+                ),
+                if (secondaryText != null) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    secondaryText!,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: accentColor,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(width: 4),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onClearPin,
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 13,
+                  color: cs.onSurfaceVariant,
+                ),
               ),
-              child: Text(
-                '${opt}P',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: lookbackPeriods == opt
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Wraps a goal or dashboard card with a standout floating Pin-to-Home button
+/// on a layer above the card when [onTogglePin] is provided.
+class GoalDashboardPinOverlay extends StatelessWidget {
+  final Widget child;
+  final bool isPinned;
+  final VoidCallback? onTogglePin;
+  final Color accentColor;
+
+  const GoalDashboardPinOverlay({
+    super.key,
+    required this.child,
+    required this.isPinned,
+    required this.onTogglePin,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (onTogglePin == null) return child;
+
+    final cs = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          Positioned(
+            top: -14,
+            right: 12,
+            child: Material(
+              elevation: 4,
+              shadowColor: cs.shadow.withValues(alpha: 0.35),
+              color: isPinned ? accentColor : cs.surfaceContainerHighest,
+              shape: CircleBorder(
+                side: BorderSide(
+                  color: isPinned
                       ? accentColor
-                      : cs.onSurfaceVariant,
-                  fontWeight: lookbackPeriods == opt
-                      ? FontWeight.w700
-                      : FontWeight.w500,
+                      : accentColor.withValues(alpha: 0.55),
+                  width: 1.5,
+                ),
+              ),
+              child: InkWell(
+                onTap: () {
+                  final willPin = !isPinned;
+                  onTogglePin!();
+                  AppNotification.show(
+                    context,
+                    willPin ? 'Added to home tab' : 'Removed from home tab',
+                    type: willPin ? ToastType.success : ToastType.delete,
+                  );
+                },
+                customBorder: const CircleBorder(),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Icon(
+                    isPinned
+                        ? Icons.push_pin_rounded
+                        : Icons.push_pin_outlined,
+                    size: 20,
+                    color: isPinned ? cs.onPrimary : accentColor,
+                  ),
                 ),
               ),
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 }

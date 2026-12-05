@@ -11,7 +11,6 @@ import '../../database/database.dart';
 import '../../models/default_templates.dart';
 import '../../models/goal_models.dart';
 import '../../services/category_order_service.dart';
-import '../../services/home_layout_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_haptics.dart';
 import '../../utils/goal_evaluator.dart';
@@ -878,20 +877,6 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
                         constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                         onSelected: (value) async {
                           switch (value) {
-                            case 'toggle_home':
-                              final isPinned = HomeLayoutService.isGoalAdded(goal.id);
-                              if (isPinned) {
-                                await HomeLayoutService.removeGoalSection(goal.id);
-                                if (context.mounted) {
-                                  AppNotification.show(context, 'Removed from Home');
-                                }
-                              } else {
-                                await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
-                                if (context.mounted) {
-                                  AppNotification.show(context, 'Pinned to Home');
-                                }
-                              }
-                              break;
                             case 'view':
                               _navigateToGoalDetail(context, goal, template);
                               break;
@@ -915,21 +900,7 @@ class _GoalsSettingsScreenState extends State<GoalsSettingsScreen> {
                           }
                         },
                       itemBuilder: (menuContext) {
-                        final isPinned = HomeLayoutService.isGoalAdded(goal.id);
                         return [
-                          PopupMenuItem(
-                            value: 'toggle_home',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(isPinned ? 'Remove from Home' : 'Pin to Home'),
-                              ],
-                            ),
-                          ),
                           const PopupMenuItem(
                             value: 'view',
                             child: Row(

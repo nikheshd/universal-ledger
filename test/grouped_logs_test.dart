@@ -1094,5 +1094,87 @@ void main() {
       expect(find.text('Group'), findsOneWidget);
       expect(find.descendant(of: find.byType(QuickLogBottomSheet), matching: find.text('Review Parent')), findsOneWidget);
     });
+
+    testWidgets('Copying an old parent log creates a new child log with current logTime', (tester) async {
+      final oldTime = DateTime.now().subtract(const Duration(days: 30));
+      late Template nutritionTpl;
+      late Log oldParent;
+
+      await tester.runAsync(() async {
+        nutritionTpl = await (database.select(database.templates)..where((t) => t.id.equals('t-workout'))).getSingle();
+
+        await database.into(database.logs).insert(
+          LogsCompanion.insert(
+            id: const Value('old-parent'),
+            templateId: nutritionTpl.id,
+            name: const Value('Old Meal'),
+            logTime: oldTime,
+            numeric1: const Value(500.0),
+            childCount: const Value(1),
+          ),
+        );
+        await database.into(database.logs).insert(
+          LogsCompanion.insert(
+            id: const Value('old-child'),
+            templateId: 't-set',
+            name: const Value('Old Finance Child'),
+            parentLogId: const Value('old-parent'),
+            logTime: oldTime,
+            numeric1: const Value(250.0),
+          ),
+        );
+        await database.into(database.logRelations).insert(
+          LogRelationsCompanion.insert(parentLogId: 'old-parent', childLogId: 'old-child'),
+        );
+
+        oldParent = await (database.select(database.logs)..where((l) => l.id.equals('old-parent'))).getSingle();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<LogsBloc>.value(value: logsBloc),
+              BlocProvider<TemplatesBloc>.value(value: templatesBloc),
+            ],
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () {
+                    QuickLogBottomSheet.show(
+                      context,
+                      template: nutritionTpl,
+                      copiedFromLog: oldParent,
+                    );
+                  },
+                  child: const Text('Copy Old'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Copy Old'));
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Confirm saving the copied log
+      await tester.tap(find.text('Confirm'));
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+      await tester.pump();
+
+      final allLogs = await tester.runAsync(
+        () => database.select(database.logs).get(),
+      );
+      final newChildren = allLogs!.where((l) => l.name == 'Old Finance Child' && l.id != 'old-child').toList();
+      expect(newChildren.length, equals(1));
+      final newChild = newChildren.first;
+      expect(newChild.parentLogId, isNot('old-parent'));
+      // New child logTime must be recent (not 30 days ago)
+      expect(newChild.logTime.difference(oldTime).inDays, greaterThan(20));
+    });
   });
 }

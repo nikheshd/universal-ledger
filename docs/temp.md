@@ -1,6 +1,17 @@
 //
 Bugs:
+Fuel Automation and LAST() formula are bugged
 
+Goal dashboards
+Repettive- Burnup - done, history
+milestone
+
+Custom dashboards designs
+Pie chart
+
+App widgets
+Activity calander - done
+Goal cards
 
 Features: 
 

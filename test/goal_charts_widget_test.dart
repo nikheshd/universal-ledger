@@ -4,6 +4,7 @@ import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/models/goal_dashboard_models.dart';
 import 'package:universal_ledger/models/goal_models.dart';
 import 'package:universal_ledger/utils/goal_dashboard_calculator.dart';
+import 'package:universal_ledger/widgets/goal_charts/goal_chart_shared.dart';
 import 'package:universal_ledger/widgets/goal_charts/historic_series_chart.dart';
 import 'package:universal_ledger/widgets/goal_charts/milestone_trajectory_chart.dart';
 import 'package:universal_ledger/widgets/goal_charts/pacing_burnup_chart.dart';
@@ -77,11 +78,12 @@ void main() {
     );
 
     expect(find.text('M'), findsOneWidget);
+    expect(find.text('Tu'), findsOneWidget);
     expect(find.text('Th'), findsOneWidget);
     expect(find.text('Su'), findsOneWidget);
   });
 
-  testWidgets('PacingBurnUpChart renders with multi-metric filter bar',
+  testWidgets('GoalChartMetricSelector lets user pick single metric',
       (tester) async {
     const metrics = [
       DashboardMetricInfo(
@@ -94,6 +96,39 @@ void main() {
         metricId: 'm2',
         name: 'Carbs',
         formula: 'SUM(numeric2)',
+        condition: GoalCondition.atMost,
+      ),
+    ];
+
+    String? selectedId = 'm1';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GoalChartMetricSelector(
+            allMetrics: metrics,
+            selectedMetricId: selectedId,
+            onSelectMetric: (id) => selectedId = id,
+            accentColor: Colors.indigo,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Protein'), findsOneWidget);
+    await tester.tap(find.text('Protein'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Carbs'));
+    await tester.pumpAndSettle();
+    expect(selectedId, 'm2');
+  });
+
+  testWidgets('PacingBurnUpChart renders weekly day labels without Y-axis',
+      (tester) async {
+    const metrics = [
+      DashboardMetricInfo(
+        metricId: 'm1',
+        name: 'Spend',
+        formula: 'SUM(numeric1)',
         condition: GoalCondition.atMost,
       ),
     ];
@@ -123,30 +158,23 @@ void main() {
       ],
     );
 
-    String? selectedId;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: PacingBurnUpChart(
             data: data,
-            allMetrics: metrics,
-            selectedMetricId: selectedId,
-            onSelectMetric: (id) => selectedId = id,
+            frequency: GoalFrequency.weekly,
             accentColor: Colors.indigo,
           ),
         ),
       ),
     );
 
-    expect(find.text('All'), findsOneWidget);
-    expect(find.text('Protein'), findsOneWidget);
-    expect(find.text('Carbs'), findsOneWidget);
-
-    await tester.tap(find.text('Protein'));
-    expect(selectedId, 'm1');
+    expect(find.text('M'), findsOneWidget);
+    expect(find.text('Su'), findsOneWidget);
   });
 
-  testWidgets('HistoricSeriesChart renders Line & Bar styles without crashing',
+  testWidgets('HistoricSeriesChart renders Line & Bar styles with version markers',
       (tester) async {
     const metrics = [
       DashboardMetricInfo(
@@ -207,7 +235,7 @@ void main() {
         home: Scaffold(
           body: HistoricSeriesChart(
             data: data,
-            allMetrics: metrics,
+            frequency: GoalFrequency.weekly,
             chartStyle: HistoricChartStyle.bar,
             accentColor: Colors.orange,
           ),
@@ -215,12 +243,11 @@ void main() {
       ),
     );
 
-    expect(find.text('Nov 2 – Nov 8'), findsOneWidget);
-    expect(find.text('Nov 9 – Nov 15'), findsOneWidget);
+    expect(find.text('Nov 2'), findsOneWidget);
+    expect(find.text('Nov 9'), findsOneWidget);
   });
 
-  testWidgets('MilestoneTrajectoryChart renders start and target labels',
-      (tester) async {
+  testWidgets('MilestoneTrajectoryChart renders date ticks', (tester) async {
     const metrics = [
       DashboardMetricInfo(
         metricId: 'default',
@@ -260,7 +287,6 @@ void main() {
         home: Scaffold(
           body: MilestoneTrajectoryChart(
             data: data,
-            allMetrics: metrics,
             smoothing: MilestoneSmoothing.weekly,
             accentColor: Colors.blue,
           ),
@@ -268,7 +294,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('Start ·'), findsOneWidget);
-    expect(find.textContaining('Target ·'), findsOneWidget);
+    expect(find.text('Nov 1'), findsOneWidget);
+    expect(find.text('Dec 1'), findsOneWidget);
   });
 }

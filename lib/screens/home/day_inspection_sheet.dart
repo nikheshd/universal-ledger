@@ -34,6 +34,9 @@ class _CategoryDaySummary {
 ///
 /// Designed to handle days with 100+ logs efficiently without breaking or lagging.
 class DayInspectionSheet extends StatefulWidget {
+  static Route<dynamic>? _activeRoute;
+  static NavigatorState? _activeNavigator;
+
   final BuildContext? parentContext;
   final DateTime date;
   final int? selectedHour;
@@ -127,19 +130,37 @@ class DayInspectionSheet extends StatefulWidget {
       onOpenInLogs: onOpenInLogs,
     );
 
+    if (_activeRoute != null &&
+        _activeRoute!.isActive &&
+        _activeNavigator != null &&
+        _activeNavigator!.mounted) {
+      _activeNavigator!.removeRoute(_activeRoute!);
+      _activeRoute = null;
+      _activeNavigator = null;
+    }
+
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       enableDrag: false,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => providers.isNotEmpty
-          ? MultiBlocProvider(
-              providers: providers,
-              child: sheetChild,
-            )
-          : sheetChild,
-    );
+      builder: (ctx) {
+        _activeRoute = ModalRoute.of(ctx);
+        _activeNavigator = Navigator.of(ctx);
+        return providers.isNotEmpty
+            ? MultiBlocProvider(
+                providers: providers,
+                child: sheetChild,
+              )
+            : sheetChild;
+      },
+    ).whenComplete(() {
+      if (_activeRoute != null && !_activeRoute!.isActive) {
+        _activeRoute = null;
+        _activeNavigator = null;
+      }
+    });
   }
 
   @override
