@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../blocs/preferences/preferences_state.dart';
 import '../database/database.dart';
 import '../models/goal_dashboard_models.dart';
@@ -334,19 +336,28 @@ class GoalDashboardCalculator {
     final now = nowOverride ?? DateTime.now();
     final aggregation = config?.aggregation ?? DashboardAggregation.auto;
     final freq = resolveEffectiveFrequency(goal, aggregation);
-    final count = (config?.lookbackPeriods ?? 12).clamp(2, 365);
     final bounds = GoalPeriodCalculator.resolveBoundaries(goal, prefs: prefs);
 
     final anchorDate = config?.customRangeEnd ?? now;
-    final startEstimate = config?.customRangeStart ??
-        anchorDate.subtract(_estimateLookbackSpan(freq, count));
+    DateTime earliestStart = goal.createdAt;
+    for (final v in versions) {
+      if (v.effectiveFrom.isBefore(earliestStart)) {
+        earliestStart = v.effectiveFrom;
+      }
+    }
+    if (fallbackActiveVersion != null &&
+        fallbackActiveVersion.effectiveFrom.isBefore(earliestStart)) {
+      earliestStart = fallbackActiveVersion.effectiveFrom;
+    }
+    final startEstimate = config?.customRangeStart ?? earliestStart;
+
     // computePeriodWindows returns newest-first; reverse for chronological left-to-right.
     final windows = GoalPeriodCalculator.computePeriodWindows(
       frequency: freq,
       startDate: startEstimate,
       endDate: anchorDate,
       referenceNow: now,
-      maxPeriods: count,
+      maxPeriods: 500,
       startOfDay: bounds.startOfDay,
       firstDayOfWeek: bounds.firstDayOfWeek,
       startOfMonthDay: bounds.startOfMonthDay,
@@ -419,11 +430,16 @@ class GoalDashboardCalculator {
         activeVersion: version,
         excludedChildLogCount: 0,
         fieldLabels: fieldLabels,
+        referenceNow: now,
       );
 
       final logCount = logsInWindow.length;
-      final daysInPeriod =
-          (window.end.difference(window.start).inHours / 24.0).ceil().clamp(1, 366);
+      final daysInPeriod = GoalPeriodCalculator.daysElapsedInWindow(
+        windowStart: window.start,
+        windowEnd: window.end,
+        referenceNow: now,
+        startOfDay: bounds.startOfDay,
+      );
 
       final metricValues = <String, double?>{};
       final metricTargets = <String, double?>{};
@@ -444,26 +460,31 @@ class GoalDashboardCalculator {
         final isAdditiveOrCount =
             metricDef != null && _isAdditiveOrCountFormula(metricDef.formula);
 
-        if (rawVal != null && isAdditiveOrCount) {
-          if (isRollup) {
-            if (averageMode == AverageMode.perDay) {
-              rawVal = rawVal / daysInPeriod;
-              if (targetVal != null) {
-                targetVal = _scaleTargetToPerDay(targetVal, nativeFreq);
-              }
-            } else {
-              rawVal = logCount > 0 ? rawVal / logCount : 0.0;
-            }
-          } else if (averageMode == AverageMode.perLog &&
+        if (rawVal != null && isAdditiveOrCount && isRollup) {
+          final subPeriods = _subPeriodsInBucket(
+            nativeFreq: nativeFreq,
+            daysInPeriod: daysInPeriod,
+          );
+          rawVal = rawVal / subPeriods;
+          metricStatuses[metric.metricId] = _evaluateRollupStatus(
+            value: rawVal,
+            target: targetVal,
+            condition: metric.condition,
+            isCurrent: window.isCurrent,
+          );
+        } else {
+          if (rawVal != null &&
+              isAdditiveOrCount &&
+              averageMode == AverageMode.perLog &&
               metricDef.formula.toUpperCase().contains('SUM')) {
             rawVal = logCount > 0 ? rawVal / logCount : 0.0;
           }
+          metricStatuses[metric.metricId] =
+              metricEval?.status ?? PeriodEvaluationStatus.noData;
         }
 
         metricValues[metric.metricId] = rawVal;
         metricTargets[metric.metricId] = targetVal;
-        metricStatuses[metric.metricId] =
-            metricEval?.status ?? PeriodEvaluationStatus.noData;
 
         final prevTarget = prevTargetByMetric[metric.metricId];
         final prevVersionId = prevVersionIdByMetric[metric.metricId];
@@ -696,33 +717,38 @@ class GoalDashboardCalculator {
         !upper.contains('LATEST');
   }
 
-  static double _scaleTargetToPerDay(
-    double target,
-    GoalFrequency nativeFreq,
-  ) {
+  static double _subPeriodsInBucket({
+    required GoalFrequency nativeFreq,
+    required int daysInPeriod,
+  }) {
     switch (nativeFreq) {
       case GoalFrequency.daily:
-        return target;
+        return daysInPeriod.toDouble();
       case GoalFrequency.weekly:
-        return target / 7.0;
+        return math.max(1.0, daysInPeriod / 7.0);
       case GoalFrequency.monthly:
-        return target / 30.0;
+        return math.max(1.0, daysInPeriod / 30.0);
       case GoalFrequency.yearly:
-        return target / 365.0;
+        return math.max(1.0, daysInPeriod / 365.0);
     }
   }
 
-  static Duration _estimateLookbackSpan(GoalFrequency freq, int count) {
-    switch (freq) {
-      case GoalFrequency.daily:
-        return Duration(days: count);
-      case GoalFrequency.weekly:
-        return Duration(days: count * 7);
-      case GoalFrequency.monthly:
-        return Duration(days: count * 31);
-      case GoalFrequency.yearly:
-        return Duration(days: count * 366);
+  static PeriodEvaluationStatus _evaluateRollupStatus({
+    required double value,
+    required double? target,
+    required GoalCondition condition,
+    required bool isCurrent,
+  }) {
+    if (target == null) return PeriodEvaluationStatus.noData;
+    if (condition == GoalCondition.atMost) {
+      return value > target
+          ? PeriodEvaluationStatus.exceeded
+          : PeriodEvaluationStatus.met;
     }
+    if (value >= target) return PeriodEvaluationStatus.met;
+    return isCurrent
+        ? PeriodEvaluationStatus.inProgress
+        : PeriodEvaluationStatus.missed;
   }
 
   static double? _extractNumericField(Log log, int index) {

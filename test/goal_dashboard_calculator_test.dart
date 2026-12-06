@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/models/goal_dashboard_models.dart';
+import 'package:universal_ledger/models/goal_models.dart';
 import 'package:universal_ledger/utils/goal_dashboard_calculator.dart';
 
 Template _makeTemplate(String id) {
@@ -149,15 +150,15 @@ void main() {
         nowOverride: now,
       );
 
-      expect(data.buckets.length, 4);
+      expect(data.buckets.length, 9);
       expect(data.versionMarkers.length, 1);
       final marker = data.versionMarkers.first;
       expect(marker.oldTarget, 50.0);
       expect(marker.newTarget, 80.0);
-      expect(marker.bucketIndex, 2);
+      expect(marker.bucketIndex, 7);
     });
 
-    test('computeHistoricSeries distinguishes Per Day vs Per Log on rollups',
+    test('computeHistoricSeries averages daily sums on weekly rollups & evaluates status',
         () {
       final template = _makeTemplate('cat_1');
       final goal = _makeGoal(
@@ -174,15 +175,16 @@ void main() {
         updatedAt: DateTime(2026, 11, 1),
       );
 
-      // 3 meal logs on Nov 18 totaling 2100 inside the 7-day week Nov 16..Nov 22
+      // 1 log (500) in past week Nov 2..Nov 8 + 3 meal logs on Nov 18 totaling 2100 inside Mon Nov 16..Fri Nov 20
       final now = DateTime(2026, 11, 20, 12, 0);
       final logs = [
+        _makeLog(id: 'm0', logTime: DateTime(2026, 11, 4, 12, 0), value: 500),
         _makeLog(id: 'm1', logTime: DateTime(2026, 11, 18, 8, 0), value: 600),
         _makeLog(id: 'm2', logTime: DateTime(2026, 11, 18, 13, 0), value: 700),
         _makeLog(id: 'm3', logTime: DateTime(2026, 11, 18, 20, 0), value: 800),
       ];
 
-      final perDayData = GoalDashboardCalculator.computeHistoricSeries(
+      final weeklyRollup = GoalDashboardCalculator.computeHistoricSeries(
         goal: goal,
         template: template,
         allLogs: logs,
@@ -192,31 +194,21 @@ void main() {
           goalId: 'g_avg_mode',
           variant: GoalDashboardVariant.historicSeries,
           aggregation: DashboardAggregation.weekly,
-          averageMode: AverageMode.perDay,
-          lookbackPeriods: 2,
         ),
         nowOverride: now,
       );
 
-      final perLogData = GoalDashboardCalculator.computeHistoricSeries(
-        goal: goal,
-        template: template,
-        allLogs: logs,
-        versions: [v1],
-        config: const GoalDashboardConfig(
-          id: 'h_log',
-          goalId: 'g_avg_mode',
-          variant: GoalDashboardVariant.historicSeries,
-          aggregation: DashboardAggregation.weekly,
-          averageMode: AverageMode.perLog,
-          lookbackPeriods: 2,
-        ),
-        nowOverride: now,
+      // Latest bucket (Mon Nov 16 – Fri Nov 20): 2100 / 5 days = 420.0 (below 2000 -> inProgress)
+      expect(weeklyRollup.buckets.last.metricValues['default'], closeTo(420.0, 0.01));
+      expect(
+        weeklyRollup.buckets.last.metricStatuses['default'],
+        PeriodEvaluationStatus.inProgress,
       );
-
-      // Latest bucket (current week): 2100 / 7 days = 300.0 vs 2100 / 3 logs = 700.0
-      expect(perDayData.buckets.last.metricValues['default'], closeTo(300.0, 0.01));
-      expect(perLogData.buckets.last.metricValues['default'], closeTo(700.0, 0.01));
+      // Past week Nov 2..Nov 8 with 500 / 7 = 71.4 (< 2000) -> missed
+      expect(
+        weeklyRollup.buckets[1].metricStatuses['default'],
+        PeriodEvaluationStatus.missed,
+      );
     });
 
     test('computeMilestoneTrajectory builds baseline-to-target and weekly smoothing',

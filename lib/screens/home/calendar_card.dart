@@ -685,7 +685,7 @@ class _HomeCalendarCardState extends State<HomeCalendarCard> {
     required String weekdayName,
     required double height,
   }) {
-    final rawDayLevel = HeatmapCalculator.getIntensityLevel(dayData.totalCount);
+    final rawDayLevel = dayData.dayLevel;
     final dayLevel = resolveShuffledHeatmapLevel(
       cellIndex: dayIndex,
       actualLevel: rawDayLevel,

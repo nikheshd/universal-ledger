@@ -334,6 +334,116 @@ void main() {
       expect(res.filteredLogs.map((l) => l.id), equals(['l-dining']));
     });
 
+    test('DAILY_AVG divides period sum by calendar days elapsed (current vs completed week)', () {
+      // Monday Dec 7, 2026 -> Tuesday Dec 8, 2026 (2 days elapsed in week)
+      final monMorning = DateTime(2026, 12, 7, 9, 0);
+      final monNight = DateTime(2026, 12, 7, 20, 0);
+      final tueLunch = DateTime(2026, 12, 8, 13, 0);
+
+      final logs = [
+        Log(id: 'm1', templateId: 'food', logTime: monMorning, numeric1: 1200, createdAt: monMorning, updatedAt: monMorning),
+        Log(id: 'm2', templateId: 'food', logTime: monNight, numeric1: 1300, createdAt: monNight, updatedAt: monNight),
+        Log(id: 't1', templateId: 'food', logTime: tueLunch, numeric1: 1900, createdAt: tueLunch, updatedAt: tueLunch),
+      ];
+      // Total = 4400 kcal across 2 calendar days elapsed -> 2200 kcal/day
+      final weekStart = DateTime(2026, 12, 7, 0, 0);
+      final weekEnd = DateTime(2026, 12, 13, 23, 59, 59, 999);
+      final goal = _makeGoal(
+        id: 'g-daily-avg',
+        templateId: 'food',
+        title: 'Weekly Daily Avg',
+        formula: 'DAILY_AVG(Calories)',
+        now: monMorning,
+      );
+      final version = GoalVersion(
+        id: 'v1',
+        goalId: goal.id,
+        effectiveFrom: weekStart,
+        targetValue: 2300,
+        createdAt: monMorning,
+        updatedAt: monMorning,
+      );
+
+      final currentEval = GoalEvaluator.evaluatePeriod(
+        goal: goal,
+        period: GoalPeriodWindow(
+          start: weekStart,
+          end: weekEnd,
+          label: 'Dec 7 – Dec 13',
+          isCurrent: true,
+          isPast: false,
+          isFuture: false,
+        ),
+        logsInWindow: logs,
+        activeVersion: version,
+        fieldLabels: {1: 'Calories'},
+        referenceNow: DateTime(2026, 12, 8, 15, 0),
+      );
+      expect(currentEval.evaluatedValue, closeTo(2200.0, 0.01));
+
+      // Completed week (referenceNow after weekEnd) divides by 7 days
+      final pastEval = GoalEvaluator.evaluatePeriod(
+        goal: goal,
+        period: GoalPeriodWindow(
+          start: weekStart,
+          end: weekEnd,
+          label: 'Dec 7 – Dec 13',
+          isCurrent: false,
+          isPast: true,
+          isFuture: false,
+        ),
+        logsInWindow: logs,
+        activeVersion: version,
+        fieldLabels: {1: 'Calories'},
+        referenceNow: DateTime(2026, 12, 20, 12, 0),
+      );
+      expect(pastEval.evaluatedValue, closeTo(4400.0 / 7.0, 0.01));
+    });
+
+    test('WEEKLY_AVG and MONTHLY_AVG evaluate current period bucket with fallback to latest', () {
+      // Previous week: 75.0, 76.0 -> avg 75.5
+      // Current week: 74.0, 74.4, 73.6 -> avg 74.0
+      final prevMon = DateTime(2026, 11, 30, 8, 0);
+      final prevThu = DateTime(2026, 12, 3, 8, 0);
+      final curMon = DateTime(2026, 12, 7, 8, 0);
+      final curWed = DateTime(2026, 12, 9, 8, 0);
+      final curSat = DateTime(2026, 12, 12, 8, 0);
+
+      final logs = [
+        Log(id: 'w1', templateId: 'weight', logTime: prevMon, numeric1: 75.0, createdAt: prevMon, updatedAt: prevMon),
+        Log(id: 'w2', templateId: 'weight', logTime: prevThu, numeric1: 76.0, createdAt: prevThu, updatedAt: prevThu),
+        Log(id: 'w3', templateId: 'weight', logTime: curMon, numeric1: 74.0, createdAt: curMon, updatedAt: curMon),
+        Log(id: 'w4', templateId: 'weight', logTime: curWed, numeric1: 74.4, createdAt: curWed, updatedAt: curWed),
+        Log(id: 'w5', templateId: 'weight', logTime: curSat, numeric1: 73.6, createdAt: curSat, updatedAt: curSat),
+      ];
+
+      final weeklyCurrent = GoalEvaluator.evaluateFormula(
+        formula: 'WEEKLY_AVG(Weight)',
+        logs: logs,
+        fieldLabels: {1: 'Weight'},
+        referenceNow: DateTime(2026, 12, 12, 10, 0),
+      );
+      expect(weeklyCurrent.result, closeTo(74.0, 0.001));
+
+      // No logs in week of Dec 14 -> falls back to latest week with logs (Dec 7 -> 74.0)
+      final weeklyFallback = GoalEvaluator.evaluateFormula(
+        formula: 'WEEKLY_AVG(Weight)',
+        logs: logs,
+        fieldLabels: {1: 'Weight'},
+        referenceNow: DateTime(2026, 12, 16, 10, 0),
+      );
+      expect(weeklyFallback.result, closeTo(74.0, 0.001));
+
+      // Monthly average for December (w2=76.0, w3=74.0, w4=74.4, w5=73.6) -> 298.0 / 4 = 74.5
+      final monthlyCurrent = GoalEvaluator.evaluateFormula(
+        formula: 'MONTHLY_AVG(Weight)',
+        logs: logs,
+        fieldLabels: {1: 'Weight'},
+        referenceNow: DateTime(2026, 12, 12, 10, 0),
+      );
+      expect(monthlyCurrent.result, closeTo(74.5, 0.001));
+    });
+
     test('Formula evaluation with field labels and compound expressions', () {
       final now = DateTime(2026, 11, 21, 12, 0);
 

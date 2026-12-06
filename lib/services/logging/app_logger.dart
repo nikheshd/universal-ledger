@@ -16,8 +16,11 @@ class AppLogger {
 
   static final AppLogger instance = AppLogger._();
 
-  /// Current app version matching pubspec.yaml.
-  static const String appVersion = '1.0.0+13';
+  static const String _fallbackAppVersion = '1.0.0+16';
+  static String _resolvedAppVersion = _fallbackAppVersion;
+
+  /// Current app version resolved from platform package info, with a fallback.
+  static String get appVersion => _resolvedAppVersion;
 
   /// Support email address for user bug reports.
   static const String supportEmail = 'nikheshtheguy@gmail.com';
@@ -37,9 +40,22 @@ class AppLogger {
   /// Initializes the logger with the persisted [enabled] preference.
   Future<void> init({required bool enabled}) async {
     _enabled = enabled;
+    await _resolveAppVersion();
     if (_enabled) {
       await _ensureLogDir();
       _enqueueWrite(_formatLine('INFO', 'AppLogger', 'Session started (v$appVersion, ${Platform.operatingSystem})'));
+    }
+  }
+
+  Future<void> _resolveAppVersion() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final version = await _diagnosticsChannel.invokeMethod<String>('getAppVersion');
+      if (version != null && version.trim().isNotEmpty) {
+        _resolvedAppVersion = version.trim();
+      }
+    } catch (_) {
+      // Keep fallback version when running on platforms/tests without the channel.
     }
   }
 

@@ -772,6 +772,8 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                           template: widget.template,
                           initialFormula: formula,
                           accentColor: accent,
+                          goalType: _goalType,
+                          frequency: _frequency,
                         );
                         if (newFormula != null) {
                           setModalState(() {

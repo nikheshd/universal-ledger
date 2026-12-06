@@ -66,3 +66,6 @@
 
 ## Build & Release Rules
 - **Always Bump Version Before Building:** Whenever building a release artifact (`flutter build appbundle`, `flutter build apk`, etc.), ALWAYS increment the version code (`+N` in `pubspec.yaml` `version: x.y.z+N`) before running the build.
+
+## Clarification & Zero-Assumption Rules
+- **Never Assume Missing Details:** Do NOT make assumptions when requirements, UI behavior, data formats, or edge cases are unclear. Always ask clarifying questions first before starting implementation.

@@ -6,13 +6,13 @@ import 'goal_models.dart';
 
 /// Supported visualization variants for Goal Dashboards.
 enum GoalDashboardVariant {
-  currentProgress(
-    'Current Progress',
-    'Live progress bar or segmented blocks for the active period.',
-  ),
   ultraCompact(
     'Compact Summary',
     'Minimal goal card showing title, value, and status without a progress bar.',
+  ),
+  currentProgress(
+    'Current Progress',
+    'Live progress bar or segmented blocks for the active period.',
   ),
   pacingBurnUp(
     'Pacing / Burn-Up',
@@ -143,7 +143,7 @@ class GoalDashboardConfig extends Equatable {
     this.title,
     this.selectedMetricId,
     this.averageMode = AverageMode.perDay,
-    this.chartStyle = HistoricChartStyle.line,
+    this.chartStyle = HistoricChartStyle.bar,
     this.aggregation = DashboardAggregation.auto,
     this.smoothing = MilestoneSmoothing.none,
     this.lookbackPeriods = 12,
@@ -225,7 +225,9 @@ class GoalDashboardConfig extends Equatable {
       title: json['title'] as String?,
       selectedMetricId: json['selectedMetricId'] as String?,
       averageMode: AverageMode.fromString(json['averageMode'] as String?),
-      chartStyle: HistoricChartStyle.fromString(json['chartStyle'] as String?),
+      chartStyle: json['chartStyle'] != null
+          ? HistoricChartStyle.fromString(json['chartStyle'] as String?)
+          : HistoricChartStyle.bar,
       aggregation:
           DashboardAggregation.fromString(json['aggregation'] as String?),
       smoothing: MilestoneSmoothing.fromString(json['smoothing'] as String?),
@@ -262,8 +264,8 @@ class GoalDashboardEligibility {
   /// Returns the ordered list of [GoalDashboardVariant]s valid for [goal].
   static List<GoalDashboardVariant> eligibleVariants(Goal goal) {
     final variants = <GoalDashboardVariant>[
-      GoalDashboardVariant.currentProgress,
       GoalDashboardVariant.ultraCompact,
+      GoalDashboardVariant.currentProgress,
     ];
 
     final isMilestone =

@@ -34,16 +34,14 @@ import '../../widgets/dotted_add_card.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import '../notifications/notification_history_screen.dart';
 import '../settings/about_settings_screen.dart';
-import '../templates/goal_detail_screen.dart';
-import '../templates/goal_period_drill_down_sheet.dart';
 import '../templates/import_logs_modal.dart';
 import 'activity_hub_widget.dart';
 import 'calendar_card.dart';
 import 'day_inspection_sheet.dart';
 import '../../models/goal_dashboard_models.dart';
+import '../../models/goal_models.dart';
 import '../../services/goal_dashboard_service.dart';
 import '../../widgets/goal_charts/goal_dashboard_card.dart';
-import 'home_goal_card.dart';
 import 'overview_card.dart';
 
 /// The Home Screen serves as Vidha's daily hub and front door.
@@ -810,6 +808,36 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Returns true when [section] is a pinned single-metric Summary dashboard
+  /// eligible for half-width (2-per-row) layout on the Home screen.
+  bool _canUseHalfWidth(HomeSectionConfig section, GoalsState? goalsState) {
+    final parsed = HomeLayoutService.parseGoalSection(section.id);
+    if (parsed == null || goalsState == null) return false;
+    Goal? goal;
+    for (final g in goalsState.goals) {
+      if (g.id == parsed.goalId) {
+        goal = g;
+        break;
+      }
+    }
+    if (goal == null) return false;
+    final dashConfig = GoalDashboardService.findDashboard(
+      goal,
+      parsed.dashboardId,
+    );
+    if (dashConfig?.variant != GoalDashboardVariant.ultraCompact) {
+      return false;
+    }
+    final metrics = GoalMetricDefinition.parseList(
+      goal.metricsJson,
+      fallbackTitle: goal.title,
+      fallbackFormula: goal.formula,
+      fallbackUnit: goal.unitLabel,
+      fallbackCondition: goal.targetCondition,
+    );
+    return metrics.length == 1;
+  }
+
   Widget _wrapSectionWithDimensions({
     required Widget child,
     required HomeSectionConfig section,
@@ -1191,106 +1219,185 @@ class _HomeScreenState extends State<HomeScreen> {
                                     LayoutBuilder(
                                       builder: (context, constraints) {
                                   if (_isEditMode) {
-                                    return ReorderableListView.builder(
-                                      shrinkWrap: true,
-                                      physics: const NeverScrollableScrollPhysics(),
-                                      itemCount: visibleSections.length,
-                                      onReorderItem: _reorderSections,
-                                      buildDefaultDragHandles: false,
-                                      itemBuilder: (context, index) {
-                                        final section = visibleSections[index];
+                                    final fullWidth = constraints.maxWidth;
+                                    final halfWidth = ((fullWidth - 12.0) / 2.0).floorToDouble();
+                                    return Wrap(
+                                      spacing: 12,
+                                      runSpacing: 16,
+                                      children: [
+                                        for (int index = 0; index < visibleSections.length; index++)
+                                          Builder(
+                                            key: ValueKey(visibleSections[index].id),
+                                            builder: (context) {
+                                              final section = visibleSections[index];
+                                              final canHalfWidth = _canUseHalfWidth(section, goalsState);
+                                              final isHalfWidth = canHalfWidth && section.colSpan < 3;
+                                              final cardWidth = isHalfWidth ? halfWidth : fullWidth;
 
-                                        return Container(
-                                          key: ValueKey(section.id),
-                                          margin: const EdgeInsets.only(bottom: 16),
-                                          child: _ResizableEditCard(
-                                            key: Key('resizable_card_${section.id}'),
-                                            index: index,
-                                            section: section,
-                                            onRemove: () => _removeSection(section.id),
-                                            onUpdateHeight: (newHeight) {
-                                              HomeLayoutService.updateSectionHeight(section.id, newHeight);
+                                              return DragTarget<int>(
+                                                onWillAcceptWithDetails: (details) =>
+                                                    details.data != index,
+                                                onAcceptWithDetails: (details) {
+                                                  _reorderSections(details.data, index);
+                                                },
+                                                builder: (context, candidateData, _) {
+                                                  final isDropTarget = candidateData.isNotEmpty;
+                                                  return SizedBox(
+                                                    width: cardWidth,
+                                                    child: _ResizableEditCard(
+                                                      key: Key('resizable_card_${section.id}'),
+                                                      index: index,
+                                                      section: section,
+                                                      cardWidth: cardWidth,
+                                                      isDropTarget: isDropTarget,
+                                                      isHalfWidth: isHalfWidth,
+                                                      onToggleHalfWidth: canHalfWidth
+                                                          ? () {
+                                                              HomeLayoutService.updateSectionDimensions(
+                                                                section.id,
+                                                                colSpan: isHalfWidth ? 3 : 1,
+                                                              );
+                                                            }
+                                                          : null,
+                                                      onRemove: () => _removeSection(section.id),
+                                                      onUpdateHeight: (newHeight) {
+                                                        HomeLayoutService.updateSectionHeight(section.id, newHeight);
+                                                      },
+                                                      child: _buildSectionWidget(
+                                                        section: section,
+                                                        context: context,
+                                                        styles: styles,
+                                                        colorScheme: colorScheme,
+                                                        textTheme: textTheme,
+                                                        dashboardTheme: dashboardTheme,
+                                                        greeting: greeting,
+                                                        dateStr: dateStr,
+                                                        templates: templates,
+                                                        templateMap: templateMap,
+                                                        selectedTemplate: selectedTemplate,
+                                                        effectiveSelectedTemplateId: effectiveSelectedTemplateId,
+                                                        allLogs: allLogs,
+                                                        scheduledLogs: allCalendarScheduled,
+                                                        now: now,
+                                                        firstDayOfWeek: firstDayOfWeek,
+                                                        autoScrollHorizontalLists: autoScrollHorizontalLists,
+                                                        bootupAnimationsEnabled: bootupAnimationsEnabled,
+                                                        bootupDataReady: isBootupReady,
+                                                        goalsState: goalsState,
+                                                        isHalfWidth: isHalfWidth,
+                                                      ),
+                                                    ),
+                                                  );
+                                                },
+                                              );
                                             },
-                                            child: _buildSectionWidget(
-                                              section: section,
-                                              context: context,
-                                              styles: styles,
-                                              colorScheme: colorScheme,
-                                              textTheme: textTheme,
-                                              dashboardTheme: dashboardTheme,
-                                              greeting: greeting,
-                                              dateStr: dateStr,
-                                              templates: templates,
-                                              templateMap: templateMap,
-                                              selectedTemplate: selectedTemplate,
-                                              effectiveSelectedTemplateId: effectiveSelectedTemplateId,
-                                              allLogs: allLogs,
-                                              scheduledLogs: allCalendarScheduled,
-                                              now: now,
-                                              firstDayOfWeek: firstDayOfWeek,
-                                              autoScrollHorizontalLists: autoScrollHorizontalLists,
-                                              bootupAnimationsEnabled: bootupAnimationsEnabled,
-                                              bootupDataReady: isBootupReady,
-                                              goalsState: goalsState,
-                                            ),
                                           ),
-                                        );
-                                      },
+                                      ],
                                     );
                                   }
 
-                                  // Normal Mode: Single card per row across the screen
-                                  return Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      for (final section in visibleSections)
-                                        Builder(
-                                          key: ValueKey(section.id),
-                                          builder: (context) {
-                                            final sectionWidget = _buildSectionWidget(
-                                              section: section,
-                                              context: context,
-                                              styles: styles,
-                                              colorScheme: colorScheme,
-                                              textTheme: textTheme,
-                                              dashboardTheme: dashboardTheme,
-                                              greeting: greeting,
-                                              dateStr: dateStr,
-                                              templates: templates,
-                                              templateMap: templateMap,
-                                              selectedTemplate: selectedTemplate,
-                                              effectiveSelectedTemplateId: effectiveSelectedTemplateId,
-                                              allLogs: allLogs,
-                                              scheduledLogs: allCalendarScheduled,
-                                              now: now,
-                                              firstDayOfWeek: firstDayOfWeek,
-                                              autoScrollHorizontalLists: autoScrollHorizontalLists,
-                                              bootupAnimationsEnabled: bootupAnimationsEnabled,
-                                              bootupDataReady: isBootupReady,
-                                              goalsState: goalsState,
-                                            );
+                                  // Normal Mode: Pair consecutive half-width Summary cards (2 per row);
+                                  // all other cards span the full row.
+                                  final renderedSections = <({
+                                    HomeSectionConfig section,
+                                    Widget widget,
+                                    bool isHalfWidth,
+                                  })>[];
+                                  for (final section in visibleSections) {
+                                    final isHalfWidth =
+                                        _canUseHalfWidth(section, goalsState) && section.colSpan < 3;
+                                    final sectionWidget = _buildSectionWidget(
+                                      section: section,
+                                      context: context,
+                                      styles: styles,
+                                      colorScheme: colorScheme,
+                                      textTheme: textTheme,
+                                      dashboardTheme: dashboardTheme,
+                                      greeting: greeting,
+                                      dateStr: dateStr,
+                                      templates: templates,
+                                      templateMap: templateMap,
+                                      selectedTemplate: selectedTemplate,
+                                      effectiveSelectedTemplateId: effectiveSelectedTemplateId,
+                                      allLogs: allLogs,
+                                      scheduledLogs: allCalendarScheduled,
+                                      now: now,
+                                      firstDayOfWeek: firstDayOfWeek,
+                                      autoScrollHorizontalLists: autoScrollHorizontalLists,
+                                      bootupAnimationsEnabled: bootupAnimationsEnabled,
+                                      bootupDataReady: isBootupReady,
+                                      goalsState: goalsState,
+                                      isHalfWidth: isHalfWidth,
+                                    );
+                                    if (sectionWidget is SizedBox &&
+                                        sectionWidget.width == 0.0 &&
+                                        sectionWidget.height == 0.0) {
+                                      continue;
+                                    }
+                                    renderedSections.add((
+                                      section: section,
+                                      widget: sectionWidget,
+                                      isHalfWidth: isHalfWidth,
+                                    ));
+                                  }
 
-                                            if (!_isEditMode &&
-                                                sectionWidget is SizedBox &&
-                                                sectionWidget.width == 0.0 &&
-                                                sectionWidget.height == 0.0) {
-                                              return const SizedBox.shrink();
-                                            }
-
-                                            return Padding(
-                                              padding: const EdgeInsets.only(bottom: 16),
-                                              child: GestureDetector(
-                                                onLongPress: _enterEditMode,
-                                                child: _wrapSectionWithDimensions(
-                                                  section: section,
-                                                  maxWidth: constraints.maxWidth,
-                                                  child: sectionWidget,
+                                  final rowWidgets = <Widget>[];
+                                  for (int i = 0; i < renderedSections.length; i++) {
+                                    final current = renderedSections[i];
+                                    if (current.isHalfWidth) {
+                                      final hasPartner = i + 1 < renderedSections.length &&
+                                          renderedSections[i + 1].isHalfWidth;
+                                      final partner = hasPartner ? renderedSections[i + 1] : null;
+                                      if (hasPartner) {
+                                        i++;
+                                      }
+                                      rowWidgets.add(
+                                        Padding(
+                                          key: ValueKey('row_${current.section.id}_${partner?.section.id ?? 'solo'}'),
+                                          padding: const EdgeInsets.only(bottom: 16),
+                                          child: Row(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Expanded(
+                                                child: GestureDetector(
+                                                  onLongPress: _enterEditMode,
+                                                  child: current.widget,
                                                 ),
                                               ),
-                                            );
-                                          },
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: partner != null
+                                                    ? GestureDetector(
+                                                        onLongPress: _enterEditMode,
+                                                        child: partner.widget,
+                                                      )
+                                                    : const SizedBox.shrink(),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                    ],
+                                      );
+                                    } else {
+                                      rowWidgets.add(
+                                        Padding(
+                                          key: ValueKey(current.section.id),
+                                          padding: const EdgeInsets.only(bottom: 16),
+                                          child: GestureDetector(
+                                            onLongPress: _enterEditMode,
+                                            child: _wrapSectionWithDimensions(
+                                              section: current.section,
+                                              maxWidth: constraints.maxWidth,
+                                              child: current.widget,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+
+                                  return Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: rowWidgets,
                                   );
                                 },
                               ),
@@ -1411,6 +1518,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool bootupAnimationsEnabled,
     required bool bootupDataReady,
     GoalsState? goalsState,
+    bool isHalfWidth = false,
   }) {
     final sectionId = section.id;
 
@@ -1446,91 +1554,19 @@ class _HomeScreenState extends State<HomeScreen> {
             currentGoal,
             parsedGoal.dashboardId,
           );
-          if (dashConfig != null &&
-              dashConfig.variant != GoalDashboardVariant.currentProgress &&
-              dashConfig.variant != GoalDashboardVariant.ultraCompact) {
-            return GoalDashboardChartCard(
-              goal: currentGoal,
-              template: template,
-              goalsState: goalsState!,
-              logs: allLogs,
-              config: dashConfig,
-              nowOverride: now,
-              bootupEpoch: _bootupCoordinator.epoch,
-              bootupCoordinator: _bootupCoordinator,
-              scrollController: _scrollController,
-              bootupAnimationsEnabled: bootupAnimationsEnabled && !_isEditMode,
-              bootupDataReady: bootupDataReady,
-              onTap: () {
-                GoalPeriodDrillDownSheet.showFromHome(
-                  context: context,
-                  goal: currentGoal,
-                  template: template,
-                  logs: allLogs,
-                  allVersions: goalsState.getVersions(currentGoal.id),
-                  activeVersion: goalsState.getActiveVersion(currentGoal.id),
-                  dashboardConfig: dashConfig,
-                  nowOverride: now,
-                );
-              },
-              onOpenGoalDetail: () {
-                Navigator.of(context).push(
-                  SlidePageRoute(
-                    child: GoalDetailScreen(
-                      initialGoal: currentGoal,
-                      template: template,
-                    ),
-                  ),
-                );
-              },
-            );
-          }
-
-          return HomeGoalCard(
+          return HomeGoalDashboardSwitcher(
             goal: currentGoal,
             template: template,
             goalsState: goalsState!,
             logs: allLogs,
-            hideProgressBar:
-                dashConfig?.variant == GoalDashboardVariant.ultraCompact,
-            nowOverride: now,
+            initialConfig: dashConfig,
+            now: now,
             bootupEpoch: _bootupCoordinator.epoch,
             bootupCoordinator: _bootupCoordinator,
             scrollController: _scrollController,
             bootupAnimationsEnabled: bootupAnimationsEnabled && !_isEditMode,
             bootupDataReady: bootupDataReady,
-            onOpenGoalDetail: () {
-              Navigator.of(context).push(
-                SlidePageRoute(
-                  child: GoalDetailScreen(
-                    initialGoal: currentGoal,
-                    template: template,
-                  ),
-                ),
-              );
-            },
-            onTap: () {
-              GoalPeriodDrillDownSheet.showFromHome(
-                context: context,
-                goal: currentGoal,
-                template: template,
-                logs: allLogs,
-                allVersions: goalsState.getVersions(currentGoal.id),
-                activeVersion: goalsState.getActiveVersion(currentGoal.id),
-                nowOverride: now,
-              );
-            },
-            onOpenStatusHistory: () {
-              GoalPeriodDrillDownSheet.showFromHome(
-                context: context,
-                goal: currentGoal,
-                template: template,
-                logs: allLogs,
-                allVersions: goalsState.getVersions(currentGoal.id),
-                activeVersion: goalsState.getActiveVersion(currentGoal.id),
-                nowOverride: now,
-              );
-            },
+            isHalfWidth: isHalfWidth,
           );
         },
       );
@@ -1808,16 +1844,24 @@ class _ResizableEditCard extends StatefulWidget {
   final Widget child;
   final int index;
   final HomeSectionConfig section;
+  final double cardWidth;
+  final bool isDropTarget;
   final VoidCallback onRemove;
   final ValueChanged<double> onUpdateHeight;
+  final bool isHalfWidth;
+  final VoidCallback? onToggleHalfWidth;
 
   const _ResizableEditCard({
     super.key,
     required this.child,
     required this.index,
     required this.section,
+    required this.cardWidth,
+    this.isDropTarget = false,
     required this.onRemove,
     required this.onUpdateHeight,
+    this.isHalfWidth = false,
+    this.onToggleHalfWidth,
   });
 
   @override
@@ -1826,6 +1870,43 @@ class _ResizableEditCard extends StatefulWidget {
 
 class _ResizableEditCardState extends State<_ResizableEditCard> {
   double? _dragHeight;
+
+  Widget _buildDragFeedback(
+    ColorScheme colorScheme,
+    TextTheme textTheme,
+    AppStyles styles,
+  ) {
+    return Material(
+      elevation: 8,
+      borderRadius: BorderRadius.circular(styles.radiusMedium),
+      color: colorScheme.surface.withValues(alpha: 0.94),
+      child: Container(
+        width: widget.cardWidth,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(styles.radiusMedium),
+          border: Border.all(color: colorScheme.primary, width: 2),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.drag_indicator_rounded, color: colorScheme.primary, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                widget.section.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1879,7 +1960,7 @@ class _ResizableEditCardState extends State<_ResizableEditCard> {
                   borderRadius: BorderRadius.circular(styles.radiusMedium),
                   border: Border.all(
                     color: colorScheme.primary,
-                    width: 2.0,
+                    width: widget.isDropTarget ? 3.5 : 2.0,
                   ),
                 ),
               ),
@@ -1895,8 +1976,10 @@ class _ResizableEditCardState extends State<_ResizableEditCard> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    ReorderableDragStartListener(
-                      index: widget.index,
+                    Draggable<int>(
+                      data: widget.index,
+                      feedback: _buildDragFeedback(colorScheme, textTheme, styles),
+                      childWhenDragging: const SizedBox(width: 30, height: 30),
                       child: Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
@@ -1972,8 +2055,10 @@ class _ResizableEditCardState extends State<_ResizableEditCard> {
             Positioned(
               top: 8,
               left: 8,
-              child: ReorderableDragStartListener(
-                index: widget.index,
+              child: Draggable<int>(
+                data: widget.index,
+                feedback: _buildDragFeedback(colorScheme, textTheme, styles),
+                childWhenDragging: const SizedBox(width: 36, height: 36),
                 child: const _FrostedBubbleButton(
                   icon: Icons.drag_indicator_rounded,
                   tooltip: 'Hold to drag',
@@ -1981,11 +2066,13 @@ class _ResizableEditCardState extends State<_ResizableEditCard> {
               ),
             ),
 
-            // Top-center: Scrollable card title badge (not blurred, inside card)
+            // Top-center (or below controls when half-width): Scrollable card title badge
             Positioned(
-              top: 8,
-              left: 52,
-              right: 52,
+              top: widget.isHalfWidth ? 48 : 8,
+              left: widget.isHalfWidth ? 8 : 52,
+              right: widget.isHalfWidth
+                  ? 8
+                  : (widget.onToggleHalfWidth != null ? 92 : 52),
               child: Center(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -2019,7 +2106,20 @@ class _ResizableEditCardState extends State<_ResizableEditCard> {
               ),
             ),
 
-            // Top-right Bubble Button: Remove (✕)
+            // Top-right Bubble Buttons: Half/Full Width Toggle (if eligible) + Remove (✕)
+            if (widget.onToggleHalfWidth != null)
+              Positioned(
+                top: 8,
+                right: 48,
+                child: _FrostedBubbleButton(
+                  key: Key('toggle_half_width_${widget.section.id}'),
+                  icon: widget.isHalfWidth
+                      ? Icons.view_agenda_outlined
+                      : Icons.view_column_outlined,
+                  tooltip: widget.isHalfWidth ? 'Full width' : 'Half width',
+                  onPressed: widget.onToggleHalfWidth,
+                ),
+              ),
             Positioned(
               top: 8,
               right: 8,

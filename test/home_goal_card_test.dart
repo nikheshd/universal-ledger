@@ -687,5 +687,111 @@ void main() {
       expect(find.text('Contributing Logs (0)'), findsOneWidget);
       expect(find.byType(GoalDetailScreen), findsNothing);
     });
+
+    testWidgets('HomeGoalCard half-width Summary renders 2-per-row without overflow and hides cycle toggle', (tester) async {
+      final now = DateTime(2026, 11, 27, 10, 0);
+      final goal1 = Goal(
+        id: 'half-g1',
+        templateId: template.id,
+        title: 'Daily Calories Target',
+        goalType: 'recurring',
+        frequency: 'daily',
+        status: 'active',
+        formula: 'SUM(Calories)',
+        unitLabel: 'kcal',
+        targetCondition: 'at_most',
+        tagFilterMode: 'none',
+        sortOrder: 0,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final goal2 = Goal(
+        id: 'half-g2',
+        templateId: template.id,
+        title: 'Daily Protein',
+        goalType: 'recurring',
+        frequency: 'daily',
+        status: 'active',
+        formula: 'SUM(Calories)',
+        unitLabel: 'g',
+        targetCondition: 'at_least',
+        tagFilterMode: 'none',
+        sortOrder: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final v1 = GoalVersion(
+        id: 'half-v1',
+        goalId: goal1.id,
+        effectiveFrom: now.subtract(const Duration(days: 5)),
+        targetValue: 2000,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final v2 = GoalVersion(
+        id: 'half-v2',
+        goalId: goal2.id,
+        effectiveFrom: now.subtract(const Duration(days: 5)),
+        targetValue: 150,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: HomeGoalCard(
+                      goal: goal1,
+                      template: template,
+                      goalsState: GoalsState(
+                        status: GoalsStatus.success,
+                        goals: [goal1, goal2],
+                        activeVersions: {goal1.id: v1, goal2.id: v2},
+                      ),
+                      logs: const [],
+                      hideProgressBar: true,
+                      isHalfWidth: true,
+                      onCycleView: () {},
+                      nowOverride: now,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: HomeGoalCard(
+                      goal: goal2,
+                      template: template,
+                      goalsState: GoalsState(
+                        status: GoalsStatus.success,
+                        goals: [goal1, goal2],
+                        activeVersions: {goal1.id: v1, goal2.id: v2},
+                      ),
+                      logs: const [],
+                      hideProgressBar: true,
+                      isHalfWidth: true,
+                      onCycleView: () {},
+                      nowOverride: now,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(const Key('home_goal_card_half-g1')), findsOneWidget);
+      expect(find.byKey(const Key('home_goal_card_half-g2')), findsOneWidget);
+      expect(find.byIcon(Icons.swap_horiz_rounded), findsNothing);
+      final rect1 = tester.getRect(find.byKey(const Key('home_goal_card_half-g1')));
+      final rect2 = tester.getRect(find.byKey(const Key('home_goal_card_half-g2')));
+      expect(rect1.top, equals(rect2.top));
+      expect(rect2.left, greaterThan(rect1.left));
+    });
   });
 }

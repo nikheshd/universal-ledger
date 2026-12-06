@@ -31,6 +31,7 @@ class HeatmapDayHourlyData {
   final DateTime date;
   final bool isToday;
   final int totalCount;
+  final int dayLevel;
   final List<int> hourlyCounts; // 24 entries: hours 0..23
   final List<int> hourlyLevels; // 24 entries: levels 0..4
 
@@ -38,6 +39,7 @@ class HeatmapDayHourlyData {
     required this.date,
     required this.isToday,
     required this.totalCount,
+    this.dayLevel = 0,
     required this.hourlyCounts,
     required this.hourlyLevels,
   });
@@ -48,17 +50,32 @@ class HeatmapDayHourlyData {
 class HeatmapCalculator {
   /// Converts a log count into an intensity level (0 to 4).
   ///
-  /// - Level 0: 0 logs
-  /// - Level 1: 1–2 logs
-  /// - Level 2: 3–5 logs
-  /// - Level 3: 6–9 logs
-  /// - Level 4: 10+ logs
-  static int getIntensityLevel(int count) {
+  /// When [peak] is provided, scales [count] relative to `max(peak, minPeak)`
+  /// in 25% quartiles (`<=25%`, `<=50%`, `<=75%`, `>75%`).
+  /// Otherwise falls back to fixed thresholds (`1–2`, `3–5`, `6–9`, `10+`).
+  static int getIntensityLevel(int count, {int? peak, int minPeak = 4}) {
     if (count <= 0) return 0;
+    if (peak != null) {
+      final effectivePeak = peak < minPeak ? minPeak : peak;
+      final ratio = count / effectivePeak;
+      if (ratio <= 0.25) return 1;
+      if (ratio <= 0.50) return 2;
+      if (ratio <= 0.75) return 3;
+      return 4;
+    }
     if (count <= 2) return 1;
     if (count <= 5) return 2;
     if (count <= 9) return 3;
     return 4;
+  }
+
+  /// Computes a resilient 90th-percentile peak from non-zero [counts], floored at [minPeak].
+  static int _computeScalePeak(Iterable<int> counts, {int minPeak = 4}) {
+    final nonZero = counts.where((c) => c > 0).toList()..sort();
+    if (nonZero.isEmpty) return minPeak;
+    final idx = ((nonZero.length - 1) * 0.9).round().clamp(0, nonZero.length - 1);
+    final p90 = nonZero[idx];
+    return p90 < minPeak ? minPeak : p90;
   }
 
   /// Calculates a map of `dayOfMonth -> logCount` for the specified [year] and [month].
@@ -128,11 +145,13 @@ class HeatmapCalculator {
       matrix.add(null);
     }
 
+    final dailyPeak = _computeScalePeak(dailyCounts.values, minPeak: 4);
+
     // 2. Add day cells for each calendar day
     for (int day = 1; day <= totalDaysInMonth; day++) {
       final date = DateTime(year, month, day);
       final count = dailyCounts[day] ?? 0;
-      final level = getIntensityLevel(count);
+      final level = getIntensityLevel(count, peak: dailyPeak);
       final isToday = isCurrentYearMonth && today.day == day;
 
       matrix.add(
@@ -179,7 +198,7 @@ class HeatmapCalculator {
       firstDayOfWeek: firstDayOfWeek,
     );
 
-    final days = <HeatmapDayHourlyData>[];
+    final rawDays = <({DateTime date, bool isToday, int totalCount, List<int> hourlyCounts})>[];
 
     for (int i = 0; i < 7; i++) {
       final dayDate = weekStart.add(Duration(days: i));
@@ -209,20 +228,32 @@ class HeatmapCalculator {
       }
 
       final totalCount = hourlyCounts.fold<int>(0, (sum, c) => sum + c);
-      final hourlyLevels = hourlyCounts.map(getIntensityLevel).toList();
-
-      days.add(
-        HeatmapDayHourlyData(
-          date: dayDate,
-          isToday: isToday,
-          totalCount: totalCount,
-          hourlyCounts: hourlyCounts,
-          hourlyLevels: hourlyLevels,
-        ),
-      );
+      rawDays.add((
+        date: dayDate,
+        isToday: isToday,
+        totalCount: totalCount,
+        hourlyCounts: hourlyCounts,
+      ));
     }
 
-    return days;
+    final dailyPeak = _computeScalePeak(rawDays.map((d) => d.totalCount), minPeak: 4);
+    final hourlyPeak = _computeScalePeak(
+      rawDays.expand((d) => d.hourlyCounts),
+      minPeak: 4,
+    );
+
+    return rawDays.map((d) {
+      return HeatmapDayHourlyData(
+        date: d.date,
+        isToday: d.isToday,
+        totalCount: d.totalCount,
+        dayLevel: getIntensityLevel(d.totalCount, peak: dailyPeak),
+        hourlyCounts: d.hourlyCounts,
+        hourlyLevels: d.hourlyCounts
+            .map((c) => getIntensityLevel(c, peak: hourlyPeak))
+            .toList(),
+      );
+    }).toList();
   }
 
   /// Calculates total logs in the week containing [referenceDate].

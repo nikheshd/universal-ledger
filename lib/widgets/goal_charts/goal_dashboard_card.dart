@@ -6,11 +6,15 @@ import '../../blocs/preferences/preferences_bloc.dart';
 import '../../database/database.dart';
 import '../../models/goal_dashboard_models.dart';
 import '../../models/goal_models.dart';
+import '../../screens/home/home_goal_card.dart';
+import '../../screens/templates/goal_detail_screen.dart';
+import '../../screens/templates/goal_period_drill_down_sheet.dart';
 import '../../services/goal_dashboard_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_haptics.dart';
 import '../../utils/goal_dashboard_calculator.dart';
 import '../../utils/goal_period_calculator.dart';
+import '../../utils/slide_page_route.dart';
 import '../bootup_animations.dart';
 import '../info_tooltip_icon.dart';
 import 'goal_chart_shared.dart';
@@ -31,6 +35,7 @@ class GoalDashboardChartCard extends StatefulWidget {
   final VoidCallback? onDelete;
   final VoidCallback? onOpenGoalDetail;
   final VoidCallback? onTap;
+  final VoidCallback? onCycleView;
   final DateTime? nowOverride;
   final double? animationProgress;
   final int bootupEpoch;
@@ -52,6 +57,7 @@ class GoalDashboardChartCard extends StatefulWidget {
     this.onDelete,
     this.onOpenGoalDetail,
     this.onTap,
+    this.onCycleView,
     this.nowOverride,
     this.animationProgress,
     this.bootupEpoch = 0,
@@ -355,6 +361,8 @@ class _GoalDashboardChartCardState extends State<GoalDashboardChartCard> {
           ),
         ),
         const Spacer(),
+        if (widget.config.variant == GoalDashboardVariant.historicSeries)
+          _buildHistoricAggregationPill(context, catColor),
         if (daysLeftLabel != null)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -371,6 +379,15 @@ class _GoalDashboardChartCardState extends State<GoalDashboardChartCard> {
               ),
             ),
           ),
+        if (widget.onCycleView != null) ...[
+          const SizedBox(width: 4),
+          _compactIconButton(
+            tooltip: 'Switch view',
+            icon: Icons.swap_horiz_rounded,
+            color: cs.onSurfaceVariant,
+            onTap: widget.onCycleView!,
+          ),
+        ],
         if (widget.onDelete != null && !widget.config.isDefaultCurrent)
           _compactIconButton(
             tooltip: 'Remove dashboard',
@@ -396,25 +413,27 @@ class _GoalDashboardChartCardState extends State<GoalDashboardChartCard> {
 
     return Row(
       children: [
-        Flexible(
-          child: InkWell(
-            onTap: widget.onOpenGoalDetail,
-            borderRadius: BorderRadius.circular(6),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 1),
-              child: Text(
-                titleText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: cs.onSurface,
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              onTap: widget.onOpenGoalDetail,
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 1),
+                child: Text(
+                  titleText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: cs.onSurface,
+                  ),
                 ),
               ),
             ),
           ),
         ),
-        const Spacer(),
         if (allMetrics.length > 1) ...[
           const SizedBox(width: 8),
           GoalChartMetricSelector(
@@ -500,27 +519,33 @@ class _GoalDashboardChartCardState extends State<GoalDashboardChartCard> {
         historicData.metrics.isNotEmpty) {
       final m = historicData.metrics.first;
       metricName = m.name;
-      double sum = 0;
-      int count = 0;
-      for (final b in historicData.buckets) {
-        final v = b.metricValues[m.metricId];
-        if (v != null) {
-          sum += v;
-          count++;
-        }
-      }
-      final avg = count > 0 ? sum / count : 0.0;
-      final avgStr = GoalMetricDefinition.formatNumber(avg);
       final latestVal = historicData.buckets.last.metricValues[m.metricId];
       final latestTgt = historicData.buckets.last.metricTargets[m.metricId];
+      final latestStatus = historicData.buckets.last.metricStatuses[m.metricId];
+
       currentPartStr = latestVal != null
           ? '${GoalMetricDefinition.formatNumber(latestVal)}$unitSuffix'
           : '—';
       targetPartStr = latestTgt != null
           ? ' / ${GoalMetricDefinition.formatNumber(latestTgt)}$unitSuffix'
           : '';
-      percentDeltaStr = 'Avg $avgStr$unitSuffix';
-      statusColor = catColor;
+
+      if (latestVal != null && latestTgt != null && latestTgt > 0) {
+        final pct = ((latestVal / latestTgt) * 100).round();
+        final delta = GoalMetricDefinition.computeDelta(
+          evaluatedValue: latestVal,
+          targetValue: latestTgt,
+          condition: m.condition,
+        );
+        percentDeltaStr = delta.isNotEmpty ? '$pct% • $delta' : '$pct%';
+      }
+      statusColor = switch (latestStatus) {
+        PeriodEvaluationStatus.met => catColor,
+        PeriodEvaluationStatus.missed ||
+        PeriodEvaluationStatus.exceeded =>
+          cs.error,
+        _ => cs.onSurfaceVariant,
+      };
     }
 
     return Row(
@@ -578,6 +603,84 @@ class _GoalDashboardChartCardState extends State<GoalDashboardChartCard> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildHistoricAggregationPill(BuildContext context, Color catColor) {
+    final nativeFreq =
+        GoalFrequency.fromString(widget.goal.frequency) ?? GoalFrequency.daily;
+    final options = <({DashboardAggregation agg, String label})>[
+      if (nativeFreq == GoalFrequency.daily)
+        (agg: DashboardAggregation.auto, label: 'D'),
+      if (nativeFreq == GoalFrequency.daily ||
+          nativeFreq == GoalFrequency.weekly)
+        (
+          agg: nativeFreq == GoalFrequency.weekly
+              ? DashboardAggregation.auto
+              : DashboardAggregation.weekly,
+          label: 'W',
+        ),
+      if (nativeFreq == GoalFrequency.daily ||
+          nativeFreq == GoalFrequency.weekly)
+        (agg: DashboardAggregation.monthly, label: 'M'),
+    ];
+    if (options.length <= 1) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final currentAgg = widget.config.aggregation;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0)
+              Text(
+                '|',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: cs.outlineVariant.withValues(alpha: 0.7),
+                ),
+              ),
+            GestureDetector(
+              onTap: () {
+                AppHaptics.selection();
+                GoalDashboardService.updateDashboard(
+                  widget.goal,
+                  widget.config.copyWith(aggregation: options[i].agg),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: currentAgg == options[i].agg
+                      ? catColor.withValues(alpha: 0.2)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  options[i].label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    fontWeight: currentAgg == options[i].agg
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: currentAgg == options[i].agg
+                        ? catColor
+                        : cs.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -862,5 +965,387 @@ class _GoalDashboardSettingsSheetState
         ),
       ),
     );
+  }
+}
+
+/// Ephemeral view modes cycled by the switch-view toggle on Home goal cards.
+enum _HomeCycleView {
+  progress,
+  summary,
+  pacingBurnUp,
+  historicSeries,
+  milestoneTrajectory,
+}
+
+/// Renders a pinned Home goal card defaulting to [initialConfig] while letting
+/// the user horizontally swipe between Progress, Summary, Burnup, History, and
+/// Milestone Trajectory without altering the pinned configuration.
+class HomeGoalDashboardSwitcher extends StatefulWidget {
+  final Goal goal;
+  final Template template;
+  final GoalsState goalsState;
+  final List<Log> logs;
+  final GoalDashboardConfig? initialConfig;
+  final DateTime now;
+  final int bootupEpoch;
+  final BootupAnimationCoordinator? bootupCoordinator;
+  final ScrollController? scrollController;
+  final bool bootupAnimationsEnabled;
+  final bool bootupDataReady;
+  final bool isHalfWidth;
+
+  const HomeGoalDashboardSwitcher({
+    super.key,
+    required this.goal,
+    required this.template,
+    required this.goalsState,
+    required this.logs,
+    required this.initialConfig,
+    required this.now,
+    required this.bootupEpoch,
+    required this.bootupCoordinator,
+    required this.scrollController,
+    required this.bootupAnimationsEnabled,
+    required this.bootupDataReady,
+    this.isHalfWidth = false,
+  });
+
+  @override
+  State<HomeGoalDashboardSwitcher> createState() =>
+      _HomeGoalDashboardSwitcherState();
+}
+
+class _HomeGoalDashboardSwitcherState extends State<HomeGoalDashboardSwitcher> {
+  late _HomeCycleView _activeView;
+  PageController? _pageController;
+  double? _lastViewportFraction;
+  late int _currentPage;
+  late int _initialPage;
+  bool _hasSwiped = false;
+  final Map<int, double> _pageHeights = {};
+  String? _tempMetricId;
+  DashboardAggregation? _tempAggregation;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeView = _viewFromVariant(
+      widget.initialConfig?.variant ?? GoalDashboardVariant.currentProgress,
+    );
+    final order = _buildCycleOrder();
+    final idx = order.indexOf(_activeView);
+    _currentPage = idx >= 0 ? idx : 0;
+    _initialPage = _currentPage;
+  }
+
+  @override
+  void dispose() {
+    _pageController?.dispose();
+    super.dispose();
+  }
+
+  PageController _ensurePageController(double viewportFraction) {
+    if (_pageController == null ||
+        (_lastViewportFraction != null &&
+            (_lastViewportFraction! - viewportFraction).abs() > 0.0001)) {
+      _pageController?.dispose();
+      _lastViewportFraction = viewportFraction;
+      _pageController = PageController(
+        initialPage: _currentPage,
+        viewportFraction: viewportFraction,
+      );
+    }
+    return _pageController!;
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeGoalDashboardSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialConfig?.id != widget.initialConfig?.id ||
+        oldWidget.initialConfig?.variant != widget.initialConfig?.variant) {
+      _activeView = _viewFromVariant(
+        widget.initialConfig?.variant ?? GoalDashboardVariant.currentProgress,
+      );
+      _tempMetricId = null;
+      _tempAggregation = null;
+      _pageHeights.clear();
+      final order = _buildCycleOrder();
+      final idx = order.indexOf(_activeView);
+      _currentPage = idx >= 0 ? idx : 0;
+      _initialPage = _currentPage;
+      _hasSwiped = false;
+      if (_pageController?.hasClients ?? false) {
+        _pageController!.jumpToPage(_currentPage);
+      }
+    }
+  }
+
+  static _HomeCycleView _viewFromVariant(GoalDashboardVariant variant) {
+    return switch (variant) {
+      GoalDashboardVariant.currentProgress => _HomeCycleView.progress,
+      GoalDashboardVariant.ultraCompact => _HomeCycleView.summary,
+      GoalDashboardVariant.pacingBurnUp => _HomeCycleView.pacingBurnUp,
+      GoalDashboardVariant.historicSeries => _HomeCycleView.historicSeries,
+      GoalDashboardVariant.milestoneTrajectory =>
+        _HomeCycleView.milestoneTrajectory,
+    };
+  }
+
+  List<_HomeCycleView> _buildCycleOrder() {
+    final eligible = GoalDashboardEligibility.eligibleVariants(widget.goal);
+    final list = <_HomeCycleView>[
+      _HomeCycleView.summary,
+      _HomeCycleView.progress,
+    ];
+    for (final v in eligible) {
+      if (v == GoalDashboardVariant.pacingBurnUp) {
+        list.add(_HomeCycleView.pacingBurnUp);
+      } else if (v == GoalDashboardVariant.historicSeries) {
+        list.add(_HomeCycleView.historicSeries);
+      } else if (v == GoalDashboardVariant.milestoneTrajectory) {
+        list.add(_HomeCycleView.milestoneTrajectory);
+      }
+    }
+    return list;
+  }
+
+  double _estimatedHeight(_HomeCycleView view) {
+    return switch (view) {
+      _HomeCycleView.summary => 108.0,
+      _HomeCycleView.progress => 130.0,
+      _HomeCycleView.pacingBurnUp ||
+      _HomeCycleView.historicSeries ||
+      _HomeCycleView.milestoneTrajectory =>
+        285.0,
+    };
+  }
+
+  void _openGoalDetail() {
+    Navigator.of(context).push(
+      SlidePageRoute(
+        child: GoalDetailScreen(
+          initialGoal: widget.goal,
+          template: widget.template,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildViewWidget(_HomeCycleView view, {required bool forceComplete}) {
+    final effectiveAnimProgress = forceComplete ? 1.0 : null;
+    final effectiveBootupEnabled =
+        forceComplete ? false : widget.bootupAnimationsEnabled;
+
+    if (widget.isHalfWidth ||
+        view == _HomeCycleView.progress ||
+        view == _HomeCycleView.summary) {
+      return HomeGoalCard(
+        goal: widget.goal,
+        template: widget.template,
+        goalsState: widget.goalsState,
+        logs: widget.logs,
+        hideProgressBar: widget.isHalfWidth || view == _HomeCycleView.summary,
+        isHalfWidth: widget.isHalfWidth,
+        onCycleView: null,
+        nowOverride: widget.now,
+        animationProgress: effectiveAnimProgress,
+        bootupEpoch: widget.bootupEpoch,
+        bootupCoordinator: widget.bootupCoordinator,
+        scrollController: widget.scrollController,
+        bootupAnimationsEnabled: effectiveBootupEnabled,
+        bootupDataReady: widget.bootupDataReady,
+        onOpenGoalDetail: _openGoalDetail,
+        onTap: () {
+          GoalPeriodDrillDownSheet.showFromHome(
+            context: context,
+            goal: widget.goal,
+            template: widget.template,
+            logs: widget.logs,
+            allVersions: widget.goalsState.getVersions(widget.goal.id),
+            activeVersion: widget.goalsState.getActiveVersion(widget.goal.id),
+            nowOverride: widget.now,
+          );
+        },
+        onOpenStatusHistory: () {
+          GoalPeriodDrillDownSheet.showFromHome(
+            context: context,
+            goal: widget.goal,
+            template: widget.template,
+            logs: widget.logs,
+            allVersions: widget.goalsState.getVersions(widget.goal.id),
+            activeVersion: widget.goalsState.getActiveVersion(widget.goal.id),
+            nowOverride: widget.now,
+          );
+        },
+      );
+    }
+
+    final targetVariant = switch (view) {
+      _HomeCycleView.pacingBurnUp => GoalDashboardVariant.pacingBurnUp,
+      _HomeCycleView.historicSeries => GoalDashboardVariant.historicSeries,
+      _HomeCycleView.milestoneTrajectory =>
+        GoalDashboardVariant.milestoneTrajectory,
+      _ => GoalDashboardVariant.currentProgress,
+    };
+
+    final matchingDash = GoalDashboardService.getDashboardsForGoal(widget.goal)
+        .cast<GoalDashboardConfig?>()
+        .firstWhere(
+          (d) => d?.variant == targetVariant,
+          orElse: () => null,
+        );
+
+    final baseConfig = matchingDash ??
+        GoalDashboardEligibility.createWithDefaults(
+          id: 'ephemeral_${targetVariant.name}',
+          goal: widget.goal,
+          variant: targetVariant,
+        );
+    final effectiveConfig = baseConfig.copyWith(
+      selectedMetricId: _tempMetricId ?? baseConfig.selectedMetricId,
+      aggregation: _tempAggregation ?? baseConfig.aggregation,
+    );
+
+    return GoalDashboardChartCard(
+      goal: widget.goal,
+      template: widget.template,
+      goalsState: widget.goalsState,
+      logs: widget.logs,
+      config: effectiveConfig,
+      onCycleView: null,
+      nowOverride: widget.now,
+      animationProgress: effectiveAnimProgress,
+      bootupEpoch: widget.bootupEpoch,
+      bootupCoordinator: widget.bootupCoordinator,
+      scrollController: widget.scrollController,
+      bootupAnimationsEnabled: effectiveBootupEnabled,
+      bootupDataReady: widget.bootupDataReady,
+      onOpenGoalDetail: _openGoalDetail,
+      onTap: () {
+        GoalPeriodDrillDownSheet.showFromHome(
+          context: context,
+          goal: widget.goal,
+          template: widget.template,
+          logs: widget.logs,
+          allVersions: widget.goalsState.getVersions(widget.goal.id),
+          activeVersion: widget.goalsState.getActiveVersion(widget.goal.id),
+          dashboardConfig: effectiveConfig,
+          nowOverride: widget.now,
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cycleOrder = _buildCycleOrder();
+    if (widget.isHalfWidth || cycleOrder.length <= 1) {
+      return _buildViewWidget(_activeView, forceComplete: false);
+    }
+
+    final safePage = _currentPage.clamp(0, cycleOrder.length - 1);
+    final targetHeight =
+        _pageHeights[safePage] ?? _estimatedHeight(cycleOrder[safePage]);
+
+    const cardGap = 16.0;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth.isFinite && constraints.maxWidth > 0
+            ? constraints.maxWidth
+            : 360.0;
+        final viewportFraction = (maxW + cardGap) / maxW;
+        final controller = _ensurePageController(viewportFraction);
+
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          height: targetHeight,
+          child: PageView.builder(
+            controller: controller,
+            clipBehavior: Clip.none,
+            itemCount: cycleOrder.length,
+            onPageChanged: (index) {
+              AppHaptics.selection();
+              setState(() {
+                _hasSwiped = true;
+                _currentPage = index;
+                _activeView = cycleOrder[index];
+              });
+            },
+            itemBuilder: (context, index) {
+              final forceComplete = _hasSwiped || index != _initialPage;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: cardGap / 2),
+                child: OverflowBox(
+                  minHeight: 0,
+                  maxHeight: double.infinity,
+                  alignment: Alignment.topCenter,
+                  child: _MeasurePageHeight(
+                    onHeightChanged: (height) {
+                      final prev = _pageHeights[index];
+                      if (prev == null || (prev - height).abs() > 0.5) {
+                        setState(() {
+                          _pageHeights[index] = height;
+                        });
+                      }
+                    },
+                    child: _buildViewWidget(
+                      cycleOrder[index],
+                      forceComplete: forceComplete,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MeasurePageHeight extends StatefulWidget {
+  final Widget child;
+  final ValueChanged<double> onHeightChanged;
+
+  const _MeasurePageHeight({
+    required this.child,
+    required this.onHeightChanged,
+  });
+
+  @override
+  State<_MeasurePageHeight> createState() => _MeasurePageHeightState();
+}
+
+class _MeasurePageHeightState extends State<_MeasurePageHeight> {
+  double? _lastHeight;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _report());
+  }
+
+  @override
+  void didUpdateWidget(covariant _MeasurePageHeight oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _report());
+  }
+
+  void _report() {
+    if (!mounted) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final h = box.size.height;
+    if (h > 0 && (_lastHeight == null || (_lastHeight! - h).abs() > 0.5)) {
+      _lastHeight = h;
+      widget.onHeightChanged(h);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.child;
   }
 }

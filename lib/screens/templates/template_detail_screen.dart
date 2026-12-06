@@ -27,7 +27,6 @@ import '../../utils/formula_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../widgets/goal_charts/goal_dashboard_card.dart';
-import '../home/home_goal_card.dart';
 import '../logs/logs_screen.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import '../tags/tag_manager_modal.dart';
@@ -38,7 +37,6 @@ import '../../widgets/tag_box.dart';
 import 'create_template_screen.dart';
 import 'create_goal_screen.dart';
 import 'goal_detail_screen.dart';
-import 'goal_period_drill_down_sheet.dart';
 import 'import_logs_modal.dart';
 import '../../models/default_templates.dart';
 import '../../models/automation_rule.dart';
@@ -1723,33 +1721,109 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
       builder: (context, _, _) {
         return ValueListenableBuilder<List<HomeSectionConfig>>(
           valueListenable: HomeLayoutService.layoutNotifier,
-          builder: (context, _, _) {
-            final pinnedItems = <({Goal goal, GoalDashboardConfig config})>[];
-            for (final goal in goals) {
-              final dashboards = GoalDashboardService.getDashboardsForGoal(goal);
-              for (final cfg in dashboards) {
-                if (cfg.isDefaultCurrent) continue;
-                if (HomeLayoutService.isGoalDashboardAdded(goal.id, cfg.id)) {
-                  pinnedItems.add((goal: goal, config: cfg));
-                }
-              }
+          builder: (context, layoutSections, _) {
+            final pinnedItems = <({
+              String sectionId,
+              Goal goal,
+              GoalDashboardConfig config,
+              bool isHalfWidth,
+            })>[];
+            final goalById = {for (final g in goals) g.id: g};
+            final addedSectionIds = <String>{};
+
+            // Respect Home layout ordering first, including half-width flags.
+            for (final section in layoutSections) {
+              if (!section.isVisible) continue;
+              if (!addedSectionIds.add(section.id)) continue;
+              final parsed = HomeLayoutService.parseGoalSection(section.id);
+              if (parsed == null) continue;
+              final goal = goalById[parsed.goalId];
+              if (goal == null) continue;
+              final cfg = GoalDashboardService.findDashboard(
+                    goal,
+                    parsed.dashboardId,
+                  ) ??
+                  GoalDashboardEligibility.defaultCurrentDashboard(goal);
+              final isSingleMetric = GoalMetricDefinition.parseList(
+                    goal.metricsJson,
+                    fallbackTitle: goal.title,
+                    fallbackFormula: goal.formula,
+                    fallbackUnit: goal.unitLabel,
+                    fallbackCondition: goal.targetCondition,
+                  ).length ==
+                  1;
+              final isHalfWidth =
+                  cfg.variant == GoalDashboardVariant.ultraCompact &&
+                      isSingleMetric &&
+                      section.colSpan < 3;
+              pinnedItems.add((
+                sectionId: section.id,
+                goal: goal,
+                config: cfg,
+                isHalfWidth: isHalfWidth,
+              ));
             }
             if (pinnedItems.isEmpty) return const SizedBox.shrink();
+
+            final now = DateTime.now();
+            final rowWidgets = <Widget>[];
+            for (int i = 0; i < pinnedItems.length; i++) {
+              final item = pinnedItems[i];
+              Widget buildSwitcher(
+                ({
+                  String sectionId,
+                  Goal goal,
+                  GoalDashboardConfig config,
+                  bool isHalfWidth,
+                }) entry,
+              ) {
+                return HomeGoalDashboardSwitcher(
+                  key: ValueKey('cat_pinned_${entry.sectionId}'),
+                  goal: entry.goal,
+                  template: currentTemplate,
+                  goalsState: goalsState,
+                  logs: logs,
+                  initialConfig: entry.config,
+                  now: now,
+                  bootupEpoch: 0,
+                  bootupCoordinator: null,
+                  scrollController: null,
+                  bootupAnimationsEnabled: false,
+                  bootupDataReady: true,
+                  isHalfWidth: entry.isHalfWidth,
+                );
+              }
+
+              if (item.isHalfWidth) {
+                final hasPartner = i + 1 < pinnedItems.length &&
+                    pinnedItems[i + 1].isHalfWidth;
+                final partner = hasPartner ? pinnedItems[i + 1] : null;
+                if (hasPartner) i++;
+                rowWidgets.add(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: buildSwitcher(item)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: partner != null
+                            ? buildSwitcher(partner)
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                );
+              } else {
+                rowWidgets.add(buildSwitcher(item));
+              }
+            }
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (int i = 0; i < pinnedItems.length; i++) ...[
-                  _buildCategoryDashboardCard(
-                    context: context,
-                    goal: pinnedItems[i].goal,
-                    currentTemplate: currentTemplate,
-                    goalsState: goalsState,
-                    logs: logs,
-                    config: pinnedItems[i].config,
-                    showPinControls: false,
-                  ),
-                  if (i < pinnedItems.length - 1) const SizedBox(height: 10),
+                for (int i = 0; i < rowWidgets.length; i++) ...[
+                  rowWidgets[i],
+                  if (i < rowWidgets.length - 1) const SizedBox(height: 10),
                 ],
                 const SizedBox(height: 12),
               ],
@@ -1850,86 +1924,6 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
               ),
             ),
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildCategoryDashboardCard({
-    required BuildContext context,
-    required Goal goal,
-    required Template currentTemplate,
-    required GoalsState goalsState,
-    required List<Log> logs,
-    required GoalDashboardConfig config,
-    required bool showPinControls,
-  }) {
-    final isPinned = HomeLayoutService.isGoalDashboardAdded(goal.id, config.id);
-
-    Future<void> togglePin() async {
-      if (isPinned) {
-        await HomeLayoutService.removeGoalDashboardSection(goal.id, config.id);
-      } else {
-        await HomeLayoutService.addGoalDashboardSection(
-          goal.id,
-          config.id,
-          title: config.isDefaultCurrent
-              ? goal.title
-              : '${goal.title} · ${config.effectiveTitle}',
-        );
-      }
-    }
-
-    if (config.variant == GoalDashboardVariant.currentProgress ||
-        config.variant == GoalDashboardVariant.ultraCompact) {
-      return HomeGoalCard(
-        goal: goal,
-        template: currentTemplate,
-        goalsState: goalsState,
-        logs: logs,
-        hideProgressBar: config.variant == GoalDashboardVariant.ultraCompact,
-        bootupAnimationsEnabled: false,
-        isPinned: isPinned,
-        onTogglePin: showPinControls ? togglePin : null,
-        onOpenGoalDetail: () => _navigateToGoalDetail(context, goal, currentTemplate),
-        onTap: () {
-          GoalPeriodDrillDownSheet.showFromHome(
-            context: context,
-            goal: goal,
-            template: currentTemplate,
-            logs: logs,
-            allVersions: goalsState.getVersions(goal.id),
-            activeVersion: goalsState.getActiveVersion(goal.id),
-          );
-        },
-      );
-    }
-
-    return GoalDashboardChartCard(
-      goal: goal,
-      template: currentTemplate,
-      goalsState: goalsState,
-      logs: logs,
-      config: config,
-      isPinned: isPinned,
-      animationProgress: 1.0,
-      onTogglePin: showPinControls ? togglePin : null,
-      onDelete: showPinControls && !config.isDefaultCurrent
-          ? () async {
-              await GoalDashboardService.deleteDashboard(goal, config.id);
-              await HomeLayoutService.removeGoalDashboardSection(goal.id, config.id);
-            }
-          : null,
-      onOpenGoalDetail: () => _navigateToGoalDetail(context, goal, currentTemplate),
-      onTap: () {
-        GoalPeriodDrillDownSheet.showFromHome(
-          context: context,
-          goal: goal,
-          template: currentTemplate,
-          logs: logs,
-          allVersions: goalsState.getVersions(goal.id),
-          activeVersion: goalsState.getActiveVersion(goal.id),
-          dashboardConfig: config,
         );
       },
     );

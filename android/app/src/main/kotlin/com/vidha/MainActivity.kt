@@ -164,6 +164,30 @@ class MainActivity : FlutterActivity() {
                             result.error("SHARE_ERROR", e.message, null)
                         }
                     }
+                    "getAppVersion" -> {
+                        try {
+                            val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                packageManager.getPackageInfo(
+                                    packageName,
+                                    PackageManager.PackageInfoFlags.of(0)
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageManager.getPackageInfo(packageName, 0)
+                            }
+                            val versionName = packageInfo.versionName ?: ""
+                            val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                packageInfo.longVersionCode
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageInfo.versionCode.toLong()
+                            }
+                            val formatted = if (versionName.isNotEmpty()) "$versionName+$versionCode" else null
+                            result.success(formatted)
+                        } catch (e: Exception) {
+                            result.success(null)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }

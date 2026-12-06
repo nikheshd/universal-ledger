@@ -617,7 +617,7 @@ class HeatmapWidgetProvider : HomeWidgetProvider() {
 
         val sameDay = updatedCal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR) &&
             updatedCal.get(Calendar.DAY_OF_YEAR) == nowCal.get(Calendar.DAY_OF_YEAR)
-        if (sameDay) return "Updated today, $timeStr"
+        if (sameDay) return "Updated $timeStr"
 
         val yesterdayCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
         val isYesterday = updatedCal.get(Calendar.YEAR) == yesterdayCal.get(Calendar.YEAR) &&

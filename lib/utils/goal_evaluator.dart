@@ -1,15 +1,18 @@
 import 'dart:convert';
+import 'package:flutter/material.dart' show TimeOfDay;
 import '../database/database.dart';
 import '../models/goal_models.dart';
 import 'formula_evaluator.dart';
+import 'goal_period_calculator.dart';
 
 /// Helper and evaluator for Goal metric queries, parent-child anti-double-counting,
 /// tag filters, and period/milestone progress evaluations.
 class GoalEvaluator {
   /// Regular expression for extracting metric aggregation tokens from a formula string:
-  /// Matches `SUM(field)`, `AVG(field)`, `MIN(field)`, `MAX(field)`, `LATEST(field)`, or `COUNT`.
+  /// Matches `SUM(field)`, `AVG(field)`, `MIN(field)`, `MAX(field)`, `LATEST(field)`,
+  /// `DAILY_AVG(field)`, `WEEKLY_AVG(field)`, `MONTHLY_AVG(field)`, or `COUNT`.
   static final RegExp metricTokenRegex = RegExp(
-    r'(SUM|AVG|MIN|MAX|LATEST)\s*\(\s*([^)]+)\s*\)|(COUNT)',
+    r'(SUM|AVG|MIN|MAX|LATEST|DAILY_AVG|WEEKLY_AVG|MONTHLY_AVG)\s*\(\s*([^)]+)\s*\)|(COUNT)',
     caseSensitive: false,
   );
 
@@ -121,11 +124,18 @@ class GoalEvaluator {
 
   /// Evaluates an aggregation metric against a list of [logs].
   ///
-  /// Supported [aggType]: 'SUM', 'AVG', 'MIN', 'MAX', 'LATEST', 'COUNT'.
+  /// Supported [aggType]: 'SUM', 'AVG', 'MIN', 'MAX', 'LATEST', 'COUNT',
+  /// 'DAILY_AVG', 'WEEKLY_AVG', 'MONTHLY_AVG'.
   static double? computeAggregation({
     required String aggType,
     int? fieldIndex,
     required List<Log> logs,
+    DateTime? windowStart,
+    DateTime? windowEnd,
+    DateTime? referenceNow,
+    TimeOfDay startOfDay = const TimeOfDay(hour: 0, minute: 0),
+    int firstDayOfWeek = DateTime.monday,
+    int startOfMonthDay = 1,
   }) {
     final upper = aggType.trim().toUpperCase();
     if (upper == 'COUNT') {
@@ -136,10 +146,12 @@ class GoalEvaluator {
     if (logs.isEmpty) return null;
 
     final values = <double>[];
+    final validLogs = <({Log log, double val})>[];
     for (final log in logs) {
       final val = _getNumericValue(log, fieldIndex);
       if (val != null && !val.isNaN && !val.isInfinite) {
         values.add(val);
+        validLogs.add((log: log, val: val));
       }
     }
 
@@ -167,6 +179,80 @@ class GoalEvaluator {
           if (val != null) return val;
         }
         return null;
+
+      case 'DAILY_AVG':
+        final totalSum = values.fold<double>(0.0, (acc, v) => acc + v);
+        final int daysElapsed;
+        if (windowStart != null && windowEnd != null) {
+          daysElapsed = GoalPeriodCalculator.daysElapsedInWindow(
+            windowStart: windowStart,
+            windowEnd: windowEnd,
+            referenceNow: referenceNow,
+            startOfDay: startOfDay,
+          );
+        } else {
+          var earliest = validLogs.first.log.logTime;
+          for (final item in validLogs) {
+            if (item.log.logTime.isBefore(earliest)) {
+              earliest = item.log.logTime;
+            }
+          }
+          final startLogical =
+              GoalPeriodCalculator.logicalDateFor(earliest, startOfDay: startOfDay);
+          final endLogical = GoalPeriodCalculator.logicalDateFor(
+            referenceNow ?? DateTime.now(),
+            startOfDay: startOfDay,
+          );
+          daysElapsed =
+              (endLogical.difference(startLogical).inDays + 1).clamp(1, 10000);
+        }
+        return totalSum / daysElapsed;
+
+      case 'WEEKLY_AVG':
+      case 'MONTHLY_AVG':
+        final freq = upper == 'WEEKLY_AVG'
+            ? GoalFrequency.weekly
+            : GoalFrequency.monthly;
+        final buckets = <DateTime, ({double sum, int count})>{};
+        for (final item in validLogs) {
+          final bucketStart = GoalPeriodCalculator.computeWindowForDate(
+            frequency: freq,
+            targetDate: item.log.logTime,
+            startOfDay: startOfDay,
+            firstDayOfWeek: firstDayOfWeek,
+            startOfMonthDay: startOfMonthDay,
+          ).start;
+          final existing = buckets[bucketStart];
+          buckets[bucketStart] = (
+            sum: (existing?.sum ?? 0.0) + item.val,
+            count: (existing?.count ?? 0) + 1,
+          );
+        }
+        if (buckets.isEmpty) return null;
+
+        final now = referenceNow ?? DateTime.now();
+        final currentBucketStart = GoalPeriodCalculator.computeWindowForDate(
+          frequency: freq,
+          targetDate: now,
+          startOfDay: startOfDay,
+          firstDayOfWeek: firstDayOfWeek,
+          startOfMonthDay: startOfMonthDay,
+        ).start;
+
+        if (buckets.containsKey(currentBucketStart)) {
+          final b = buckets[currentBucketStart]!;
+          return b.sum / b.count;
+        }
+
+        // Fall back to the most recent week/month that has logs
+        DateTime latestKey = buckets.keys.first;
+        for (final key in buckets.keys) {
+          if (key.isAfter(latestKey)) {
+            latestKey = key;
+          }
+        }
+        final latestBucket = buckets[latestKey]!;
+        return latestBucket.sum / latestBucket.count;
 
       default:
         return null;
@@ -199,6 +285,12 @@ class GoalEvaluator {
     required String formula,
     required List<Log> logs,
     Map<int, String>? fieldLabels,
+    DateTime? windowStart,
+    DateTime? windowEnd,
+    DateTime? referenceNow,
+    TimeOfDay startOfDay = const TimeOfDay(hour: 0, minute: 0),
+    int firstDayOfWeek = DateTime.monday,
+    int startOfMonthDay = 1,
   }) {
     final trimmed = formula.trim();
     if (trimmed.isEmpty) {
@@ -221,6 +313,12 @@ class GoalEvaluator {
         aggType: aggType,
         fieldIndex: fieldIndex,
         logs: logs,
+        windowStart: windowStart,
+        windowEnd: windowEnd,
+        referenceNow: referenceNow,
+        startOfDay: startOfDay,
+        firstDayOfWeek: firstDayOfWeek,
+        startOfMonthDay: startOfMonthDay,
       );
 
       if (val != null) {
@@ -251,6 +349,12 @@ class GoalEvaluator {
           aggType: aggType,
           fieldIndex: fieldIndex,
           logs: logs,
+          windowStart: windowStart,
+          windowEnd: windowEnd,
+          referenceNow: referenceNow,
+          startOfDay: startOfDay,
+          firstDayOfWeek: firstDayOfWeek,
+          startOfMonthDay: startOfMonthDay,
         );
 
         if (computedVal != null) {
@@ -284,6 +388,7 @@ class GoalEvaluator {
     required GoalVersion? activeVersion,
     Map<int, String>? fieldLabels,
     int excludedChildLogCount = 0,
+    DateTime? referenceNow,
   }) {
     if (activeVersion == null) {
       return GoalPeriodEvaluation(
@@ -318,12 +423,20 @@ class GoalEvaluator {
     final metricEvals = <GoalMetricEvaluation>[];
     final overallBreakdown = <String, double>{};
 
+    final bounds = GoalPeriodCalculator.resolveBoundaries(goal);
+
     for (final metric in metrics) {
       final target = targetsMap[metric.id] ?? targetsMap['default'] ?? const GoalMetricTarget();
       final eval = evaluateFormula(
         formula: metric.formula,
         logs: logsInWindow,
         fieldLabels: fieldLabels,
+        windowStart: period.start,
+        windowEnd: period.end,
+        referenceNow: referenceNow,
+        startOfDay: bounds.startOfDay,
+        firstDayOfWeek: bounds.firstDayOfWeek,
+        startOfMonthDay: bounds.startOfMonthDay,
       );
 
       overallBreakdown.addAll(eval.breakdown);
@@ -485,6 +598,8 @@ class GoalEvaluator {
     double totalProgressPct = 0.0;
     bool allCompleted = true;
 
+    final bounds = GoalPeriodCalculator.resolveBoundaries(goal);
+
     for (final metric in metrics) {
       final target = targetsMap[metric.id] ?? targetsMap['default'] ?? const GoalMetricTarget();
       final startVal = target.startValue ?? activeVersion.startValue ?? 0.0;
@@ -494,6 +609,10 @@ class GoalEvaluator {
         formula: metric.formula,
         logs: catLogs,
         fieldLabels: fieldLabels,
+        referenceNow: now,
+        startOfDay: bounds.startOfDay,
+        firstDayOfWeek: bounds.firstDayOfWeek,
+        startOfMonthDay: bounds.startOfMonthDay,
       );
 
       final currentVal = formulaEval.result ?? startVal;

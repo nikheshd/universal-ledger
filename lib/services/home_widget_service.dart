@@ -468,7 +468,7 @@ class HomeWidgetService {
         'weekday': _shortWeekdays[d.date.weekday - 1],
         'day': d.date.day,
         'date': _formatIsoDate(d.date),
-        'level': HeatmapCalculator.getIntensityLevel(d.totalCount),
+        'level': d.dayLevel,
         'isToday': d.isToday,
         'hourlyLevels': d.hourlyLevels,
         'hourlyCounts': d.hourlyCounts,

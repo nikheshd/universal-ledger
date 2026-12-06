@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ledger/database/database.dart';
+import 'package:universal_ledger/models/goal_models.dart';
 import 'package:universal_ledger/screens/templates/widgets/goal_formula_editor_bottom_sheet.dart';
 
 void main() {
@@ -100,5 +101,69 @@ void main() {
     expect(find.text('Formula Mode (Derived Ratios)'), findsNothing);
     expect(find.text('Simple Aggregation'), findsNothing);
     expect(find.text('Metric Query Builder'), findsOneWidget);
+    expect(find.text('DAILY_AVG'), findsOneWidget);
+    expect(find.text('WEEKLY_AVG'), findsOneWidget);
+    expect(find.text('MONTHLY_AVG'), findsOneWidget);
+  });
+
+  testWidgets('GoalFormulaEditorBottomSheet scopes aggregations by goalType and frequency', (tester) async {
+    const template = Template(
+      id: 'cat-nutrition',
+      name: 'Nutrition',
+      numeric1Label: 'Calories',
+      templateType: 'standard',
+      allowsSelfGrouping: false,
+      isPinnedToDashboard: false,
+    );
+
+    // 1. Weekly recurring -> shows DAILY_AVG, hides WEEKLY_AVG/MONTHLY_AVG
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: GoalFormulaEditorBottomSheet(
+            template: template,
+            goalType: GoalType.recurring,
+            frequency: GoalFrequency.weekly,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('DAILY_AVG'), findsOneWidget);
+    expect(find.text('WEEKLY_AVG'), findsNothing);
+    expect(find.text('MONTHLY_AVG'), findsNothing);
+
+    // 2. Daily recurring -> hides DAILY_AVG, WEEKLY_AVG, MONTHLY_AVG
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: GoalFormulaEditorBottomSheet(
+            template: template,
+            goalType: GoalType.recurring,
+            frequency: GoalFrequency.daily,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('DAILY_AVG'), findsNothing);
+    expect(find.text('WEEKLY_AVG'), findsNothing);
+    expect(find.text('MONTHLY_AVG'), findsNothing);
+
+    // 3. Milestone -> shows WEEKLY_AVG and MONTHLY_AVG, hides DAILY_AVG
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: GoalFormulaEditorBottomSheet(
+            template: template,
+            goalType: GoalType.milestone,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('DAILY_AVG'), findsNothing);
+    expect(find.text('WEEKLY_AVG'), findsOneWidget);
+    expect(find.text('MONTHLY_AVG'), findsOneWidget);
   });
 }

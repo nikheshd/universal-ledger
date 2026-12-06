@@ -2,24 +2,30 @@
 Bugs:
 Fuel Automation and LAST() formula are bugged
 
+Features: 
 Goal dashboards
-Repettive- Burnup - done, history
-milestone
+1.Repettive- Burnup - done, history - done
+2.milestone- done
 
-Custom dashboards designs
+3.Custom dashboards designs
 Pie chart
+
+4.Icon designs to signify each dashboard - not needed
+Redirect add card for dashboads to dashboard tab - not needed I guess
+
+5.Dashboard tab filters
 
 App widgets
 Activity calander - done
 Goal cards
 
-Features: 
+
 
 Phase 1
 Categories, logs, automations, goals 
 Push notifications, Donate
 Pending items:
-Dashboards
+Dashboards - customized
 App widgets
 ---stop adding new features
 Fix the defaults

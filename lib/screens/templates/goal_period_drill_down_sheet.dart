@@ -233,6 +233,7 @@ class GoalPeriodDrillDownSheet extends StatefulWidget {
         activeVersion: matchingVersion,
         excludedChildLogCount: filterResult.excludedChildLogCount,
         fieldLabels: GoalEvaluator.extractFieldLabels(template),
+        referenceNow: effectiveNow,
       );
       evals.add(eval);
     }
@@ -634,6 +635,29 @@ class _GoalPeriodDrillDownSheetState extends State<GoalPeriodDrillDownSheet> {
     }
   }
 
+  int? _findEvalIndexForBucket(GoalPeriodWindow bucketPeriod) {
+    // 1. Prefer exact period start match (standard native-frequency bars).
+    for (int i = 0; i < allEvals.length; i++) {
+      if (allEvals[i].period.start == bucketPeriod.start) {
+        return i;
+      }
+    }
+    // 2. Fallback: find the most recent evaluation whose period overlaps the bucket
+    // (handles aggregated weekly/monthly bars on daily/weekly goals).
+    int? bestIdx;
+    for (int i = 0; i < allEvals.length; i++) {
+      final p = allEvals[i].period;
+      final overlaps =
+          !p.end.isBefore(bucketPeriod.start) && !p.start.isAfter(bucketPeriod.end);
+      if (overlaps) {
+        if (bestIdx == null || p.start.isAfter(allEvals[bestIdx].period.start)) {
+          bestIdx = i;
+        }
+      }
+    }
+    return bestIdx;
+  }
+
   Widget _buildDrillDownChart(
     BuildContext context,
     GoalPeriodEvaluation eval,
@@ -694,6 +718,14 @@ class _GoalPeriodDrillDownSheetState extends State<GoalPeriodDrillDownSheet> {
           chartStyle: cfg.chartStyle,
           accentColor: accent,
           height: 155,
+          onBucketTap: (bucket) {
+            final targetIdx = _findEvalIndexForBucket(bucket.period);
+            if (targetIdx != null && targetIdx != _currentIndex) {
+              setState(() {
+                _currentIndex = targetIdx;
+              });
+            }
+          },
         ),
       GoalDashboardVariant.milestoneTrajectory => MilestoneTrajectoryChart(
           data: GoalDashboardCalculator.computeMilestoneTrajectory(

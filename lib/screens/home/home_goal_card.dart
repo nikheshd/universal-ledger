@@ -23,8 +23,10 @@ class HomeGoalCard extends StatelessWidget {
   final VoidCallback? onOpenGoalDetail;
   final VoidCallback? onOpenStatusHistory;
   final VoidCallback? onTogglePin;
+  final VoidCallback? onCycleView;
   final bool isPinned;
   final bool hideProgressBar;
+  final bool isHalfWidth;
   final DateTime? nowOverride;
   final double? animationProgress;
   final int bootupEpoch;
@@ -43,8 +45,10 @@ class HomeGoalCard extends StatelessWidget {
     this.onOpenGoalDetail,
     this.onOpenStatusHistory,
     this.onTogglePin,
+    this.onCycleView,
     this.isPinned = false,
     this.hideProgressBar = false,
+    this.isHalfWidth = false,
     this.nowOverride,
     this.animationProgress,
     this.bootupEpoch = 0,
@@ -143,6 +147,7 @@ class HomeGoalCard extends StatelessWidget {
         activeVersion: activeVersion,
         excludedChildLogCount: filterResult.excludedChildLogCount,
         fieldLabels: GoalEvaluator.extractFieldLabels(template),
+        referenceNow: now,
       );
 
       overallProgress = eval.progress;
@@ -266,7 +271,7 @@ class HomeGoalCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(styles.radiusMedium),
           onTap: onOpenStatusHistory ?? onTap,
           child: Padding(
-            padding: const EdgeInsets.all(12.0),
+            padding: EdgeInsets.all(isHalfWidth ? 10.0 : 12.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -282,7 +287,10 @@ class HomeGoalCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isHalfWidth ? 6 : 8,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: catColor.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(styles.radiusSmall),
@@ -311,32 +319,37 @@ class HomeGoalCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(styles.radiusSmall),
-                            ),
-                            child: Text(
-                              freqStr,
-                              style: textTheme.labelSmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
+                          if (!isHalfWidth) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(styles.radiusSmall),
+                              ),
+                              child: Text(
+                                freqStr,
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: isHalfWidth ? 4 : 8),
 
                     // Status / Met / Time left Pills (Aligned flush top-right)
-                    Row(
+                    Flexible(
+                      flex: 0,
+                      child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (timeLeftStr != null &&
+                        if (!isHalfWidth &&
+                            timeLeftStr != null &&
                             timeLeftStr.isNotEmpty &&
                             statusLabel != timeLeftStr) ...[
                           Container(
@@ -356,23 +369,49 @@ class HomeGoalCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                         ],
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: statusColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: statusColor.withValues(alpha: 0.3)),
-                          ),
-                          child: Text(
-                            statusLabel,
-                            style: textTheme.labelSmall?.copyWith(
-                              color: statusColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
+                        Flexible(
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isHalfWidth ? 6 : 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: statusColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: isHalfWidth ? 10 : 11,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
+                        if (onCycleView != null && !isHalfWidth) ...[
+                          const SizedBox(width: 4),
+                          Tooltip(
+                            message: 'Switch view',
+                            child: InkWell(
+                              onTap: onCycleView,
+                              borderRadius: BorderRadius.circular(12),
+                              child: Padding(
+                                padding: const EdgeInsets.all(3),
+                                child: Icon(
+                                  Icons.swap_horiz_rounded,
+                                  size: 16,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
+                    ),
                     ),
                   ],
                 ),
@@ -570,6 +609,8 @@ class HomeGoalCard extends StatelessWidget {
         maxTarget: target.maxTarget,
       );
       final slashIdx = metricDisplayStr.indexOf(' / ');
+      final xFontSize = isHalfWidth ? 22.0 : 20.0;
+      final yFontSize = isHalfWidth ? 15.0 : 14.0;
       if (slashIdx != -1) {
         final xPart = metricDisplayStr.substring(0, slashIdx);
         final yPart = metricDisplayStr.substring(slashIdx);
@@ -581,7 +622,7 @@ class HomeGoalCard extends StatelessWidget {
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: colorScheme.onSurface,
-                  fontSize: 20,
+                  fontSize: xFontSize,
                   letterSpacing: -0.4,
                 ),
               ),
@@ -590,7 +631,7 @@ class HomeGoalCard extends StatelessWidget {
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w500,
                   color: colorScheme.onSurfaceVariant,
-                  fontSize: 14,
+                  fontSize: yFontSize,
                 ),
               ),
             ],
@@ -604,7 +645,7 @@ class HomeGoalCard extends StatelessWidget {
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w800,
             color: colorScheme.onSurface,
-            fontSize: 20,
+            fontSize: xFontSize,
             letterSpacing: -0.4,
           ),
         );
@@ -614,34 +655,56 @@ class HomeGoalCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            if (hasName) ...[
-              Flexible(
-                child: Text(
-                  metric.name,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
+        if (isHalfWidth) ...[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: metricDisplayWidget,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            percentWithDelta,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: metricStatusColor,
+              fontSize: 12,
+            ),
+          ),
+        ] else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (hasName) ...[
+                Flexible(
+                  child: Text(
+                    metric.name,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: metricDisplayWidget,
                 ),
               ),
               const SizedBox(width: 6),
-            ],
-            metricDisplayWidget,
-            const SizedBox(width: 6),
-            Text(
-              percentWithDelta,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: metricStatusColor,
+              Text(
+                percentWithDelta,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: metricStatusColor,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         if (!hideProgressBar) ...[
           const SizedBox(height: 4),
           if (goal.goalType == 'recurring' &&

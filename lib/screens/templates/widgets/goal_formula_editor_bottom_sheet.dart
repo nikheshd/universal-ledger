@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../database/database.dart';
+import '../../../models/goal_models.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/goal_evaluator.dart';
+import '../../../widgets/info_tooltip_icon.dart';
 
 /// Modal bottom sheet allowing users to configure a goal metric query
 /// using a simple aggregation (`SUM`, `AVG`, `MIN`, `MAX`, `LATEST`, `COUNT`)
@@ -11,12 +13,16 @@ class GoalFormulaEditorBottomSheet extends StatefulWidget {
   final Template template;
   final String? initialFormula;
   final Color? accentColor;
+  final GoalType? goalType;
+  final GoalFrequency? frequency;
 
   const GoalFormulaEditorBottomSheet({
     super.key,
     required this.template,
     this.initialFormula,
     this.accentColor,
+    this.goalType,
+    this.frequency,
   });
 
   /// Displays the bottom sheet and returns the compiled query string, or null if dismissed.
@@ -25,6 +31,8 @@ class GoalFormulaEditorBottomSheet extends StatefulWidget {
     required Template template,
     String? initialFormula,
     Color? accentColor,
+    GoalType? goalType,
+    GoalFrequency? frequency,
   }) {
     return showModalBottomSheet<String>(
       context: context,
@@ -34,6 +42,8 @@ class GoalFormulaEditorBottomSheet extends StatefulWidget {
         template: template,
         initialFormula: initialFormula,
         accentColor: accentColor,
+        goalType: goalType,
+        frequency: frequency,
       ),
     );
   }
@@ -127,6 +137,20 @@ class _GoalFormulaEditorBottomSheetState
     return null;
   }
 
+  List<String> get _availableAggregations {
+    const base = ['SUM', 'AVG', 'MIN', 'MAX', 'LATEST', 'COUNT'];
+    if (widget.goalType == GoalType.milestone) {
+      return [...base, 'WEEKLY_AVG', 'MONTHLY_AVG'];
+    }
+    if (widget.goalType == GoalType.recurring) {
+      if (widget.frequency != null && widget.frequency != GoalFrequency.daily) {
+        return [...base, 'DAILY_AVG'];
+      }
+      return base;
+    }
+    return [...base, 'DAILY_AVG', 'WEEKLY_AVG', 'MONTHLY_AVG'];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -188,12 +212,24 @@ class _GoalFormulaEditorBottomSheetState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Aggregation', style: theme.textTheme.labelMedium),
+                    Row(
+                      children: [
+                        Text('Aggregation', style: theme.textTheme.labelMedium),
+                        const SizedBox(width: 4),
+                        const InfoTooltipIcon(
+                          title: 'Aggregation Functions',
+                          message:
+                              'SUM / AVG / MIN / MAX / LATEST / COUNT: Computed directly across logs in the period.\n\n'
+                              'DAILY_AVG: Period total divided by calendar days elapsed (great for weekly/monthly nutrition targets).\n\n'
+                              'WEEKLY_AVG / MONTHLY_AVG: Average of logs in the current week or month (falls back to latest week/month with logs).',
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
-                      children: ['SUM', 'AVG', 'MIN', 'MAX', 'LATEST', 'COUNT']
-                          .map((agg) {
+                      runSpacing: 8,
+                      children: _availableAggregations.map((agg) {
                         final isSelected = _simpleAgg == agg;
                         return ChoiceChip(
                           label: Text(agg),

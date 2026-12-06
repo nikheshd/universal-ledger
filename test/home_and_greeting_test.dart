@@ -126,6 +126,43 @@ void main() {
       expect(HeatmapCalculator.getIntensityLevel(25), equals(4));
     });
 
+    test('buildMonthMatrix applies auto relative scaling for high-volume days', () {
+      final now = DateTime(2026, 12, 10);
+      final logs = <Log>[];
+      void addLogsOnDay(int day, int count) {
+        for (int i = 0; i < count; i++) {
+          logs.add(
+            Log(
+              id: 'd${day}_$i',
+              templateId: 'cat-1',
+              logTime: DateTime(2026, 12, day, 9 + (i % 10), 0),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+        }
+      }
+
+      addLogsOnDay(1, 5);
+      addLogsOnDay(2, 12);
+      addLogsOnDay(3, 18);
+      addLogsOnDay(4, 28);
+
+      final matrix = HeatmapCalculator.buildMonthMatrix(
+        logs: logs,
+        year: 2026,
+        month: 12,
+        todayOverride: now,
+      );
+      final byDay = {
+        for (final cell in matrix.whereType<HeatmapDayCell>()) cell.day: cell,
+      };
+      expect(byDay[1]!.level, equals(1));
+      expect(byDay[2]!.level, equals(2));
+      expect(byDay[3]!.level, equals(3));
+      expect(byDay[4]!.level, equals(4));
+    });
+
     test('getDailyCounts and buildMonthMatrix calculate monthly distribution correctly', () {
       final now = DateTime(2026, 11, 18);
       final logs = [

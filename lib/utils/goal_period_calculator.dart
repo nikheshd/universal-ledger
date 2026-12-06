@@ -17,6 +17,36 @@ class GoalPeriodCalculator {
     'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
   ];
 
+  /// Returns the UTC calendar date for [dt] respecting [startOfDay].
+  static DateTime logicalDateFor(
+    DateTime dt, {
+    TimeOfDay startOfDay = const TimeOfDay(hour: 0, minute: 0),
+  }) {
+    final dayStart = computeWindowForDate(
+      frequency: GoalFrequency.daily,
+      targetDate: dt,
+      startOfDay: startOfDay,
+    ).start;
+    return DateTime.utc(dayStart.year, dayStart.month, dayStart.day);
+  }
+
+  /// Counts calendar days elapsed in [[windowStart], [windowEnd]] up to [referenceNow].
+  static int daysElapsedInWindow({
+    required DateTime windowStart,
+    required DateTime windowEnd,
+    DateTime? referenceNow,
+    TimeOfDay startOfDay = const TimeOfDay(hour: 0, minute: 0),
+  }) {
+    final now = referenceNow ?? DateTime.now();
+    final effectiveEnd = now.isBefore(windowEnd) ? now : windowEnd;
+    if (effectiveEnd.isBefore(windowStart)) {
+      return 1;
+    }
+    final startLogical = logicalDateFor(windowStart, startOfDay: startOfDay);
+    final endLogical = logicalDateFor(effectiveEnd, startOfDay: startOfDay);
+    return (endLogical.difference(startLogical).inDays + 1).clamp(1, 10000);
+  }
+
   /// Resolves the effective start-of-day time:
   /// Uses [goalCustomStartOfDay] ('HH:mm') if provided, otherwise [defaultStartOfDay].
   static TimeOfDay resolveStartOfDay({

@@ -7,8 +7,11 @@ import '../../theme/app_theme.dart';
 import '../../utils/goal_dashboard_calculator.dart';
 import 'goal_chart_shared.dart';
 
-/// Variant 3: Period-by-period Line or Bar chart against stepped target versions.
-class HistoricSeriesChart extends StatelessWidget {
+/// Variant 3: Period-by-period Bar chart against stepped target versions.
+///
+/// Shows up to 10 periods in the viewport (latest 10 on the right) and allows
+/// horizontal scrolling back through earlier history when more than 10 periods exist.
+class HistoricSeriesChart extends StatefulWidget {
   final HistoricSeriesData data;
   final GoalFrequency frequency;
   final HistoricChartStyle chartStyle;
@@ -16,18 +19,26 @@ class HistoricSeriesChart extends StatelessWidget {
   final double animationProgress;
   final double height;
   final GoalChartInteractionController? interactionController;
+  final ValueChanged<HistoricPeriodBucket>? onBucketTap;
 
   const HistoricSeriesChart({
     super.key,
     required this.data,
     this.frequency = GoalFrequency.daily,
-    this.chartStyle = HistoricChartStyle.line,
+    this.chartStyle = HistoricChartStyle.bar,
     required this.accentColor,
     this.animationProgress = 1.0,
     this.height = 160,
     this.interactionController,
+    this.onBucketTap,
   });
 
+  @override
+  State<HistoricSeriesChart> createState() => _HistoricSeriesChartState();
+}
+
+class _HistoricSeriesChartState extends State<HistoricSeriesChart> {
+  static const int _maxVisiblePeriods = 14;
   static const List<String> _monthNames = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -36,15 +47,68 @@ class HistoricSeriesChart extends StatelessWidget {
     'M', 'Tu', 'W', 'Th', 'F', 'Sa', 'Su',
   ];
 
+  late final ScrollController _horizontalController;
+  late GoalChartInteractionController _internalController;
+  int _lastBucketCount = 0;
+
+  GoalChartInteractionController get _ctrl =>
+      widget.interactionController ?? _internalController;
+
+  @override
+  void initState() {
+    super.initState();
+    _horizontalController = ScrollController();
+    _internalController = GoalChartInteractionController();
+    _ctrl.addListener(_onInteractionChanged);
+    _scheduleScrollToLatest();
+  }
+
+  @override
+  void didUpdateWidget(covariant HistoricSeriesChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.interactionController != widget.interactionController) {
+      (oldWidget.interactionController ?? _internalController)
+          .removeListener(_onInteractionChanged);
+      _ctrl.addListener(_onInteractionChanged);
+    }
+    if (widget.data.buckets.length != _lastBucketCount) {
+      _scheduleScrollToLatest();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.removeListener(_onInteractionChanged);
+    _horizontalController.dispose();
+    _internalController.dispose();
+    super.dispose();
+  }
+
+  void _onInteractionChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _scheduleScrollToLatest() {
+    _lastBucketCount = widget.data.buckets.length;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_horizontalController.hasClients) return;
+      final maxExtent = _horizontalController.position.maxScrollExtent;
+      if (maxExtent > 0) {
+        _horizontalController.jumpTo(maxExtent);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final styles = theme.extension<AppStyles>() ?? const AppStyles();
+    final buckets = widget.data.buckets;
 
-    if (data.buckets.isEmpty) {
+    if (buckets.isEmpty) {
       return SizedBox(
-        height: height,
+        height: widget.height,
         child: Center(
           child: Text(
             'No periods to display',
@@ -56,80 +120,116 @@ class HistoricSeriesChart extends StatelessWidget {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GoalChartInteractiveViewport(
-          height: height,
-          controller: interactionController,
-          builder: (context, zoomScale, panFraction, scrubXFraction) {
-            return CustomPaint(
-              size: Size.infinite,
-              painter: _HistoricSeriesPainter(
-                data: data,
-                chartStyle: chartStyle,
-                accentColor: accentColor,
-                mutedBarColor: cs.surfaceContainerHighest,
-                errorColor: cs.error,
-                gridColor: cs.outlineVariant,
-                labelColor: cs.onSurfaceVariant,
-                zoomScale: zoomScale,
-                panFraction: panFraction,
-                scrubXFraction: scrubXFraction,
-                animationProgress: animationProgress,
+    final n = buckets.length;
+    final scrubIdx = _ctrl.scrubXFraction != null
+        ? (_ctrl.scrubXFraction! * (n - 1)).round().clamp(0, n - 1)
+        : null;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewportWidth = constraints.maxWidth;
+        final visibleCount = math.min(n, _maxVisiblePeriods);
+        final slotWidth =
+            visibleCount > 0 ? viewportWidth / visibleCount : viewportWidth;
+        final contentWidth = math.max(viewportWidth, slotWidth * n);
+
+        return SizedBox(
+          height: widget.height + 20,
+          width: viewportWidth,
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                controller: _horizontalController,
+                scrollDirection: Axis.horizontal,
+                physics: n > _maxVisiblePeriods
+                    ? const BouncingScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                child: SizedBox(
+                  width: contentWidth,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapDown: (details) =>
+                            _selectBarAtDx(details.localPosition.dx, slotWidth, n),
+                        onLongPressStart: (details) =>
+                            _selectBarAtDx(details.localPosition.dx, slotWidth, n),
+                        onLongPressMoveUpdate: (details) =>
+                            _selectBarAtDx(details.localPosition.dx, slotWidth, n),
+                        child: SizedBox(
+                          height: widget.height,
+                          width: contentWidth,
+                          child: CustomPaint(
+                            size: Size(contentWidth, widget.height),
+                            painter: _HistoricBarPainter(
+                              data: widget.data,
+                              slotWidth: slotWidth,
+                              accentColor: widget.accentColor,
+                              mutedBarColor: cs.surfaceContainerHighest,
+                              errorColor: cs.error,
+                              gridColor: cs.outlineVariant,
+                              labelColor: cs.onSurfaceVariant,
+                              selectedIndex: scrubIdx,
+                              animationProgress: widget.animationProgress,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: styles.spacingSmall * 0.5),
+                      SizedBox(
+                        height: 14,
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < n; i++)
+                              SizedBox(
+                                width: slotWidth,
+                                child: Center(
+                                  child: Text(
+                                    _formatBucketTick(buckets[i], i),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.clip,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: scrubIdx == i
+                                          ? widget.accentColor
+                                          : cs.onSurfaceVariant,
+                                      fontWeight: scrubIdx == i
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            );
-          },
-          overlayBuilder: (context, controller, zoomScale, panFraction,
-              scrubXFraction) {
-            if (scrubXFraction == null) return const SizedBox.shrink();
-            return _buildScrubTooltip(
-              context,
-              controller: controller,
-              zoomScale: zoomScale,
-              panFraction: panFraction,
-              scrubXFraction: scrubXFraction,
-            );
-          },
-        ),
-        SizedBox(height: styles.spacingSmall * 0.5),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: _buildXAxisTicks(context),
-        ),
-      ],
+              if (scrubIdx != null) _buildScrubTooltip(context, scrubIdx),
+            ],
+          ),
+        );
+      },
     );
   }
 
-  List<Widget> _buildXAxisTicks(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final style = theme.textTheme.labelSmall?.copyWith(
-      color: cs.onSurfaceVariant,
-      fontSize: 10,
-    );
-    final n = data.buckets.length;
-    if (n <= 1) {
-      return [Text(_formatBucketTick(data.buckets.first), style: style)];
-    }
-
-    final tickCount = math.min(n, 5);
-    final indices = <int>{};
-    for (var i = 0; i < tickCount; i++) {
-      indices.add(((n - 1) * i / (tickCount - 1)).round());
-    }
-
-    return indices
-        .map((idx) => Text(_formatBucketTick(data.buckets[idx]), style: style))
-        .toList();
+  void _selectBarAtDx(double dx, double slotWidth, int n) {
+    if (n <= 0 || slotWidth <= 0) return;
+    final idx = (dx / slotWidth).floor().clamp(0, n - 1);
+    final frac = n <= 1 ? 0.0 : idx / (n - 1);
+    _ctrl.setScrub(frac);
+    widget.onBucketTap?.call(widget.data.buckets[idx]);
   }
 
-  String _formatBucketTick(HistoricPeriodBucket b) {
+  String _formatBucketTick(HistoricPeriodBucket b, int index) {
     final d = b.period.start;
-    switch (frequency) {
+    switch (widget.frequency) {
       case GoalFrequency.daily:
-        return data.buckets.length <= 7
+        return widget.data.buckets.length <= 7
             ? _weekdayLetters[d.weekday - 1]
             : '${d.day}';
       case GoalFrequency.weekly:
@@ -141,78 +241,64 @@ class HistoricSeriesChart extends StatelessWidget {
     }
   }
 
-  Widget _buildScrubTooltip(
-    BuildContext context, {
-    required GoalChartInteractionController controller,
-    required double zoomScale,
-    required double panFraction,
-    required double scrubXFraction,
-  }) {
-    final n = data.buckets.length;
-    if (n == 0 || data.metrics.isEmpty) return const SizedBox.shrink();
-
-    final viewSpan = 1.0 / zoomScale;
-    final domainX = (panFraction + scrubXFraction * viewSpan).clamp(0.0, 1.0);
-    final bucketIdx = (domainX * (n - 1)).round().clamp(0, n - 1);
-    final bucket = data.buckets[bucketIdx];
-    final m = data.metrics.first;
+  Widget _buildScrubTooltip(BuildContext context, int bucketIdx) {
+    final buckets = widget.data.buckets;
+    if (buckets.isEmpty || widget.data.metrics.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final bucket = buckets[bucketIdx];
+    final m = widget.data.metrics.first;
     final v = bucket.metricValues[m.metricId];
     final valStr = v != null ? GoalMetricDefinition.formatNumber(v) : '—';
 
-    final marker = data.versionMarkers.cast<TargetVersionMarker?>().firstWhere(
-          (mk) => mk?.bucketIndex == bucketIdx && mk?.metricId == m.metricId,
-          orElse: () => null,
-        );
+    final marker =
+        widget.data.versionMarkers.cast<TargetVersionMarker?>().firstWhere(
+              (mk) => mk?.bucketIndex == bucketIdx && mk?.metricId == m.metricId,
+              orElse: () => null,
+            );
 
     return GoalChartScrubPill(
       primaryText: '${bucket.period.label} · $valStr',
       secondaryText: marker != null
           ? 'Target: ${GoalMetricDefinition.formatNumber(marker.oldTarget)} → ${GoalMetricDefinition.formatNumber(marker.newTarget)}'
           : null,
-      accentColor: accentColor,
-      onClearPin: controller.clearPin,
+      accentColor: widget.accentColor,
+      onClearPin: _ctrl.clearPin,
     );
   }
 }
 
-class _HistoricSeriesPainter extends CustomPainter {
+class _HistoricBarPainter extends CustomPainter {
   final HistoricSeriesData data;
-  final HistoricChartStyle chartStyle;
+  final double slotWidth;
   final Color accentColor;
   final Color mutedBarColor;
   final Color errorColor;
   final Color gridColor;
   final Color labelColor;
-  final double zoomScale;
-  final double panFraction;
-  final double? scrubXFraction;
+  final int? selectedIndex;
   final double animationProgress;
 
-  _HistoricSeriesPainter({
+  _HistoricBarPainter({
     required this.data,
-    required this.chartStyle,
+    required this.slotWidth,
     required this.accentColor,
     required this.mutedBarColor,
     required this.errorColor,
     required this.gridColor,
     required this.labelColor,
-    required this.zoomScale,
-    required this.panFraction,
-    required this.scrubXFraction,
+    required this.selectedIndex,
     required this.animationProgress,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    const leftPad = 6.0;
-    const rightPad = 6.0;
     const topPad = 28.0;
-    const bottomPad = 4.0;
-
+    const bottomPad = 2.0;
     final plotRect = Rect.fromLTWH(
-      leftPad,
+      0,
       topPad,
-      math.max(1.0, size.width - leftPad - rightPad),
+      math.max(1.0, size.width),
       math.max(1.0, size.height - topPad - bottomPad),
     );
 
@@ -240,14 +326,8 @@ class _HistoricSeriesPainter extends CustomPainter {
     if (data.metrics.isEmpty || n == 0) return;
 
     final metric = data.metrics.first;
-    final viewSpan = 1.0 / zoomScale;
-    final viewStart = panFraction;
 
-    double mapBucketX(int idx) {
-      final domainFrac = n <= 1 ? 0.5 : idx / (n - 1);
-      final rel = (domainFrac - viewStart) / math.max(1e-6, viewSpan);
-      return plotRect.left + rel * plotRect.width;
-    }
+    double mapCenterX(int idx) => (idx + 0.5) * slotWidth;
 
     double mapY(double val) {
       final norm =
@@ -255,88 +335,39 @@ class _HistoricSeriesPainter extends CustomPainter {
       return plotRect.bottom - norm.clamp(0.0, 1.0) * plotRect.height;
     }
 
-    canvas.save();
-    canvas.clipRect(plotRect.inflate(6));
-
-    // 1. Data series (Bar or Line — no regular point dots)
+    // 1. Bars (one bar per period, compact gaps)
     final anim = animationProgress.clamp(0.0, 1.0);
-    if (chartStyle == HistoricChartStyle.bar) {
-      final barWidth =
-          ((plotRect.width / math.max(1, n)) * zoomScale * 0.62).clamp(4.0, 26.0);
+    final barWidth = (slotWidth * 0.76).clamp(6.0, 28.0);
 
-      for (var i = 0; i < n; i++) {
-        final centerX = mapBucketX(i);
-        final val = data.buckets[i].metricValues[metric.metricId];
-        if (val == null) continue;
-        final status = data.buckets[i].metricStatuses[metric.metricId];
+    for (var i = 0; i < n; i++) {
+      final centerX = mapCenterX(i);
+      final val = data.buckets[i].metricValues[metric.metricId];
+      if (val == null) continue;
+      final status = data.buckets[i].metricStatuses[metric.metricId];
 
-        final barColor = switch (status) {
-          PeriodEvaluationStatus.met => accentColor,
-          PeriodEvaluationStatus.exceeded => errorColor.withValues(alpha: 0.8),
-          _ => mutedBarColor.withValues(alpha: 0.85),
-        };
+      final baseColor = switch (status) {
+        PeriodEvaluationStatus.met => accentColor,
+        PeriodEvaluationStatus.missed ||
+        PeriodEvaluationStatus.exceeded =>
+          errorColor.withValues(alpha: 0.82),
+        _ => mutedBarColor.withValues(alpha: 0.65),
+      };
 
-        final targetY = mapY(val);
-        final barHeight = (plotRect.bottom - targetY) * anim;
-        final left = centerX - barWidth / 2;
+      final isSelected = selectedIndex == i;
+      final barColor = (selectedIndex != null && !isSelected)
+          ? baseColor.withValues(alpha: 0.45)
+          : baseColor;
 
-        final rrect = RRect.fromRectAndCorners(
-          Rect.fromLTWH(left, plotRect.bottom - barHeight, barWidth, barHeight),
-          topLeft: const Radius.circular(4),
-          topRight: const Radius.circular(4),
-        );
-        canvas.drawRRect(rrect, Paint()..color = barColor);
-      }
-    } else {
-      final maxIdxVisible = (n - 1) * anim;
-      final path = Path();
-      final fillPath = Path();
-      bool started = false;
-      Offset? lastPt;
+      final targetY = mapY(val);
+      final barHeight = (plotRect.bottom - targetY) * anim;
+      final left = centerX - barWidth / 2;
 
-      for (var i = 0; i < n; i++) {
-        if (i > maxIdxVisible + 1e-6) break;
-        final val = data.buckets[i].metricValues[metric.metricId];
-        if (val == null) continue;
-        final pt = Offset(mapBucketX(i), mapY(val));
-        if (!started) {
-          path.moveTo(pt.dx, pt.dy);
-          fillPath.moveTo(pt.dx, plotRect.bottom);
-          fillPath.lineTo(pt.dx, pt.dy);
-          started = true;
-        } else {
-          path.lineTo(pt.dx, pt.dy);
-          fillPath.lineTo(pt.dx, pt.dy);
-        }
-        lastPt = pt;
-      }
-
-      if (started && lastPt != null) {
-        fillPath.lineTo(lastPt.dx, plotRect.bottom);
-        fillPath.close();
-        canvas.drawPath(
-          fillPath,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                accentColor.withValues(alpha: 0.22),
-                accentColor.withValues(alpha: 0.01),
-              ],
-            ).createShader(plotRect)
-            ..style = PaintingStyle.fill,
-        );
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = accentColor
-            ..strokeWidth = 2.5
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round,
-        );
-      }
+      final rrect = RRect.fromRectAndCorners(
+        Rect.fromLTWH(left, plotRect.bottom - barHeight, barWidth, barHeight),
+        topLeft: const Radius.circular(4),
+        topRight: const Radius.circular(4),
+      );
+      canvas.drawRRect(rrect, Paint()..color = barColor);
     }
 
     // 2. Stepped dashed target line & category accent dots ONLY for version changes
@@ -347,11 +378,8 @@ class _HistoricSeriesPainter extends CustomPainter {
     for (var i = 0; i < n; i++) {
       final tVal = data.buckets[i].metricTargets[metric.metricId];
       if (tVal == null) continue;
-      final xStart =
-          i == 0 ? plotRect.left : (mapBucketX(i - 1) + mapBucketX(i)) / 2.0;
-      final xEnd = i == n - 1
-          ? plotRect.right
-          : (mapBucketX(i) + mapBucketX(i + 1)) / 2.0;
+      final xStart = i * slotWidth;
+      final xEnd = (i + 1) * slotWidth;
       final y = mapY(tVal);
 
       drawDashedLine(canvas, Offset(xStart, y), Offset(xEnd, y), targetPaint);
@@ -374,7 +402,7 @@ class _HistoricSeriesPainter extends CustomPainter {
       if (marker.metricId != metric.metricId) continue;
       final idx = marker.bucketIndex;
       if (idx <= 0 || idx >= n) continue;
-      final dotX = (mapBucketX(idx - 1) + mapBucketX(idx)) / 2.0;
+      final dotX = idx * slotWidth;
       final dotY = mapY(marker.newTarget);
       canvas.drawCircle(
         Offset(dotX, dotY),
@@ -392,27 +420,12 @@ class _HistoricSeriesPainter extends CustomPainter {
         Paint()..color = accentColor,
       );
     }
-
-    if (scrubXFraction != null) {
-      final sx = plotRect.left + scrubXFraction! * plotRect.width;
-      canvas.drawLine(
-        Offset(sx, plotRect.top),
-        Offset(sx, plotRect.bottom),
-        Paint()
-          ..color = labelColor.withValues(alpha: 0.45)
-          ..strokeWidth = 1.0,
-      );
-    }
-
-    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _HistoricSeriesPainter oldDelegate) =>
+  bool shouldRepaint(covariant _HistoricBarPainter oldDelegate) =>
       oldDelegate.data != data ||
-      oldDelegate.chartStyle != chartStyle ||
-      oldDelegate.zoomScale != zoomScale ||
-      oldDelegate.panFraction != panFraction ||
-      oldDelegate.scrubXFraction != scrubXFraction ||
+      oldDelegate.slotWidth != slotWidth ||
+      oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.animationProgress != animationProgress;
 }
