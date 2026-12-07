@@ -7,18 +7,19 @@ import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_state.dart';
 import '../../database/database.dart';
+import '../../models/custom_dashboard_models.dart';
 import '../../models/goal_dashboard_models.dart';
 import '../../services/category_order_service.dart';
+import '../../services/custom_dashboard_service.dart';
 import '../../services/goal_dashboard_service.dart';
 import '../../services/home_layout_service.dart';
 import '../../theme/app_theme.dart';
-import '../../utils/slide_page_route.dart';
 import '../../widgets/category_filter_bar.dart';
+import '../../widgets/category_picker_modal.dart';
+import '../../widgets/custom_charts/custom_dashboard_card.dart';
 import '../../widgets/goal_charts/goal_dashboard_card.dart';
 import '../../widgets/info_tooltip_icon.dart';
-import '../home/home_goal_card.dart';
-import '../templates/goal_detail_screen.dart';
-import '../templates/goal_period_drill_down_sheet.dart';
+import 'create_custom_dashboard_sheet.dart';
 
 /// Settings screen to view, filter by category, and pin Goal Dashboards across all goals.
 class DashboardsSettingsScreen extends StatefulWidget {
@@ -33,15 +34,32 @@ class DashboardsSettingsScreen extends StatefulWidget {
 
 class _DashboardsSettingsScreenState extends State<DashboardsSettingsScreen> {
   String? _selectedTemplateId;
+  String _sourceFilter = 'all'; // 'all' | 'goals' | 'custom'
+  String _pinFilter = 'all'; // 'all' | 'pinned' | 'unpinned'
+  String? _variantFilter; // null | 'custom:<name>'
 
   @override
   void initState() {
     super.initState();
     _selectedTemplateId = widget.initialTemplateId;
     GoalDashboardService.loadDashboards();
+    CustomDashboardService.loadDashboards();
     CategoryOrderService.loadOrder().then((_) {
       if (mounted) setState(() {});
     });
+  }
+
+  Future<void> _resetFiltersAndRefresh() async {
+    setState(() {
+      _selectedTemplateId = null;
+      _sourceFilter = 'all';
+      _pinFilter = 'all';
+      _variantFilter = null;
+    });
+    await Future.wait([
+      GoalDashboardService.loadDashboards(),
+      CustomDashboardService.loadDashboards(),
+    ]);
   }
 
   @override
@@ -59,17 +77,54 @@ class _DashboardsSettingsScreenState extends State<DashboardsSettingsScreen> {
             SizedBox(width: 6),
             InfoTooltipIcon(
               message:
-                  'Preview all compatible dashboards per goal and pin your favorites to the Home tab.',
+                  'Preview goal and custom dashboards, filter by type or pin state, and pin your favorites to Home.',
             ),
           ],
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: cs.primary,
+              ),
+              child: IconButton(
+                key: const Key('dashboards_add_custom_button'),
+                tooltip: 'New Custom Dashboard',
+                padding: EdgeInsets.zero,
+                icon: Icon(Icons.add, color: cs.onPrimary, size: 20),
+                onPressed: () async {
+                  final templates = CategoryOrderService.sortTemplates<Template>(
+                    templates: context.read<TemplatesBloc>().state.templates,
+                    getId: (t) => t.id,
+                  );
+                  final picked = await CategoryPickerModal.showForDashboard(
+                    context,
+                    templates: templates,
+                  );
+                  if (picked.cancelled || !context.mounted) return;
+                  await CreateCustomDashboardSheet.show(
+                    context,
+                    initialTemplateIds:
+                        picked.templates.map((t) => t.id).toList(),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: BlocBuilder<GoalsBloc, GoalsState>(
           builder: (context, goalsState) {
             return BlocBuilder<TemplatesBloc, TemplatesState>(
               builder: (context, templatesState) {
-                final logs = context.watch<LogsBloc>().state.logs;
+                final logsState = context.watch<LogsBloc>().state;
+                final logs = logsState.logs;
+                final scheduledLogs = logsState.scheduledLogs;
                 final templates = CategoryOrderService.sortTemplates<Template>(
                   templates: templatesState.templates,
                   getId: (t) => t.id,
@@ -90,80 +145,203 @@ class _DashboardsSettingsScreenState extends State<DashboardsSettingsScreen> {
                   children: [
                     if (templates.isNotEmpty)
                       Padding(
-                        padding: EdgeInsets.only(bottom: styles.spacingSmall),
+                        padding: EdgeInsets.only(bottom: styles.spacingSmall * 0.5),
                         child: CategoryFilterBar(
                           keyPrefix: 'dashboards_cat_filter',
                           templates: templates,
                           selectedTemplateId: _selectedTemplateId,
                           onSelectCategory: (id) {
-                            setState(() => _selectedTemplateId = id);
+                            setState(() {
+                              _selectedTemplateId = id;
+                            });
                           },
                         ),
                       ),
+                    _buildFilterBar(
+                      context,
+                      cs: cs,
+                      theme: theme,
+                      styles: styles,
+                    ),
                     Expanded(
-                      child: filteredGoals.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(styles.spacingLarge),
-                                child: Text(
-                                  allGoals.isEmpty
-                                      ? 'No active goals yet. Create a goal in any category to view its dashboards.'
-                                      : 'No goals in this category.',
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            )
-                          : ValueListenableBuilder<
-                              Map<String, List<GoalDashboardConfig>>>(
-                              valueListenable:
-                                  GoalDashboardService.dashboardsNotifier,
-                              builder: (context, _, _) {
-                                return ValueListenableBuilder<
-                                    List<HomeSectionConfig>>(
-                                  valueListenable:
-                                      HomeLayoutService.layoutNotifier,
-                                  builder: (context, _, _) {
-                                    final cards = <Widget>[];
+                      child: ValueListenableBuilder<
+                          Map<String, List<GoalDashboardConfig>>>(
+                        valueListenable:
+                            GoalDashboardService.dashboardsNotifier,
+                        builder: (context, _, _) {
+                          return ValueListenableBuilder<
+                              List<CustomDashboardConfig>>(
+                            valueListenable:
+                                CustomDashboardService.dashboardsNotifier,
+                            builder: (context, customDashboards, _) {
+                              return ValueListenableBuilder<
+                                  List<HomeSectionConfig>>(
+                                valueListenable:
+                                    HomeLayoutService.layoutNotifier,
+                                builder: (context, _, _) {
+                                  final cards = <Widget>[];
+
+                                  if (_sourceFilter != 'goals') {
+                                    for (final c in customDashboards) {
+                                      if (_selectedTemplateId != null &&
+                                          !c.matchesTemplate(
+                                            _selectedTemplateId!,
+                                          )) {
+                                        continue;
+                                      }
+                                      final isPinned =
+                                          HomeLayoutService.isCustomDashboardAdded(
+                                        c.id,
+                                      );
+                                      if (_pinFilter == 'pinned' && !isPinned) {
+                                        continue;
+                                      }
+                                      if (_pinFilter == 'unpinned' && isPinned) {
+                                        continue;
+                                      }
+                                      if (_variantFilter != null &&
+                                          _variantFilter !=
+                                              'custom:${c.variant.name}') {
+                                        continue;
+                                      }
+                                      cards.add(
+                                        CustomDashboardSwitcher(
+                                          config: c,
+                                          templateMap: templateMap,
+                                          logs: logs,
+                                          scheduledLogs: scheduledLogs,
+                                          isPinned: isPinned,
+                                          bootupAnimationsEnabled: false,
+                                          onTogglePin: () async {
+                                            if (isPinned) {
+                                              await HomeLayoutService
+                                                  .removeCustomDashboardSection(
+                                                c.id,
+                                              );
+                                            } else {
+                                              await HomeLayoutService
+                                                  .addCustomDashboardSection(
+                                                c.id,
+                                                title: c.title,
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      );
+                                    }
+                                  }
+
+                                  if (_sourceFilter != 'custom') {
                                     for (final goal in filteredGoals) {
                                       final template =
                                           templateMap[goal.templateId];
                                       if (template == null) continue;
-                                      final dashboards =
-                                          GoalDashboardService
-                                              .getDashboardsForGoal(goal);
-                                      for (final cfg in dashboards) {
-                                        cards.add(
-                                          _buildDashboardCard(
-                                            context,
-                                            goal: goal,
-                                            template: template,
-                                            goalsState: goalsState,
-                                            logs: logs,
-                                            cfg: cfg,
-                                          ),
-                                        );
+                                      final defaultCfg =
+                                          GoalDashboardEligibility
+                                              .defaultCurrentDashboard(goal);
+                                      final isPinned =
+                                          HomeLayoutService.isGoalAdded(
+                                        goal.id,
+                                      );
+                                      if (_pinFilter == 'pinned' && !isPinned) {
+                                        continue;
                                       }
+                                      if (_pinFilter == 'unpinned' && isPinned) {
+                                        continue;
+                                      }
+                                      if (_variantFilter != null &&
+                                          _variantFilter !=
+                                              'goal:${defaultCfg.variant.name}') {
+                                        continue;
+                                      }
+                                      cards.add(
+                                        HomeGoalDashboardSwitcher(
+                                          goal: goal,
+                                          template: template,
+                                          goalsState: goalsState,
+                                          logs: logs,
+                                          initialConfig: defaultCfg,
+                                          now: DateTime.now(),
+                                          bootupEpoch: 0,
+                                          bootupCoordinator: null,
+                                          scrollController: null,
+                                          bootupAnimationsEnabled: false,
+                                          bootupDataReady: true,
+                                          isPinned: isPinned,
+                                          onTogglePin: () async {
+                                            if (isPinned) {
+                                              await HomeLayoutService
+                                                  .removeGoalSection(goal.id);
+                                            } else {
+                                              await HomeLayoutService
+                                                  .addGoalSection(
+                                                goal.id,
+                                                goalTitle: goal.title,
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      );
                                     }
+                                  }
 
-                                    return ListView.separated(
-                                      padding: EdgeInsets.fromLTRB(
-                                        styles.spacingMedium,
-                                        styles.spacingSmall,
-                                        styles.spacingMedium,
-                                        styles.spacingLarge,
-                                      ),
-                                      itemCount: cards.length,
-                                      separatorBuilder: (_, _) =>
-                                          SizedBox(height: styles.spacingMedium),
-                                      itemBuilder: (context, idx) => cards[idx],
-                                    );
-                                  },
-                                );
-                              },
-                            ),
+                                  return RefreshIndicator(
+                                    onRefresh: _resetFiltersAndRefresh,
+                                    child: cards.isEmpty
+                                        ? LayoutBuilder(
+                                            builder: (ctx, box) =>
+                                                SingleChildScrollView(
+                                              physics:
+                                                  const AlwaysScrollableScrollPhysics(),
+                                              child: ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                  minHeight: box.maxHeight,
+                                                ),
+                                                child: Center(
+                                                  child: Padding(
+                                                    padding: EdgeInsets.all(
+                                                      styles.spacingLarge,
+                                                    ),
+                                                    child: Text(
+                                                      'No dashboards match the selected filters.',
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      style: theme
+                                                          .textTheme.bodyMedium
+                                                          ?.copyWith(
+                                                        color:
+                                                            cs.onSurfaceVariant,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          )
+                                        : ListView.separated(
+                                            physics:
+                                                const AlwaysScrollableScrollPhysics(),
+                                            padding: EdgeInsets.fromLTRB(
+                                              styles.spacingMedium,
+                                              styles.spacingSmall,
+                                              styles.spacingMedium,
+                                              styles.spacingLarge,
+                                            ),
+                                            itemCount: cards.length,
+                                            separatorBuilder: (_, _) =>
+                                                SizedBox(
+                                              height: styles.spacingMedium,
+                                            ),
+                                            itemBuilder: (context, idx) =>
+                                                cards[idx],
+                                          ),
+                                  );
+                                },
+                              );
+                            },
+                          );
+                        },
+                      ),
                     ),
                   ],
                 );
@@ -175,87 +353,77 @@ class _DashboardsSettingsScreenState extends State<DashboardsSettingsScreen> {
     );
   }
 
-  Widget _buildDashboardCard(
+  Widget _buildFilterBar(
     BuildContext context, {
-    required Goal goal,
-    required Template template,
-    required GoalsState goalsState,
-    required List<Log> logs,
-    required GoalDashboardConfig cfg,
+    required ColorScheme cs,
+    required ThemeData theme,
+    required AppStyles styles,
   }) {
-    final isPinned = HomeLayoutService.isGoalDashboardAdded(goal.id, cfg.id);
-
-    void openGoalDetail() {
-      Navigator.of(context).push(
-        SlidePageRoute(
-          child: GoalDetailScreen(
-            initialGoal: goal,
-            template: template,
-          ),
-        ),
-      );
-    }
-
-    Future<void> togglePin() async {
-      if (isPinned) {
-        await HomeLayoutService.removeGoalDashboardSection(goal.id, cfg.id);
-      } else {
-        await HomeLayoutService.addGoalDashboardSection(
-          goal.id,
-          cfg.id,
-          title: cfg.isDefaultCurrent
-              ? goal.title
-              : '${goal.title} · ${cfg.effectiveTitle}',
-        );
-      }
-    }
-
-    if (cfg.variant == GoalDashboardVariant.currentProgress ||
-        cfg.variant == GoalDashboardVariant.ultraCompact) {
-      return HomeGoalCard(
-        goal: goal,
-        template: template,
-        goalsState: goalsState,
-        logs: logs,
-        hideProgressBar: cfg.variant == GoalDashboardVariant.ultraCompact,
-        bootupAnimationsEnabled: false,
-        isPinned: isPinned,
-        onTogglePin: togglePin,
-        onOpenGoalDetail: openGoalDetail,
-        onTap: () {
-          GoalPeriodDrillDownSheet.showFromHome(
-            context: context,
-            goal: goal,
-            template: template,
-            logs: logs,
-            allVersions: goalsState.getVersions(goal.id),
-            activeVersion: goalsState.getActiveVersion(goal.id),
-          );
-        },
-      );
-    }
-
-    return GoalDashboardChartCard(
-      goal: goal,
-      template: template,
-      goalsState: goalsState,
-      logs: logs,
-      config: cfg,
-      isPinned: isPinned,
-      animationProgress: 1.0,
-      onTogglePin: togglePin,
-      onOpenGoalDetail: openGoalDetail,
-      onTap: () {
-        GoalPeriodDrillDownSheet.showFromHome(
-          context: context,
-          goal: goal,
-          template: template,
-          logs: logs,
-          allVersions: goalsState.getVersions(goal.id),
-          activeVersion: goalsState.getActiveVersion(goal.id),
-          dashboardConfig: cfg,
-        );
-      },
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(
+        horizontal: styles.spacingMedium,
+        vertical: 4,
+      ),
+      child: Row(
+        children: [
+          for (final entry in const [
+            (id: 'all', label: 'All'),
+            (id: 'goals', label: 'Goals'),
+            (id: 'custom', label: 'Custom'),
+          ]) ...[
+            ChoiceChip(
+              label: Text(entry.label),
+              selected: _sourceFilter == entry.id,
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) => setState(() => _sourceFilter = entry.id),
+            ),
+            const SizedBox(width: 6),
+          ],
+          for (final entry in const [
+            (id: 'pinned', label: 'Pinned'),
+            (id: 'unpinned', label: 'Unpinned'),
+          ]) ...[
+            FilterChip(
+              label: Text(entry.label),
+              selected: _pinFilter == entry.id,
+              visualDensity: VisualDensity.compact,
+              onSelected: (sel) => setState(
+                () => _pinFilter = sel ? entry.id : 'all',
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (_sourceFilter != 'goals')
+            PopupMenuButton<String?>(
+              tooltip: 'Filter by custom dashboard type',
+              initialValue: _variantFilter,
+              onSelected: (val) => setState(() => _variantFilter = val),
+              itemBuilder: (_) => [
+                const PopupMenuItem<String?>(
+                  value: null,
+                  child: Text('All Types'),
+                ),
+                for (final v in CustomDashboardVariant.values)
+                  PopupMenuItem<String?>(
+                    value: 'custom:${v.name}',
+                    child: Text(v.label),
+                  ),
+              ],
+              child: Chip(
+                visualDensity: VisualDensity.compact,
+                label: Text(
+                  _variantFilter == null
+                      ? 'Type: All'
+                      : CustomDashboardVariant.fromString(
+                          _variantFilter!.split(':').last,
+                        ).label,
+                ),
+                avatar: const Icon(Icons.dashboard_outlined, size: 15),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -8,6 +8,8 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import '../../database/database.dart';
 import '../category_order_service.dart';
+import '../custom_dashboard_service.dart';
+import '../goal_dashboard_service.dart';
 import '../home_layout_service.dart';
 import '../logging/app_logger.dart';
 import '../overview_config_service.dart';
@@ -481,6 +483,12 @@ class LocalBackupService {
       } catch (_) {}
       try {
         await HomeLayoutService.loadLayout(prefsOverride: prefs);
+      } catch (_) {}
+      try {
+        await GoalDashboardService.loadDashboards(prefsOverride: prefs);
+      } catch (_) {}
+      try {
+        await CustomDashboardService.loadDashboards(prefsOverride: prefs);
       } catch (_) {}
       try {
         await OverviewConfigService.loadConfig(prefsOverride: prefs);

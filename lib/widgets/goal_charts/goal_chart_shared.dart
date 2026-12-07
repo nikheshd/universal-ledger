@@ -419,6 +419,32 @@ class _GoalChartInteractiveViewportState
   }
 }
 
+/// Measures single-line rendered width for [text] with [style].
+double measureDashboardTextWidth(String text, TextStyle? style) {
+  if (text.isEmpty) return 0;
+  final tp = TextPainter(
+    text: TextSpan(text: text, style: style),
+    maxLines: 1,
+    textDirection: TextDirection.ltr,
+  )..layout();
+  return tp.width;
+}
+
+/// Returns true when [title] fits cleanly inside the remaining horizontal space
+/// of a dashboard header row after accounting for [occupiedWidth].
+bool canInlineDashboardTitle({
+  required String title,
+  required TextStyle? titleStyle,
+  required double maxWidth,
+  required double occupiedWidth,
+  double minRemainingGap = 16.0,
+}) {
+  if (!maxWidth.isFinite || maxWidth <= 0) return false;
+  final available = maxWidth - occupiedWidth - minRemainingGap;
+  if (available <= 0) return false;
+  return measureDashboardTextWidth(title, titleStyle) <= available;
+}
+
 /// Compact floating scrub tooltip pill with an inline clear-pin icon.
 class GoalChartScrubPill extends StatelessWidget {
   final String primaryText;

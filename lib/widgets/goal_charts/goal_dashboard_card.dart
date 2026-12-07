@@ -993,6 +993,8 @@ class HomeGoalDashboardSwitcher extends StatefulWidget {
   final bool bootupAnimationsEnabled;
   final bool bootupDataReady;
   final bool isHalfWidth;
+  final bool isPinned;
+  final VoidCallback? onTogglePin;
 
   const HomeGoalDashboardSwitcher({
     super.key,
@@ -1008,6 +1010,8 @@ class HomeGoalDashboardSwitcher extends StatefulWidget {
     required this.bootupAnimationsEnabled,
     required this.bootupDataReady,
     this.isHalfWidth = false,
+    this.isPinned = false,
+    this.onTogglePin,
   });
 
   @override
@@ -1022,6 +1026,7 @@ class _HomeGoalDashboardSwitcherState extends State<HomeGoalDashboardSwitcher> {
   late int _currentPage;
   late int _initialPage;
   bool _hasSwiped = false;
+  int _measureEpoch = 0;
   final Map<int, double> _pageHeights = {};
   String? _tempMetricId;
   DashboardAggregation? _tempAggregation;
@@ -1061,6 +1066,10 @@ class _HomeGoalDashboardSwitcherState extends State<HomeGoalDashboardSwitcher> {
   @override
   void didUpdateWidget(covariant HomeGoalDashboardSwitcher oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.bootupEpoch != widget.bootupEpoch) {
+      _hasSwiped = false;
+      _initialPage = _currentPage;
+    }
     if (oldWidget.initialConfig?.id != widget.initialConfig?.id ||
         oldWidget.initialConfig?.variant != widget.initialConfig?.variant) {
       _activeView = _viewFromVariant(
@@ -1069,6 +1078,7 @@ class _HomeGoalDashboardSwitcherState extends State<HomeGoalDashboardSwitcher> {
       _tempMetricId = null;
       _tempAggregation = null;
       _pageHeights.clear();
+      _measureEpoch++;
       final order = _buildCycleOrder();
       final idx = order.indexOf(_activeView);
       _currentPage = idx >= 0 ? idx : 0;
@@ -1077,7 +1087,23 @@ class _HomeGoalDashboardSwitcherState extends State<HomeGoalDashboardSwitcher> {
       if (_pageController?.hasClients ?? false) {
         _pageController!.jumpToPage(_currentPage);
       }
+    } else if (_didGoalLayoutConfigChange(oldWidget, widget)) {
+      _pageHeights.clear();
+      _measureEpoch++;
     }
+  }
+
+  static bool _didGoalLayoutConfigChange(
+    HomeGoalDashboardSwitcher a,
+    HomeGoalDashboardSwitcher b,
+  ) {
+    return a.goal.id != b.goal.id ||
+        a.goal.title != b.goal.title ||
+        a.goal.metricsJson != b.goal.metricsJson ||
+        a.initialConfig?.title != b.initialConfig?.title ||
+        a.initialConfig?.selectedMetricId != b.initialConfig?.selectedMetricId ||
+        a.initialConfig?.aggregation != b.initialConfig?.aggregation ||
+        a.isHalfWidth != b.isHalfWidth;
   }
 
   static _HomeCycleView _viewFromVariant(GoalDashboardVariant variant) {
@@ -1131,10 +1157,16 @@ class _HomeGoalDashboardSwitcherState extends State<HomeGoalDashboardSwitcher> {
     );
   }
 
-  Widget _buildViewWidget(_HomeCycleView view, {required bool forceComplete}) {
-    final effectiveAnimProgress = forceComplete ? 1.0 : null;
+  Widget _buildViewWidget(
+    _HomeCycleView view, {
+    required bool forceComplete,
+    double? outerAnimProgress,
+  }) {
+    final effectiveAnimProgress = forceComplete ? 1.0 : outerAnimProgress;
     final effectiveBootupEnabled =
-        forceComplete ? false : widget.bootupAnimationsEnabled;
+        (forceComplete || outerAnimProgress != null)
+            ? false
+            : widget.bootupAnimationsEnabled;
 
     if (widget.isHalfWidth ||
         view == _HomeCycleView.progress ||
@@ -1146,6 +1178,8 @@ class _HomeGoalDashboardSwitcherState extends State<HomeGoalDashboardSwitcher> {
         logs: widget.logs,
         hideProgressBar: widget.isHalfWidth || view == _HomeCycleView.summary,
         isHalfWidth: widget.isHalfWidth,
+        isPinned: widget.isPinned,
+        onTogglePin: widget.onTogglePin,
         onCycleView: null,
         nowOverride: widget.now,
         animationProgress: effectiveAnimProgress,
@@ -1212,6 +1246,8 @@ class _HomeGoalDashboardSwitcherState extends State<HomeGoalDashboardSwitcher> {
       goalsState: widget.goalsState,
       logs: widget.logs,
       config: effectiveConfig,
+      isPinned: widget.isPinned,
+      onTogglePin: widget.onTogglePin,
       onCycleView: null,
       nowOverride: widget.now,
       animationProgress: effectiveAnimProgress,
@@ -1244,73 +1280,92 @@ class _HomeGoalDashboardSwitcherState extends State<HomeGoalDashboardSwitcher> {
     }
 
     final safePage = _currentPage.clamp(0, cycleOrder.length - 1);
+    final hasMeasuredCurrent = _pageHeights.containsKey(safePage);
     final targetHeight =
         _pageHeights[safePage] ?? _estimatedHeight(cycleOrder[safePage]);
 
     const cardGap = 16.0;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxW = constraints.maxWidth.isFinite && constraints.maxWidth > 0
-            ? constraints.maxWidth
-            : 360.0;
-        final viewportFraction = (maxW + cardGap) / maxW;
-        final controller = _ensurePageController(viewportFraction);
+    Widget buildPager(double? outerAnimProgress) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final maxW = constraints.maxWidth.isFinite && constraints.maxWidth > 0
+              ? constraints.maxWidth
+              : 360.0;
+          final viewportFraction = (maxW + cardGap) / maxW;
+          final controller = _ensurePageController(viewportFraction);
 
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          height: targetHeight,
-          child: PageView.builder(
-            controller: controller,
-            clipBehavior: Clip.none,
-            itemCount: cycleOrder.length,
-            onPageChanged: (index) {
-              AppHaptics.selection();
-              setState(() {
-                _hasSwiped = true;
-                _currentPage = index;
-                _activeView = cycleOrder[index];
-              });
-            },
-            itemBuilder: (context, index) {
-              final forceComplete = _hasSwiped || index != _initialPage;
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: cardGap / 2),
-                child: OverflowBox(
-                  minHeight: 0,
-                  maxHeight: double.infinity,
-                  alignment: Alignment.topCenter,
-                  child: _MeasurePageHeight(
-                    onHeightChanged: (height) {
-                      final prev = _pageHeights[index];
-                      if (prev == null || (prev - height).abs() > 0.5) {
-                        setState(() {
-                          _pageHeights[index] = height;
-                        });
-                      }
-                    },
-                    child: _buildViewWidget(
-                      cycleOrder[index],
-                      forceComplete: forceComplete,
+          return AnimatedContainer(
+            duration: hasMeasuredCurrent && _hasSwiped
+                ? const Duration(milliseconds: 180)
+                : Duration.zero,
+            curve: Curves.easeOutCubic,
+            height: targetHeight,
+            child: PageView.builder(
+              controller: controller,
+              clipBehavior: Clip.hardEdge,
+              itemCount: cycleOrder.length,
+              onPageChanged: (index) {
+                AppHaptics.selection();
+                setState(() {
+                  _hasSwiped = true;
+                  _currentPage = index;
+                  _activeView = cycleOrder[index];
+                });
+              },
+              itemBuilder: (context, index) {
+                final forceComplete = _hasSwiped || index != _initialPage;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: cardGap / 2),
+                  child: OverflowBox(
+                    minHeight: 0,
+                    maxHeight: double.infinity,
+                    alignment: Alignment.topCenter,
+                    child: _MeasurePageHeight(
+                      measureEpoch: _measureEpoch,
+                      onHeightChanged: (height) {
+                        final prev = _pageHeights[index];
+                        if (prev == null || (prev - height).abs() > 0.5) {
+                          setState(() {
+                            _pageHeights[index] = height;
+                          });
+                        }
+                      },
+                      child: _buildViewWidget(
+                        cycleOrder[index],
+                        forceComplete: forceComplete,
+                        outerAnimProgress: outerAnimProgress,
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
-          ),
-        );
-      },
+                );
+              },
+            ),
+          );
+        },
+      );
+    }
+
+    return BootupAnimatedCard(
+      sectionId: 'goal_${widget.goal.id}',
+      bootupEpoch: widget.bootupEpoch,
+      coordinator: widget.bootupCoordinator,
+      scrollController: widget.scrollController,
+      enabled: widget.bootupAnimationsEnabled && !_hasSwiped,
+      dataReady: widget.bootupDataReady,
+      builder: (ctx, animProgress) => buildPager(animProgress),
     );
   }
 }
 
 class _MeasurePageHeight extends StatefulWidget {
   final Widget child;
+  final int measureEpoch;
   final ValueChanged<double> onHeightChanged;
 
   const _MeasurePageHeight({
     required this.child,
+    required this.measureEpoch,
     required this.onHeightChanged,
   });
 
@@ -1330,6 +1385,9 @@ class _MeasurePageHeightState extends State<_MeasurePageHeight> {
   @override
   void didUpdateWidget(covariant _MeasurePageHeight oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.measureEpoch != widget.measureEpoch) {
+      _lastHeight = null;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _report());
   }
 
@@ -1346,6 +1404,12 @@ class _MeasurePageHeightState extends State<_MeasurePageHeight> {
 
   @override
   Widget build(BuildContext context) {
-    return widget.child;
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _report());
+        return false;
+      },
+      child: SizeChangedLayoutNotifier(child: widget.child),
+    );
   }
 }

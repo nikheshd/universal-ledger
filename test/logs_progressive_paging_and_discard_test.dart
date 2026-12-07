@@ -141,7 +141,7 @@ void main() {
   }
 
   group('Logs Progressive Paging Tests', () {
-    testWidgets('Logs tab defaults to Last 7 Days and displays View More button for older logs', (tester) async {
+    testWidgets('Logs tab defaults to Last 30 Days and displays View More button for older logs', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -150,41 +150,35 @@ void main() {
       await tester.pumpWidget(buildTestLogsApp());
       await tester.pumpAndSettle();
 
-      // Active filter chip shows Last 7 Days
-      expect(find.text('Last 7 Days'), findsOneWidget);
+      // Active filter chip shows Last 30 Days
+      expect(find.text('Last 30 Days'), findsOneWidget);
 
-      // Recent logs within 7 days are displayed
+      // Recent logs within 30 days are displayed
       expect(find.text('Coffee Today'), findsOneWidget);
       expect(find.text('Lunch 3 Days Ago'), findsOneWidget);
+      expect(find.text('Dinner 20 Days Ago'), findsOneWidget);
 
-      // Logs older than 7 days are initially hidden
-      expect(find.text('Dinner 20 Days Ago'), findsNothing);
+      // Logs older than 30 days are initially hidden
       expect(find.text('Old Shoes 75 Days Ago'), findsNothing);
 
-      // View More (This Month) button is visible at bottom
-      expect(find.text('View More (This Month)'), findsOneWidget);
-
-      // Tap View More (This Month)
-      await tester.tap(find.text('View More (This Month)'));
-      await tester.pumpAndSettle();
-
-      // Chip updates to This Month (or Last 2 Months depending on day of month)
-      expect(find.text('Last 7 Days'), findsNothing);
-
-      // Next progressive button is visible
+      // View More (Last 2 Months) button is visible at bottom
       expect(find.text('View More (Last 2 Months)'), findsOneWidget);
 
       // Tap View More (Last 2 Months)
       await tester.tap(find.text('View More (Last 2 Months)'));
       await tester.pumpAndSettle();
 
-      // Now 20 days ago log is visible
-      expect(find.text('Dinner 20 Days Ago'), findsOneWidget);
+      expect(find.text('Last 30 Days'), findsNothing);
       expect(find.text('View More (Last 3 Months)'), findsOneWidget);
 
-      // Tap View More (Last 3 Months) to load 75 days ago log
+      // Tap View More (Last 3 Months) and expand further if needed for 75 days ago
       await tester.tap(find.text('View More (Last 3 Months)'));
       await tester.pumpAndSettle();
+
+      if (find.text('Old Shoes 75 Days Ago').evaluate().isEmpty) {
+        await tester.tap(find.text('View More (Last 4 Months)'));
+        await tester.pumpAndSettle();
+      }
 
       expect(find.text('Old Shoes 75 Days Ago'), findsOneWidget);
 
@@ -201,12 +195,12 @@ void main() {
       await tester.pumpWidget(buildTestLogsApp());
       await tester.pumpAndSettle();
 
-      expect(find.text('Last 7 Days'), findsOneWidget);
+      expect(find.text('Last 30 Days'), findsOneWidget);
       expect(find.text('Old Shoes 75 Days Ago'), findsNothing);
 
-      // Find delete icon on the Last 7 Days InputChip and tap it
+      // Find delete icon on the Last 30 Days InputChip and tap it
       final closeIconFinder = find.descendant(
-        of: find.widgetWithText(InputChip, 'Last 7 Days'),
+        of: find.widgetWithText(InputChip, 'Last 30 Days'),
         matching: find.byIcon(Icons.close),
       );
       expect(closeIconFinder, findsOneWidget);
@@ -214,7 +208,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Chip is gone and all logs are displayed
-      expect(find.text('Last 7 Days'), findsNothing);
+      expect(find.text('Last 30 Days'), findsNothing);
       expect(find.text('Old Shoes 75 Days Ago'), findsOneWidget);
       expect(find.text('Dinner 20 Days Ago'), findsOneWidget);
     });
@@ -430,13 +424,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify defaults to Last 7 Days
-      expect(find.text('Last 7 Days'), findsOneWidget);
+      // Verify defaults to Last 30 Days
+      expect(find.text('Last 30 Days'), findsOneWidget);
 
-      // Expand window by tapping 'View More (This Month)'
-      await tester.tap(find.text('View More (This Month)'));
+      // Expand window by tapping 'View More (Last 2 Months)'
+      await tester.tap(find.text('View More (Last 2 Months)'));
       await tester.pumpAndSettle();
-      expect(find.text('This Month'), findsOneWidget);
+      expect(find.text('Last 2 Months'), findsOneWidget);
 
       // 2. Simulate navigating away to another screen
       await tester.pumpWidget(
@@ -463,7 +457,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('This Month'), findsOneWidget);
+      expect(find.text('Last 2 Months'), findsOneWidget);
 
       // 4. Open from category view: initialTemplateId overrides category filter
       await tester.pumpWidget(

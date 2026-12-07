@@ -9,6 +9,11 @@ import 'logging/app_logger.dart';
 class CategoryOrderService {
   static List<String>? _cachedOrder;
 
+  /// Incremented whenever the persisted category order changes so mounted
+  /// widgets (such as `TemplatesScreen`) rebuild with the updated order after
+  /// a backup restore or reorder.
+  static final ValueNotifier<int> orderVersion = ValueNotifier<int>(0);
+
   /// Loads the persisted category order (list of category/template IDs).
   static Future<List<String>> loadOrder() async {
     if (_cachedOrder != null) {
@@ -36,11 +41,13 @@ class CategoryOrderService {
   /// Sets cached order in memory for tests without requiring filesystem access.
   static void setOrderForTest(List<String>? order) {
     _cachedOrder = order != null ? List<String>.from(order) : null;
+    orderVersion.value++;
   }
 
   /// Persists the custom category order to disk and updates in-memory cache.
   static Future<void> saveOrder(List<String> order) async {
     _cachedOrder = List<String>.from(order);
+    orderVersion.value++;
     try {
       final dir = await getApplicationDocumentsDirectory();
       final file = File('${dir.path}/category_order.json');
@@ -82,5 +89,6 @@ class CategoryOrderService {
   @visibleForTesting
   static void setCacheForTesting(List<String>? order) {
     _cachedOrder = order != null ? List<String>.from(order) : null;
+    orderVersion.value++;
   }
 }

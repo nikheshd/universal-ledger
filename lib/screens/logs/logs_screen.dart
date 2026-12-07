@@ -147,7 +147,7 @@ class _LogsScreenState extends State<LogsScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   int _selectedTab = 0; // 0 = Logs, 1 = Upcoming
-  int _timeExpansionStage = 0; // 0 = Last 7 days, 1 = This Month, 2 = Last 2 Months, 3 = Last 3 Months...
+  int _timeExpansionStage = 0; // 0 = Last 30 days, 1 = Last 2 Months, 2 = Last 3 Months...
 
   DateTimeRange? _customDateRange;
   bool _logsDateFilterCleared = false;
@@ -189,7 +189,7 @@ class _LogsScreenState extends State<LogsScreen> {
   static final ValueNotifier<int> resetToDefaultFiltersNotifier = ValueNotifier<int>(0);
 
   /// Resets session and active filters to default settings:
-  /// Stage 0 date range (Last 7 Days), conciseLogs: true, no category/tag filters.
+  /// Stage 0 date range (Last 30 Days), conciseLogs: true, no category/tag filters.
   static void resetToDefaultFilters() {
     final now = DateTime.now();
     final defaultRange = _getDateRangeForStage(0, now);
@@ -254,15 +254,15 @@ class _LogsScreenState extends State<LogsScreen> {
     DateTime start;
 
     if (stage == 0) {
-      start = today.subtract(const Duration(days: 6));
+      start = today.subtract(const Duration(days: 29));
     } else if (stage == 1) {
-      final startOf7Days = today.subtract(const Duration(days: 6));
-      final startOfMonth = DateTime(today.year, today.month, 1);
-      start = startOfMonth.isBefore(startOf7Days)
-          ? startOfMonth
-          : DateTime(today.year, today.month - 1, 1);
+      final startOf30Days = today.subtract(const Duration(days: 29));
+      final startOf2Months = DateTime(today.year, today.month - 1, 1);
+      start = startOf2Months.isBefore(startOf30Days)
+          ? startOf2Months
+          : DateTime(today.year, today.month - 2, 1);
     } else {
-      final monthsBack = stage;
+      final monthsBack = stage + 1;
       start = DateTime(today.year, today.month - (monthsBack - 1), 1);
     }
 
@@ -271,13 +271,9 @@ class _LogsScreenState extends State<LogsScreen> {
 
   String _getNextStageLabel() {
     if (_timeExpansionStage == 0) {
-      return 'This Month';
-    } else if (_timeExpansionStage == 1) {
       return 'Last 2 Months';
-    } else if (_timeExpansionStage == 2) {
-      return 'Last 3 Months';
     } else {
-      return 'Last ${_timeExpansionStage + 1} Months';
+      return 'Last ${_timeExpansionStage + 2} Months';
     }
   }
 
@@ -298,9 +294,9 @@ class _LogsScreenState extends State<LogsScreen> {
     final today = DateTime(now.year, now.month, now.day);
 
     // Past / historical labels
-    final expected7Days = today.subtract(const Duration(days: 6));
-    if (range.start == expected7Days && range.end == today) {
-      return 'Last 7 Days';
+    final expected30Days = today.subtract(const Duration(days: 29));
+    if (range.start == expected30Days && range.end == today) {
+      return 'Last 30 Days';
     }
     final startOfMonth = DateTime(today.year, today.month, 1);
     if (range.start == startOfMonth && range.end == today) {

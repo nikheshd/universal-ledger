@@ -182,6 +182,18 @@ class HomeLayoutService {
   static final Map<String, String> dashboardTitles = <String, String>{};
 
   static const String goalDashPrefix = 'goal_dash_';
+  static const String customDashPrefix = 'custom_dash_';
+
+  /// Builds the canonical Home section ID for a custom dashboard.
+  static String customDashboardSectionId(String dashboardId) =>
+      '$customDashPrefix$dashboardId';
+
+  /// Parses a `custom_dash_<id>` Home section ID into the dashboard ID.
+  static String? parseCustomSection(String sectionId) {
+    if (!sectionId.startsWith(customDashPrefix)) return null;
+    final id = sectionId.substring(customDashPrefix.length);
+    return id.isEmpty ? null : id;
+  }
 
   /// Builds the canonical Home section ID for a goal dashboard.
   ///
@@ -243,6 +255,16 @@ class HomeLayoutService {
         icon: Icons.track_changes_rounded,
       );
     }
+    final customId = parseCustomSection(id);
+    if (customId != null) {
+      final title = dashboardTitles[id] ?? 'Custom Dashboard';
+      return HomeSectionDefinition(
+        id: id,
+        title: title,
+        description: 'Custom dashboard card on your home screen.',
+        icon: Icons.dashboard_customize_outlined,
+      );
+    }
     for (final def in definitions) {
       if (def.id == id) return def;
     }
@@ -252,6 +274,52 @@ class HomeLayoutService {
   /// Checks whether a goal is currently pinned/added and visible on Home.
   static bool isGoalAdded(String goalId) {
     return isGoalDashboardAdded(goalId, GoalDashboardConfig.defaultCurrentId);
+  }
+
+  /// Checks whether a specific custom dashboard is pinned and visible on Home.
+  static bool isCustomDashboardAdded(String dashboardId) {
+    final targetId = customDashboardSectionId(dashboardId);
+    return layoutNotifier.value.any((s) => s.id == targetId && s.isVisible);
+  }
+
+  /// Adds or unhides a custom dashboard card on Home.
+  static Future<void> addCustomDashboardSection(
+    String dashboardId, {
+    String? title,
+    int colSpan = 3,
+    int rowSpan = 1,
+    SharedPreferences? prefsOverride,
+  }) async {
+    final targetId = customDashboardSectionId(dashboardId);
+    if (title != null && title.isNotEmpty) {
+      dashboardTitles[targetId] = title;
+    }
+    final current = List<HomeSectionConfig>.from(layoutNotifier.value);
+    final idx = current.indexWhere((s) => s.id == targetId);
+    if (idx != -1) {
+      current[idx] = current[idx].copyWith(isVisible: true, resetHeight: true);
+    } else {
+      current.add(
+        HomeSectionConfig(
+          id: targetId,
+          isVisible: true,
+          colSpan: colSpan,
+          rowSpan: rowSpan,
+        ),
+      );
+    }
+    await saveLayout(current, prefsOverride: prefsOverride);
+  }
+
+  /// Removes a custom dashboard card from Home.
+  static Future<void> removeCustomDashboardSection(
+    String dashboardId, {
+    SharedPreferences? prefsOverride,
+  }) async {
+    final targetId = customDashboardSectionId(dashboardId);
+    final current = List<HomeSectionConfig>.from(layoutNotifier.value);
+    current.removeWhere((s) => s.id == targetId);
+    await saveLayout(current, prefsOverride: prefsOverride);
   }
 
   /// Checks whether a specific goal dashboard is pinned and visible on Home.

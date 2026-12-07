@@ -127,7 +127,11 @@ class _BootupAnimatedCardState extends State<BootupAnimatedCard>
     }
 
     if ((!oldWidget.dataReady && widget.dataReady) ||
-        (!oldWidget.enabled && widget.enabled)) {
+        (!oldWidget.enabled && widget.enabled) ||
+        (!_hasCompletedLocally &&
+            !_controller.isAnimating &&
+            widget.dataReady &&
+            widget.enabled)) {
       _scheduleVisibilityCheck();
     }
   }
@@ -182,18 +186,18 @@ class _BootupAnimatedCardState extends State<BootupAnimatedCard>
     final bottomRight = renderObject.localToGlobal(Offset(size.width, size.height));
     final cardRect = Rect.fromPoints(topLeft, bottomRight);
 
-    Rect viewportRect;
+    final mq = MediaQuery.maybeOf(context);
+    final screenSize = mq?.size ?? const Size(800, 1200);
+    final screenRect = Rect.fromLTWH(0, 0, screenSize.width, screenSize.height);
+
+    Rect viewportRect = screenRect;
     final RenderObject? viewport = RenderAbstractViewport.maybeOf(renderObject);
     if (viewport is RenderBox && viewport.hasSize && viewport.attached) {
       final vTopLeft = viewport.localToGlobal(Offset.zero);
       final vBottomRight = viewport.localToGlobal(
         Offset(viewport.size.width, viewport.size.height),
       );
-      viewportRect = Rect.fromPoints(vTopLeft, vBottomRight);
-    } else {
-      final mq = MediaQuery.maybeOf(context);
-      final screenSize = mq?.size ?? const Size(800, 1200);
-      viewportRect = Rect.fromLTWH(0, 0, screenSize.width, screenSize.height);
+      viewportRect = Rect.fromPoints(vTopLeft, vBottomRight).intersect(screenRect);
     }
 
     final intersection = cardRect.intersect(viewportRect);
@@ -202,14 +206,14 @@ class _BootupAnimatedCardState extends State<BootupAnimatedCard>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled || _isAutomatedTest || _hasCompletedLocally) {
-      return widget.builder(context, 1.0);
-    }
+    final bool settled =
+        !widget.enabled || _isAutomatedTest || _hasCompletedLocally;
 
     return AnimatedBuilder(
       animation: _curved,
       builder: (context, _) {
-        return widget.builder(context, _curved.value.clamp(0.0, 1.0));
+        final progress = settled ? 1.0 : _curved.value.clamp(0.0, 1.0);
+        return widget.builder(context, progress);
       },
     );
   }

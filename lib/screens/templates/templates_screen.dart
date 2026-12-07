@@ -32,22 +32,14 @@ class TemplatesScreen extends StatefulWidget {
 
 class _TemplatesScreenState extends State<TemplatesScreen> {
   bool _isReorderMode = false;
-  List<String>? _customOrder;
   final Set<String> _selectedPresetIds = {};
 
   @override
   void initState() {
     super.initState();
-    _loadCustomOrder();
-  }
-
-  Future<void> _loadCustomOrder() async {
-    final order = await CategoryOrderService.loadOrder();
-    if (mounted) {
-      setState(() {
-        _customOrder = order;
-      });
-    }
+    CategoryOrderService.loadOrder().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _onReorder(int oldIndex, int newIndex, List<Template> currentTemplates) {
@@ -60,9 +52,6 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     list.insert(newIndex, item);
 
     final newIds = list.map((t) => t.id).toList();
-    setState(() {
-      _customOrder = newIds;
-    });
     CategoryOrderService.saveOrder(newIds);
   }
 
@@ -626,13 +615,15 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                           return _buildEmptyStateWithDefaultCategories(context, styles);
                         }
 
-                        final orderedTemplates = CategoryOrderService.sortTemplates(
-                          templates: allTemplates,
-                          getId: (t) => t.id,
-                          order: _customOrder,
-                        );
+                        return ValueListenableBuilder<int>(
+                          valueListenable: CategoryOrderService.orderVersion,
+                          builder: (context, _, _) {
+                            final orderedTemplates = CategoryOrderService.sortTemplates(
+                              templates: allTemplates,
+                              getId: (t) => t.id,
+                            );
 
-                        return ReorderableListView.builder(
+                            return ReorderableListView.builder(
                           buildDefaultDragHandles: false,
                           padding: EdgeInsets.fromLTRB(
                             styles?.spacingMedium ?? 16.0,
@@ -667,6 +658,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                                 reorderIndex: index,
                               ),
                             );
+                          },
+                        );
                           },
                         );
                       },

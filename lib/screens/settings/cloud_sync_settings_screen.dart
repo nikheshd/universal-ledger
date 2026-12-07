@@ -7,6 +7,7 @@ import '../../blocs/auth/auth_state.dart';
 import '../../blocs/cloud_backup/cloud_backup_bloc.dart';
 import '../../models/auth_user.dart';
 import '../../models/drive_backup_file.dart';
+import '../../services/backup/auto_backup_scheduler.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_haptics.dart';
 import '../../widgets/app_notification.dart';
@@ -1023,7 +1024,7 @@ class _CloudSyncSettingsScreenState extends State<CloudSyncSettingsScreen> {
                   enabled
                       ? (frequencyDays == 1
                           ? 'Backs up everyday, retaining max $maxBackups'
-                          : 'Backs up every $frequencyDays days, retaining max $maxBackups')
+                          : 'Backs up ${AutoBackupScheduler.formatFrequencyLabel(frequencyDays).toLowerCase()}, retaining max $maxBackups')
                       : 'Disabled — manual backups only',
                   style: textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
@@ -1050,30 +1051,53 @@ class _CloudSyncSettingsScreenState extends State<CloudSyncSettingsScreen> {
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  DropdownButton<int>(
-                    key: const Key('auto_backup_frequency_dropdown'),
-                    value: [1, 3, 7, 14, 30].contains(frequencyDays) ? frequencyDays : null,
-                    hint: Text(frequencyDays == 1 ? 'Every day' : '$frequencyDays days'),
-                    underline: const SizedBox.shrink(),
-                    borderRadius: BorderRadius.circular(styles.radiusSmall),
-                    items: [
-                      const DropdownMenuItem(value: 1, child: Text('Every day')),
-                      const DropdownMenuItem(value: 3, child: Text('Every 3 days')),
-                      const DropdownMenuItem(value: 7, child: Text('Every 7 days')),
-                      const DropdownMenuItem(value: 14, child: Text('Every 14 days')),
-                      const DropdownMenuItem(value: 30, child: Text('Every 30 days')),
-                      const DropdownMenuItem(value: -1, child: Text('Custom...')),
-                    ],
-                    onChanged: (int? val) async {
-                      if (val == null) return;
-                      if (val == -1) {
-                        _showCustomDaysDialog(context, cloudBloc, frequencyDays);
-                      } else {
-                        cloudBloc.add(UpdateAutoBackupSettingsRequested(frequencyDays: val));
-                      }
-                    },
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 148),
+                    child: DropdownButton<int>(
+                      key: const Key('auto_backup_frequency_dropdown'),
+                      isExpanded: true,
+                      alignment: AlignmentDirectional.centerEnd,
+                      value: [-3, -6, -12, 1, 3, 7, 14, 30].contains(frequencyDays)
+                          ? frequencyDays
+                          : null,
+                      hint: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Text(
+                          AutoBackupScheduler.formatFrequencyLabel(frequencyDays),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      underline: const SizedBox.shrink(),
+                      borderRadius: BorderRadius.circular(styles.radiusSmall),
+                      items: const [
+                        DropdownMenuItem(value: -3, alignment: AlignmentDirectional.centerEnd, child: Text('Every 3 hours', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: -6, alignment: AlignmentDirectional.centerEnd, child: Text('Every 6 hours', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: -12, alignment: AlignmentDirectional.centerEnd, child: Text('Every 12 hours', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 1, alignment: AlignmentDirectional.centerEnd, child: Text('Every day', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 3, alignment: AlignmentDirectional.centerEnd, child: Text('Every 3 days', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 7, alignment: AlignmentDirectional.centerEnd, child: Text('Every 7 days', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 14, alignment: AlignmentDirectional.centerEnd, child: Text('Every 14 days', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 30, alignment: AlignmentDirectional.centerEnd, child: Text('Every 30 days', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: -100, alignment: AlignmentDirectional.centerEnd, child: Text('Custom...', overflow: TextOverflow.ellipsis)),
+                      ],
+                      onChanged: (int? val) async {
+                        if (val == null) return;
+                        if (val == -100) {
+                          _showCustomDaysDialog(
+                            context,
+                            cloudBloc,
+                            frequencyDays > 0 ? frequencyDays : 7,
+                          );
+                        } else {
+                          cloudBloc.add(UpdateAutoBackupSettingsRequested(frequencyDays: val));
+                        }
+                      },
+                    ),
                   ),
                 ],
               ),

@@ -35,6 +35,7 @@ class PreferencesService {
   static const String keyMaxCloudBackups = 'pref_max_cloud_backups';
   static const String keyLastAutoBackupTime = 'pref_last_auto_backup_time';
   static const String keyLastSignInPromptTime = 'pref_last_sign_in_prompt_time';
+  static const String keyLastNotificationPromptTime = 'pref_last_notification_prompt_time';
   static const String keyDebugLoggingEnabled = 'pref_debug_logging_enabled';
 
   static const int defaultSignInPromptCooldownDays = 7;
@@ -93,6 +94,7 @@ class PreferencesService {
     keyMaxCloudBackups,
     keyLastAutoBackupTime,
     keyLastSignInPromptTime,
+    keyLastNotificationPromptTime,
   ];
 
   static const String _keyThemeMode = keyThemeMode;
@@ -690,6 +692,17 @@ class PreferencesService {
     } catch (_) {}
   }
 
+  /// Returns `true` if [lastPrompt] is `null` or [cooldownDays] have elapsed.
+  static bool _shouldShowPromptWithCooldown(
+    DateTime? lastPrompt,
+    DateTime? now,
+    int cooldownDays,
+  ) {
+    if (lastPrompt == null) return true;
+    final current = now ?? DateTime.now();
+    return current.difference(lastPrompt) >= Duration(days: cooldownDays);
+  }
+
   /// Returns `true` if the sign-in prompt has never been shown or [cooldownDays]
   /// have elapsed since the last prompt.
   static Future<bool> shouldShowSignInPrompt({
@@ -697,9 +710,37 @@ class PreferencesService {
     int cooldownDays = defaultSignInPromptCooldownDays,
   }) async {
     final lastPrompt = await getLastSignInPromptTime();
-    if (lastPrompt == null) return true;
-    final current = now ?? DateTime.now();
-    return current.difference(lastPrompt) >= Duration(days: cooldownDays);
+    return _shouldShowPromptWithCooldown(lastPrompt, now, cooldownDays);
+  }
+
+  /// Loads the timestamp when the user was last prompted for notification permission.
+  static Future<DateTime?> getLastNotificationPromptTime() async {
+    try {
+      final prefs = await _getPrefs();
+      final str = prefs.getString(keyLastNotificationPromptTime);
+      if (str != null) return DateTime.tryParse(str);
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Persists the timestamp when the user was last prompted for notification permission.
+  static Future<void> setLastNotificationPromptTime(DateTime time) async {
+    try {
+      final prefs = await _getPrefs();
+      await prefs.setString(keyLastNotificationPromptTime, time.toIso8601String());
+    } catch (_) {}
+  }
+
+  /// Returns `true` if the notification permission prompt has never been shown
+  /// or [cooldownDays] have elapsed since the last prompt.
+  static Future<bool> shouldShowNotificationPrompt({
+    DateTime? now,
+    int cooldownDays = defaultSignInPromptCooldownDays,
+  }) async {
+    final lastPrompt = await getLastNotificationPromptTime();
+    return _shouldShowPromptWithCooldown(lastPrompt, now, cooldownDays);
   }
 
   /// Loads whether local debug logging is enabled (default: false).

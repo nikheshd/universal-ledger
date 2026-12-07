@@ -10,7 +10,7 @@ Goal dashboards
 3.Custom dashboards designs
 Pie chart
 
-4.Icon designs to signify each dashboard - not needed
+4.Icon designs to signify each dashboard
 Redirect add card for dashboads to dashboard tab - not needed I guess
 
 5.Dashboard tab filters
@@ -18,6 +18,7 @@ Redirect add card for dashboads to dashboard tab - not needed I guess
 App widgets
 Activity calander - done
 Goal cards
+Request Permissions after app install
 
 
 

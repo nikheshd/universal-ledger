@@ -1395,6 +1395,54 @@ void main() {
         ),
         isFalse,
       );
+
+      // Hourly intervals (-3, -6, -12)
+      expect(AutoBackupScheduler.formatFrequencyLabel(-3), 'Every 3 hours');
+      expect(AutoBackupScheduler.formatFrequencyLabel(-6), 'Every 6 hours');
+      expect(AutoBackupScheduler.formatFrequencyLabel(-12), 'Every 12 hours');
+      expect(AutoBackupScheduler.formatFrequencyLabel(1), 'Every day');
+      expect(AutoBackupScheduler.formatFrequencyLabel(7), 'Every 7 days');
+
+      expect(
+        AutoBackupScheduler.isBackupDue(
+          lastBackupTime: now.subtract(const Duration(hours: 2)),
+          frequencyDays: -3,
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        AutoBackupScheduler.isBackupDue(
+          lastBackupTime: now.subtract(const Duration(hours: 2, minutes: 50)),
+          frequencyDays: -3,
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        AutoBackupScheduler.isBackupDue(
+          lastBackupTime: now.subtract(const Duration(hours: 6)),
+          frequencyDays: -6,
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        AutoBackupScheduler.isBackupDue(
+          lastBackupTime: now.subtract(const Duration(hours: 11)),
+          frequencyDays: -12,
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        AutoBackupScheduler.isBackupDue(
+          lastBackupTime: now.subtract(const Duration(hours: 12)),
+          frequencyDays: -12,
+          now: now,
+        ),
+        isTrue,
+      );
     });
 
     test('CloudBackupBloc sets needsDriveReauth without emitting error toast on silent startup check', () async {
@@ -1435,6 +1483,27 @@ void main() {
       );
       expect(
         await PreferencesService.shouldShowSignInPrompt(
+          now: now.add(const Duration(days: 7)),
+        ),
+        isTrue,
+      );
+    });
+
+    test('PreferencesService.shouldShowNotificationPrompt enforces 7-day cooldown', () async {
+      SharedPreferences.setMockInitialValues({});
+      final now = DateTime(2026, 11, 27, 12, 0);
+
+      expect(await PreferencesService.shouldShowNotificationPrompt(now: now), isTrue);
+
+      await PreferencesService.setLastNotificationPromptTime(now);
+      expect(
+        await PreferencesService.shouldShowNotificationPrompt(
+          now: now.add(const Duration(days: 6)),
+        ),
+        isFalse,
+      );
+      expect(
+        await PreferencesService.shouldShowNotificationPrompt(
           now: now.add(const Duration(days: 7)),
         ),
         isTrue,

@@ -103,7 +103,18 @@ class AutoBackupScheduler {
     }
   }
 
+  /// Formats a stored frequency value (`< 0` for hours, `> 0` for days) for display.
+  static String formatFrequencyLabel(int frequencyValue) {
+    if (frequencyValue < 0) {
+      final hours = frequencyValue.abs();
+      return hours == 1 ? 'Every hour' : 'Every $hours hours';
+    }
+    return frequencyValue == 1 ? 'Every day' : 'Every $frequencyValue days';
+  }
+
   /// Evaluates whether enough time has elapsed since [lastBackupTime] for [frequencyDays].
+  ///
+  /// Positive values represent days; negative values (`-3`, `-6`, `-12`) represent hours.
   static bool isBackupDue({
     required DateTime? lastBackupTime,
     required int frequencyDays,
@@ -111,6 +122,11 @@ class AutoBackupScheduler {
   }) {
     if (lastBackupTime == null) return true;
     final current = now ?? DateTime.now();
+    if (frequencyDays < 0) {
+      final requiredInterval =
+          Duration(hours: frequencyDays.abs()) - const Duration(minutes: 15);
+      return current.difference(lastBackupTime) >= requiredInterval;
+    }
     // Use exact Duration comparison so 6d 23h doesn't truncate prematurely,
     // while giving a small 1-hour grace window for periodic Doze jitter.
     final requiredInterval = Duration(days: frequencyDays) - const Duration(hours: 1);
@@ -129,12 +145,17 @@ class AutoBackupScheduler {
         return;
       }
 
-      // Check every 12 hours when connected to internet; inside the worker,
-      // `isBackupDue` enforces the user's configured `frequencyDays` (1, 3, 7, etc.).
+      final freqValue = await PreferencesService.getAutoBackupFrequencyDays();
+      final workerPeriod = freqValue < 0
+          ? Duration(hours: freqValue.abs().clamp(1, 12))
+          : const Duration(hours: 12);
+
+      // Run periodic check at `workerPeriod` (3h/6h/12h); inside the worker,
+      // `isBackupDue` enforces the user's configured frequency.
       await Workmanager().registerPeriodicTask(
         kAutoBackupUniqueName,
         kAutoBackupTaskName,
-        frequency: const Duration(hours: 12),
+        frequency: workerPeriod,
         initialDelay: const Duration(minutes: 15),
         constraints: Constraints(
           networkType: NetworkType.connected,

@@ -26,7 +26,6 @@ import 'create_goal_screen.dart';
 import 'export_goal_modal.dart';
 import 'goal_period_drill_down_sheet.dart';
 import 'template_detail_screen.dart';
-import '../home/home_goal_card.dart';
 import '../logs/edit_log_bottom_sheet.dart';
 import '../logs/log_card.dart';
 import '../../utils/date_header_helper.dart';
@@ -1576,81 +1575,32 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
         return ValueListenableBuilder<List<HomeSectionConfig>>(
           valueListenable: HomeLayoutService.layoutNotifier,
           builder: (context, _, _) {
-            final dashboards = GoalDashboardService.getDashboardsForGoal(goal);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final cfg in dashboards) ...[
-                  if (cfg.variant == GoalDashboardVariant.currentProgress ||
-                      cfg.variant == GoalDashboardVariant.ultraCompact)
-                    HomeGoalCard(
-                      goal: goal,
-                      template: widget.template,
-                      goalsState: goalsState,
-                      logs: logs,
-                      hideProgressBar:
-                          cfg.variant == GoalDashboardVariant.ultraCompact,
-                      bootupAnimationsEnabled: false,
-                      isPinned: HomeLayoutService.isGoalDashboardAdded(goal.id, cfg.id),
-                      onTogglePin: () async {
-                        final pinned = HomeLayoutService.isGoalDashboardAdded(goal.id, cfg.id);
-                        if (pinned) {
-                          await HomeLayoutService.removeGoalDashboardSection(goal.id, cfg.id);
-                        } else {
-                          await HomeLayoutService.addGoalDashboardSection(
-                            goal.id,
-                            cfg.id,
-                            title: goal.title,
-                          );
-                        }
-                      },
-                      onTap: () {
-                        GoalPeriodDrillDownSheet.showFromHome(
-                          context: context,
-                          goal: goal,
-                          template: widget.template,
-                          logs: logs,
-                          allVersions: goalsState.getVersions(goal.id),
-                          activeVersion: goalsState.getActiveVersion(goal.id),
-                        );
-                      },
-                    )
-                  else
-                    GoalDashboardChartCard(
-                      goal: goal,
-                      template: widget.template,
-                      goalsState: goalsState,
-                      logs: logs,
-                      config: cfg,
-                      isPinned: HomeLayoutService.isGoalDashboardAdded(goal.id, cfg.id),
-                      animationProgress: 1.0,
-                      onTogglePin: () async {
-                        final pinned = HomeLayoutService.isGoalDashboardAdded(goal.id, cfg.id);
-                        if (pinned) {
-                          await HomeLayoutService.removeGoalDashboardSection(goal.id, cfg.id);
-                        } else {
-                          await HomeLayoutService.addGoalDashboardSection(
-                            goal.id,
-                            cfg.id,
-                            title: '${goal.title} · ${cfg.effectiveTitle}',
-                          );
-                        }
-                      },
-                      onTap: () {
-                        GoalPeriodDrillDownSheet.showFromHome(
-                          context: context,
-                          goal: goal,
-                          template: widget.template,
-                          logs: logs,
-                          allVersions: goalsState.getVersions(goal.id),
-                          activeVersion: goalsState.getActiveVersion(goal.id),
-                          dashboardConfig: cfg,
-                        );
-                      },
-                    ),
-                  const SizedBox(height: 12),
-                ],
-              ],
+            final defaultCfg =
+                GoalDashboardEligibility.defaultCurrentDashboard(goal);
+            final isPinned = HomeLayoutService.isGoalAdded(goal.id);
+            return HomeGoalDashboardSwitcher(
+              goal: goal,
+              template: widget.template,
+              goalsState: goalsState,
+              logs: logs,
+              initialConfig: defaultCfg,
+              now: DateTime.now(),
+              bootupEpoch: 0,
+              bootupCoordinator: null,
+              scrollController: null,
+              bootupAnimationsEnabled: false,
+              bootupDataReady: true,
+              isPinned: isPinned,
+              onTogglePin: () async {
+                if (isPinned) {
+                  await HomeLayoutService.removeGoalSection(goal.id);
+                } else {
+                  await HomeLayoutService.addGoalSection(
+                    goal.id,
+                    goalTitle: goal.title,
+                  );
+                }
+              },
             );
           },
         );

@@ -13,6 +13,7 @@ import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
 import '../../blocs/logs/logs_state.dart';
 import '../../blocs/notifications/notifications_bloc.dart';
+import '../../blocs/notifications/notifications_event.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/templates/templates_event.dart';
@@ -21,6 +22,7 @@ import '../../database/database.dart';
 import '../../models/app_preferences.dart';
 import '../../services/category_order_service.dart';
 import '../../services/home_layout_service.dart';
+import '../../services/logging/app_logger.dart';
 import '../../services/overview_config_service.dart';
 import '../../utils/app_haptics.dart';
 import '../../services/preferences/preferences_service.dart';
@@ -38,10 +40,14 @@ import '../templates/import_logs_modal.dart';
 import 'activity_hub_widget.dart';
 import 'calendar_card.dart';
 import 'day_inspection_sheet.dart';
+import '../../models/custom_dashboard_models.dart';
 import '../../models/goal_dashboard_models.dart';
 import '../../models/goal_models.dart';
+import '../../services/custom_dashboard_service.dart';
 import '../../services/goal_dashboard_service.dart';
+import '../../widgets/custom_charts/custom_dashboard_card.dart';
 import '../../widgets/goal_charts/goal_dashboard_card.dart';
+import '../settings/create_custom_dashboard_sheet.dart';
 import 'overview_card.dart';
 
 /// The Home Screen serves as Vidha's daily hub and front door.
@@ -98,12 +104,16 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedTemplateId; // null represents "All Categories"
   bool _isEditMode = false;
   bool _interactiveSignInInitiated = false;
+  bool _pendingNotificationPromptAfterAuth = false;
   bool _signInPromptCheckedThisSession = false;
+  bool _notificationPromptCheckedThisSession = false;
   late int _greetingSeed;
   final ScrollController _scrollController = ScrollController();
   final BootupAnimationCoordinator _bootupCoordinator = BootupAnimationCoordinator();
   bool _bootupFallbackReady = false;
+  bool _homeServicesReady = false;
   Timer? _bootupFallbackTimer;
+  String? _lastSwapTargetId;
 
   @override
   void initState() {
@@ -111,7 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
     HomeScreen._activeInstance = this;
     _greetingSeed = widget.greetingSeed ?? (DateTime.now().millisecondsSinceEpoch % 100000);
     if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
-      _bootupFallbackTimer = Timer(const Duration(milliseconds: 350), () {
+      _bootupFallbackTimer = Timer(const Duration(milliseconds: 450), () {
         if (mounted && !_bootupFallbackReady) {
           setState(() {
             _bootupFallbackReady = true;
@@ -120,18 +130,20 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     } else {
       _bootupFallbackReady = true;
+      _homeServicesReady = true;
     }
-    CategoryOrderService.loadOrder().then((_) {
-      if (mounted) setState(() {});
-    });
-    HomeLayoutService.loadLayout().then((_) {
-      if (mounted) setState(() {});
-    });
-    GoalDashboardService.loadDashboards().then((_) {
-      if (mounted) setState(() {});
-    });
-    OverviewConfigService.loadConfig().then((_) {
-      if (mounted) setState(() {});
+    Future.wait([
+      CategoryOrderService.loadOrder(),
+      HomeLayoutService.loadLayout(),
+      GoalDashboardService.loadDashboards(),
+      CustomDashboardService.loadDashboards(),
+      OverviewConfigService.loadConfig(),
+    ]).then((_) {
+      if (mounted) {
+        setState(() {
+          _homeServicesReady = true;
+        });
+      }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -139,6 +151,8 @@ class _HomeScreenState extends State<HomeScreen> {
         final authState = context.read<AuthBloc>().state;
         if (authState is Unauthenticated && authState.errorMessage == null) {
           _maybeShowSignInPrompt();
+        } else if (authState is Authenticated && _shouldEvaluateSignInPrompt) {
+          _maybeRequestNotificationPermission();
         }
       } catch (_) {}
     });
@@ -162,14 +176,22 @@ class _HomeScreenState extends State<HomeScreen> {
     final shouldShow = await PreferencesService.shouldShowSignInPrompt(
       now: widget.testTime,
     );
-    if (!shouldShow || !mounted) return;
+    if (!shouldShow || !mounted) {
+      await _maybeRequestNotificationPermission();
+      return;
+    }
 
     final authBloc = context.read<AuthBloc>();
-    if (authBloc.state is! Unauthenticated) return;
+    if (authBloc.state is! Unauthenticated) {
+      await _maybeRequestNotificationPermission();
+      return;
+    }
 
     // Record timestamp before showing so dismissing or closing the app respects the cooldown.
     await PreferencesService.setLastSignInPromptTime(widget.testTime ?? DateTime.now());
     if (!mounted) return;
+
+    bool startedSignInFromSheet = false;
 
     final styles = Theme.of(context).extension<AppStyles>() ?? const AppStyles();
     final colorScheme = Theme.of(context).colorScheme;
@@ -236,6 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: const Icon(Icons.login_rounded),
                     label: const Text('Continue with Google'),
                     onPressed: () {
+                      startedSignInFromSheet = true;
                       Navigator.of(sheetCtx).pop();
                       _interactiveSignInInitiated = true;
                       authBloc.add(const AuthSignInRequested());
@@ -257,6 +280,46 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       },
     );
+
+    if (!mounted) return;
+    if (startedSignInFromSheet) {
+      // Wait for the Google Sign-In popup to finish before triggering OS notification dialog.
+      _pendingNotificationPromptAfterAuth = true;
+    } else {
+      await _maybeRequestNotificationPermission();
+    }
+  }
+
+  /// Directly triggers the OS notification permission dialog when not yet granted
+  /// and the 7-day prompt cooldown has elapsed.
+  Future<void> _maybeRequestNotificationPermission() async {
+    if (_notificationPromptCheckedThisSession || !_shouldEvaluateSignInPrompt) {
+      return;
+    }
+    _notificationPromptCheckedThisSession = true;
+
+    if (!mounted) return;
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+    if (!isCurrentRoute) return;
+
+    NotificationsBloc? notifBloc;
+    try {
+      notifBloc = context.read<NotificationsBloc>();
+    } catch (_) {}
+    if (notifBloc == null || notifBloc.state.osPermissionGranted) return;
+
+    final shouldPrompt = await PreferencesService.shouldShowNotificationPrompt(
+      now: widget.testTime,
+    );
+    if (!shouldPrompt || !mounted) return;
+
+    await PreferencesService.setLastNotificationPromptTime(
+      widget.testTime ?? DateTime.now(),
+    );
+    if (!mounted) return;
+
+    AppLogger.info('HomeScreen', 'Requesting post-install OS notification permission');
+    notifBloc.add(const RequestNotificationPermissionRequested());
   }
 
   @override
@@ -305,6 +368,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) setState(() {});
     });
     GoalDashboardService.loadDashboards().then((_) {
+      if (mounted) setState(() {});
+    });
+    CustomDashboardService.loadDashboards().then((_) {
       if (mounted) setState(() {});
     });
     OverviewConfigService.loadConfig().then((_) {
@@ -480,6 +546,24 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                     ),
                     const Divider(height: 10),
+                    // Custom Dashboard option
+                    ListTile(
+                      key: const Key('add_card_custom_dashboard'),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: colorScheme.primaryContainer,
+                        child: Icon(Icons.dashboard_customize_outlined, color: colorScheme.onPrimaryContainer, size: 18),
+                      ),
+                      title: const Text('Custom Dashboard', style: TextStyle(fontWeight: FontWeight.w600)),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _showSelectCustomDashboardToAddSheet(context, templates);
+                      },
+                    ),
+                    const Divider(height: 10),
                     // Spacing Card option (can add any number of spacing cards)
                     ListTile(
                       key: const Key('add_card_spacing'),
@@ -601,6 +685,147 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _showSelectCustomDashboardToAddSheet(
+    BuildContext context,
+    List<Template> templates,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final templateMap = {for (final t in templates) t.id: t};
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final dashboards = CustomDashboardService.dashboardsNotifier.value;
+        return Material(
+          color: colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Custom Dashboards',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.add_rounded, size: 16),
+                        label: const Text('New'),
+                        onPressed: () async {
+                          Navigator.of(ctx).pop();
+                          final picked =
+                              await CategoryPickerModal.showForDashboard(
+                            context,
+                            templates: templates,
+                          );
+                          if (picked.cancelled || !context.mounted) return;
+                          await CreateCustomDashboardSheet.show(
+                            context,
+                            initialTemplateIds:
+                                picked.templates.map((t) => t.id).toList(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (dashboards.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Center(
+                        child: Text(
+                          'No custom dashboards yet. Tap New to create one.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    )
+                  else
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.of(ctx).size.height * 0.45,
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: dashboards.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, index) {
+                          final d = dashboards[index];
+                          final t = d.templateId != null
+                              ? templateMap[d.templateId!]
+                              : null;
+                          final added =
+                              HomeLayoutService.isCustomDashboardAdded(d.id);
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: colorScheme.primaryContainer,
+                              child: t?.icon != null
+                                  ? Text(t!.icon!)
+                                  : Icon(
+                                      Icons.dashboard_customize_outlined,
+                                      size: 16,
+                                      color: colorScheme.onPrimaryContainer,
+                                    ),
+                            ),
+                            title: Text(
+                              d.title,
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: Text(
+                              '${d.variant.label} • ${t?.name ?? 'All Categories'}',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            trailing: added
+                                ? Icon(Icons.check_rounded, color: colorScheme.primary)
+                                : IconButton(
+                                    icon: const Icon(Icons.add_circle_outline_rounded),
+                                    onPressed: () async {
+                                      await HomeLayoutService
+                                          .addCustomDashboardSection(
+                                        d.id,
+                                        title: d.title,
+                                      );
+                                      if (ctx.mounted) Navigator.of(ctx).pop();
+                                    },
+                                  ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _showSelectGoalToAddSheet(
     BuildContext context,
     GoalsState? goalsState,
@@ -662,73 +887,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         itemBuilder: (_, index) {
                           final goal = allGoals[index];
                           final template = templateMap[goal.templateId];
-                          final dashboards = GoalDashboardService.getDashboardsForGoal(goal);
                           final catColor = template?.colorSeed != null
                               ? Color(template!.colorSeed!)
                               : colorScheme.primary;
+                          final isAlreadyAdded = HomeLayoutService.isGoalAdded(goal.id);
 
-                          if (dashboards.length == 1) {
-                            final isAlreadyAdded = HomeLayoutService.isGoalAdded(goal.id);
-                            return ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: CircleAvatar(
-                                radius: 16,
-                                backgroundColor: catColor.withValues(alpha: 0.15),
-                                child: template?.icon != null
-                                    ? Text(template!.icon!, style: const TextStyle(fontSize: 14))
-                                    : Icon(Icons.track_changes_rounded, color: catColor, size: 16),
-                              ),
-                              title: Text(
-                                goal.title,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: isAlreadyAdded ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
-                                ),
-                              ),
-                              subtitle: Text(
-                                template?.name ?? 'Category',
-                                style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                              ),
-                              trailing: isAlreadyAdded
-                                  ? Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: colorScheme.surfaceContainerHighest,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        'Added',
-                                        style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                                      ),
-                                    )
-                                  : FilledButton.tonalIcon(
-                                      style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-                                      icon: const Icon(Icons.add_rounded, size: 16),
-                                      label: const Text('Add'),
-                                      onPressed: () async {
-                                        AppHaptics.confirm();
-                                        Navigator.of(ctx).pop();
-                                        await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
-                                        if (mounted) {
-                                          setState(() {});
-                                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                                            if (_scrollController.hasClients) {
-                                              _scrollController.animateTo(
-                                                _scrollController.position.maxScrollExtent,
-                                                duration: const Duration(milliseconds: 300),
-                                                curve: Curves.easeOut,
-                                              );
-                                            }
-                                          });
-                                        }
-                                      },
-                                    ),
-                            );
-                          }
-
-                          return ExpansionTile(
-                            tilePadding: EdgeInsets.zero,
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
                             leading: CircleAvatar(
                               radius: 16,
                               backgroundColor: catColor.withValues(alpha: 0.15),
@@ -738,63 +904,49 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             title: Text(
                               goal.title,
-                              style: const TextStyle(fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: isAlreadyAdded ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
+                              ),
                             ),
                             subtitle: Text(
-                              '${dashboards.length} dashboards',
+                              template?.name ?? 'Category',
                               style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                             ),
-                            children: [
-                              for (final dash in dashboards)
-                                Builder(builder: (context) {
-                                  final isDashAdded = HomeLayoutService.isGoalDashboardAdded(goal.id, dash.id);
-                                  return ListTile(
-                                    dense: true,
-                                    contentPadding: const EdgeInsets.only(left: 44, right: 0),
-                                    title: Text(dash.effectiveTitle),
-                                    trailing: isDashAdded
-                                        ? Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: colorScheme.surfaceContainerHighest,
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              'Added',
-                                              style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                                            ),
-                                          )
-                                        : FilledButton.tonalIcon(
-                                            style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-                                            icon: const Icon(Icons.add_rounded, size: 16),
-                                            label: const Text('Add'),
-                                            onPressed: () async {
-                                              AppHaptics.confirm();
-                                              Navigator.of(ctx).pop();
-                                              await HomeLayoutService.addGoalDashboardSection(
-                                                goal.id,
-                                                dash.id,
-                                                title: dash.isDefaultCurrent
-                                                    ? goal.title
-                                                    : '${goal.title} · ${dash.effectiveTitle}',
-                                              );
-                                              if (mounted) {
-                                                setState(() {});
-                                                WidgetsBinding.instance.addPostFrameCallback((_) {
-                                                  if (_scrollController.hasClients) {
-                                                    _scrollController.animateTo(
-                                                      _scrollController.position.maxScrollExtent,
-                                                      duration: const Duration(milliseconds: 300),
-                                                      curve: Curves.easeOut,
-                                                    );
-                                                  }
-                                                });
-                                              }
-                                            },
-                                          ),
-                                  );
-                                }),
-                            ],
+                            trailing: isAlreadyAdded
+                                ? Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      'Added',
+                                      style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                                    ),
+                                  )
+                                : FilledButton.tonalIcon(
+                                    style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+                                    icon: const Icon(Icons.add_rounded, size: 16),
+                                    label: const Text('Add'),
+                                    onPressed: () async {
+                                      AppHaptics.confirm();
+                                      Navigator.of(ctx).pop();
+                                      await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
+                                      if (mounted) {
+                                        setState(() {});
+                                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                                          if (_scrollController.hasClients) {
+                                            _scrollController.animateTo(
+                                              _scrollController.position.maxScrollExtent,
+                                              duration: const Duration(milliseconds: 300),
+                                              curve: Curves.easeOut,
+                                            );
+                                          }
+                                        });
+                                      }
+                                    },
+                                  ),
                           );
                         },
                       ),
@@ -809,8 +961,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Returns true when [section] is a pinned single-metric Summary dashboard
-  /// eligible for half-width (2-per-row) layout on the Home screen.
+  /// or a custom Summary/Upcoming dashboard eligible for 2-per-row layout.
   bool _canUseHalfWidth(HomeSectionConfig section, GoalsState? goalsState) {
+    final customId = HomeLayoutService.parseCustomSection(section.id);
+    if (customId != null) {
+      final cfg = CustomDashboardService.findById(customId);
+      if (cfg == null) return false;
+      if (cfg.variant == CustomDashboardVariant.upcoming) return true;
+      if (cfg.variant == CustomDashboardVariant.summary) {
+        return cfg.effectiveMetrics.length <= 1;
+      }
+      return false;
+    }
+
     final parsed = HomeLayoutService.parseGoalSection(section.id);
     if (parsed == null || goalsState == null) return false;
     Goal? goal;
@@ -825,7 +988,8 @@ class _HomeScreenState extends State<HomeScreen> {
       goal,
       parsed.dashboardId,
     );
-    if (dashConfig?.variant != GoalDashboardVariant.ultraCompact) {
+    if (dashConfig?.variant != GoalDashboardVariant.ultraCompact &&
+        !(dashConfig?.isDefaultCurrent ?? true)) {
       return false;
     }
     final metrics = GoalMetricDefinition.parseList(
@@ -1058,9 +1222,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       builder: (context, logsState) {
                         final allLogs = logsState.logs;
                         final bool isBootupReady = _bootupFallbackReady ||
-                            ((preferencesState?.isLoaded ?? true) &&
+                            (_homeServicesReady &&
+                                (preferencesState?.isLoaded ?? true) &&
                                 logsState.status != LogsStatus.initial &&
-                                logsState.status != LogsStatus.loading);
+                                logsState.status != LogsStatus.loading &&
+                                (goalsState == null ||
+                                    (goalsState.status != GoalsStatus.initial &&
+                                        goalsState.status != GoalsStatus.loading)));
 
                         // Activity Calendar reads directly from persisted logs and materialized scheduledLogs
                         final List<ScheduledLog> allCalendarScheduled = logsState.scheduledLogs;
@@ -1234,11 +1402,40 @@ class _HomeScreenState extends State<HomeScreen> {
                                               final isHalfWidth = canHalfWidth && section.colSpan < 3;
                                               final cardWidth = isHalfWidth ? halfWidth : fullWidth;
 
-                                              return DragTarget<int>(
-                                                onWillAcceptWithDetails: (details) =>
-                                                    details.data != index,
-                                                onAcceptWithDetails: (details) {
-                                                  _reorderSections(details.data, index);
+                                              return DragTarget<String>(
+                                                onWillAcceptWithDetails: (details) {
+                                                  final draggedId = details.data;
+                                                  if (draggedId == section.id) {
+                                                    _lastSwapTargetId = null;
+                                                    return false;
+                                                  }
+                                                  if (_lastSwapTargetId != section.id) {
+                                                    _lastSwapTargetId = section.id;
+                                                    final fromIdx = visibleSections
+                                                        .indexWhere((s) => s.id == draggedId);
+                                                    final toIdx = visibleSections
+                                                        .indexWhere((s) => s.id == section.id);
+                                                    if (fromIdx != -1 &&
+                                                        toIdx != -1 &&
+                                                        fromIdx != toIdx) {
+                                                      WidgetsBinding.instance
+                                                          .addPostFrameCallback((_) {
+                                                        if (mounted) {
+                                                          AppHaptics.selection();
+                                                          _reorderSections(fromIdx, toIdx);
+                                                        }
+                                                      });
+                                                    }
+                                                  }
+                                                  return true;
+                                                },
+                                                onLeave: (_) {
+                                                  if (_lastSwapTargetId == section.id) {
+                                                    _lastSwapTargetId = null;
+                                                  }
+                                                },
+                                                onAcceptWithDetails: (_) {
+                                                  _lastSwapTargetId = null;
                                                 },
                                                 builder: (context, candidateData, _) {
                                                   final isDropTarget = candidateData.isNotEmpty;
@@ -1471,12 +1668,20 @@ class _HomeScreenState extends State<HomeScreen> {
               _interactiveSignInInitiated = false;
               AppNotification.show(context, 'Signed in as ${authState.user.email}');
             }
+            if (_pendingNotificationPromptAfterAuth) {
+              _pendingNotificationPromptAfterAuth = false;
+              _maybeRequestNotificationPermission();
+            }
           } else if (authState is Unauthenticated) {
             if (authState.errorMessage != null) {
               _interactiveSignInInitiated = false;
               AppNotification.show(context, authState.errorMessage!);
             } else {
               _maybeShowSignInPrompt();
+            }
+            if (_pendingNotificationPromptAfterAuth) {
+              _pendingNotificationPromptAfterAuth = false;
+              _maybeRequestNotificationPermission();
             }
           }
         },
@@ -1567,6 +1772,46 @@ class _HomeScreenState extends State<HomeScreen> {
             bootupAnimationsEnabled: bootupAnimationsEnabled && !_isEditMode,
             bootupDataReady: bootupDataReady,
             isHalfWidth: isHalfWidth,
+          );
+        },
+      );
+    }
+
+    final customId = HomeLayoutService.parseCustomSection(sectionId);
+    if (customId != null) {
+      return ValueListenableBuilder<List<CustomDashboardConfig>>(
+        valueListenable: CustomDashboardService.dashboardsNotifier,
+        builder: (context, _, _) {
+          final cfg = CustomDashboardService.findById(customId);
+          if (cfg == null) return const SizedBox.shrink();
+          if (!_isEditMode &&
+              effectiveSelectedTemplateId != null &&
+              !cfg.matchesTemplate(effectiveSelectedTemplateId)) {
+            return const SizedBox.shrink();
+          }
+          return CustomDashboardSwitcher(
+            config: cfg,
+            templateMap: templateMap,
+            logs: allLogs,
+            scheduledLogs: scheduledLogs,
+            isHalfWidth: isHalfWidth,
+            nowOverride: now,
+            bootupEpoch: _bootupCoordinator.epoch,
+            bootupCoordinator: _bootupCoordinator,
+            scrollController: _scrollController,
+            bootupAnimationsEnabled: bootupAnimationsEnabled && !_isEditMode,
+            bootupDataReady: bootupDataReady,
+            onUpcomingItemTap: (item) {
+              DayInspectionSheet.show(
+                context,
+                date: item.scheduledLog.scheduledDate,
+                allLogs: allLogs,
+                scheduledLogs: scheduledLogs,
+                templateMap: templateMap,
+                templates: templates,
+                initialSelectedCategoryId: item.scheduledLog.templateId,
+              );
+            },
           );
         },
       );
@@ -1976,8 +2221,8 @@ class _ResizableEditCardState extends State<_ResizableEditCard> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Draggable<int>(
-                      data: widget.index,
+                    Draggable<String>(
+                      data: widget.section.id,
                       feedback: _buildDragFeedback(colorScheme, textTheme, styles),
                       childWhenDragging: const SizedBox(width: 30, height: 30),
                       child: Container(
@@ -2055,8 +2300,8 @@ class _ResizableEditCardState extends State<_ResizableEditCard> {
             Positioned(
               top: 8,
               left: 8,
-              child: Draggable<int>(
-                data: widget.index,
+              child: Draggable<String>(
+                data: widget.section.id,
                 feedback: _buildDragFeedback(colorScheme, textTheme, styles),
                 childWhenDragging: const SizedBox(width: 36, height: 36),
                 child: const _FrostedBubbleButton(
