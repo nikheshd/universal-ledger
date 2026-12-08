@@ -25,6 +25,7 @@ import '../../services/home_layout_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_haptics.dart';
 import '../../utils/date_header_helper.dart';
+import '../../utils/duration_utils.dart';
 import '../../utils/display_format_helper.dart';
 import '../../utils/formula_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
@@ -587,7 +588,7 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                 label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                 style: FilledButton.styleFrom(
                   backgroundColor: accentColor,
-                  foregroundColor: Colors.white,
+                  foregroundColor: colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
@@ -2620,6 +2621,7 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                       isPaused,
                       accentColor,
                       totalMetrics: metricEvals.length,
+                      template: currentTemplate,
                     ),
                   ],
                 ],
@@ -2638,6 +2640,7 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
     bool isPaused,
     Color accentColor, {
     required int totalMetrics,
+    Template? template,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -2676,7 +2679,13 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                       const SizedBox(width: 6),
                     ],
                     Text(
-                      metric.formatValue(mEval.evaluatedValue, target: target.targetValue, minTarget: target.minTarget, maxTarget: target.maxTarget),
+                      metric.formatValue(
+                        mEval.evaluatedValue,
+                        target: target.targetValue,
+                        minTarget: target.minTarget,
+                        maxTarget: target.maxTarget,
+                        isDuration: DurationUtils.isDurationFormula(metric.formula, template),
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontSize: 11,

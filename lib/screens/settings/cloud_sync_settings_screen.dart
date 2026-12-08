@@ -399,13 +399,13 @@ class _CloudSyncSettingsScreenState extends State<CloudSyncSettingsScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.check_circle_rounded, size: 14, color: Colors.green.shade600),
+                          Icon(Icons.check_circle_rounded, size: 14, color: colorScheme.primary),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
                               'Connected to Google Drive',
                               style: textTheme.labelSmall?.copyWith(
-                                color: Colors.green.shade600,
+                                color: colorScheme.primary,
                                 fontWeight: FontWeight.w600,
                               ),
                               maxLines: 1,
@@ -573,10 +573,10 @@ class _CloudSyncSettingsScreenState extends State<CloudSyncSettingsScreen> {
                       child: FilledButton.icon(
                         key: const Key('backup_now_button'),
                         icon: isLoading
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                child: CircularProgressIndicator(strokeWidth: 2, color: colorScheme.onPrimary),
                               )
                             : const Icon(Icons.cloud_upload_rounded),
                         label: Text(isLoading ? (loadingOp ?? 'Processing...') : 'Backup to Google Drive Now'),

@@ -7,16 +7,96 @@ import '../../theme/app_theme.dart';
 import '../../utils/custom_dashboard_calculator.dart';
 
 /// Shared vibrant multi-color palette helper for Composition Pie & Stacked Bar charts.
+///
+/// Ordered so early indices jump across opposite sides of the hue wheel with
+/// subtle lightness alternation for maximum contrast when there are few tags.
 List<Color> buildCompositionPalette(ColorScheme cs) {
   final isDark = cs.brightness == Brightness.dark;
   final baseHue = HSLColor.fromColor(cs.primary).hue;
   final sat = isDark ? 0.82 : 0.78;
-  final light = isDark ? 0.62 : 0.48;
-  const offsets = [0.0, 145.0, 38.0, 205.0, 288.0, 96.0, 330.0];
-  return [
-    for (final offset in offsets)
-      HSLColor.fromAHSL(1.0, (baseHue + offset) % 360, sat, light).toColor(),
+  final baseLight = isDark ? 0.62 : 0.48;
+  const offsets = [
+    0.0,
+    180.0,
+    72.0,
+    252.0,
+    144.0,
+    324.0,
+    36.0,
+    216.0,
+    108.0,
+    288.0,
   ];
+  return [
+    for (int i = 0; i < offsets.length; i++)
+      HSLColor.fromAHSL(
+        1.0,
+        (baseHue + offsets[i]) % 360,
+        sat,
+        (baseLight + (i.isOdd ? 0.05 : -0.04)).clamp(0.28, 0.78),
+      ).toColor(),
+  ];
+}
+
+int _hashTagKey(String normalizedTag) {
+  var hash = 0x811c9dc5;
+  for (final codeUnit in normalizedTag.codeUnits) {
+    hash ^= codeUnit;
+    hash = (hash * 0x01000193) & 0x7fffffff;
+  }
+  return hash;
+}
+
+/// Returns a deterministic color for [tag] across all periods and chart types.
+Color colorForCompositionTag(
+  String tag,
+  ColorScheme cs, {
+  bool isNeutral = false,
+  List<Color>? palette,
+}) {
+  final normalized = tag.trim().toLowerCase();
+  if (isNeutral || normalized == 'untagged' || normalized == 'other') {
+    return cs.outlineVariant;
+  }
+  final effectivePalette = palette ?? buildCompositionPalette(cs);
+  return effectivePalette[_hashTagKey(normalized) % effectivePalette.length];
+}
+
+/// Builds a collision-free, period-stable tag-to-color map for [tags].
+///
+/// Sorts unique tags deterministically and resolves any hash slot collisions
+/// via linear probing so distinct tags never share identical colors when
+/// `tags.length <= palette.length`.
+Map<String, Color> buildCompositionTagColorMap(
+  Iterable<String> tags,
+  ColorScheme cs, {
+  List<Color>? palette,
+}) {
+  final effectivePalette = palette ?? buildCompositionPalette(cs);
+  final seenNormalized = <String, String>{};
+  for (final raw in tags) {
+    final norm = raw.trim().toLowerCase();
+    if (norm.isEmpty || norm == 'untagged' || norm == 'other') continue;
+    seenNormalized.putIfAbsent(norm, () => raw);
+  }
+  final sortedNorms = seenNormalized.keys.toList()..sort();
+  final usedSlots = <int>{};
+  final result = <String, Color>{};
+
+  for (final norm in sortedNorms) {
+    final preferred = _hashTagKey(norm) % effectivePalette.length;
+    var slot = preferred;
+    if (usedSlots.length < effectivePalette.length) {
+      while (usedSlots.contains(slot)) {
+        slot = (slot + 1) % effectivePalette.length;
+      }
+      usedSlots.add(slot);
+    }
+    final color = effectivePalette[slot];
+    result[norm] = color;
+    result[seenNormalized[norm]!] = color;
+  }
+  return result;
 }
 
 /// Interactive Donut / Pie chart showing tag contributions for a single period
@@ -25,6 +105,7 @@ class TagPieChart extends StatefulWidget {
   final TagPieData data;
   final double animationProgress;
   final double size;
+  final Map<String, Color>? tagColors;
   final VoidCallback? onStepBack;
   final VoidCallback? onStepForward;
   final ValueChanged<TagPieSlice?>? onSliceTap;
@@ -34,6 +115,7 @@ class TagPieChart extends StatefulWidget {
     required this.data,
     this.animationProgress = 1.0,
     this.size = 128,
+    this.tagColors,
     this.onStepBack,
     this.onStepForward,
     this.onSliceTap,
@@ -60,11 +142,14 @@ class _TagPieChartState extends State<TagPieChart> {
     TagPieSlice slice,
     List<Color> palette,
     ColorScheme cs,
+    Map<String, Color> resolvedMap,
   ) {
     if (slice.isUntagged || slice.isOther) {
       return cs.outlineVariant;
     }
-    return palette[index % palette.length];
+    return resolvedMap[slice.tag.trim().toLowerCase()] ??
+        resolvedMap[slice.tag] ??
+        colorForCompositionTag(slice.tag, cs, palette: palette);
   }
 
   void _handleTapDown(TapDownDetails details) {
@@ -105,6 +190,12 @@ class _TagPieChartState extends State<TagPieChart> {
     final styles = theme.extension<AppStyles>() ?? const AppStyles();
     final palette = buildCompositionPalette(cs);
     final slices = widget.data.slices;
+    final resolvedTagColors = widget.tagColors ??
+        buildCompositionTagColorMap(
+          slices.map((s) => s.tag),
+          cs,
+          palette: palette,
+        );
     final selected = (_selectedIndex != null && _selectedIndex! < slices.length)
         ? slices[_selectedIndex!]
         : null;
@@ -119,12 +210,11 @@ class _TagPieChartState extends State<TagPieChart> {
             children: [
               IconButton(
                 key: const Key('tag_pie_prev_period'),
-                visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 icon: Icon(
                   Icons.chevron_left_rounded,
-                  size: 18,
+                  size: 20,
                   color: cs.onSurfaceVariant,
                 ),
                 onPressed: widget.onStepBack,
@@ -138,12 +228,11 @@ class _TagPieChartState extends State<TagPieChart> {
               ),
               IconButton(
                 key: const Key('tag_pie_next_period'),
-                visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 icon: Icon(
                   Icons.chevron_right_rounded,
-                  size: 18,
+                  size: 20,
                   color: widget.data.canGoForward
                       ? cs.onSurfaceVariant
                       : cs.outlineVariant.withValues(alpha: 0.4),
@@ -185,7 +274,13 @@ class _TagPieChartState extends State<TagPieChart> {
                           total: widget.data.totalValue,
                           colors: [
                             for (int i = 0; i < slices.length; i++)
-                              _colorForSlice(i, slices[i], palette, cs),
+                              _colorForSlice(
+                                i,
+                                slices[i],
+                                palette,
+                                cs,
+                                resolvedTagColors,
+                              ),
                           ],
                           selectedIndex: _selectedIndex,
                           animationProgress: widget.animationProgress,
@@ -238,7 +333,13 @@ class _TagPieChartState extends State<TagPieChart> {
                       _buildLegendRow(
                         context,
                         slice: slices[i],
-                        color: _colorForSlice(i, slices[i], palette, cs),
+                        color: _colorForSlice(
+                          i,
+                          slices[i],
+                          palette,
+                          cs,
+                          resolvedTagColors,
+                        ),
                         isSelected: _selectedIndex == i,
                         cs: cs,
                         theme: theme,

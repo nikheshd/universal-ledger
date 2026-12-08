@@ -133,15 +133,11 @@ void main() {
         ),
       );
 
-      // 3. Attach children to parent
-      logsBloc.add(
-        const AttachChildLogsRequested(
-          parentLogId: 'parent-workout-1',
-          childLogIds: ['child-set-1', 'child-set-2'],
-        ),
+      // 3. Attach children to parent via database
+      await database.attachChildLogs(
+        parentLogId: 'parent-workout-1',
+        childLogIds: ['child-set-1', 'child-set-2'],
       );
-      await pumpEventQueue();
-      await Future.delayed(const Duration(milliseconds: 100));
 
       // 4. Verify parent log recalculation in DB
       final parent = await (database.select(database.logs)..where((l) => l.id.equals('parent-workout-1'))).getSingle();
@@ -186,15 +182,11 @@ void main() {
         ),
       );
 
-      // 3. Attach mixed children
-      logsBloc.add(
-        const AttachChildLogsRequested(
-          parentLogId: 'parent-session-1',
-          childLogIds: ['child-workout-ext', 'child-meal-ext'],
-        ),
+      // 3. Attach mixed children via database
+      await database.attachChildLogs(
+        parentLogId: 'parent-session-1',
+        childLogIds: ['child-workout-ext', 'child-meal-ext'],
       );
-      await pumpEventQueue();
-      await Future.delayed(const Duration(milliseconds: 100));
 
       final parent = await (database.select(database.logs)..where((l) => l.id.equals('parent-session-1'))).getSingle();
 
@@ -238,10 +230,8 @@ void main() {
       );
       await database.attachChildLogs(parentLogId: 'parent-w2', childLogIds: ['c1', 'c2']);
 
-      // Detach c2
-      logsBloc.add(const DetachChildLogRequested(parentLogId: 'parent-w2', childLogId: 'c2'));
-      await pumpEventQueue();
-      await Future.delayed(const Duration(milliseconds: 100));
+      // Detach c2 via database
+      await database.detachChildLog(parentLogId: 'parent-w2', childLogId: 'c2');
 
       final parent = await (database.select(database.logs)..where((l) => l.id.equals('parent-w2'))).getSingle();
       expect(parent.numeric1, equals(80.0));
@@ -254,7 +244,7 @@ void main() {
       expect(remainingChildren.first.id, equals('c1'));
     });
 
-    test('Deleting child via DeleteChildLogInParentRequested removes child from database and recalculates parent', () async {
+    test('Deleting child via DeleteLogRequested removes child from database and recalculates parent', () async {
       await database.into(database.logs).insert(
         LogsCompanion.insert(
           id: const Value('parent-w3'),
@@ -272,7 +262,7 @@ void main() {
       );
       await database.attachChildLogs(parentLogId: 'parent-w3', childLogIds: ['c-del']);
 
-      logsBloc.add(const DeleteChildLogInParentRequested(parentLogId: 'parent-w3', childLogId: 'c-del'));
+      logsBloc.add(const DeleteLogRequested(logId: 'c-del'));
       await pumpEventQueue();
       await Future.delayed(const Duration(milliseconds: 100));
 

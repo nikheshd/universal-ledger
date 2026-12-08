@@ -18,7 +18,6 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
     on<ToggleGoalPauseRequested>(_onToggleGoalPause);
     on<ArchiveGoalRequested>(_onArchiveGoal);
     on<DeleteGoalRequested>(_onDeleteGoal);
-    on<DeleteGoalVersionRequested>(_onDeleteGoalVersion);
   }
 
   /// Helper to fetch all goals, active target versions, and historical versions.
@@ -289,28 +288,6 @@ class GoalsBloc extends Bloc<GoalsEvent, GoalsState> {
   ) async {
     try {
       await database.deleteGoal(event.goalId);
-      final data = await _fetchGoalsData();
-      emit(state.copyWith(
-        status: GoalsStatus.success,
-        goals: data.goals,
-        activeVersions: data.activeVersions,
-        versionsByGoalId: data.versionsByGoalId,
-      ));
-    } catch (e, st) {
-      AppLogger.error('GoalsBloc', 'Operation failed', e, st);
-      emit(state.copyWith(
-        status: GoalsStatus.failure,
-        errorMessage: e.toString(),
-      ));
-    }
-  }
-
-  Future<void> _onDeleteGoalVersion(
-    DeleteGoalVersionRequested event,
-    Emitter<GoalsState> emit,
-  ) async {
-    try {
-      await database.deleteGoalVersion(event.versionId);
       final data = await _fetchGoalsData();
       emit(state.copyWith(
         status: GoalsStatus.success,

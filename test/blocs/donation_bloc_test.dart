@@ -138,6 +138,10 @@ void main() {
       (tester) async {
     final fakeService = _FakeDonationService()..tiersToReturn = null;
     final bloc = DonationBloc(donationService: fakeService);
+    addTearDown(() async {
+      await bloc.close();
+      await fakeService.dispose();
+    });
 
     await tester.pumpWidget(
       MaterialApp(
@@ -153,13 +157,12 @@ void main() {
     );
 
     await tester.tap(find.byKey(const Key('donate_action_button')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Support Vidha'), findsOneWidget);
     expect(find.text('Basic'), findsOneWidget);
     expect(find.text('Premium'), findsOneWidget);
     expect(find.text('VIP'), findsOneWidget);
-
-    await bloc.close();
   });
 }

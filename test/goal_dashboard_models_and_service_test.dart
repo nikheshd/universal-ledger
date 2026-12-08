@@ -48,8 +48,8 @@ void main() {
       expect(
         GoalDashboardEligibility.eligibleVariants(goal),
         [
-          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.ultraCompact,
+          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.milestoneTrajectory,
         ],
       );
@@ -69,8 +69,8 @@ void main() {
       expect(
         GoalDashboardEligibility.eligibleVariants(sumGoal),
         [
-          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.ultraCompact,
+          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.pacingBurnUp,
           GoalDashboardVariant.historicSeries,
         ],
@@ -88,8 +88,8 @@ void main() {
       expect(
         GoalDashboardEligibility.eligibleVariants(countGoal),
         [
-          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.ultraCompact,
+          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.pacingBurnUp,
           GoalDashboardVariant.historicSeries,
         ],
@@ -105,8 +105,8 @@ void main() {
       expect(
         GoalDashboardEligibility.eligibleVariants(dailyGoal),
         [
-          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.ultraCompact,
+          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.historicSeries,
         ],
       );
@@ -119,8 +119,8 @@ void main() {
       expect(
         GoalDashboardEligibility.eligibleVariants(weeklyAvgGoal),
         [
-          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.ultraCompact,
+          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.historicSeries,
         ],
       );
@@ -155,12 +155,12 @@ void main() {
       final goal = _makeGoal(id: 'goal_with_underscores');
       final initial = GoalDashboardService.getDashboardsForGoal(goal);
       expect(initial.length, 4);
-      expect(initial.first.id, GoalDashboardConfig.defaultCurrentId);
+      expect(initial[1].id, GoalDashboardConfig.defaultCurrentId);
       expect(
         initial.map((d) => d.variant).toList(),
         [
-          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.ultraCompact,
+          GoalDashboardVariant.currentProgress,
           GoalDashboardVariant.pacingBurnUp,
           GoalDashboardVariant.historicSeries,
         ],

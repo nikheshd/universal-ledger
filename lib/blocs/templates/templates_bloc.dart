@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import 'package:universal_ledger/database/database.dart';
+import 'package:universal_ledger/models/custom_dashboard_models.dart';
 import 'package:universal_ledger/models/default_templates.dart';
 import 'package:universal_ledger/services/category_order_service.dart';
+import 'package:universal_ledger/services/custom_dashboard_service.dart';
+import 'package:universal_ledger/services/home_layout_service.dart';
 import 'package:universal_ledger/services/logging/app_logger.dart';
 import 'package:universal_ledger/utils/formula_evaluator.dart';
 
@@ -23,7 +28,6 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     on<UpdateTemplateRequested>(_onUpdateTemplateRequested);
     on<DeleteTemplateRequested>(_onDeleteTemplateRequested);
     on<SaveDefaultPresetsRequested>(_onSaveDefaultPresetsRequested);
-    on<ResyncDefaultPresetsRequested>(_onResyncDefaultPresetsRequested);
   }
 
   /// Handles querying all templates from the database, ordered alphabetically by name.
@@ -114,6 +118,16 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
       final templates = await (_database.select(_database.templates)
             ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
           .get();
+
+      final isDefaultPresetName = DefaultTemplatePreset.presets.any(
+        (p) => p.name.trim().toLowerCase() == trimmedName.toLowerCase(),
+      );
+      if (isDefaultPresetName) {
+        await _seedGoalsAndDashboardsForAddedPresets(
+          addedTemplateIds: {templateId},
+          allTemplates: templates,
+        );
+      }
 
       emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
     } catch (e, st) {
@@ -307,6 +321,13 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
             ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
           .get();
 
+      if (savedTemplateIds.isNotEmpty) {
+        await _seedGoalsAndDashboardsForAddedPresets(
+          addedTemplateIds: savedTemplateIds.toSet(),
+          allTemplates: templates,
+        );
+      }
+
       emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
     } catch (e, st) {
       AppLogger.error('TemplatesBloc', 'Operation failed', e, st);
@@ -314,135 +335,122 @@ class TemplatesBloc extends Bloc<TemplatesEvent, TemplatesState> {
     }
   }
 
-  Future<void> _onResyncDefaultPresetsRequested(
-    ResyncDefaultPresetsRequested event,
-    Emitter<TemplatesState> emit,
-  ) async {
-    emit(state.copyWith(status: TemplatesStatus.loading));
+  /// Creates starter goals and pins starter custom dashboards to Home when their
+  /// backing default categories are added (either via onboarding or CreateTemplateScreen).
+  Future<void> _seedGoalsAndDashboardsForAddedPresets({
+    required Set<String> addedTemplateIds,
+    required List<Template> allTemplates,
+  }) async {
+    // Map each DefaultTemplatePreset.id to the actual DB Template.id (matching by ID or name),
+    // so presets created via CreateTemplateScreen with a fresh UUID still resolve cleanly.
+    final presetIdToActualId = <String, String>{};
+    final addedPresetIds = <String>{};
+    for (final preset in DefaultTemplatePreset.presets) {
+      final presetNameLower = preset.name.trim().toLowerCase();
+      final match = allTemplates
+          .where((t) => t.id == preset.id || t.name.trim().toLowerCase() == presetNameLower)
+          .cast<Template?>()
+          .firstOrNull;
+      if (match != null) {
+        presetIdToActualId[preset.id] = match.id;
+        if (addedTemplateIds.contains(match.id)) {
+          addedPresetIds.add(preset.id);
+        }
+      }
+    }
+    if (addedPresetIds.isEmpty) return;
+
+    // 1. Seed starter goals for newly added categories
+    final existingGoals = await _database.select(_database.goals).get();
+    final now = DateTime.now();
+    for (final goalPreset in DefaultGoalPreset.presets) {
+      if (!addedPresetIds.contains(goalPreset.categoryId)) continue;
+      final actualCategoryId = presetIdToActualId[goalPreset.categoryId];
+      if (actualCategoryId == null) continue;
+
+      final alreadyExists = existingGoals.any(
+        (g) =>
+            g.templateId == actualCategoryId &&
+            g.title.trim().toLowerCase() == goalPreset.title.trim().toLowerCase(),
+      );
+      if (alreadyExists) continue;
+
+      final primaryMetric = goalPreset.metrics.isNotEmpty ? goalPreset.metrics.first : null;
+      final metricsJson = DefaultCustomDashboardPreset.encodeMetricsJson(goalPreset.metrics);
+      final metricsTargetsMap = <String, dynamic>{
+        for (final m in goalPreset.metrics)
+          m.id: {
+            if (m.targetValue != null) 'targetValue': m.targetValue,
+            if (m.minTarget != null) 'minTarget': m.minTarget,
+            if (m.maxTarget != null) 'maxTarget': m.maxTarget,
+          },
+      };
+
+      await _database.createGoalWithInitialVersion(
+        goalCompanion: GoalsCompanion.insert(
+          templateId: actualCategoryId,
+          title: goalPreset.title,
+          notes: Value(goalPreset.description),
+          goalType: Value(goalPreset.goalType),
+          targetCondition: Value(goalPreset.targetCondition),
+          frequency: Value(goalPreset.goalType == 'milestone' ? null : goalPreset.frequency),
+          formula: primaryMetric?.formula ?? 'COUNT',
+          metricsJson: Value(metricsJson),
+          tagFilterMode: Value(goalPreset.tagFilterMode),
+          tagFiltersJson: Value(
+            goalPreset.tagFilters.isNotEmpty ? jsonEncode(goalPreset.tagFilters) : null,
+          ),
+          customStartOfWeek: Value(goalPreset.customStartOfWeek),
+        ),
+        versionCompanion: GoalVersionsCompanion.insert(
+          goalId: '',
+          effectiveFrom: DateTime(now.year, now.month, now.day),
+          targetValue: Value(primaryMetric?.targetValue),
+          minTarget: Value(primaryMetric?.minTarget),
+          maxTarget: Value(primaryMetric?.maxTarget),
+          metricsTargetsJson: Value(jsonEncode(metricsTargetsMap)),
+        ),
+      );
+    }
+
+    // 2. Seed custom dashboards and pin them to Home tab when backing categories exist
     try {
-      final existingTemplates = await _database.select(_database.templates).get();
-      final existingTags = await _database.select(_database.tags).get();
-      final savedTemplateIds = <String>[];
+      await CustomDashboardService.loadDashboards();
+      await HomeLayoutService.loadLayout();
+      for (final dashPreset in DefaultCustomDashboardPreset.presets) {
+        final hasNewlyAddedDep = dashPreset.templateIds.any(addedPresetIds.contains);
+        final hasAllDeps = dashPreset.templateIds.every(presetIdToActualId.containsKey);
+        if (!hasNewlyAddedDep || !hasAllDeps) continue;
 
-      for (final preset in DefaultTemplatePreset.presets) {
-        final existingIndex = existingTemplates.indexWhere(
-          (t) => t.id == preset.id || t.name.trim().toLowerCase() == preset.name.trim().toLowerCase(),
-        );
-
-        final fieldsConfigJson = preset.fieldsConfigJson ??
-            (preset.formulas != null && preset.formulas!.isNotEmpty
-                ? FormulaEvaluator.encodeFormulasToConfig(formulas: preset.formulas!)
-                : null);
-
-        String templateId;
-
-        if (existingIndex != -1) {
-          final existing = existingTemplates[existingIndex];
-          templateId = existing.id;
-          // Update existing category with default fields, descriptions, display format, and config
-          await (_database.update(_database.templates)..where((t) => t.id.equals(existing.id))).write(
-            TemplatesCompanion(
-              name: Value(preset.name),
-              description: Value(preset.description),
-              icon: Value(preset.icon),
-              colorSeed: Value(preset.colorSeed),
-              numeric1Label: Value(preset.numeric1Label),
-              unit1Label: Value(preset.unit1Label),
-              numeric2Label: Value(preset.numeric2Label),
-              unit2Label: Value(preset.unit2Label),
-              numeric3Label: Value(preset.numeric3Label),
-              unit3Label: Value(preset.unit3Label),
-              numeric4Label: Value(preset.numeric4Label),
-              unit4Label: Value(preset.unit4Label),
-              numeric5Label: Value(preset.numeric5Label),
-              unit5Label: Value(preset.unit5Label),
-              numeric6Label: Value(preset.numeric6Label),
-              unit6Label: Value(preset.unit6Label),
-              numeric7Label: Value(preset.numeric7Label),
-              unit7Label: Value(preset.unit7Label),
-              numeric8Label: Value(preset.numeric8Label),
-              unit8Label: Value(preset.unit8Label),
-              numeric9Label: Value(preset.numeric9Label),
-              unit9Label: Value(preset.unit9Label),
-              numeric10Label: Value(preset.numeric10Label),
-              unit10Label: Value(preset.unit10Label),
-              fieldsConfigJson: Value(fieldsConfigJson),
-              displayFormat: Value(preset.displayFormat),
-            ),
+        final actualTemplateIds = dashPreset.templateIds
+            .map((pid) => presetIdToActualId[pid]!)
+            .toList();
+        final existing = CustomDashboardService.findById(dashPreset.id);
+        final CustomDashboardConfig config;
+        if (existing != null) {
+          config = existing.copyWith(
+            templateId: actualTemplateIds.length == 1 ? actualTemplateIds.first : null,
+            clearTemplateId: actualTemplateIds.length != 1,
+            templateIds: actualTemplateIds,
           );
+          await CustomDashboardService.updateDashboard(config);
         } else {
-          // Insert new preset
-          templateId = preset.id.isNotEmpty ? preset.id : const Uuid().v4();
-          await _database.into(_database.templates).insert(
-            TemplatesCompanion.insert(
-              id: Value(templateId),
-              name: preset.name,
-              description: Value(preset.description),
-              templateType: Value(preset.templateType),
-              allowsSelfGrouping: Value(preset.allowsSelfGrouping),
-              icon: Value(preset.icon),
-              colorSeed: Value(preset.colorSeed),
-              numeric1Label: Value(preset.numeric1Label),
-              unit1Label: Value(preset.unit1Label),
-              numeric2Label: Value(preset.numeric2Label),
-              unit2Label: Value(preset.unit2Label),
-              numeric3Label: Value(preset.numeric3Label),
-              unit3Label: Value(preset.unit3Label),
-              numeric4Label: Value(preset.numeric4Label),
-              unit4Label: Value(preset.unit4Label),
-              numeric5Label: Value(preset.numeric5Label),
-              unit5Label: Value(preset.unit5Label),
-              numeric6Label: Value(preset.numeric6Label),
-              unit6Label: Value(preset.unit6Label),
-              numeric7Label: Value(preset.numeric7Label),
-              unit7Label: Value(preset.unit7Label),
-              numeric8Label: Value(preset.numeric8Label),
-              unit8Label: Value(preset.unit8Label),
-              numeric9Label: Value(preset.numeric9Label),
-              unit9Label: Value(preset.unit9Label),
-              numeric10Label: Value(preset.numeric10Label),
-              unit10Label: Value(preset.unit10Label),
-              fieldsConfigJson: Value(fieldsConfigJson),
-              displayFormat: Value(preset.displayFormat),
-              isPinnedToDashboard: const Value(false),
-            ),
+          config = await CustomDashboardService.addDashboard(
+            dashPreset.toConfig().copyWith(
+                  templateId: actualTemplateIds.length == 1 ? actualTemplateIds.first : null,
+                  clearTemplateId: actualTemplateIds.length != 1,
+                  templateIds: actualTemplateIds,
+                ),
           );
         }
-
-        savedTemplateIds.add(templateId);
-
-        // Add any missing default tags
-        for (final tag in preset.defaultTags) {
-          final exists = existingTags.any(
-            (t) => t.templateId == templateId && t.name.trim().toLowerCase() == tag.name.trim().toLowerCase(),
-          );
-          if (!exists) {
-            await _database.into(_database.tags).insert(
-              TagsCompanion.insert(
-                id: Value(const Uuid().v4()),
-                templateId: templateId,
-                name: tag.name,
-                icon: Value(tag.icon),
-              ),
-            );
-          }
-        }
+        await HomeLayoutService.addCustomDashboardSection(
+          config.id,
+          title: config.title,
+          colSpan: dashPreset.colSpan,
+        );
       }
-
-      // If category order is empty, initialize it
-      final currentOrder = await CategoryOrderService.loadOrder();
-      if (currentOrder.isEmpty && savedTemplateIds.isNotEmpty) {
-        await CategoryOrderService.saveOrder(savedTemplateIds);
-      }
-
-      final templates = await (_database.select(_database.templates)
-            ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
-          .get();
-
-      emit(state.copyWith(status: TemplatesStatus.success, templates: templates));
-    } catch (e, st) {
-      AppLogger.error('TemplatesBloc', 'Operation failed', e, st);
-      emit(state.copyWith(status: TemplatesStatus.failure, error: e.toString()));
+    } catch (e) {
+      AppLogger.warn('TemplatesBloc', 'Skipped custom dashboard pinning', e);
     }
   }
 }

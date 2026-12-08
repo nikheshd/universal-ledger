@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart' show TimeOfDay;
 import '../database/database.dart';
 import '../services/preferences/preferences_service.dart';
+import '../utils/duration_utils.dart';
 import 'app_preferences.dart';
 
 /// The core type of goal: recurring over a frequency or reaching a milestone deadline.
@@ -61,24 +62,6 @@ enum GoalFrequency {
     return GoalFrequency.values.firstWhere(
       (f) => f.name.toLowerCase() == val.trim().toLowerCase(),
       orElse: () => GoalFrequency.daily,
-    );
-  }
-}
-
-/// Operational status of a goal.
-enum GoalStatus {
-  active('Active'),
-  paused('Paused'),
-  archived('Archived');
-
-  final String label;
-  const GoalStatus(this.label);
-
-  static GoalStatus fromString(String? val) {
-    if (val == null) return GoalStatus.active;
-    return GoalStatus.values.firstWhere(
-      (s) => s.name.toLowerCase() == val.trim().toLowerCase(),
-      orElse: () => GoalStatus.active,
     );
   }
 }
@@ -288,15 +271,21 @@ class GoalMetricDefinition {
     sortOrder: json['sortOrder'] as int? ?? 0,
   );
 
-  /// Formats numbers compactly (e.g. 10K, 30L / 100K, 3M) according to the active numbering system.
-  static String formatNumber(num? val, {NumberFormatSystem? system}) {
+  /// Formats numbers compactly (e.g. 10K, 30L / 100K, 3M) or as readable duration when [isDuration] is true.
+  static String formatNumber(num? val, {NumberFormatSystem? system, bool isDuration = false}) {
     if (val == null) return '-';
+    if (isDuration) {
+      return DurationUtils.formatAggregatedMinutes(val.toDouble());
+    }
     final sys = system ?? PreferencesService.currentNumberFormatSystem;
     return sys.formatCompact(val);
   }
 
   /// Formats a delta value, rounding large values (100..999) to whole numbers for cleaner display.
-  static String _formatDeltaNumber(double val, {NumberFormatSystem? system}) {
+  static String _formatDeltaNumber(double val, {NumberFormatSystem? system, bool isDuration = false}) {
+    if (isDuration) {
+      return DurationUtils.formatAggregatedMinutes(val);
+    }
     if (val >= 100 && val < 1000) {
       final rounded = val.round();
       if (rounded >= 1000) {
@@ -316,6 +305,7 @@ class GoalMetricDefinition {
     double? maxTarget,
     double? startValue,
     NumberFormatSystem? system,
+    bool isDuration = false,
   }) {
     if (evaluatedValue == null) return '';
     switch (condition) {
@@ -324,19 +314,19 @@ class GoalMetricDefinition {
         if (limit == null) return '';
         if (evaluatedValue > limit) {
           final over = evaluatedValue - limit;
-          return '${_formatDeltaNumber(over, system: system)} over';
+          return '${_formatDeltaNumber(over, system: system, isDuration: isDuration)} over';
         } else {
           final left = limit - evaluatedValue;
-          return '${_formatDeltaNumber(left, system: system)} left';
+          return '${_formatDeltaNumber(left, system: system, isDuration: isDuration)} left';
         }
       case GoalCondition.atLeast:
         if (targetValue == null) return '';
         if (evaluatedValue >= targetValue) {
           final over = evaluatedValue - targetValue;
-          return over > 0 ? '+${_formatDeltaNumber(over, system: system)} over' : 'Met';
+          return over > 0 ? '+${_formatDeltaNumber(over, system: system, isDuration: isDuration)} over' : 'Met';
         } else {
           final toGo = targetValue - evaluatedValue;
-          return '${_formatDeltaNumber(toGo, system: system)} to go';
+          return '${_formatDeltaNumber(toGo, system: system, isDuration: isDuration)} to go';
         }
     }
   }
@@ -412,12 +402,13 @@ class GoalMetricDefinition {
     double? maxTarget,
     GoalCondition? condition,
     NumberFormatSystem? system,
+    bool isDuration = false,
   }) {
-    final formattedVal = formatNumber(val, system: system);
+    final formattedVal = formatNumber(val, system: system, isDuration: isDuration);
     final effectiveCond = condition ?? targetCondition;
     final targetVal = target ?? (effectiveCond == GoalCondition.atMost ? maxTarget ?? minTarget : minTarget ?? maxTarget);
     if (targetVal != null) {
-      return '$formattedVal / ${formatNumber(targetVal, system: system)}';
+      return '$formattedVal / ${formatNumber(targetVal, system: system, isDuration: isDuration)}';
     }
     return formattedVal;
   }

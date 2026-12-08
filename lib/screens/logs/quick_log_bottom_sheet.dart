@@ -6,7 +6,6 @@ import 'package:drift/drift.dart' hide Column;
 import 'package:uuid/uuid.dart';
 import '../../blocs/logs/logs_bloc.dart';
 import '../../blocs/logs/logs_event.dart';
-import '../../blocs/preferences/preferences_bloc.dart';
 import '../../blocs/tags/tags_bloc.dart';
 import '../../blocs/templates/templates_bloc.dart';
 import '../../blocs/repetitive_logs/repetitive_logs_bloc.dart';
@@ -21,6 +20,7 @@ import '../../utils/formula_evaluator.dart';
 import '../../utils/planned_log_helper.dart';
 import '../../utils/repetition_calculator.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/auto_scroll_text.dart';
 import '../../widgets/category_picker_modal.dart';
 import '../../widgets/duration_timer_card.dart';
 import '../../widgets/tag_box.dart';
@@ -320,7 +320,11 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
   bool _hideTitleSuggestions = false;
 
   Future<void> _loadPreviousLogsForSuggestions() async {
-    final hasHistorical = _formulas.values.any(FormulaEvaluator.hasHistoricalFunctions);
+    final hasHistoricalFormula = _formulas.values.any(FormulaEvaluator.hasHistoricalFunctions);
+    final hasHistoricalAutomation = FormulaEvaluator.parseAutomationsFromConfig(
+      widget.template.fieldsConfigJson,
+    ).any((a) => a.isEnabled && a.numericFormulas.values.any(FormulaEvaluator.hasHistoricalFunctions));
+    final hasHistorical = hasHistoricalFormula || hasHistoricalAutomation;
     if (!hasHistorical && (isEditing || isEditingRepetitive || isEditingScheduled)) return;
     try {
       final logsBloc = context.read<LogsBloc>();
@@ -2283,12 +2287,44 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       _stagedChildLogs.addAll(clonedChildren);
       _childLogs = List.from(clonedChildren);
       _showChildLogs = clonedChildren.isNotEmpty;
+      _recomputeFormulas();
     });
 
     AppNotification.show(
       context,
       'Ready to create new log entry',
     );
+  }
+
+  /// Evaluates all enabled automation rules for `widget.template` using
+  /// `parentNumerics`, field labels, and historical `_previousLogs` before `_selectedTime`.
+  List<({AutomationRule rule, Map<int, double?> numerics})> _evaluateAutomationOutputs(
+    Map<int, double?> parentNumerics,
+  ) {
+    final isChildLogCreation = widget.parentLogId != null ||
+        widget.existingLog?.parentLogId != null ||
+        widget.existingScheduledLog?.parentLogId != null;
+    if (isChildLogCreation) return const [];
+
+    final automations = FormulaEvaluator.parseAutomationsFromConfig(
+      widget.template.fieldsConfigJson,
+    ).where((a) => a.isEnabled).toList();
+    if (automations.isEmpty) return const [];
+
+    final parentLabels = AppDatabase.fieldLabelsForTemplate(widget.template);
+    final historicalLogs = _previousLogs
+        .where((l) => (widget.existingLog == null || l.id != widget.existingLog!.id) && l.logTime.isBefore(_selectedTime))
+        .toList();
+
+    return automations.map((rule) {
+      final numerics = FormulaEvaluator.evaluateAutomationRuleNumerics(
+        rule: rule,
+        parentNumerics: parentNumerics,
+        parentLabels: parentLabels,
+        previousLogs: historicalLogs,
+      );
+      return (rule: rule, numerics: numerics);
+    }).toList();
   }
 
   /// Evaluates all tab calculations and dispatches either [UpdateLogRequested] or [SaveLogRequested].
@@ -2815,6 +2851,97 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
         }
       }
 
+      // Sync enabled automations when editing an existing parent log
+      final automationOutputs = _evaluateAutomationOutputs({
+        1: num1,
+        2: num2,
+        3: num3,
+        4: num4,
+        5: num5,
+        6: num6,
+        7: num7,
+        8: num8,
+        9: num9,
+        10: num10,
+      });
+      for (final item in automationOutputs) {
+        final rule = item.rule;
+        final childNumerics = item.numerics;
+        final existingChild = _childLogs
+            .where((c) => c.templateId == rule.targetTemplateId && !_stagedChildLogs.any((s) => s.id == c.id))
+            .cast<Log?>()
+            .firstOrNull;
+        if (existingChild != null) {
+          logsBloc.add(
+            UpdateLogRequested(
+              id: existingChild.id,
+              templateId: existingChild.templateId,
+              logTime: _selectedTime,
+              name: existingChild.name,
+              parentLogId: existingChild.parentLogId ?? widget.existingLog!.id,
+              repetitiveLogId: existingChild.repetitiveLogId,
+              installmentIndex: existingChild.installmentIndex,
+              childCount: existingChild.childCount,
+              numeric1: childNumerics.containsKey(1) ? childNumerics[1] : existingChild.numeric1,
+              numeric2: childNumerics.containsKey(2) ? childNumerics[2] : existingChild.numeric2,
+              numeric3: childNumerics.containsKey(3) ? childNumerics[3] : existingChild.numeric3,
+              numeric4: childNumerics.containsKey(4) ? childNumerics[4] : existingChild.numeric4,
+              numeric5: childNumerics.containsKey(5) ? childNumerics[5] : existingChild.numeric5,
+              numeric6: childNumerics.containsKey(6) ? childNumerics[6] : existingChild.numeric6,
+              numeric7: childNumerics.containsKey(7) ? childNumerics[7] : existingChild.numeric7,
+              numeric8: childNumerics.containsKey(8) ? childNumerics[8] : existingChild.numeric8,
+              numeric9: childNumerics.containsKey(9) ? childNumerics[9] : existingChild.numeric9,
+              numeric10: childNumerics.containsKey(10) ? childNumerics[10] : existingChild.numeric10,
+              string1: existingChild.string1,
+              string2: existingChild.string2,
+              string3: existingChild.string3,
+              tag1: existingChild.tag1,
+              tag2: existingChild.tag2,
+              tag3: existingChild.tag3,
+              tag4: existingChild.tag4,
+              tag5: existingChild.tag5,
+              tag6: existingChild.tag6,
+              tag7: existingChild.tag7,
+              tag8: existingChild.tag8,
+              tag9: existingChild.tag9,
+              tag10: existingChild.tag10,
+              metadataJson: existingChild.metadataJson,
+            ),
+          );
+        } else if (!_stagedChildLogs.any((s) => s.templateId == rule.targetTemplateId)) {
+          String? childTagAt(int idx) => rule.tags.length > idx ? rule.tags[idx] : null;
+          logsBloc.add(
+            SaveLogRequested(
+              templateId: rule.targetTemplateId,
+              logTime: _selectedTime,
+              parentLogId: widget.existingLog!.id,
+              name: rule.name.isNotEmpty ? rule.name : null,
+              numeric1: childNumerics[1],
+              numeric2: childNumerics[2],
+              numeric3: childNumerics[3],
+              numeric4: childNumerics[4],
+              numeric5: childNumerics[5],
+              numeric6: childNumerics[6],
+              numeric7: childNumerics[7],
+              numeric8: childNumerics[8],
+              numeric9: childNumerics[9],
+              numeric10: childNumerics[10],
+              string1: rule.note,
+              tag1: childTagAt(0),
+              tag2: childTagAt(1),
+              tag3: childTagAt(2),
+              tag4: childTagAt(3),
+              tag5: childTagAt(4),
+              tag6: childTagAt(5),
+              tag7: childTagAt(6),
+              tag8: childTagAt(7),
+              tag9: childTagAt(8),
+              tag10: childTagAt(9),
+            ),
+          );
+        }
+      }
+
       AppNotification.show(context, 'Log changes saved');
       _safePop();
     } else {
@@ -2993,6 +3120,52 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
           );
         }).toList();
 
+        final futureAutomations = _evaluateAutomationOutputs({
+          1: num1,
+          2: num2,
+          3: num3,
+          4: num4,
+          5: num5,
+          6: num6,
+          7: num7,
+          8: num8,
+          9: num9,
+          10: num10,
+        });
+        for (final item in futureAutomations) {
+          final rule = item.rule;
+          final childNumerics = item.numerics;
+          String? childTagAt(int idx) => rule.tags.length > idx ? rule.tags[idx] : null;
+          stagedScheduledChildren.add(
+            SaveScheduledLogRequested(
+              templateId: rule.targetTemplateId,
+              scheduledDate: _selectedTime,
+              name: rule.name.isNotEmpty ? rule.name : null,
+              numeric1: childNumerics[1],
+              numeric2: childNumerics[2],
+              numeric3: childNumerics[3],
+              numeric4: childNumerics[4],
+              numeric5: childNumerics[5],
+              numeric6: childNumerics[6],
+              numeric7: childNumerics[7],
+              numeric8: childNumerics[8],
+              numeric9: childNumerics[9],
+              numeric10: childNumerics[10],
+              string1: rule.note,
+              tag1: childTagAt(0),
+              tag2: childTagAt(1),
+              tag3: childTagAt(2),
+              tag4: childTagAt(3),
+              tag5: childTagAt(4),
+              tag6: childTagAt(5),
+              tag7: childTagAt(6),
+              tag8: childTagAt(7),
+              tag9: childTagAt(8),
+              tag10: childTagAt(9),
+            ),
+          );
+        }
+
         logsBloc.add(
           SaveScheduledLogRequested(
             templateId: widget.template.id,
@@ -3102,90 +3275,52 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
       }
 
       // Check automations configured for this template (automation does not trigger if this is a child log creation)
-      final isChildLogCreation = widget.parentLogId != null ||
-          widget.existingLog?.parentLogId != null ||
-          widget.existingScheduledLog?.parentLogId != null;
+      final automationOutputs = _evaluateAutomationOutputs({
+        1: num1,
+        2: num2,
+        3: num3,
+        4: num4,
+        5: num5,
+        6: num6,
+        7: num7,
+        8: num8,
+        9: num9,
+        10: num10,
+      });
 
-      final automations = isChildLogCreation
-          ? <AutomationRule>[]
-          : FormulaEvaluator.parseAutomationsFromConfig(widget.template.fieldsConfigJson)
-              .where((a) => a.isEnabled)
-              .toList();
+      for (final item in automationOutputs) {
+        final rule = item.rule;
+        final childNumerics = item.numerics;
+        String? childTagAt(int idx) => rule.tags.length > idx ? rule.tags[idx] : null;
 
-      if (automations.isNotEmpty) {
-        final parentNumerics = <int, double?>{
-          1: num1,
-          2: num2,
-          3: num3,
-          4: num4,
-          5: num5,
-          6: num6,
-          7: num7,
-          8: num8,
-          9: num9,
-          10: num10,
-        };
-        final parentLabels = <int, String>{};
-        final pLabels = [
-          widget.template.numeric1Label,
-          widget.template.numeric2Label,
-          widget.template.numeric3Label,
-          widget.template.numeric4Label,
-          widget.template.numeric5Label,
-          widget.template.numeric6Label,
-          widget.template.numeric7Label,
-          widget.template.numeric8Label,
-          widget.template.numeric9Label,
-          widget.template.numeric10Label,
-        ];
-        for (int i = 0; i < pLabels.length; i++) {
-          if (pLabels[i] != null && pLabels[i]!.trim().isNotEmpty) {
-            parentLabels[i + 1] = pLabels[i]!.trim();
-          }
-        }
-
-        for (final rule in automations) {
-          final childNumerics = <int, double?>{};
-          rule.numericFormulas.forEach((idx, formula) {
-            final val = FormulaEvaluator.evaluate(
-              formula: formula,
-              numericValues: parentNumerics,
-              fieldLabels: parentLabels,
-            );
-            childNumerics[idx] = val;
-          });
-
-          String? childTagAt(int idx) => rule.tags.length > idx ? rule.tags[idx] : null;
-
-          stagedEvents.add(
-            SaveLogRequested(
-              templateId: rule.targetTemplateId,
-              logTime: _selectedTime,
-              name: rule.name.isNotEmpty ? rule.name : null,
-              numeric1: childNumerics[1],
-              numeric2: childNumerics[2],
-              numeric3: childNumerics[3],
-              numeric4: childNumerics[4],
-              numeric5: childNumerics[5],
-              numeric6: childNumerics[6],
-              numeric7: childNumerics[7],
-              numeric8: childNumerics[8],
-              numeric9: childNumerics[9],
-              numeric10: childNumerics[10],
-              string1: rule.note,
-              tag1: childTagAt(0),
-              tag2: childTagAt(1),
-              tag3: childTagAt(2),
-              tag4: childTagAt(3),
-              tag5: childTagAt(4),
-              tag6: childTagAt(5),
-              tag7: childTagAt(6),
-              tag8: childTagAt(7),
-              tag9: childTagAt(8),
-              tag10: childTagAt(9),
-            ),
-          );
-        }
+        stagedEvents.add(
+          SaveLogRequested(
+            templateId: rule.targetTemplateId,
+            logTime: _selectedTime,
+            name: rule.name.isNotEmpty ? rule.name : null,
+            numeric1: childNumerics[1],
+            numeric2: childNumerics[2],
+            numeric3: childNumerics[3],
+            numeric4: childNumerics[4],
+            numeric5: childNumerics[5],
+            numeric6: childNumerics[6],
+            numeric7: childNumerics[7],
+            numeric8: childNumerics[8],
+            numeric9: childNumerics[9],
+            numeric10: childNumerics[10],
+            string1: rule.note,
+            tag1: childTagAt(0),
+            tag2: childTagAt(1),
+            tag3: childTagAt(2),
+            tag4: childTagAt(3),
+            tag5: childTagAt(4),
+            tag6: childTagAt(5),
+            tag7: childTagAt(6),
+            tag8: childTagAt(7),
+            tag9: childTagAt(8),
+            tag10: childTagAt(9),
+          ),
+        );
       }
 
       if (stagedEvents.isNotEmpty) {
@@ -3367,7 +3502,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _AutoScrollText(
+                          AutoScrollText(
                             text: widget.template.name,
                             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                           ),
@@ -5817,7 +5952,7 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
                                   child: Material(
                                     elevation: elevation,
                                     color: Colors.transparent,
-                                    shadowColor: Colors.black45,
+                                    shadowColor: Theme.of(context).colorScheme.shadow,
                                     borderRadius: BorderRadius.circular(8),
                                     child: child,
                                   ),
@@ -6065,109 +6200,6 @@ class _QuickLogBottomSheetState extends State<QuickLogBottomSheet> {
             ],
           ),
         );
-      },
-    );
-  }
-}
-
-/// Automatically scrolls text horizontally if it overflows the available width.
-class _AutoScrollText extends StatefulWidget {
-  final String text;
-  final TextStyle? style;
-
-  const _AutoScrollText({required this.text, this.style});
-
-  @override
-  State<_AutoScrollText> createState() => _AutoScrollTextState();
-}
-
-class _AutoScrollTextState extends State<_AutoScrollText> {
-  late final ScrollController _scrollController = ScrollController();
-  bool _shouldScroll = false;
-  Timer? _scrollTimer;
-
-  Future<void> _safeDelay(int ms) {
-    final completer = Completer<void>();
-    _scrollTimer?.cancel();
-    _scrollTimer = Timer(Duration(milliseconds: ms), () {
-      if (!completer.isCompleted) completer.complete();
-    });
-    return completer.future;
-  }
-
-  @override
-  void dispose() {
-    _scrollTimer?.cancel();
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _startScrollingIfNeeded(double maxExtent) async {
-    if (!mounted || maxExtent <= 0) return;
-    if (WidgetsBinding.instance.runtimeType.toString().contains('Test')) return;
-    await _safeDelay(1000);
-    while (mounted && _scrollController.hasClients) {
-      if (!_scrollController.hasClients) break;
-      await _scrollController.animateTo(
-        maxExtent,
-        duration: Duration(milliseconds: (maxExtent * 40).clamp(1500, 6000).toInt()),
-        curve: Curves.linear,
-      );
-      await _safeDelay(1000);
-      if (!mounted || !_scrollController.hasClients) break;
-      await _scrollController.animateTo(
-        0,
-        duration: Duration(milliseconds: (maxExtent * 40).clamp(1500, 6000).toInt()),
-        curve: Curves.linear,
-      );
-      await _safeDelay(1500);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    PreferencesState? prefs;
-    try {
-      prefs = context.watch<PreferencesBloc>().state;
-    } catch (_) {}
-    final autoScroll = prefs?.autoScrollHorizontalLists ?? true;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final textPainter = TextPainter(
-          text: TextSpan(text: widget.text, style: widget.style),
-          maxLines: 1,
-          textDirection: Directionality.of(context),
-        )..layout();
-
-        if (textPainter.width > constraints.maxWidth) {
-          final maxExtent = textPainter.width - constraints.maxWidth;
-          if (autoScroll && !_shouldScroll) {
-            _shouldScroll = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _startScrollingIfNeeded(maxExtent);
-            });
-          } else if (!autoScroll && _shouldScroll) {
-            _shouldScroll = false;
-            _scrollTimer?.cancel();
-            if (_scrollController.hasClients) {
-              _scrollController.jumpTo(0);
-            }
-          }
-          return SingleChildScrollView(
-            controller: _scrollController,
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Text(widget.text, style: widget.style),
-          );
-        } else {
-          return Text(
-            widget.text,
-            style: widget.style,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          );
-        }
       },
     );
   }

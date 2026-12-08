@@ -648,7 +648,7 @@ class _AutomationBottomSheetState extends State<AutomationBottomSheet> {
                   key: const Key('save_automation_button'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: childAccent,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 14.0),
                     ),

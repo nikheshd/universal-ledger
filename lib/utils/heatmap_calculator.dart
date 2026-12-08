@@ -1,7 +1,6 @@
 import '../database/database.dart';
 import '../models/app_preferences.dart';
 import '../models/overview_period.dart';
-import 'repetition_calculator.dart';
 
 /// Supported display modes for the Activity Calendar.
 enum HeatmapViewMode {
@@ -625,116 +624,6 @@ class HeatmapCalculator {
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return entries.take(limit).toList();
-  }
-
-  /// Generates virtual upcoming installments for active repetitive logs
-  /// within [startDate] and [endDate] that are not already present in [existingScheduledLogs].
-  static List<ScheduledLog> projectUpcomingRepetitiveInstallments({
-    required List<RepetitiveLog> repetitiveLogs,
-    required DateTime startDate,
-    required DateTime endDate,
-    List<ScheduledLog>? existingScheduledLogs,
-    String? templateId,
-  }) {
-    final projected = <ScheduledLog>[];
-    final startDay = DateTime(startDate.year, startDate.month, startDate.day);
-    final endDay = DateTime(endDate.year, endDate.month, endDate.day);
-
-    for (final rep in repetitiveLogs) {
-      if (!rep.isActive) continue;
-      if (templateId != null && rep.templateId != templateId) continue;
-
-      int hour = 9;
-      int minute = 0;
-      if (rep.scheduledTime != null && rep.scheduledTime!.contains(':')) {
-        final parts = rep.scheduledTime!.split(':');
-        if (parts.length == 2) {
-          hour = int.tryParse(parts[0]) ?? 9;
-          minute = int.tryParse(parts[1]) ?? 0;
-        }
-      }
-
-      final nextDue = DateTime(
-        rep.nextDueDate.year,
-        rep.nextDueDate.month,
-        rep.nextDueDate.day,
-      );
-      if (nextDue.isAfter(endDay)) continue;
-
-      final repEnd = rep.endDate != null
-          ? DateTime(rep.endDate!.year, rep.endDate!.month, rep.endDate!.day)
-          : null;
-
-      final remaining = rep.totalCount != null ? (rep.totalCount! - rep.completedCount) : 9999;
-      if (remaining <= 0) continue;
-
-      int spawned = 0;
-      DateTime cursor = nextDue;
-
-      while (!cursor.isAfter(endDay) && spawned < remaining) {
-        if (repEnd != null && cursor.isAfter(repEnd)) break;
-
-        if (!cursor.isBefore(startDay)) {
-          final alreadyExists = existingScheduledLogs != null &&
-              existingScheduledLogs.any((s) =>
-                  s.repetitiveLogId == rep.id &&
-                  s.scheduledDate.year == cursor.year &&
-                  s.scheduledDate.month == cursor.month &&
-                  s.scheduledDate.day == cursor.day);
-
-          if (!alreadyExists) {
-            projected.add(
-              ScheduledLog(
-                id: 'rep-proj-${rep.id}-${cursor.year}-${cursor.month}-${cursor.day}',
-                templateId: rep.templateId,
-                repetitiveLogId: rep.id,
-                installmentIndex: rep.completedCount + spawned + 1,
-                scheduledDate: DateTime(cursor.year, cursor.month, cursor.day, hour, minute),
-                name: rep.name,
-                numeric1: rep.numeric1,
-                numeric2: rep.numeric2,
-                numeric3: rep.numeric3,
-                numeric4: rep.numeric4,
-                numeric5: rep.numeric5,
-                numeric6: rep.numeric6,
-                numeric7: rep.numeric7,
-                numeric8: rep.numeric8,
-                numeric9: rep.numeric9,
-                numeric10: rep.numeric10,
-                string1: rep.string1,
-                string2: rep.string2,
-                string3: rep.string3,
-                tag1: rep.tag1,
-                tag2: rep.tag2,
-                tag3: rep.tag3,
-                tag4: rep.tag4,
-                tag5: rep.tag5,
-                tag6: rep.tag6,
-                tag7: rep.tag7,
-                tag8: rep.tag8,
-                tag9: rep.tag9,
-                tag10: rep.tag10,
-                createdAt: rep.createdAt,
-                updatedAt: rep.updatedAt,
-              ),
-            );
-          }
-          spawned++;
-        }
-
-        final next = RepetitionCalculator.calculateNextDueDate(
-          frequency: RepetitionFrequency.fromString(rep.frequency),
-          currentDate: cursor,
-          dayOfWeek: rep.dayOfWeek,
-          dayOfMonth: rep.dayOfMonth,
-          monthOfYear: rep.monthOfYear,
-          daysOfWeek: RepetitionCalculator.parseDaysOfWeek(rep.string2),
-        );
-        cursor = DateTime(next.year, next.month, next.day);
-      }
-    }
-
-    return projected;
   }
 }
 

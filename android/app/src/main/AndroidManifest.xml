@@ -70,6 +70,61 @@
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
         <receiver
+            android:name=".GoalWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_goal_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/goal_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".GoalCompactWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_goal_compact_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/goal_compact_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".CustomSummaryWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_custom_summary_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/custom_summary_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".QuickLogWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_quick_log_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_log_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".ImportWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_import_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/import_widget_info" />
+        </receiver>
+        <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver

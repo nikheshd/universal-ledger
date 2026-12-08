@@ -1900,7 +1900,7 @@ class _CreateGoalScreenState extends State<CreateGoalScreen> {
                           '$d',
                           style: TextStyle(
                             fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                            color: isSel ? Colors.white : colorScheme.onSurface,
+                            color: isSel ? colorScheme.onPrimary : colorScheme.onSurface,
                             fontSize: 13,
                           ),
                         ),

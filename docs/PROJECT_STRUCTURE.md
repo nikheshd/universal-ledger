@@ -24,7 +24,7 @@ A Flutter project might look overwhelming at first because it contains files for
     * `backup/`: `google_drive_backup_service.dart` (`appDataFolder` sync), `local_backup_service.dart` (SQLite snapshot/restore), and `auto_backup_scheduler.dart` (`WorkManager` periodic background backup).
     * `donation/`: `donation_service.dart` (Google Play Billing wrapper for consumable donation tiers).
     * `notifications/`: `notification_service.dart` (local notification scheduling & Android channel sync), `due_logs_notification_scheduler.dart` (`WorkManager` start-of-day due logs summary check), `fcm_service.dart` (Firebase Cloud Messaging topic sync, foreground display & background handler), and `notification_history_service.dart` (local history storage).
-    * `home_widget_service.dart`: Android Activity Heatmap home screen widget synchronization (`HeatmapWidgetProvider`) via `home_widget`.
+    * `home_widget_service.dart`: Android home screen widget synchronization for Activity Calendar (`HeatmapWidgetProvider`), Goal Summary cards (`GoalWidgetProvider`, `GoalCompactWidgetProvider`), Custom Summary cards (`CustomSummaryWidgetProvider`), and 1x1 action shortcuts (`QuickLogWidgetProvider`, `ImportWidgetProvider`) via `home_widget`.
 * **`functions/`**: TypeScript Firebase Cloud Functions (`exchangeDriveAuthCode`, `refreshDriveAccessToken`) for stateless Google Drive OAuth token exchange/refresh.
   * **`lib/models/`**: Domain models and cross-cutting enums.
     * `overview_period.dart`: Time periods for overview metrics and streak calculations (`daily`, `weekly`, `monthly`, `yearly`).

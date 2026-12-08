@@ -95,11 +95,12 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
           ),
           HelpStep(
             badge: 'STEP 2',
-            title: 'Define Custom Numeric Fields',
-            description: 'Configure the numeric metrics you want to record per entry.',
+            title: 'Define Custom Numeric & Duration Fields',
+            description: 'Configure up to 10 numeric metrics or duration fields per entry.',
             pointers: [
-              'Add up to 5 custom numeric columns (e.g. Amount, Reps, Liters, Calories).',
-              'Set units (e.g. \$, kg, km, mins) and mark fields as required or optional.',
+              'Add up to 10 custom numeric columns (e.g. Amount, Reps, Liters, Calories, Duration).',
+              'Mark any field as a Duration numeric to display it in h:mm format and unlock a live stopwatch timer during logging.',
+              'Aggregations like SUM(Duration) automatically format into readable units (e.g. 2 days 10 hrs) on Goals, Summary, and Overview cards.',
               'Keep field names concise so they look clean inside formula expressions and metric cards.',
             ],
           ),
@@ -133,7 +134,9 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
         ],
         tips: [
           'Keep numeric field names short and descriptive so they fit neatly in formula chips.',
-          'Reordering categories in the navigation drawer updates their priority order across the app.',
+          'Tap the dotted "+ Add Category" box at the end of the Categories tab anytime to add a starter or custom category.',
+          'Use Import Logs (AI Prompt & Paste Data) on any category to convert unstructured text or notes into structured logs.',
+          'Reordering categories updates their priority order across the Home filter bar and pickers.',
         ],
         clarifications: [
           'Editing a category name or icon automatically updates all existing logs, goals, and automations linked to it.',
@@ -147,12 +150,13 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
         steps: [
           HelpStep(
             badge: 'STEP 1',
-            title: 'Universal Quick Logging',
-            description: 'Record an entry anywhere in the app with minimal taps.',
+            title: 'Universal Quick Logging & Duration Timer',
+            description: 'Record an entry anywhere in the app with minimal taps or a live stopwatch.',
             pointers: [
-              'Tap the persistent circle + at the top-right corner of any screen or tab.',
-              'Fill in numeric values, select relevant tags, and attach optional notes.',
-              'Tap "Save Log" to write immediately to your local offline SQLite database.',
+              'Tap the top-right + button, Quick Actions on Home, or any dotted "+ Add" card.',
+              'Fill in numeric values with the built-in calculator keypad, select tags, and attach optional notes.',
+              'For Duration fields, open the full-screen stopwatch timer to Start, Pause, Reset, or Resume.',
+              'If the full-screen timer is running when you tap Apply & Save, the log timestamp automatically updates to that moment; manual inline edits keep your chosen timestamp.',
             ],
           ),
           HelpStep(
@@ -169,9 +173,10 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
             title: 'Smart Filtering & Default Views',
             description: 'Search and inspect entries with multi-dimensional criteria.',
             pointers: [
-              'Filter by date range, specific category, included tags, or concise summary mode.',
-              'Tapping the bottom navigation "Logs" tab icon always resets your filter back to clean defaults.',
-              'Drill-down navigations (from activity heatmaps or goals) preserve your targeted filters.',
+              'The Logs tab opens with a default Last 30 Days window and concise summary mode.',
+              'Filter by date range, specific category, included/excluded tags, or concise mode.',
+              'Tapping the bottom navigation "Logs" tab icon resets your filter back to Last 30 Days defaults.',
+              'Drill-down navigations (from activity heatmaps, dashboards, or goals) preserve your targeted filters.',
             ],
           ),
           HelpStep(
@@ -309,37 +314,38 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
       ),
       const HelpTopic(
         id: 'home',
-        title: 'Home Hub & Dashboard',
-        summary: 'Category filter chips, edit mode, reordering, card resizing, and pinning goals',
+        title: 'Home Hub & Dashboards',
+        summary: 'Auto-hiding bars, category filter chips, edit mode, custom dashboards, and pinning',
         icon: Icons.dashboard_rounded,
         steps: [
           HelpStep(
             badge: 'STEP 1',
-            title: 'Navigate Category Hubs',
-            description: 'Filter your dashboard by category.',
+            title: 'Navigate Category Hubs & Auto-Hiding Bars',
+            description: 'Maximize card space while browsing your daily hub.',
             pointers: [
-              'Swipe or tap the category pills at the top of the Home tab.',
-              'Selecting "ALL" presents an aggregated overview across all your active trackers.',
+              'Swipe or tap the category pills at the top of the Home tab, or choose "ALL" for a unified overview.',
+              'Scrolling down on the Home tab smoothly hides both the top header and bottom navigation bar so more cards fit on screen.',
+              'Scrolling up even slightly brings both bars right back.',
             ],
           ),
           HelpStep(
             badge: 'STEP 2',
-            title: 'Enter Edit Mode',
-            description: 'Customize the layout and organization of your cards.',
+            title: 'Enter Edit Mode & Dotted Add Card',
+            description: 'Customize the layout, sizes, and organization of your cards.',
             pointers: [
-              'Tap "Edit Home" or access the menu to enter rearrangement mode.',
-              'Drag cards to reorder, resize module blocks, or insert spacing gaps.',
+              'Long-press any card (or tap Edit Home) to enter rearrangement mode, drag to reorder, resize heights, or add spacing.',
+              'Scroll to the bottom of Home and tap the dotted "+ Add Card" box to add built-in modules or pinned dashboards anytime.',
               'Pressing the system back button while in Edit Mode safely exits without quitting the app.',
             ],
           ),
           HelpStep(
             badge: 'STEP 3',
-            title: 'Pinning Goals to Home',
-            description: 'Keep your active targets front and center.',
+            title: 'Custom & Goal Dashboards',
+            description: 'Pin visual dashboards (not individual goals) directly onto Home.',
             pointers: [
-              'Tap "+ Add Card" while in edit mode and choose "Goal Card".',
-              'Select any active goal to view its real-time progress card on your dashboard.',
-              'Tap the arrow icon on a goal card to jump straight to its current period history.',
+              'Create Custom Dashboards (Composition, Upcoming, Summary, or History) in Settings > Dashboards or from a Category.',
+              'Pin any Goal Dashboard or Custom Dashboard to Home using its pin toggle or the "+ Add Card" sheet.',
+              'Unsaved changes when creating or editing a Custom Dashboard are protected by a discard confirmation dialog.',
             ],
           ),
           HelpStep(
@@ -347,15 +353,16 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
             title: 'Instant Home Reset',
             description: 'Quickly return to a clean baseline view.',
             pointers: [
-              'Tapping the "Home" icon in the bottom navigation bar always resets to the "ALL" tab and scrolls to the top.',
+              'Tapping the "Home" icon in the bottom navigation bar resets to "ALL", shows the top/bottom bars, and scrolls to the top.',
             ],
           ),
         ],
         tips: [
           'Use spacer cards in edit mode to group related trackers visually.',
+          'Swipe horizontally on Summary, Composition, or Goal Dashboard cards to switch between primary and historic views.',
         ],
         clarifications: [
-          'Goal cards on Home display active period progress concisely without cluttering notes.',
+          'Pins live on Dashboards rather than Goals—so each goal can stay focused while you pin only the exact chart cards you want on Home.',
         ],
       ),
       const HelpTopic(
@@ -393,12 +400,22 @@ class _HelpSettingsScreenState extends State<HelpSettingsScreen> {
           ),
           HelpStep(
             badge: 'STEP 4',
-            title: 'Google Drive Cloud Sync',
+            title: 'Google Drive Cloud Sync & Auto-Backup',
             description: 'Direct device-to-Google backups via Google Sign-In.',
             pointers: [
               'Sign in with Google in Settings > Cloud & Account.',
+              'Choose an auto-backup schedule—Every 3 hours, Every 6 hours, Every 12 hours, Daily, or Weekly.',
               'Vidha exports a clean snapshot of your local SQLite ledger and preferences directly from your device to Google Drive\'s hidden appDataFolder over HTTPS.',
               'Backups stay isolated from your regular Drive files and never pass through or become accessible to the developer.',
+            ],
+          ),
+          HelpStep(
+            badge: 'STEP 5',
+            title: 'Local Reminders & Notifications',
+            description: 'Stay consistent with on-device End-of-Day and Due Logs alerts.',
+            pointers: [
+              'Grant notification permission during onboarding/sign-in or anytime in Settings > Notifications.',
+              'Configure End-of-Day reminders and Due Logs reminder times, and review past alerts in Notification History.',
             ],
           ),
         ],

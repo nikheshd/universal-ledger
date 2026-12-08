@@ -158,7 +158,7 @@ void main() {
       expect(marker.bucketIndex, 7);
     });
 
-    test('computeHistoricSeries averages daily sums on weekly rollups & evaluates status',
+    test('computeHistoricSeries aggregates daily sums on weekly rollups & evaluates status',
         () {
       final template = _makeTemplate('cat_1');
       final goal = _makeGoal(
@@ -198,13 +198,15 @@ void main() {
         nowOverride: now,
       );
 
-      // Latest bucket (Mon Nov 16 – Fri Nov 20): 2100 / 5 days = 420.0 (below 2000 -> inProgress)
-      expect(weeklyRollup.buckets.last.metricValues['default'], closeTo(420.0, 0.01));
+      // Latest bucket (Mon Nov 16 – Fri Nov 20): un-averaged sum 2100.0 vs scaled target 2000 * 5 = 10000 -> inProgress
+      expect(weeklyRollup.buckets.last.metricValues['default'], closeTo(2100.0, 0.01));
+      expect(weeklyRollup.buckets.last.metricTargets['default'], closeTo(10000.0, 0.01));
       expect(
         weeklyRollup.buckets.last.metricStatuses['default'],
         PeriodEvaluationStatus.inProgress,
       );
-      // Past week Nov 2..Nov 8 with 500 / 7 = 71.4 (< 2000) -> missed
+      // Past week Nov 2..Nov 8 with sum 500 (< 2000 * 7 = 14000) -> missed
+      expect(weeklyRollup.buckets[1].metricValues['default'], closeTo(500.0, 0.01));
       expect(
         weeklyRollup.buckets[1].metricStatuses['default'],
         PeriodEvaluationStatus.missed,

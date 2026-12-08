@@ -340,7 +340,7 @@ class _EditTagModalState extends State<EditTagModal> {
                 label: const Text('Save Changes'),
                 style: FilledButton.styleFrom(
                   backgroundColor: accent,
-                  foregroundColor: Colors.white,
+                  foregroundColor: colorScheme.onPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 12.0),
                   ),

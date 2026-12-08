@@ -1150,6 +1150,128 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  /// Extracts a 1-based field label map (`1..10`) for [tpl].
+  static Map<int, String> fieldLabelsForTemplate(Template tpl) {
+    final labels = [
+      tpl.numeric1Label,
+      tpl.numeric2Label,
+      tpl.numeric3Label,
+      tpl.numeric4Label,
+      tpl.numeric5Label,
+      tpl.numeric6Label,
+      tpl.numeric7Label,
+      tpl.numeric8Label,
+      tpl.numeric9Label,
+      tpl.numeric10Label,
+    ];
+    final result = <int, String>{};
+    for (int i = 0; i < labels.length; i++) {
+      final label = labels[i]?.trim();
+      if (label != null && label.isNotEmpty) {
+        result[i + 1] = label;
+      }
+    }
+    return result;
+  }
+
+  /// Recalculates non-editable and historical (`LAST`, `MAX`, `MIN`, `AVG`, `SUM`)
+  /// formulas in chronological order for [templateId] when a log is created, edited,
+  /// deleted, or imported.
+  Future<void> recalculateHistoricalFormulasForTemplate(
+    String templateId, {
+    DateTime? afterTime,
+  }) async {
+    final tpl = await (select(templates)..where((t) => t.id.equals(templateId))).getSingleOrNull();
+    if (tpl == null) return;
+
+    final formulas = FormulaEvaluator.parseFormulasFromConfig(tpl.fieldsConfigJson);
+    if (!formulas.values.any(FormulaEvaluator.hasHistoricalFunctions)) return;
+
+    final editableMap = FormulaEvaluator.parseEditableFromConfig(tpl.fieldsConfigJson);
+    final fieldLabels = fieldLabelsForTemplate(tpl);
+    final sortedFormulas = formulas.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+
+    final allLogs = await (select(logs)..where((l) => l.templateId.equals(templateId))).get()
+      ..sort((a, b) {
+        final cmp = a.logTime.compareTo(b.logTime);
+        return cmp != 0 ? cmp : a.createdAt.compareTo(b.createdAt);
+      });
+
+    for (int i = 0; i < allLogs.length; i++) {
+      final log = allLogs[i];
+      if (afterTime != null && log.logTime.isBefore(afterTime)) {
+        continue;
+      }
+
+      final previousLogs = allLogs
+          .where((prev) => prev.id != log.id && prev.logTime.isBefore(log.logTime))
+          .toList();
+
+      final currentValues = <int, double?>{
+        1: log.numeric1,
+        2: log.numeric2,
+        3: log.numeric3,
+        4: log.numeric4,
+        5: log.numeric5,
+        6: log.numeric6,
+        7: log.numeric7,
+        8: log.numeric8,
+        9: log.numeric9,
+        10: log.numeric10,
+      };
+
+      bool changed = false;
+      for (final entry in sortedFormulas) {
+        final slot = entry.key;
+        final formula = entry.value;
+        final isEditable = editableMap[slot] ?? true;
+        // Only recalculate non-editable formula slots or empty editable slots so
+        // manual user overrides on editable fields are preserved.
+        if (isEditable && currentValues[slot] != null) continue;
+
+        final val = FormulaEvaluator.evaluate(
+          formula: formula,
+          numericValues: currentValues,
+          fieldLabels: fieldLabels,
+          previousLogs: previousLogs,
+        );
+        if (currentValues[slot] != val) {
+          currentValues[slot] = val;
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        await (update(logs)..where((l) => l.id.equals(log.id))).write(
+          LogsCompanion(
+            numeric1: Value(currentValues[1]),
+            numeric2: Value(currentValues[2]),
+            numeric3: Value(currentValues[3]),
+            numeric4: Value(currentValues[4]),
+            numeric5: Value(currentValues[5]),
+            numeric6: Value(currentValues[6]),
+            numeric7: Value(currentValues[7]),
+            numeric8: Value(currentValues[8]),
+            numeric9: Value(currentValues[9]),
+            numeric10: Value(currentValues[10]),
+          ),
+        );
+        allLogs[i] = log.copyWith(
+          numeric1: Value(currentValues[1]),
+          numeric2: Value(currentValues[2]),
+          numeric3: Value(currentValues[3]),
+          numeric4: Value(currentValues[4]),
+          numeric5: Value(currentValues[5]),
+          numeric6: Value(currentValues[6]),
+          numeric7: Value(currentValues[7]),
+          numeric8: Value(currentValues[8]),
+          numeric9: Value(currentValues[9]),
+          numeric10: Value(currentValues[10]),
+        );
+      }
+    }
+  }
+
   /// Deletes only the specific records that conflict with deleted category fields,
   /// detaching any external child logs so they remain intact.
   Future<void> deleteSpecificTemplateRecords({

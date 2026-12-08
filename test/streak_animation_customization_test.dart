@@ -27,19 +27,6 @@ class _FakePreferencesBloc extends Fake implements PreferencesBloc {
   @override
   void add(PreferencesEvent event) {
     lastAddedEvent = event;
-    if (event is UpdateAnimateStreakFireRequested) {
-      state = state.copyWith(animateStreakFire: event.animateStreakFire);
-    } else if (event is UpdateStreakMediumThresholdRequested) {
-      state = state.copyWith(streakMediumThreshold: event.threshold);
-    } else if (event is UpdateStreakHighThresholdRequested) {
-      state = state.copyWith(streakHighThreshold: event.threshold);
-    } else if (event is UpdateStreakLowAnimationRequested) {
-      state = state.copyWith(streakLowAnimation: event.animationName);
-    } else if (event is UpdateStreakMediumAnimationRequested) {
-      state = state.copyWith(streakMediumAnimation: event.animationName);
-    } else if (event is UpdateStreakHighAnimationRequested) {
-      state = state.copyWith(streakHighAnimation: event.animationName);
-    }
     _controller.add(state);
   }
 
@@ -79,29 +66,6 @@ void main() {
       expect(PreferencesService.getStreakAnimationAssetPath('Calm Flame'), 'assets/animations/Calm Flame.json');
       expect(PreferencesService.getStreakAnimationAssetPath('Fire'), 'assets/animations/Fire.json');
       expect(PreferencesService.getStreakAnimationAssetPath('Soguk Seri Atesi'), 'assets/animations/Soguk Seri Atesi.json');
-    });
-
-    test('PreferencesBloc updates streak threshold and animation states on requests', () async {
-      final bloc = PreferencesBloc();
-      bloc.add(const UpdateStreakMediumThresholdRequested(4));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-      expect(bloc.state.streakMediumThreshold, 4);
-
-      bloc.add(const UpdateStreakHighThresholdRequested(10));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-      expect(bloc.state.streakHighThreshold, 10);
-
-      bloc.add(const UpdateStreakLowAnimationRequested('Fire'));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-      expect(bloc.state.streakLowAnimation, 'Fire');
-
-      bloc.add(const UpdateStreakMediumAnimationRequested('Soguk Seri Atesi'));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-      expect(bloc.state.streakMediumAnimation, 'Soguk Seri Atesi');
-
-      bloc.add(const UpdateStreakHighAnimationRequested('Calm Flame'));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-      expect(bloc.state.streakHighAnimation, 'Calm Flame');
     });
 
     testWidgets('StreakFireWidget renders static zero for non-positive streak', (tester) async {

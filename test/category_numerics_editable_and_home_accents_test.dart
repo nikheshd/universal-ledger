@@ -211,6 +211,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final viewMoreBtn = find.byKey(const Key('category_view_more_button'));
+      await tester.ensureVisible(viewMoreBtn);
+      await tester.tap(viewMoreBtn);
+      await tester.pumpAndSettle();
+
       // Editable field #1 Weight has no icon; Non-editable field #2 DoubleWeight has lock icon
       expect(find.byIcon(Icons.lock_outline), findsWidgets);
     });

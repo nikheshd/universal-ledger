@@ -28,7 +28,6 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
     on<CreateTagRequested>(_onCreateTagRequested);
     on<UpdateTagRequested>(_onUpdateTagRequested);
     on<DeleteTagRequested>(_onDeleteTagRequested);
-    on<SaveMultipleTagsRequested>(_onSaveMultipleTagsRequested);
   }
 
   /// Handles fetching all tags from the database.
@@ -183,27 +182,6 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
 
       logsBloc?.add(const LoadLogsRequested());
       repetitiveLogsBloc?.add(const LoadRepetitiveLogsRequested());
-
-      emit(state.copyWith(status: TagsStatus.success, tags: allTags));
-    } catch (e, st) {
-      AppLogger.error('TagsBloc', 'Operation failed', e, st);
-      emit(state.copyWith(status: TagsStatus.failure, error: e.toString()));
-    }
-  }
-
-  /// Handles inserting multiple tags for a category in a single batch.
-  Future<void> _onSaveMultipleTagsRequested(
-    SaveMultipleTagsRequested event,
-    Emitter<TagsState> emit,
-  ) async {
-    try {
-      await database.batch((batch) {
-        batch.insertAll(database.tags, event.tags);
-      });
-
-      final allTags = await (database.select(database.tags)
-            ..orderBy([(t) => OrderingTerm(expression: t.name, mode: OrderingMode.asc)]))
-          .get();
 
       emit(state.copyWith(status: TagsStatus.success, tags: allTags));
     } catch (e, st) {

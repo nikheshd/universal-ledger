@@ -251,6 +251,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final viewMoreBtn = find.byKey(const Key('category_view_more_button'));
+      await tester.ensureVisible(viewMoreBtn);
+      await tester.tap(viewMoreBtn);
+      await tester.pumpAndSettle();
+
       expect(find.text('Field1'), findsOneWidget);
       expect(find.text('Field5'), findsOneWidget);
       expect(find.text('Field6'), findsOneWidget);

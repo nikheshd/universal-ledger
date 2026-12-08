@@ -260,10 +260,7 @@ class CustomDashboardCalculator {
     DateTime? windowStart,
     DateTime? windowEnd,
   }) {
-    final parentTemplateLookup = <String, String>{};
-    for (final l in allLogs) {
-      parentTemplateLookup[l.id] = l.templateId;
-    }
+    Map<String, String>? parentTemplateLookup;
 
     final selectedLower =
         config.selectedTags.map((e) => e.trim().toLowerCase()).toSet();
@@ -282,19 +279,24 @@ class CustomDashboardCalculator {
         continue;
       }
       if (log.parentLogId != null && log.parentLogId!.isNotEmpty) {
+        parentTemplateLookup ??= {
+          for (final l in allLogs) l.id: l.templateId,
+        };
         if (parentTemplateLookup[log.parentLogId!] == log.templateId) {
           continue;
         }
       }
 
-      final nonSysTags = extractNonSystemTags(log);
-      if (excludeLower.isNotEmpty &&
-          nonSysTags.any((t) => excludeLower.contains(t.toLowerCase()))) {
-        continue;
-      }
-      if (selectedLower.isNotEmpty &&
-          !nonSysTags.any((t) => selectedLower.contains(t.toLowerCase()))) {
-        continue;
+      if (excludeLower.isNotEmpty || selectedLower.isNotEmpty) {
+        final nonSysTags = extractNonSystemTags(log);
+        if (excludeLower.isNotEmpty &&
+            nonSysTags.any((t) => excludeLower.contains(t.toLowerCase()))) {
+          continue;
+        }
+        if (selectedLower.isNotEmpty &&
+            !nonSysTags.any((t) => selectedLower.contains(t.toLowerCase()))) {
+          continue;
+        }
       }
       out.add(log);
     }
@@ -310,6 +312,7 @@ class CustomDashboardCalculator {
     PreferencesState? prefs,
     DateTime? nowOverride,
     int maxDirectSlices = 5,
+    bool alreadyFilteredByConfig = false,
   }) {
     final resolved = resolvePeriodWindow(
       frequency: config.frequency,
@@ -318,38 +321,97 @@ class CustomDashboardCalculator {
       nowOverride: nowOverride,
     );
 
-    final logs = getContributingLogs(
-      config: config,
-      allLogs: allLogs,
-      windowStart: resolved.window?.start,
-      windowEnd: resolved.window?.end,
-    );
+    final List<Log> logs;
+    if (alreadyFilteredByConfig) {
+      final ws = resolved.window?.start;
+      final we = resolved.window?.end;
+      logs = (ws == null && we == null)
+          ? allLogs
+          : [
+              for (final log in allLogs)
+                if ((ws == null || !log.logTime.isBefore(ws)) &&
+                    (we == null || !log.logTime.isAfter(we)))
+                  log,
+            ];
+    } else {
+      logs = getContributingLogs(
+        config: config,
+        allLogs: allLogs,
+        windowStart: resolved.window?.start,
+        windowEnd: resolved.window?.end,
+      );
+    }
 
     final selectedLower =
         config.selectedTags.map((e) => e.trim().toLowerCase()).toSet();
-    final tagBuckets = <String, List<Log>>{};
+    final tagSums = <String, double>{};
+    final tagCounts = <String, int>{};
     double untaggedSum = 0;
     int untaggedCount = 0;
 
     final primaryMetric = config.effectiveMetrics.first;
-    final isCount = primaryMetric.formula.trim().toUpperCase() == 'COUNT';
-    final singleTid = config.effectiveTemplateIds.length == 1
-        ? config.effectiveTemplateIds.first
-        : null;
-    final template = singleTid != null ? templateMap[singleTid] : null;
-    final fieldLabels = template != null
-        ? GoalEvaluator.extractFieldLabels(template)
-        : const <int, String>{};
+    final trimmedFormula = primaryMetric.formula.trim();
+    final isCount = trimmedFormula.toUpperCase() == 'COUNT';
+    final fieldLabelsCache = <String, Map<int, String>>{};
+    final fieldIndexCache = <String, int?>{};
+
+    // Pre-parse simple single-token formulas (e.g. SUM(numeric1), AVG(Amount))
+    // so we read the numeric field directly instead of invoking regex + map
+    // allocations for every log in the period.
+    String? simpleFieldRef;
+    bool useSimpleFieldFastPath = false;
+    if (!isCount && trimmedFormula.isNotEmpty) {
+      final matches = GoalEvaluator.metricTokenRegex.allMatches(trimmedFormula);
+      if (matches.length == 1 && matches.first.group(0)?.trim() == trimmedFormula) {
+        final m = matches.first;
+        if (m.group(3) != null) {
+          useSimpleFieldFastPath = true;
+          simpleFieldRef = null;
+        } else {
+          final aggType = m.group(1)!.toUpperCase();
+          if (aggType == 'SUM' ||
+              aggType == 'AVG' ||
+              aggType == 'MIN' ||
+              aggType == 'MAX' ||
+              aggType == 'LATEST') {
+            useSimpleFieldFastPath = true;
+            simpleFieldRef = m.group(2);
+          }
+        }
+      }
+    }
+
+    Map<int, String> labelsFor(String templateId) {
+      return fieldLabelsCache.putIfAbsent(templateId, () {
+        final t = templateMap[templateId];
+        return t != null
+            ? GoalEvaluator.extractFieldLabels(t)
+            : const <int, String>{};
+      });
+    }
+
+    int? fieldIndexFor(String templateId) {
+      return fieldIndexCache.putIfAbsent(templateId, () {
+        if (simpleFieldRef == null) return null;
+        return GoalEvaluator.resolveFieldIndex(
+          simpleFieldRef,
+          labelsFor(templateId),
+        );
+      });
+    }
 
     double logContribution(Log log) {
       if (isCount) return 1.0;
-      final t = template ?? templateMap[log.templateId];
-      final labels =
-          t != null ? GoalEvaluator.extractFieldLabels(t) : fieldLabels;
+      if (useSimpleFieldFastPath) {
+        if (simpleFieldRef == null) return 1.0;
+        final idx = fieldIndexFor(log.templateId);
+        if (idx == null) return 0.0;
+        return _extractNumericField(log, idx) ?? 0.0;
+      }
       final res = GoalEvaluator.evaluateFormula(
-        formula: primaryMetric.formula,
+        formula: trimmedFormula,
         logs: [log],
-        fieldLabels: labels,
+        fieldLabels: labelsFor(log.templateId),
       );
       return res.result ?? 0.0;
     }
@@ -377,11 +439,13 @@ class CustomDashboardCalculator {
 
       if (config.tagMultiMode == TagMultiMode.primaryOnly) {
         final primary = tags.first;
-        tagBuckets.putIfAbsent(primary, () => []).add(log);
+        tagSums[primary] = (tagSums[primary] ?? 0.0) + contrib;
+        tagCounts[primary] = (tagCounts[primary] ?? 0) + 1;
         overallTotal += contrib;
       } else {
         for (final t in tags) {
-          tagBuckets.putIfAbsent(t, () => []).add(log);
+          tagSums[t] = (tagSums[t] ?? 0.0) + contrib;
+          tagCounts[t] = (tagCounts[t] ?? 0) + 1;
           overallTotal += contrib;
         }
       }
@@ -389,16 +453,13 @@ class CustomDashboardCalculator {
 
     final rawSlices =
         <({String tag, double value, int count, bool isUntagged})>[];
-    for (final entry in tagBuckets.entries) {
-      double sum = 0;
-      for (final log in entry.value) {
-        sum += logContribution(log);
-      }
+    for (final entry in tagSums.entries) {
+      final sum = entry.value;
       if (sum > 0) {
         rawSlices.add((
           tag: entry.key,
           value: sum,
-          count: entry.value.length,
+          count: tagCounts[entry.key] ?? 0,
           isUntagged: false,
         ));
       }
@@ -488,6 +549,7 @@ class CustomDashboardCalculator {
     final som = prefs?.startOfMonthDay ?? 1;
     final soy = prefs?.startOfYearMonth ?? 1;
 
+    // computePeriodWindows returns newest-first; reverse for chronological ASC left-to-right.
     final windows = GoalPeriodCalculator.computePeriodWindows(
       frequency: effectiveFreq,
       startDate: start,
@@ -498,7 +560,7 @@ class CustomDashboardCalculator {
       startOfMonthDay: som,
       startOfYearMonth: soy,
       maxPeriods: 120,
-    );
+    ).reversed.toList();
 
     final selectedLower =
         config.selectedTags.map((e) => e.trim().toLowerCase()).toSet();
@@ -885,6 +947,7 @@ class CustomDashboardCalculator {
     final som = prefs?.startOfMonthDay ?? 1;
     final soy = prefs?.startOfYearMonth ?? 1;
 
+    // computePeriodWindows returns newest-first; reverse for chronological ASC left-to-right.
     final windows = GoalPeriodCalculator.computePeriodWindows(
       frequency: effectiveFreq,
       startDate: start,
@@ -895,7 +958,7 @@ class CustomDashboardCalculator {
       startOfMonthDay: som,
       startOfYearMonth: soy,
       maxPeriods: 240,
-    );
+    ).reversed.toList();
 
     final metrics = [
       for (final m in config.effectiveMetrics)
@@ -1040,5 +1103,32 @@ class CustomDashboardCalculator {
       fieldLabels: labels,
     );
     return res.result ?? (s.numeric1 ?? 0.0);
+  }
+
+  static double? _extractNumericField(Log log, int index) {
+    switch (index) {
+      case 1:
+        return log.numeric1;
+      case 2:
+        return log.numeric2;
+      case 3:
+        return log.numeric3;
+      case 4:
+        return log.numeric4;
+      case 5:
+        return log.numeric5;
+      case 6:
+        return log.numeric6;
+      case 7:
+        return log.numeric7;
+      case 8:
+        return log.numeric8;
+      case 9:
+        return log.numeric9;
+      case 10:
+        return log.numeric10;
+      default:
+        return null;
+    }
   }
 }

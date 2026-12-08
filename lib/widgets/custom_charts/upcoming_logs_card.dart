@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../models/goal_models.dart';
-import '../../theme/app_theme.dart';
 import '../../utils/custom_dashboard_calculator.dart';
 
 /// Compact Upcoming, Due Today, and Overdue scheduled logs view (no units).
@@ -27,26 +26,10 @@ class UpcomingLogsCardBody extends StatelessWidget {
     this.onStepForward,
   });
 
-  String _relativeDueLabel(UpcomingLogItem item) {
-    final now = nowOverride ?? DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final d = item.scheduledLog.scheduledDate;
-    final targetDay = DateTime(d.year, d.month, d.day);
-    final diffDays = targetDay.difference(today).inDays;
-    if (diffDays < 0) return '${diffDays.abs()}d overdue';
-    if (diffDays == 0) return 'Today';
-    if (diffDays == 1) return 'Tomorrow';
-    return 'In ${diffDays}d';
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final styles = theme.extension<AppStyles>() ?? const AppStyles();
-
-    final visibleItems =
-        isHalfWidth ? const <UpcomingLogItem>[] : data.items.take(2).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -157,25 +140,6 @@ class UpcomingLogsCardBody extends StatelessWidget {
               ),
           ],
         ),
-        if (!isHalfWidth && visibleItems.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          for (int i = 0; i < visibleItems.length; i++) ...[
-            if (i > 0) const SizedBox(height: 2),
-            _buildRow(context, visibleItems[i], cs, theme, styles),
-          ],
-          if (data.items.length > visibleItems.length)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                '+${data.items.length - visibleItems.length} more',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 10.5,
-                ),
-              ),
-            ),
-        ],
       ],
     );
   }
@@ -199,72 +163,6 @@ class UpcomingLogsCardBody extends StatelessWidget {
           color: color,
           fontWeight: FontWeight.w700,
           fontSize: 10,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRow(
-    BuildContext context,
-    UpcomingLogItem item,
-    ColorScheme cs,
-    ThemeData theme,
-    AppStyles styles,
-  ) {
-    final dueLabel = _relativeDueLabel(item);
-    final dueColor = switch (item.status) {
-      UpcomingLogStatus.overdue => cs.error,
-      UpcomingLogStatus.dueToday => cs.primary,
-      UpcomingLogStatus.scheduled => cs.onSurfaceVariant,
-    };
-    final title = item.scheduledLog.name?.trim().isNotEmpty == true
-        ? item.scheduledLog.name!.trim()
-        : (item.template?.name ?? 'Scheduled');
-    final emoji = item.template?.icon;
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(styles.radiusSmall),
-      onTap: onItemTap != null ? () => onItemTap!(item) : null,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
-        child: Row(
-          children: [
-            if (emoji != null && emoji.isNotEmpty) ...[
-              Text(emoji, style: const TextStyle(fontSize: 12)),
-              const SizedBox(width: 5),
-            ],
-            Expanded(
-              child: Text(
-                title,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurface,
-                  fontSize: 12,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 6),
-            if (!isCountFormula && item.value > 0) ...[
-              Text(
-                GoalMetricDefinition.formatNumber(item.value),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurface,
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
-            Text(
-              dueLabel,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: dueColor,
-                fontSize: 10.5,
-              ),
-            ),
-          ],
         ),
       ),
     );

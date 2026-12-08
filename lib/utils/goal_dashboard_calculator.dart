@@ -391,8 +391,6 @@ class GoalDashboardCalculator {
       ..sort((a, b) => a.logTime.compareTo(b.logTime));
     int logCursor = 0;
 
-    final averageMode =
-        config?.averageMode ?? GoalDashboardEligibility.defaultAverageMode(goal);
     final nativeFreq =
         GoalFrequency.fromString(goal.frequency) ?? GoalFrequency.daily;
     final isRollup = aggregation != DashboardAggregation.auto && freq != nativeFreq;
@@ -460,25 +458,23 @@ class GoalDashboardCalculator {
         final isAdditiveOrCount =
             metricDef != null && _isAdditiveOrCountFormula(metricDef.formula);
 
-        if (rawVal != null && isAdditiveOrCount && isRollup) {
+        if (isAdditiveOrCount && isRollup) {
           final subPeriods = _subPeriodsInBucket(
             nativeFreq: nativeFreq,
             daysInPeriod: daysInPeriod,
           );
-          rawVal = rawVal / subPeriods;
-          metricStatuses[metric.metricId] = _evaluateRollupStatus(
-            value: rawVal,
-            target: targetVal,
-            condition: metric.condition,
-            isCurrent: window.isCurrent,
-          );
-        } else {
-          if (rawVal != null &&
-              isAdditiveOrCount &&
-              averageMode == AverageMode.perLog &&
-              metricDef.formula.toUpperCase().contains('SUM')) {
-            rawVal = logCount > 0 ? rawVal / logCount : 0.0;
+          if (targetVal != null) {
+            targetVal = targetVal * subPeriods;
           }
+          metricStatuses[metric.metricId] = rawVal != null
+              ? _evaluateRollupStatus(
+                  value: rawVal,
+                  target: targetVal,
+                  condition: metric.condition,
+                  isCurrent: window.isCurrent,
+                )
+              : PeriodEvaluationStatus.noData;
+        } else {
           metricStatuses[metric.metricId] =
               metricEval?.status ?? PeriodEvaluationStatus.noData;
         }

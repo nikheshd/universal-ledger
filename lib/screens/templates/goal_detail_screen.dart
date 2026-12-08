@@ -15,6 +15,7 @@ import '../../models/goal_models.dart';
 import '../../services/goal_dashboard_service.dart';
 import '../../services/home_layout_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/duration_utils.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../utils/slide_page_route.dart';
@@ -1968,12 +1969,14 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     final progressClamp = mEval.progress.clamp(0.0, 1.0);
     final percentVal = (mEval.progress * 100).toInt();
 
+    final isDurationMetric = DurationUtils.isDurationFormula(metric.formula, widget.template);
     final deltaStr = GoalMetricDefinition.computeDelta(
       evaluatedValue: mEval.evaluatedValue,
       condition: target.condition ?? metric.targetCondition,
       targetValue: target.targetValue ?? target.minTarget ?? target.maxTarget,
       minTarget: target.minTarget,
       maxTarget: target.maxTarget,
+      isDuration: isDurationMetric,
     );
 
     final percentWithDelta = deltaStr.isNotEmpty
@@ -1984,11 +1987,11 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
 
     final Widget valWidget;
     if (widget.initialGoal.goalType == 'milestone' && target.startValue != null) {
-      final baseStr = GoalMetricDefinition.formatNumber(target.startValue!);
-      final currStr = GoalMetricDefinition.formatNumber(mEval.evaluatedValue);
-      final tgtStr = GoalMetricDefinition.formatNumber(target.targetValue ?? target.minTarget ?? target.maxTarget);
+      final baseStr = GoalMetricDefinition.formatNumber(target.startValue!, isDuration: isDurationMetric);
+      final currStr = GoalMetricDefinition.formatNumber(mEval.evaluatedValue, isDuration: isDurationMetric);
+      final tgtStr = GoalMetricDefinition.formatNumber(target.targetValue ?? target.minTarget ?? target.maxTarget, isDuration: isDurationMetric);
       final unit = widget.initialGoal.unitLabel?.trim();
-      final unitSuffix = (unit != null && unit.isNotEmpty) ? ' $unit' : '';
+      final unitSuffix = (!isDurationMetric && unit != null && unit.isNotEmpty) ? ' $unit' : '';
       valWidget = Text.rich(
         TextSpan(
           children: [
@@ -2018,6 +2021,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
         target: target.targetValue,
         minTarget: target.minTarget,
         maxTarget: target.maxTarget,
+        isDuration: isDurationMetric,
       );
       valWidget = Text(
         valStr,

@@ -302,6 +302,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final viewMoreBtn = find.byKey(const Key('category_view_more_button'));
+      await tester.ensureVisible(viewMoreBtn);
+      await tester.tap(viewMoreBtn);
+      await tester.pumpAndSettle();
+
       // Verify category tags rendered as TagBox
       expect(find.text('Fiction'), findsOneWidget);
       expect(find.text('Sci-Fi'), findsOneWidget);

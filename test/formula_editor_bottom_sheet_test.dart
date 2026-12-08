@@ -82,6 +82,8 @@ void main() {
       expect(saveBtnWidgetAfter.onPressed, isNotNull);
 
       // Tap Save Formula
+      await tester.ensureVisible(saveBtnFinder);
+      await tester.pumpAndSettle();
       await tester.tap(saveBtnFinder);
       await tester.pumpAndSettle();
 

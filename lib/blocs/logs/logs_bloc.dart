@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../services/import/log_import_models.dart';
 import '../../services/logging/app_logger.dart';
+import '../../utils/formula_evaluator.dart';
 import 'logs_event.dart';
 import 'logs_state.dart';
 
@@ -25,13 +26,9 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     on<SaveScheduledLogRequested>(_onSaveScheduledLogRequested);
     on<UpdateScheduledLogRequested>(_onUpdateScheduledLogRequested);
     on<SaveLogWithStagedChildrenRequested>(_onSaveLogWithStagedChildrenRequested);
-    on<AttachChildLogsRequested>(_onAttachChildLogsRequested);
-    on<DetachChildLogRequested>(_onDetachChildLogRequested);
-    on<DeleteChildLogInParentRequested>(_onDeleteChildLogInParentRequested);
     on<BatchImportLogsRequested>(_onBatchImportLogsRequested);
     on<BatchDeleteLogsRequested>(_onBatchDeleteLogsRequested);
     on<RestoreLogRequested>(_onRestoreLogRequested);
-    on<PermanentlyDeleteLogRequested>(_onPermanentlyDeleteLogRequested);
   }
 
   List<String> _sortTagsWithSpecial(List<String?> tags) {
@@ -160,6 +157,11 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
         );
       }
 
+      await _database.recalculateHistoricalFormulasForTemplate(
+        event.templateId,
+        afterTime: event.logTime,
+      );
+
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
     } catch (e, st) {
@@ -237,6 +239,8 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
       if (childRelations.isNotEmpty) {
         await _database.recalculateParentGroup(event.id);
       }
+
+      await _database.recalculateHistoricalFormulasForTemplate(event.templateId);
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
@@ -543,8 +547,15 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
         }
       }
 
-      // 4. Recalculate parent
+      // 4. Recalculate parent and any historical formulas
       await _database.recalculateParentGroup(parentId);
+      final touchedTemplates = <String>{
+        pEvent.templateId,
+        ...event.stagedChildren.map((c) => c.templateId),
+      };
+      for (final tid in touchedTemplates) {
+        await _database.recalculateHistoricalFormulasForTemplate(tid);
+      }
 
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
@@ -565,6 +576,10 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     emit(state.copyWith(status: LogsStatus.loading));
 
     try {
+      final deletedLog = await (_database.select(_database.logs)
+            ..where((l) => l.id.equals(event.logId)))
+          .getSingleOrNull();
+
       // Find any parent groups this log was part of to re-aggregate them after deletion
       final parentRelations = await (_database.select(_database.logRelations)
             ..where((r) => r.childLogId.equals(event.logId)))
@@ -584,58 +599,19 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
         await _database.recalculateParentGroup(pId);
       }
 
+      if (deletedLog != null) {
+        await _database.recalculateHistoricalFormulasForTemplate(
+          deletedLog.templateId,
+          afterTime: deletedLog.logTime,
+        );
+      }
+
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
     } catch (e, st) {
       AppLogger.error('LogsBloc', 'Operation failed', e, st);
       emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
     }
-  }
-
-  /// Handles attaching existing or newly-created child logs to a parent log.
-  Future<void> _onAttachChildLogsRequested(
-    AttachChildLogsRequested event,
-    Emitter<LogsState> emit,
-  ) async {
-    emit(state.copyWith(status: LogsStatus.loading));
-    try {
-      await _database.attachChildLogs(
-        parentLogId: event.parentLogId,
-        childLogIds: event.childLogIds,
-      );
-      emit(state.copyWith(status: LogsStatus.success));
-      add(const LoadLogsRequested());
-    } catch (e, st) {
-      AppLogger.error('LogsBloc', 'Operation failed', e, st);
-      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
-    }
-  }
-
-  /// Handles detaching a child log from a specific parent log.
-  Future<void> _onDetachChildLogRequested(
-    DetachChildLogRequested event,
-    Emitter<LogsState> emit,
-  ) async {
-    emit(state.copyWith(status: LogsStatus.loading));
-    try {
-      await _database.detachChildLog(
-        parentLogId: event.parentLogId,
-        childLogId: event.childLogId,
-      );
-      emit(state.copyWith(status: LogsStatus.success));
-      add(const LoadLogsRequested());
-    } catch (e, st) {
-      AppLogger.error('LogsBloc', 'Operation failed', e, st);
-      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
-    }
-  }
-
-  /// Handles deleting a child log permanently while viewing a parent log.
-  Future<void> _onDeleteChildLogInParentRequested(
-    DeleteChildLogInParentRequested event,
-    Emitter<LogsState> emit,
-  ) async {
-    add(DeleteLogRequested(logId: event.childLogId));
   }
 
   /// Handles deleting multiple logs atomically from database.
@@ -674,21 +650,6 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     emit(state.copyWith(status: LogsStatus.loading));
     try {
       await _database.restoreFromDeletedLogs(event.logId);
-      emit(state.copyWith(status: LogsStatus.success));
-      add(const LoadLogsRequested());
-    } catch (e, st) {
-      AppLogger.error('LogsBloc', 'Operation failed', e, st);
-      emit(state.copyWith(status: LogsStatus.failure, error: e.toString()));
-    }
-  }
-
-  /// Handles permanently deleting a log from the trash table.
-  Future<void> _onPermanentlyDeleteLogRequested(
-    PermanentlyDeleteLogRequested event,
-    Emitter<LogsState> emit,
-  ) async {
-    try {
-      await _database.permanentlyDeleteFromTrash(event.logId);
       emit(state.copyWith(status: LogsStatus.success));
       add(const LoadLogsRequested());
     } catch (e, st) {
@@ -972,6 +933,150 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
           }
         }
 
+        // Execute enabled automations for imported/modified parent logs unless
+        // the import payload already provided/modified that target child log.
+        final allTemplates = await _database.select(_database.templates).get();
+        final templatesById = {for (final t in allTemplates) t.id: t};
+        final touchedTemplateIds = <String>{};
+
+        for (final rawLog in event.candidates) {
+          final String dbLogId = (rawLog is LogImportCandidate)
+              ? (candidateIdToDbId[rawLog.id] ?? rawLog.existingLogId ?? rawLog.id)
+              : (rawLog as Log).id;
+          final String targetTemplateId = (rawLog is LogImportCandidate && rawLog.templateId != null)
+              ? rawLog.templateId!
+              : ((rawLog is Log) ? rawLog.templateId : event.templateId);
+          touchedTemplateIds.add(targetTemplateId);
+
+          final isChild = (rawLog is LogImportCandidate &&
+                  (rawLog.isChild || rawLog.parentCandidateId != null)) ||
+              childToParent.containsKey(dbLogId);
+          if (isChild) continue;
+
+          final tpl = templatesById[targetTemplateId];
+          if (tpl == null) continue;
+          final automations = FormulaEvaluator.parseAutomationsFromConfig(tpl.fieldsConfigJson)
+              .where((a) => a.isEnabled)
+              .toList();
+          if (automations.isEmpty) continue;
+
+          final parentDbLog = await (_database.select(_database.logs)
+                ..where((l) => l.id.equals(dbLogId)))
+              .getSingleOrNull();
+          if (parentDbLog == null) continue;
+
+          final previousLogs = await (_database.select(_database.logs)
+                ..where((l) => l.templateId.equals(targetTemplateId)))
+              .get()
+            ..removeWhere((l) => l.id == dbLogId || !l.logTime.isBefore(parentDbLog.logTime));
+
+          final parentNumerics = <int, double?>{
+            1: parentDbLog.numeric1,
+            2: parentDbLog.numeric2,
+            3: parentDbLog.numeric3,
+            4: parentDbLog.numeric4,
+            5: parentDbLog.numeric5,
+            6: parentDbLog.numeric6,
+            7: parentDbLog.numeric7,
+            8: parentDbLog.numeric8,
+            9: parentDbLog.numeric9,
+            10: parentDbLog.numeric10,
+          };
+          final parentLabels = AppDatabase.fieldLabelsForTemplate(tpl);
+
+          final desiredChildIds = parentToChildren.putIfAbsent(dbLogId, () => []);
+          final desiredChildrenRows = desiredChildIds.isEmpty
+              ? <Log>[]
+              : await (_database.select(_database.logs)..where((l) => l.id.isIn(desiredChildIds))).get();
+
+          final existingChildRels = existingDbIds.contains(dbLogId)
+              ? await (_database.select(_database.logRelations)
+                    ..where((r) => r.parentLogId.equals(dbLogId)))
+                  .get()
+              : const <LogRelation>[];
+          final existingChildIds = existingChildRels.map((r) => r.childLogId).toList();
+          final existingChildRows = existingChildIds.isEmpty
+              ? <Log>[]
+              : await (_database.select(_database.logs)..where((l) => l.id.isIn(existingChildIds))).get();
+
+          for (final rule in automations) {
+            touchedTemplateIds.add(rule.targetTemplateId);
+            if (desiredChildrenRows.any((c) => c.templateId == rule.targetTemplateId)) {
+              continue;
+            }
+
+            final childNumerics = FormulaEvaluator.evaluateAutomationRuleNumerics(
+              rule: rule,
+              parentNumerics: parentNumerics,
+              parentLabels: parentLabels,
+              previousLogs: previousLogs,
+            );
+
+            final existingMatch = existingChildRows
+                .where((c) => c.templateId == rule.targetTemplateId)
+                .cast<Log?>()
+                .firstOrNull;
+
+            if (existingMatch != null) {
+              await (_database.update(_database.logs)..where((l) => l.id.equals(existingMatch.id))).write(
+                LogsCompanion(
+                  logTime: Value(parentDbLog.logTime),
+                  updatedAt: Value(DateTime.now()),
+                  numeric1: childNumerics.containsKey(1) ? Value(childNumerics[1]) : const Value.absent(),
+                  numeric2: childNumerics.containsKey(2) ? Value(childNumerics[2]) : const Value.absent(),
+                  numeric3: childNumerics.containsKey(3) ? Value(childNumerics[3]) : const Value.absent(),
+                  numeric4: childNumerics.containsKey(4) ? Value(childNumerics[4]) : const Value.absent(),
+                  numeric5: childNumerics.containsKey(5) ? Value(childNumerics[5]) : const Value.absent(),
+                  numeric6: childNumerics.containsKey(6) ? Value(childNumerics[6]) : const Value.absent(),
+                  numeric7: childNumerics.containsKey(7) ? Value(childNumerics[7]) : const Value.absent(),
+                  numeric8: childNumerics.containsKey(8) ? Value(childNumerics[8]) : const Value.absent(),
+                  numeric9: childNumerics.containsKey(9) ? Value(childNumerics[9]) : const Value.absent(),
+                  numeric10: childNumerics.containsKey(10) ? Value(childNumerics[10]) : const Value.absent(),
+                ),
+              );
+              if (!desiredChildIds.contains(existingMatch.id)) {
+                desiredChildIds.add(existingMatch.id);
+              }
+            } else {
+              final childId = const Uuid().v4();
+              final cSortedTags = _sortTagsWithSpecial(rule.tags);
+              String? cTagAt(int i) => cSortedTags.length > i ? cSortedTags[i] : null;
+              await _database.into(_database.logs).insert(
+                LogsCompanion.insert(
+                  id: Value(childId),
+                  templateId: rule.targetTemplateId,
+                  logTime: parentDbLog.logTime,
+                  name: Value(rule.name.isNotEmpty ? rule.name : null),
+                  parentLogId: Value(dbLogId),
+                  numeric1: Value(childNumerics[1]),
+                  numeric2: Value(childNumerics[2]),
+                  numeric3: Value(childNumerics[3]),
+                  numeric4: Value(childNumerics[4]),
+                  numeric5: Value(childNumerics[5]),
+                  numeric6: Value(childNumerics[6]),
+                  numeric7: Value(childNumerics[7]),
+                  numeric8: Value(childNumerics[8]),
+                  numeric9: Value(childNumerics[9]),
+                  numeric10: Value(childNumerics[10]),
+                  string1: Value(rule.note),
+                  tag1: Value(cTagAt(0)),
+                  tag2: Value(cTagAt(1)),
+                  tag3: Value(cTagAt(2)),
+                  tag4: Value(cTagAt(3)),
+                  tag5: Value(cTagAt(4)),
+                  tag6: Value(cTagAt(5)),
+                  tag7: Value(cTagAt(6)),
+                  tag8: Value(cTagAt(7)),
+                  tag9: Value(cTagAt(8)),
+                  tag10: Value(cTagAt(9)),
+                ),
+              );
+              desiredChildIds.add(childId);
+              childToParent[childId] = dbLogId;
+            }
+          }
+        }
+
         // Clean up obsolete relations for all modified existing logs (complete replacement)
         final importedExistingLogIds = candidateIdToDbId.values.where((id) => existingDbIds.contains(id)).toSet();
         for (final existingId in importedExistingLogIds) {
@@ -1047,6 +1152,10 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
             );
           }
           await _database.recalculateParentGroup(parentDbId);
+        }
+
+        for (final tid in touchedTemplateIds) {
+          await _database.recalculateHistoricalFormulasForTemplate(tid);
         }
       });
 

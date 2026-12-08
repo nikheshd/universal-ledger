@@ -40,7 +40,6 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     on<RefreshOsNotificationStateRequested>(_onRefreshOsState);
     on<RequestNotificationPermissionRequested>(_onRequestPermission);
     on<OpenAppNotificationSettingsRequested>(_onOpenAppSettings);
-    on<OpenChannelSettingsRequested>(_onOpenChannelSettings);
     on<ToggleEodReminderRequested>(_onToggleEod);
     on<ToggleAnnouncementsRequested>(_onToggleAnnouncements);
     on<ToggleDueLogsRequested>(_onToggleDueLogs);
@@ -48,7 +47,6 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     on<UpdateDueLogsTimeRequested>(_onUpdateDueLogsTime);
     on<SetNotificationHistoryFilterRequested>(_onSetFilter);
     on<MarkNotificationReadRequested>(_onMarkRead);
-    on<MarkAllNotificationsReadRequested>(_onMarkAllRead);
     on<ClearAllNotificationsRequested>(_onClearAll);
     on<NotificationTappedEvent>(_onNotificationTapped);
     on<ConsumeQuickLogNavigationRequested>(_onConsumeQuickLogNavigation);
@@ -248,13 +246,6 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     Emitter<NotificationsState> emit,
   ) async {
     await notificationService.openAppNotificationSettings();
-  }
-
-  Future<void> _onOpenChannelSettings(
-    OpenChannelSettingsRequested event,
-    Emitter<NotificationsState> emit,
-  ) async {
-    await notificationService.openChannelSettings(event.channelId);
   }
 
   Future<void> _onToggleEod(
@@ -476,14 +467,6 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     Emitter<NotificationsState> emit,
   ) async {
     final updated = await _historyService.markAsRead(event.id);
-    emit(state.copyWith(history: updated));
-  }
-
-  Future<void> _onMarkAllRead(
-    MarkAllNotificationsReadRequested event,
-    Emitter<NotificationsState> emit,
-  ) async {
-    final updated = await _historyService.markAllAsRead();
     emit(state.copyWith(history: updated));
   }
 

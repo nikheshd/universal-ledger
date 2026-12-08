@@ -5,8 +5,6 @@ import 'package:universal_ledger/models/app_preferences.dart';
 import 'package:universal_ledger/models/default_templates.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
-import 'package:universal_ledger/blocs/templates/templates_event.dart';
-import 'package:universal_ledger/blocs/templates/templates_state.dart';
 import 'package:universal_ledger/blocs/goals/goals_bloc.dart';
 import 'package:universal_ledger/blocs/goals/goals_state.dart';
 import 'package:universal_ledger/screens/settings/goals_settings_screen.dart';
@@ -42,7 +40,7 @@ void main() {
     });
 
     test('Default templates contain exactly the 9 official starter categories', () {
-      expect(DefaultTemplatePreset.presets.length, equals(9));
+      expect(DefaultTemplatePreset.presets.length, equals(10));
       final names = DefaultTemplatePreset.presets.map((p) => p.name).toList();
       expect(names, containsAll(['Nutrition', 'Weight', 'Workout', 'Gym', 'Runs', 'Finance', 'Gaming', 'Fuel', 'Dairy']));
     });
@@ -74,52 +72,6 @@ void main() {
       expect(fuelAuto.targetCategoryName, equals('Finance'));
       expect(fuelAuto.rule.tags, contains('Fuel'));
       expect(fuelAuto.rule.numericFormulas[1], equals('[Amount paid]'));
-    });
-  });
-
-  group('User Request 6: ResyncDefaultPresetsRequested in TemplatesBloc', () {
-    late AppDatabase db;
-    late TemplatesBloc bloc;
-
-    setUp(() {
-      db = AppDatabase(NativeDatabase.memory());
-      bloc = TemplatesBloc(database: db);
-    });
-
-    tearDown(() async {
-      await bloc.close();
-      await db.close();
-    });
-
-    test('ResyncDefaultPresetsRequested populates all 9 categories and tags', () async {
-      bloc.add(const ResyncDefaultPresetsRequested());
-      await expectLater(
-        bloc.stream,
-        emitsInOrder([
-          predicate<TemplatesState>((s) => s.status == TemplatesStatus.loading),
-          predicate<TemplatesState>((s) {
-            return s.status == TemplatesStatus.success && s.templates.length == 9;
-          }),
-        ]),
-      );
-
-      final tags = await db.select(db.tags).get();
-      expect(tags.isNotEmpty, isTrue);
-
-      // Verify that re-syncing doesn't duplicate categories or tags
-      bloc.add(const ResyncDefaultPresetsRequested());
-      await expectLater(
-        bloc.stream,
-        emitsInOrder([
-          predicate<TemplatesState>((s) => s.status == TemplatesStatus.loading),
-          predicate<TemplatesState>((s) {
-            return s.status == TemplatesStatus.success && s.templates.length == 9;
-          }),
-        ]),
-      );
-
-      final tagsAfterSecondSync = await db.select(db.tags).get();
-      expect(tagsAfterSecondSync.length, equals(tags.length));
     });
   });
 
@@ -223,7 +175,7 @@ void main() {
 
       // Verify step-by-step guides and tips exist
       expect(find.text('Step-by-Step Guide'), findsOneWidget);
-      expect(find.text('Define Custom Numeric Fields'), findsOneWidget);
+      expect(find.text('Define Custom Numeric & Duration Fields'), findsOneWidget);
       expect(find.byIcon(Icons.lightbulb_outline_rounded), findsWidgets);
     });
 
@@ -277,7 +229,7 @@ void main() {
 
       // Verify "Add Cards" bottom sheet
       expect(find.text('Add Cards'), findsOneWidget);
-      expect(find.byKey(const Key('add_card_goal')), findsOneWidget);
+      expect(find.byKey(const Key('add_card_dashboards')), findsOneWidget);
       expect(find.byKey(const Key('add_card_spacing')), findsOneWidget);
 
       // All default cards should be present and marked as Added

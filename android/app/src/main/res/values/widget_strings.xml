@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_heatmap_name">Activity Heatmap</string>
-    <string name="widget_heatmap_description">Monthly activity heatmap with optional category filter.</string>
+    <string name="widget_heatmap_name">Activity Calendar</string>
+    <string name="widget_heatmap_description">Monthly and weekly activity calendar with category filter.</string>
+    <string name="widget_goal_name">Goal Progress</string>
+    <string name="widget_goal_description">Live goal progress card with pace marker, segmented count blocks, and multi-metric support.</string>
+    <string name="widget_goal_compact_name">Goal Compact</string>
+    <string name="widget_goal_compact_description">Minimal bar-less goal summary card, ideal for 2-in-a-row home screen layouts.</string>
+    <string name="widget_custom_summary_name">Custom Summary</string>
+    <string name="widget_custom_summary_description">Compact metric summary card from your Custom Dashboards.</string>
+    <string name="widget_quick_log_name">Quick Log (+)</string>
+    <string name="widget_quick_log_description">Compact 1x1 shortcut to quickly add a new log.</string>
+    <string name="widget_import_name">Import</string>
+    <string name="widget_import_description">Compact 1x1 shortcut to import logs.</string>
 </resources>

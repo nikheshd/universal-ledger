@@ -564,21 +564,19 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: Colors.amber.withValues(alpha: 0.15),
+                      color: theme.colorScheme.tertiary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                      border: Border.all(color: theme.colorScheme.tertiary.withValues(alpha: 0.4)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.info_outline, size: 16, color: Colors.amber),
+                        Icon(Icons.info_outline, size: 16, color: theme.colorScheme.tertiary),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             '${widget.validationResult.warnings.length} non-fatal warnings (e.g. capped tags, default timestamps). Tap any card to review.',
                             style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.brightness == Brightness.dark
-                                  ? Colors.amber.shade200
-                                  : Colors.amber.shade900,
+                              color: theme.colorScheme.tertiary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -711,7 +709,7 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
                 color: theme.scaffoldBackgroundColor,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
+                    color: theme.colorScheme.shadow.withValues(alpha: 0.06),
                     blurRadius: 8,
                     offset: const Offset(0, -3),
                   ),
@@ -728,7 +726,7 @@ class _ImportPreviewScreenState extends State<ImportPreviewScreen> {
                   ),
                   style: FilledButton.styleFrom(
                     backgroundColor: accentColor,
-                    foregroundColor: Colors.white,
+                    foregroundColor: theme.colorScheme.onPrimary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 16.0),
                     ),

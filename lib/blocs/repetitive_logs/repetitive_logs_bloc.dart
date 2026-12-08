@@ -23,7 +23,6 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
     on<LoadRepetitiveLogsRequested>(_onLoadRepetitiveLogs);
     on<CreateRepetitiveLogRequested>(_onCreateRepetitiveLog);
     on<UpdateRepetitiveLogRequested>(_onUpdateRepetitiveLog);
-    on<LogInstallmentRequested>(_onLogInstallment);
     on<CancelRepetitiveLogRequested>(_onCancelRepetitiveLog);
   }
 
@@ -395,129 +394,6 @@ class RepetitiveLogsBloc extends Bloc<RepetitiveLogsEvent, RepetitiveLogsState> 
                 ),
               );
         }
-      });
-
-      final items = await (database.select(database.repetitiveLogs)
-            ..orderBy([(t) => OrderingTerm.asc(t.nextDueDate)]))
-          .get();
-
-      emit(state.copyWith(
-        status: RepetitiveLogsStatus.success,
-        repetitiveLogs: items,
-      ));
-    } catch (e, st) {
-      AppLogger.error('RepetitiveLogsBloc', 'Operation failed', e, st);
-      emit(state.copyWith(
-        status: RepetitiveLogsStatus.failure,
-        errorMessage: e.toString(),
-      ));
-    }
-  }
-
-  Future<void> _onLogInstallment(
-    LogInstallmentRequested event,
-    Emitter<RepetitiveLogsState> emit,
-  ) async {
-    try {
-      final item = await (database.select(database.repetitiveLogs)
-            ..where((t) => t.id.equals(event.repetitiveLogId)))
-          .getSingleOrNull();
-
-      if (item == null) return;
-
-      final effectiveLogTime = event.logTime ?? item.nextDueDate;
-      final newCompletedCount = item.completedCount + 1;
-      final freq = RepetitionFrequency.fromString(item.frequency);
-
-      final nextDue = RepetitionCalculator.calculateNextDueDate(
-        currentDate: item.nextDueDate,
-        frequency: freq,
-        dayOfWeek: item.dayOfWeek,
-        dayOfMonth: item.dayOfMonth,
-        monthOfYear: item.monthOfYear,
-        daysOfWeek: RepetitionCalculator.parseDaysOfWeek(item.string2),
-      );
-
-      bool isNowFinished = false;
-      if (item.totalCount != null && newCompletedCount >= item.totalCount!) {
-        isNowFinished = true;
-      }
-      if (item.endDate != null && nextDue.isAfter(item.endDate!)) {
-        isNowFinished = true;
-      }
-
-      await database.transaction(() async {
-        await _ensureRepetitiveTag(item.templateId);
-
-        // 1. Insert into scheduledLogs
-        final note = 'Installment #$newCompletedCount${item.totalCount != null ? ' of ${item.totalCount}' : ''}${item.string1 != null && item.string1!.trim().isNotEmpty ? ' - ${item.string1!.trim()}' : ''}';
-        final logMetadata = jsonEncode({
-          'repetitiveLogId': item.id,
-          'installment': newCompletedCount,
-          'totalCount': item.totalCount,
-          'frequency': item.frequency,
-        });
-
-        final otherTags = [
-          item.tag1,
-          item.tag2,
-          item.tag3,
-          item.tag4,
-          item.tag5,
-          item.tag6,
-          item.tag7,
-          item.tag8,
-          item.tag9,
-          item.tag10,
-        ]
-            .where((t) => t != null && t.trim().isNotEmpty && t.trim().toLowerCase() != 'repetitive')
-            .cast<String>()
-            .toList();
-        final repTags = ['Repetitive', ...otherTags.take(9)];
-
-        await database.into(database.scheduledLogs).insert(
-              ScheduledLogsCompanion.insert(
-                templateId: item.templateId,
-                repetitiveLogId: Value(item.id),
-                installmentIndex: Value(newCompletedCount),
-                scheduledDate: effectiveLogTime,
-                name: Value(item.name),
-                numeric1: Value(item.numeric1),
-                numeric2: Value(item.numeric2),
-                numeric3: Value(item.numeric3),
-                numeric4: Value(item.numeric4),
-                numeric5: Value(item.numeric5),
-                numeric6: Value(item.numeric6),
-                numeric7: Value(item.numeric7),
-                numeric8: Value(item.numeric8),
-                numeric9: Value(item.numeric9),
-                numeric10: Value(item.numeric10),
-                string1: Value(note),
-                tag1: Value(repTags[0]),
-                tag2: Value(repTags.length > 1 ? repTags[1] : null),
-                tag3: Value(repTags.length > 2 ? repTags[2] : null),
-                tag4: Value(repTags.length > 3 ? repTags[3] : null),
-                tag5: Value(repTags.length > 4 ? repTags[4] : null),
-                tag6: Value(repTags.length > 5 ? repTags[5] : null),
-                tag7: Value(repTags.length > 6 ? repTags[6] : null),
-                tag8: Value(repTags.length > 7 ? repTags[7] : null),
-                tag9: Value(repTags.length > 8 ? repTags[8] : null),
-                tag10: Value(repTags.length > 9 ? repTags[9] : null),
-                metadataJson: Value(logMetadata),
-              ),
-            );
-
-        // 2. Update RepetitiveLog schedule
-        await (database.update(database.repetitiveLogs)
-              ..where((t) => t.id.equals(item.id)))
-            .write(
-          RepetitiveLogsCompanion(
-            completedCount: Value(newCompletedCount),
-            nextDueDate: Value(nextDue),
-            isActive: Value(!isNowFinished),
-            updatedAt: Value(DateTime.now()),
-          ),
-        );
       });
 
       final items = await (database.select(database.repetitiveLogs)

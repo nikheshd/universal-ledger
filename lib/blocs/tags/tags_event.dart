@@ -1,5 +1,4 @@
 import 'package:equatable/equatable.dart';
-import '../../database/database.dart';
 
 abstract class TagsEvent extends Equatable {
   const TagsEvent();
@@ -70,18 +69,4 @@ class DeleteTagRequested extends TagsEvent {
 
   @override
   List<Object?> get props => [tagId, templateId];
-}
-
-/// Dispatched to persist multiple tags for a category at once.
-class SaveMultipleTagsRequested extends TagsEvent {
-  final String templateId;
-  final List<TagsCompanion> tags;
-
-  const SaveMultipleTagsRequested({
-    required this.templateId,
-    required this.tags,
-  });
-
-  @override
-  List<Object?> get props => [templateId, tags];
 }

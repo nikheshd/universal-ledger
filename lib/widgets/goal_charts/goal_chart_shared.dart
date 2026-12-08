@@ -4,32 +4,6 @@ import 'package:flutter/material.dart';
 import '../../utils/goal_dashboard_calculator.dart';
 import '../app_notification.dart';
 
-/// Shared theme-derived palette, axis scaling, and canvas helpers for Goal Charts.
-class GoalChartPalette {
-  /// Returns an ordered list of distinct, theme-adherent colors for multi-metric series.
-  static List<Color> seriesColors(BuildContext context, Color accentColor) {
-    final cs = Theme.of(context).colorScheme;
-    final candidates = <Color>[
-      accentColor,
-      cs.secondary,
-      cs.tertiary,
-      cs.primary,
-      cs.error,
-    ];
-    final unique = <Color>[];
-    for (final c in candidates) {
-      if (!unique.any((u) => u.toARGB32() == c.toARGB32())) {
-        unique.add(c);
-      }
-    }
-    return unique;
-  }
-
-  static Color colorAt(List<Color> palette, int index) {
-    return palette[index % palette.length];
-  }
-}
-
 /// Computes clean `(minY, maxY)` bounds with headroom for chart plotting.
 ({double minY, double maxY}) computeChartYBounds(
   Iterable<double> values, {
@@ -548,7 +522,7 @@ class GoalDashboardPinOverlay extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(top: 18),
       child: Stack(
         clipBehavior: Clip.none,
         children: [

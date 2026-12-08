@@ -624,6 +624,10 @@ void main() {
 
   group('Settings Rearrange and About Vidha Tests', () {
     testWidgets('SettingsScreen can enter rearrange mode and reorder cards', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fakeBloc = FakeSettingsBloc();
 
       await tester.pumpWidget(
@@ -686,7 +690,7 @@ void main() {
       expect(find.text('Email copied to clipboard'), findsOneWidget);
     });
 
-    testWidgets('AboutSettingsScreen renders comprehensive v1.0.0 release notes', (tester) async {
+    testWidgets('AboutSettingsScreen renders Key Capabilities without What\'s New or sparkle icons', (tester) async {
       tester.view.physicalSize = const Size(800, 3000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -701,18 +705,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text("What's New in v1.0.0"), findsOneWidget);
-      await tester.tap(find.text("What's New in v1.0.0"));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Daily Home Hub'), findsOneWidget);
-      expect(find.text('Goals & Target Tracking'), findsOneWidget);
-      expect(find.text('Category Automations & Formulas'), findsOneWidget);
-      expect(find.text('Tag Management & Visual Tag Box'), findsOneWidget);
-      expect(find.text('Cloud Sync & Data Governance'), findsOneWidget);
-      expect(find.text('Appearance & Customization'), findsOneWidget);
-      expect(find.text('Ledger & Logging UX'), findsOneWidget);
-      expect(find.text('Branding & Quality of Life'), findsOneWidget);
+      expect(find.text("What's New in v1.0.0"), findsNothing);
+      expect(find.text('Key Capabilities'), findsOneWidget);
+      expect(find.text('100% Offline-First'), findsOneWidget);
+      expect(find.text('Goals & Custom Dashboards'), findsOneWidget);
       expect(find.byIcon(Icons.auto_awesome_rounded), findsNothing);
     });
   });

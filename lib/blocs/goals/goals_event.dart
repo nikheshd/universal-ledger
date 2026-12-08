@@ -154,17 +154,3 @@ class DeleteGoalRequested extends GoalsEvent {
   @override
   List<Object?> get props => [goalId];
 }
-
-/// Dispatched to delete a single target version of a goal.
-class DeleteGoalVersionRequested extends GoalsEvent {
-  final String versionId;
-  final String goalId;
-
-  const DeleteGoalVersionRequested({
-    required this.versionId,
-    required this.goalId,
-  });
-
-  @override
-  List<Object?> get props => [versionId, goalId];
-}

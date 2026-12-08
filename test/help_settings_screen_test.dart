@@ -70,7 +70,7 @@ void main() {
       expect(find.text('Step-by-Step Guide'), findsOneWidget);
       expect(find.text('Visual Map & Interface Elements'), findsNothing);
       expect(find.text('UI Element Pointers'), findsNothing);
-      expect(find.text('Define Custom Numeric Fields'), findsOneWidget);
+      expect(find.text('Define Custom Numeric & Duration Fields'), findsOneWidget);
       expect(find.text('Tag Management & Badges'), findsOneWidget);
     });
   });

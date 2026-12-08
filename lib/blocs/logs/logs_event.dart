@@ -235,48 +235,6 @@ class UpdateLogRequested extends LogsEvent {
       ];
 }
 
-/// Dispatched when child logs are attached to a parent log.
-class AttachChildLogsRequested extends LogsEvent {
-  final String parentLogId;
-  final List<String> childLogIds;
-
-  const AttachChildLogsRequested({
-    required this.parentLogId,
-    required this.childLogIds,
-  });
-
-  @override
-  List<Object?> get props => [parentLogId, childLogIds];
-}
-
-/// Dispatched when a child log is detached from a parent log.
-class DetachChildLogRequested extends LogsEvent {
-  final String parentLogId;
-  final String childLogId;
-
-  const DetachChildLogRequested({
-    required this.parentLogId,
-    required this.childLogId,
-  });
-
-  @override
-  List<Object?> get props => [parentLogId, childLogId];
-}
-
-/// Dispatched when a child log is permanently deleted while viewing a parent log.
-class DeleteChildLogInParentRequested extends LogsEvent {
-  final String parentLogId;
-  final String childLogId;
-
-  const DeleteChildLogInParentRequested({
-    required this.parentLogId,
-    required this.childLogId,
-  });
-
-  @override
-  List<Object?> get props => [parentLogId, childLogId];
-}
-
 /// Dispatched when the user deletes an existing Log.
 class DeleteLogRequested extends LogsEvent {
   /// The unique identifier of the log to delete.
@@ -509,16 +467,6 @@ class RestoreLogRequested extends LogsEvent {
   final String logId;
 
   const RestoreLogRequested({required this.logId});
-
-  @override
-  List<Object?> get props => [logId];
-}
-
-/// Dispatched when the user permanently removes a log from the trash table.
-class PermanentlyDeleteLogRequested extends LogsEvent {
-  final String logId;
-
-  const PermanentlyDeleteLogRequested({required this.logId});
 
   @override
   List<Object?> get props => [logId];

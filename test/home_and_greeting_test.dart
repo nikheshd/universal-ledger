@@ -9,7 +9,6 @@ import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/models/app_preferences.dart';
 import 'package:universal_ledger/screens/home/day_inspection_sheet.dart';
 import 'package:universal_ledger/screens/home/home_screen.dart';
-import 'package:universal_ledger/screens/home/monthly_heatmap_widget.dart';
 import 'package:universal_ledger/screens/logs/log_card.dart';
 import 'package:universal_ledger/screens/logs/quick_log_bottom_sheet.dart';
 import 'package:universal_ledger/screens/main_navigation_screen.dart';
@@ -302,50 +301,6 @@ void main() {
     });
   });
 
-  group('MonthlyHeatmapWidget Tests', () {
-    testWidgets('Renders month title, count chip, and 7 weekday headers', (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
-
-      DateTime? tappedDay;
-      DateTime? changedMonth;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: Scaffold(
-            body: MonthlyHeatmapWidget(
-              year: 2026,
-              month: 11,
-              logs: const [],
-              firstDayOfWeek: FirstDayOfWeek.monday,
-              onMonthChanged: (m) => changedMonth = m,
-              onDayTapped: (d) => tappedDay = d,
-            ),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      expect(find.text('November 2026'), findsOneWidget);
-      expect(find.text('0 logs'), findsOneWidget);
-      expect(find.text('0 active days this month'), findsOneWidget);
-
-      // Tap next month
-      await tester.tap(find.byKey(const Key('heatmap_next_month_button')));
-      expect(changedMonth, equals(DateTime(2026, 12, 1)));
-
-      // Tap day 15
-      await tester.tap(find.byKey(const Key('heatmap_day_15')));
-      expect(tappedDay, equals(DateTime(2026, 11, 15)));
-    });
-  });
-
   group('DayInspectionSheet Tests', () {
     testWidgets('Renders date header, log list, and action buttons', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
@@ -409,7 +364,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Wednesday, Nov 18, 2026'), findsOneWidget);
-      expect(find.text('1 log recorded'), findsOneWidget);
+      expect(find.text('1 recorded'), findsOneWidget);
       expect(find.text('Expenses'), findsOneWidget);
       expect(
         find.descendant(
@@ -791,6 +746,68 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(HomeScreen), findsOneWidget);
+    });
+
+    testWidgets('Home tab hides top and bottom bars on scroll down and reshows on scroll up', (tester) async {
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fakeTemplatesBloc = FakeTemplatesBloc();
+      final fakeLogsBloc = FakeLogsBloc();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TemplatesBloc>.value(value: fakeTemplatesBloc),
+              BlocProvider<LogsBloc>.value(value: fakeLogsBloc),
+            ],
+            child: const MainNavigationScreen(initialIndex: 0),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Initially both top header and bottom NavigationBar have full height
+      final headerFinder = find.byKey(const Key('home_vidha_about_button'));
+      final navBarFinder = find.byType(NavigationBar);
+      expect(tester.getSize(headerFinder).height, greaterThan(0));
+      expect(tester.getSize(navBarFinder).height, greaterThan(0));
+
+      // Scroll down on Home CustomScrollView
+      final scrollFinder = find.descendant(
+        of: find.byType(HomeScreen),
+        matching: find.byType(CustomScrollView),
+      );
+      await tester.drag(scrollFinder, const Offset(0, -300));
+      await tester.pumpAndSettle();
+
+      // Both bars smoothly collapse to height 0
+      final headerAlign = tester.widget<AnimatedAlign>(
+        find.ancestor(of: headerFinder, matching: find.byType(AnimatedAlign)).first,
+      );
+      final navAlign = tester.widget<AnimatedAlign>(
+        find.ancestor(of: navBarFinder, matching: find.byType(AnimatedAlign)).first,
+      );
+      expect(headerAlign.heightFactor, 0.0);
+      expect(navAlign.heightFactor, 0.0);
+
+      // Scroll up slightly -> both bars reshow
+      await tester.drag(scrollFinder, const Offset(0, 120));
+      await tester.pumpAndSettle();
+
+      final headerAlignAfter = tester.widget<AnimatedAlign>(
+        find.ancestor(of: headerFinder, matching: find.byType(AnimatedAlign)).first,
+      );
+      final navAlignAfter = tester.widget<AnimatedAlign>(
+        find.ancestor(of: navBarFinder, matching: find.byType(AnimatedAlign)).first,
+      );
+      expect(headerAlignAfter.heightFactor, 1.0);
+      expect(navAlignAfter.heightFactor, 1.0);
     });
   });
 }

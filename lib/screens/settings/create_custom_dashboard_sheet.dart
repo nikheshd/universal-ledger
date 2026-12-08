@@ -56,6 +56,7 @@ class CreateCustomDashboardSheet extends StatefulWidget {
     return showModalBottomSheet<CustomDashboardConfig>(
       context: context,
       isScrollControlled: true,
+      enableDrag: false,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => MultiBlocProvider(
@@ -89,6 +90,16 @@ class _CreateCustomDashboardSheetState
   late bool _includeOverdue;
   bool _pinToHome = true;
   late List<_MetricDraft> _metricDrafts;
+
+  late final String _initialTitle;
+  late final CustomDashboardVariant _initialVariant;
+  late final GoalFrequency? _initialFrequency;
+  late final TagMultiMode _initialTagMultiMode;
+  late final Set<String> _initialSelectedTags;
+  late final bool _initialIncludeOverdue;
+  late final bool _initialPinToHome;
+  late final String _initialMetricsSignature;
+  bool _lastDirtyState = false;
 
   @override
   void initState() {
@@ -133,10 +144,80 @@ class _CreateCustomDashboardSheetState
     if (_templateIds.length != 1) {
       _metricDrafts = [_MetricDraft(id: 'm1', op: 'COUNT')];
     }
+
+    _initialTitle = defaultTitle.trim();
+    _initialVariant = _variant;
+    _initialFrequency = _frequency;
+    _initialTagMultiMode = _tagMultiMode;
+    _initialSelectedTags = Set<String>.from(_selectedTags);
+    _initialIncludeOverdue = _includeOverdue;
+    _initialPinToHome = _pinToHome;
+    _initialMetricsSignature = _metricsSignature();
+    _titleCtrl.addListener(_onTitleChanged);
+  }
+
+  void _onTitleChanged() {
+    final dirty = _hasUnsavedChanges;
+    if (dirty != _lastDirtyState && mounted) {
+      setState(() => _lastDirtyState = dirty);
+    }
+  }
+
+  String _metricsSignature() {
+    return _metricDrafts
+        .map((d) => '${d.id}|${d.name.trim()}|${d.op}|${d.fieldLabel ?? ''}')
+        .join(';;');
+  }
+
+  bool get _hasUnsavedChanges {
+    if (_titleCtrl.text.trim() != _initialTitle) return true;
+    if (_variant != _initialVariant) return true;
+    if (_frequency != _initialFrequency) return true;
+    if (_tagMultiMode != _initialTagMultiMode) return true;
+    if (_includeOverdue != _initialIncludeOverdue) return true;
+    if (_pinToHome != _initialPinToHome) return true;
+    if (_selectedTags.length != _initialSelectedTags.length ||
+        !_selectedTags.every(_initialSelectedTags.contains)) {
+      return true;
+    }
+    if (_metricsSignature() != _initialMetricsSignature) return true;
+    return false;
+  }
+
+  Future<void> _handleClose() async {
+    if (!_hasUnsavedChanges) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    final shouldDiscard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: Text(
+          widget.existing == null
+              ? 'Your new dashboard has not been created yet.'
+              : 'Your changes to this dashboard will be lost.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep Editing'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (shouldDiscard == true && mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
   void dispose() {
+    _titleCtrl.removeListener(_onTitleChanged);
     _titleCtrl.dispose();
     super.dispose();
   }
@@ -351,13 +432,19 @@ class _CreateCustomDashboardSheetState
 
     final subtitleLabel = _defaultTitleForTemplates(_templateIds, templates);
 
-    return Container(
-      decoration: BoxDecoration(
+    return PopScope(
+      canPop: !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _handleClose();
+        }
+      },
+      child: Material(
         color: cs.surface,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(styles.radiusLarge),
         ),
-      ),
+        clipBehavior: Clip.antiAlias,
       child: SafeArea(
         top: false,
         child: Padding(
@@ -420,7 +507,8 @@ class _CreateCustomDashboardSheetState
                         ),
                       ),
                       IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
+                        key: const Key('custom_dash_close_button'),
+                        onPressed: _handleClose,
                         icon: const Icon(Icons.close_rounded),
                       ),
                     ],
@@ -674,6 +762,7 @@ class _CreateCustomDashboardSheetState
             ),
           ),
         ),
+      ),
       ),
     );
   }

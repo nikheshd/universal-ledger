@@ -49,10 +49,10 @@ class AboutSettingsScreen extends StatelessWidget {
                     height: 72,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(styles.radiusSmall),
-                      color: Colors.white,
+                      color: colorScheme.surfaceContainerLowest,
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
+                          color: colorScheme.shadow.withValues(alpha: 0.2),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -247,7 +247,7 @@ class AboutSettingsScreen extends StatelessWidget {
                           icon: Icons.lock_outline_rounded,
                           color: colorScheme.primary,
                           title: '100% Offline-First',
-                          description: 'Local SQLite storage, zero external servers, and complete data privacy.',
+                          description: 'Local SQLite storage, optional Google Drive backups, and full privacy.',
                         ),
                         const SizedBox(height: 10),
                         _buildBriefFeatureRow(
@@ -255,7 +255,7 @@ class AboutSettingsScreen extends StatelessWidget {
                           icon: Icons.folder_copy_outlined,
                           color: colorScheme.primary,
                           title: 'Universal Categories',
-                          description: 'Custom numeric fields, formulas, icons, and dynamic display cards.',
+                          description: 'Custom numerics, duration timers, formulas, tags, and display patterns.',
                         ),
                         const SizedBox(height: 10),
                         _buildBriefFeatureRow(
@@ -263,15 +263,15 @@ class AboutSettingsScreen extends StatelessWidget {
                           icon: Icons.edit_note_rounded,
                           color: colorScheme.secondary,
                           title: 'Fast & Flexible Logging',
-                          description: 'Quick Log, recurring schedules, tag tagging, and multi-select batch actions.',
+                          description: 'Quick Log, stopwatch timer, repetitive schedules, and batch actions.',
                         ),
                         const SizedBox(height: 10),
                         _buildBriefFeatureRow(
                           context,
                           icon: Icons.track_changes_rounded,
                           color: colorScheme.tertiary,
-                          title: 'Goals & Multi-Metric Targets',
-                          description: 'Recurring & milestone targets, range conditions, and audit history.',
+                          title: 'Goals & Custom Dashboards',
+                          description: 'Multi-metric goals, custom charts, and pinnable Home dashboards.',
                         ),
                         const SizedBox(height: 10),
                         _buildBriefFeatureRow(
@@ -279,158 +279,21 @@ class AboutSettingsScreen extends StatelessWidget {
                           icon: Icons.bolt_rounded,
                           color: colorScheme.primary,
                           title: 'Smart Automations',
-                          description: 'Parent-to-child log triggers that calculate and spawn linked logs automatically.',
+                          description: 'Parent-to-child log triggers that calculate and spawn linked logs.',
                         ),
                         const SizedBox(height: 10),
                         _buildBriefFeatureRow(
                           context,
                           icon: Icons.dashboard_outlined,
                           color: colorScheme.secondary,
-                          title: 'Home Hub & Dashboard',
-                          description: 'Contextual greetings, flame streak tiers, heatmaps, and modular cards.',
+                          title: 'Home Hub & Reminders',
+                          description: 'Auto-hiding bars on scroll, heatmaps, modular cards, and local alerts.',
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-            ),
-          ),
-          SizedBox(height: styles.spacingMedium),
-
-          // Release Notes Card
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: ExpansionTile(
-              initiallyExpanded: false,
-              shape: const Border(),
-              collapsedShape: const Border(),
-              title: Text(
-                "What's New in v1.0.0",
-                style: textTheme.titleSmall?.copyWith(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              subtitle: Text(
-                'Release notes & latest features',
-                style: textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              childrenPadding: EdgeInsets.fromLTRB(
-                styles.spacingMedium,
-                styles.spacingSmall,
-                styles.spacingMedium,
-                styles.spacingSmall,
-              ),
-              children: const [
-                _ReleaseNotesSection(
-                  title: 'Daily Home Hub',
-                  icon: Icons.dashboard_outlined,
-                  items: [
-                    'Dynamic contextual greetings adapting to time of day and holidays.',
-                    'Home Goal Cards: Pin active goals directly to your Home tab with live progress tracking, status badges, and one-tap history.',
-                    'Interactive monthly activity heatmap & week view with real-time heat intensity.',
-                    'Visual streak tracking powered by customizable flame animations (Calm, Fire, Soguk Seri Atesi) across Low, Medium, and High burn tiers.',
-                    'Overview metrics card with switchable Daily, Weekly, Monthly, and Yearly aggregation horizons.',
-                    'Interactive Day Inspection sheet to drill down into past dates or log directly.',
-                    'Customizable dashboard: rearrange cards, drag-to-resize card heights, and add spacing cards.',
-                  ],
-                ),
-                _ReleaseNotesSection(
-                  title: 'Goals & Target Tracking',
-                  icon: Icons.track_changes_rounded,
-                  items: [
-                    'Pinned Home Goal Cards: Track goals alongside daily overview and calendar with full progress indicators and period history drill-down.',
-                    'Predefined Metric Card Tokens: Seamless interactive token cards ([Metric], [ / ≥ ], [Target Low]) across creation, edit modals, and goal views.',
-                    'Recurring goals (Daily, Weekly, Monthly, Yearly) and Milestone goals with deadline target tracking.',
-                    'Seamless flow: automatically navigates straight to Goal View immediately upon goal creation.',
-                    'Intuitive condition toggles: easily configure "≥ At Least" and "≤ At Most" conditions independently or combine both for target ranges.',
-                    'Card-based Metric Display Pattern Builder: customizable cards for Metric, Target Low, and Target High with clean chip previews on metric cards and status history.',
-                    'Redesigned Metric Card layout: row 1 displays title and formula; row 2 displays visual pattern cards and target boundary range.',
-                    'Target versioning ("Update Goal" & "Edit Goal Target"): preserve past targets and evaluate historical periods accurately with unified editing UI.',
-                    'Progressive status history: loads initial 5 periods with on-demand "+5 remaining" pagination.',
-                    'Accurate range evaluation: progress percentages for range/between goals are now computed against the target floor.',
-                    'Category-tinted goal cards with prominent accent borders and soft background hues.',
-                    'Enhanced Goal Tag Filters: uniform tag cards with All, Include, and Exclude modes (distinct x badge for exclusions).',
-                    'Direct redirection from Goal Period drill-down ("Show All Logs") to the Logs tab with exact matching tag filters pre-applied.',
-                    'Smart anti-double-counting engine automatically excludes same-category child logs with clear circular info badge.',
-                    'Dedicated Goals hub in Settings with category filter bar, active/paused/archived filtering, and instant progress status.',
-                  ],
-                ),
-                _ReleaseNotesSection(
-                  title: 'Category Automations & Formulas',
-                  icon: Icons.alt_route_rounded,
-                  items: [
-                    'Dedicated Automations screen in Settings to inspect and manage all active rules across categories.',
-                    'Parent-to-child log automations: automatically spawn linked entries upon parent log confirmation.',
-                    'Formula editor with real-time evaluation, math tokens, and parent numeric variable binding.',
-                    'Editable category numerics directly from template settings with schema preservation.',
-                  ],
-                ),
-                _ReleaseNotesSection(
-                  title: 'Tag Management & Visual Tag Box',
-                  icon: Icons.local_offer_outlined,
-                  items: [
-                    'Interactive TagBox widget with instant icon and color badges.',
-                    'Dedicated Edit Tag modal with real-time renaming, icon picker, and cascading updates across existing logs.',
-                    'Support for tag creation with custom emoji/icon accents.',
-                  ],
-                ),
-                _ReleaseNotesSection(
-                  title: 'Cloud Sync & Data Governance',
-                  icon: Icons.cloud_done_outlined,
-                  items: [
-                    'Google Sign-In integration with account details and profile picture in Settings.',
-                    'Google Drive cloud snapshot backup & restore in secure, isolated app data storage.',
-                    '100% offline-first local SQLite backup & restore with pre-restore safety validation.',
-                    'Automatic rollback backup creation (SAFE_BACKUP) before any database restore.',
-                    'Local database statistics tile showing storage size, category counts, and total log counts.',
-                  ],
-                ),
-                _ReleaseNotesSection(
-                  title: 'Appearance & Customization',
-                  icon: Icons.palette_outlined,
-                  items: [
-                    'Material You dynamic system color palette support for Android 12+.',
-                    '7 handcrafted accent color presets (Indigo, Emerald, Ocean, Amethyst, Sunset, Rose, Amber).',
-                    'Light, Dark, and System theme mode switcher.',
-                    'Configurable first day of week (Monday/Sunday) and 24-hour time format toggle.',
-                    'Streak flame animation selector with live preview in Appearance Settings.',
-                    'Reorderable Settings cards with custom layout persistence.',
-                  ],
-                ),
-                _ReleaseNotesSection(
-                  title: 'Ledger & Logging UX',
-                  icon: Icons.edit_note_rounded,
-                  items: [
-                    'Dedicated Log History in Settings with audit timestamps, trash restore, and responsive "View More" pagination.',
-                    'Automatic reset to default filters (Last 7 Days, concise mode) on tab clicks and filter resets.',
-                    'Guaranteed top-right circular action button placement across all screen headers.',
-                    'Safe log deletion engine with fail-safe trash retention and schema synchronization.',
-                    'Unified category selection modal across Quick Log, Goals, and Automations.',
-                    'Dynamic expanding paragraph fields for category descriptions, goal descriptions, and log notes with single-line initial alignment.',
-                    'Auto-scrolling crawler text for category descriptions on category tab cards.',
-                    'Activity Calendar inspection sheet: category summary cards on top and interactable log cards below.',
-                    'Fluid top drag-to-dismiss gesture on Quick Log bottom sheet.',
-                    'Auto-scrolling text for long category names and entry titles.',
-                    'Concise logs feed toggle with compact stadium layout.',
-                    'Multi-select logs mode with batch deletion and floating confirmation toast.',
-                    'Repetitive and scheduled logs engine with due date tracking, upcoming count badges, and same-day future stacking.',
-                    'Enhanced multi-category export, compact import/export formats with category descriptions, and direct Cashew SQLite migration support.',
-                  ],
-                ),
-                _ReleaseNotesSection(
-                  title: 'Branding & Quality of Life',
-                  icon: Icons.verified_outlined,
-                  items: [
-                    'Rebranded to Vidha ("Versatile Intuitive Data Hub Archive") with refreshed launcher icons.',
-                    'Floating, auto-dismissing toast notifications with swipe dismiss.',
-                    'Smooth slide-and-scale page route transitions.',
-                  ],
-                ),
-              ],
             ),
           ),
           SizedBox(height: styles.spacingMedium),
@@ -540,106 +403,6 @@ class AboutSettingsScreen extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A collapsible or itemized section of bulleted release notes with an icon and category header.
-class _ReleaseNotesSection extends StatelessWidget {
-  /// Category title for this group of release highlights.
-  final String title;
-
-  /// Leading visual category icon.
-  final IconData icon;
-
-  /// List of descriptive change entries in this category.
-  final List<String> items;
-
-  const _ReleaseNotesSection({
-    required this.title,
-    required this.icon,
-    required this.items,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(7),
-                ),
-                child: Icon(icon, size: 16, color: colorScheme.primary),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: textTheme.titleSmall?.copyWith(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            margin: const EdgeInsets.only(left: 10),
-            padding: const EdgeInsets.only(left: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  color: colorScheme.primary.withValues(alpha: 0.25),
-                  width: 2,
-                ),
-              ),
-            ),
-            child: Column(
-              children: items
-                  .map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6, right: 8),
-                            child: Container(
-                              width: 5,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                color: colorScheme.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              item,
-                              style: textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                height: 1.35,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

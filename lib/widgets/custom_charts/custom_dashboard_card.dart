@@ -10,6 +10,8 @@ import '../../services/custom_dashboard_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_haptics.dart';
 import '../../utils/custom_dashboard_calculator.dart';
+import '../../utils/goal_dashboard_calculator.dart';
+import '../../utils/duration_utils.dart';
 import '../bootup_animations.dart';
 import '../goal_charts/goal_chart_shared.dart';
 import '../goal_charts/historic_series_chart.dart';
@@ -67,6 +69,21 @@ class CustomDashboardCard extends StatefulWidget {
 class _CustomDashboardCardState extends State<CustomDashboardCard> {
   int _tagPieOffset = 0;
   int _selectedMetricIdx = 0;
+  Object? _inlineTitleCacheKey;
+  bool? _cachedInlineTitle;
+  Object? _memoKey;
+  Object? _baseMemoKey;
+  List<Log>? _cachedLogsRef;
+  List<ScheduledLog>? _cachedScheduledLogsRef;
+  List<Log>? _prefilteredTagPieLogs;
+  Set<String>? _prefilteredTagNames;
+  final Map<int, TagPieData> _tagPieCache = {};
+  CompositionHistoryData? _cachedCompositionHistory;
+  HistoricSeriesData? _cachedUpcomingHistory;
+  HistoricSeriesData? _cachedSummaryHistory;
+  TagPieData? _cachedTagPie;
+  UpcomingLogsData? _cachedUpcomingLogs;
+  dynamic _cachedSummaryData;
 
   @override
   void didUpdateWidget(covariant CustomDashboardCard oldWidget) {
@@ -139,59 +156,80 @@ class _CustomDashboardCardState extends State<CustomDashboardCard> {
                       config: widget.config,
                       templateMap: widget.templateMap,
                       showHistoryView: widget.showHistoryView,
+                      initialTagPieOffset: _tagPieOffset,
                       nowOverride: widget.nowOverride,
                     ),
             child: Padding(
               padding: EdgeInsets.all(widget.isHalfWidth ? 10.0 : 12.0),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final inlineTitle = _shouldInlineTitle(
-                    context,
-                    theme: theme,
-                    template: template,
-                    maxWidth: constraints.maxWidth,
-                    showMetricDropdown: showMetricDropdown,
-                    metrics: metrics,
-                  );
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildHeaderRow(
-                        context,
-                        theme,
-                        cs,
-                        styles,
-                        template,
-                        accentColor,
-                        inlineTitle: inlineTitle,
-                        showMetricDropdown: showMetricDropdown,
-                        metrics: metrics,
-                      ),
-                      if (!inlineTitle) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          widget.config.title,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: cs.onSurface,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final inlineKey = (
+                        widget.config.title,
+                        widget.config.frequency,
+                        widget.isHalfWidth,
+                        template?.id,
+                        template?.name,
+                        constraints.maxWidth,
+                        showMetricDropdown,
+                        metrics.length,
+                        theme.textTheme.titleSmall?.fontSize,
+                      );
+                      final inlineTitle = _inlineTitleCacheKey == inlineKey
+                          ? _cachedInlineTitle!
+                          : (_cachedInlineTitle = _shouldInlineTitle(
+                              context,
+                              theme: theme,
+                              template: template,
+                              maxWidth: constraints.maxWidth,
+                              showMetricDropdown: showMetricDropdown,
+                              metrics: metrics,
+                            ));
+                      _inlineTitleCacheKey = inlineKey;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildHeaderRow(
+                            context,
+                            theme,
+                            cs,
+                            styles,
+                            template,
+                            accentColor,
+                            inlineTitle: inlineTitle,
+                            showMetricDropdown: showMetricDropdown,
+                            metrics: metrics,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                      const SizedBox(height: 6),
-                      _buildAnimatedBody(
-                        context,
-                        sectionId: sectionId,
-                        accentColor: accentColor,
-                        prefs: prefs,
-                        theme: theme,
-                        cs: cs,
-                      ),
-                    ],
-                  );
-                },
+                          if (!inlineTitle) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              widget.config.title,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: cs.onSurface,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 6),
+                  _buildAnimatedBody(
+                    context,
+                    sectionId: sectionId,
+                    accentColor: accentColor,
+                    prefs: prefs,
+                    theme: theme,
+                    cs: cs,
+                  ),
+                ],
               ),
             ),
           ),
@@ -529,34 +567,132 @@ class _CustomDashboardCardState extends State<CustomDashboardCard> {
       metrics: [activeMetric],
     );
 
-    Widget buildBody(BuildContext ctx, double animProgress) {
+    final now = widget.nowOverride ?? DateTime.now();
+    final nowBucket = widget.nowOverride ??
+        DateTime(now.year, now.month, now.day, now.hour, now.minute);
+    final logsChanged = !identical(widget.logs, _cachedLogsRef);
+    final scheduledChanged =
+        !identical(widget.scheduledLogs, _cachedScheduledLogsRef);
+    final nextBaseMemoKey = (
+      widget.config,
+      widget.showHistoryView,
+      _selectedMetricIdx,
+      widget.templateMap.length,
+      widget.logs.length,
+      widget.logs.isEmpty ? null : widget.logs.last.updatedAt,
+      widget.scheduledLogs.length,
+      prefs?.startOfDayTime,
+      prefs?.firstDayOfWeek,
+      prefs?.startOfMonthDay,
+      prefs?.startOfYearMonth,
+      nowBucket,
+    );
+    final nextMemoKey = (nextBaseMemoKey, _tagPieOffset);
+
+    if (_baseMemoKey != nextBaseMemoKey || logsChanged || scheduledChanged) {
+      _baseMemoKey = nextBaseMemoKey;
+      _prefilteredTagPieLogs = null;
+      _prefilteredTagNames = null;
+      _tagPieCache.clear();
+    }
+
+    if (_memoKey != nextMemoKey || logsChanged || scheduledChanged) {
+      _memoKey = nextMemoKey;
+      _cachedLogsRef = widget.logs;
+      _cachedScheduledLogsRef = widget.scheduledLogs;
+      _cachedCompositionHistory = null;
+      _cachedUpcomingHistory = null;
+      _cachedSummaryHistory = null;
+      _cachedTagPie = null;
+      _cachedUpcomingLogs = null;
+      _cachedSummaryData = null;
+
       if (widget.showHistoryView) {
         switch (widget.config.variant) {
           case CustomDashboardVariant.composition:
-            final data = CustomDashboardCalculator.computeCompositionHistory(
+            _cachedCompositionHistory =
+                CustomDashboardCalculator.computeCompositionHistory(
               config: singleMetricConfig,
               templateMap: widget.templateMap,
               allLogs: widget.logs,
               prefs: prefs,
               nowOverride: widget.nowOverride,
             );
-            return StackedBarChart(
-              data: data,
-              frequency: _effectiveRollupFrequency(),
-              animationProgress: animProgress,
-              height: 135,
-            );
-
           case CustomDashboardVariant.upcoming:
-            final data = CustomDashboardCalculator.computeUpcomingFutureSeries(
+            _cachedUpcomingHistory =
+                CustomDashboardCalculator.computeUpcomingFutureSeries(
               config: singleMetricConfig,
               templateMap: widget.templateMap,
               scheduledLogs: widget.scheduledLogs,
               prefs: prefs,
               nowOverride: widget.nowOverride,
             );
+          case CustomDashboardVariant.summary:
+            _cachedSummaryHistory =
+                CustomDashboardCalculator.computeSummaryHistory(
+              config: widget.config,
+              templateMap: widget.templateMap,
+              allLogs: widget.logs,
+              prefs: prefs,
+              nowOverride: widget.nowOverride,
+            );
+        }
+      } else {
+        switch (widget.config.variant) {
+          case CustomDashboardVariant.composition:
+            _prefilteredTagPieLogs ??=
+                CustomDashboardCalculator.getContributingLogs(
+              config: singleMetricConfig,
+              allLogs: widget.logs,
+            );
+            _prefilteredTagNames ??= {
+              for (final log in _prefilteredTagPieLogs!)
+                ...CustomDashboardCalculator.extractNonSystemTags(log),
+            };
+            _cachedTagPie = _tagPieCache[_tagPieOffset] ??=
+                CustomDashboardCalculator.computeTagPie(
+              config: singleMetricConfig,
+              templateMap: widget.templateMap,
+              allLogs: _prefilteredTagPieLogs!,
+              periodOffset: _tagPieOffset,
+              prefs: prefs,
+              nowOverride: widget.nowOverride,
+              alreadyFilteredByConfig: true,
+            );
+          case CustomDashboardVariant.upcoming:
+            _cachedUpcomingLogs = CustomDashboardCalculator.computeUpcomingLogs(
+              config: singleMetricConfig,
+              templateMap: widget.templateMap,
+              scheduledLogs: widget.scheduledLogs,
+              prefs: prefs,
+              nowOverride: widget.nowOverride,
+            );
+          case CustomDashboardVariant.summary:
+            _cachedSummaryData = CustomDashboardCalculator.computeSummaryValues(
+              config: widget.config,
+              templateMap: widget.templateMap,
+              allLogs: widget.logs,
+              prefs: prefs,
+              nowOverride: widget.nowOverride,
+            );
+        }
+      }
+    }
+
+    Widget buildBody(BuildContext ctx, double animProgress) {
+      if (widget.showHistoryView) {
+        switch (widget.config.variant) {
+          case CustomDashboardVariant.composition:
+            return StackedBarChart(
+              data: _cachedCompositionHistory!,
+              frequency: _effectiveRollupFrequency(),
+              animationProgress: animProgress,
+              height: 135,
+            );
+
+          case CustomDashboardVariant.upcoming:
             return HistoricSeriesChart(
-              data: data,
+              data: _cachedUpcomingHistory!,
               frequency: widget.config.frequency ?? GoalFrequency.monthly,
               chartStyle: HistoricChartStyle.bar,
               accentColor: accentColor,
@@ -565,15 +701,8 @@ class _CustomDashboardCardState extends State<CustomDashboardCard> {
             );
 
           case CustomDashboardVariant.summary:
-            final data = CustomDashboardCalculator.computeSummaryHistory(
-              config: widget.config,
-              templateMap: widget.templateMap,
-              allLogs: widget.logs,
-              prefs: prefs,
-              nowOverride: widget.nowOverride,
-            );
             return HistoricSeriesChart(
-              data: data,
+              data: _cachedSummaryHistory!,
               frequency: _effectiveRollupFrequency(),
               chartStyle: HistoricChartStyle.bar,
               accentColor: accentColor,
@@ -585,16 +714,13 @@ class _CustomDashboardCardState extends State<CustomDashboardCard> {
 
       switch (widget.config.variant) {
         case CustomDashboardVariant.composition:
-          final data = CustomDashboardCalculator.computeTagPie(
-            config: singleMetricConfig,
-            templateMap: widget.templateMap,
-            allLogs: widget.logs,
-            periodOffset: _tagPieOffset,
-            prefs: prefs,
-            nowOverride: widget.nowOverride,
-          );
+          final data = _cachedTagPie!;
+          final tagColors = _prefilteredTagNames != null
+              ? buildCompositionTagColorMap(_prefilteredTagNames!, cs)
+              : null;
           return TagPieChart(
             data: data,
+            tagColors: tagColors,
             animationProgress: animProgress,
             onStepBack: () {
               AppHaptics.selection();
@@ -609,15 +735,8 @@ class _CustomDashboardCardState extends State<CustomDashboardCard> {
           );
 
         case CustomDashboardVariant.upcoming:
-          final data = CustomDashboardCalculator.computeUpcomingLogs(
-            config: singleMetricConfig,
-            templateMap: widget.templateMap,
-            scheduledLogs: widget.scheduledLogs,
-            prefs: prefs,
-            nowOverride: widget.nowOverride,
-          );
           return UpcomingLogsCardBody(
-            data: data,
+            data: _cachedUpcomingLogs!,
             accentColor: accentColor,
             isCountFormula:
                 activeMetric.formula.trim().toUpperCase() == 'COUNT',
@@ -627,13 +746,15 @@ class _CustomDashboardCardState extends State<CustomDashboardCard> {
           );
 
         case CustomDashboardVariant.summary:
-          final summary = CustomDashboardCalculator.computeSummaryValues(
-            config: widget.config,
-            templateMap: widget.templateMap,
-            allLogs: widget.logs,
-            prefs: prefs,
-            nowOverride: widget.nowOverride,
-          );
+          final summary = _cachedSummaryData!;
+          final countStr =
+              '${summary.logCount} ${summary.logCount == 1 ? 'log' : 'logs'}';
+          final metaText = widget.config.frequency == null
+              ? countStr
+              : '$countStr • ${summary.periodLabel}';
+          final singleMetricInlineMeta =
+              !widget.isHalfWidth && summary.values.length == 1;
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -642,6 +763,11 @@ class _CustomDashboardCardState extends State<CustomDashboardCard> {
                 if (i > 0) const SizedBox(height: 4),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: singleMetricInlineMeta
+                      ? CrossAxisAlignment.baseline
+                      : CrossAxisAlignment.center,
+                  textBaseline:
+                      singleMetricInlineMeta ? TextBaseline.alphabetic : null,
                   children: [
                     if (summary.values[i].metric.name.trim().isNotEmpty) ...[
                       Flexible(
@@ -664,6 +790,13 @@ class _CustomDashboardCardState extends State<CustomDashboardCard> {
                         child: Text(
                           GoalMetricDefinition.formatNumber(
                             summary.values[i].value,
+                            isDuration: DurationUtils.isDurationFormula(
+                              summary.values[i].metric.formula,
+                              widget.config.effectiveTemplateIds.length == 1
+                                  ? widget.templateMap[
+                                      widget.config.effectiveTemplateIds.first]
+                                  : null,
+                            ),
                           ),
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w800,
@@ -673,17 +806,33 @@ class _CustomDashboardCardState extends State<CustomDashboardCard> {
                         ),
                       ),
                     ),
+                    if (singleMetricInlineMeta) ...[
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          metaText,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],
-              const SizedBox(height: 2),
-              Text(
-                '${summary.logCount} ${summary.logCount == 1 ? 'log' : 'logs'} • ${summary.periodLabel}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+              if (!singleMetricInlineMeta) ...[
+                const SizedBox(height: 2),
+                Text(
+                  metaText,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
+              ],
             ],
           );
       }

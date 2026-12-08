@@ -1,6 +1,6 @@
 # Universal Event Ledger & Financial OS — Design Doc
 
-*Last updated: September 29, 2026*
+*Last updated: December 8, 2026*
 
 ## Context
 
@@ -72,13 +72,12 @@ Formulas are evaluated in Dart on-read — never stored back — so historical d
 | **Phase 1: Core Engine & Data Architecture** | Wide Table schema, all template types, Drift SQLite migrations, basic CRUD, formulas AST & aggregations. | **COMPLETED** | Solid schema and database foundation with comprehensive test coverage. |
 | **Phase 2: Cool & Usable UI** | Category Library, Create/Edit Category, Create/Edit Log (on-demand numpad), Logs History & Detail screens, Parent-Child grouped logs, Subscriptions & Repetitive schedules, Progressive date paging & virtualized lists. | **COMPLETED** | Complete logging workflow with dynamic mutual exclusivity and smooth 60–120fps virtualized lists. |
 | **Phase 3: Data Import Engine** | AI-assisted category prompt generator, single-tab paste & AI prompt workflow, Cashew SQLite DB direct import, staged editable preview with `LogCard` parity, batch atomic Drift transactions, automatic `Imported` tag (`Icons.file_download_outlined`). | **COMPLETED** | Full historical data seeding from external AI or direct Cashew backups. |
-| **Phase 4: Home, Dashboards & Settings** ⭐ | Home screen (summary + quick-add + pinned categories), reactive dashboards (`fl_chart` category pie, trends, habit heatmaps via `drift.watch()`), and user settings / app preferences. | **UPCOMING (Next)** | **Milestone: transforms the ledger from a logging tool into an all-in-one Financial OS.** |
-| **Phase 5: BYOK AI Insights** | Key manager (`flutter_secure_storage`), direct client calls to OpenAI / Anthropic / Gemini / Ollama, context-locked prompt cards, streaming response sheet. | **UPCOMING** | Private, client-side AI analysis over personal ledger data. |
-| **Phase 6: Android Widgets** | `home_widget` + Glance widget for live balance/streak, deep-link quick-actions. | **UPCOMING** | Widget lifecycle and background refresh for Android. |
+| **Phase 4: Home, Dashboards & Settings** ⭐ | Home screen (summary + quick-add + pinned categories), reactive dashboards (native `CustomPaint` charts, category pie, trends, habit heatmaps via `drift.watch()`), and user settings / app preferences. | **COMPLETED** | **Milestone: transforms the ledger from a logging tool into an all-in-one Financial OS.** |
+| **Phase 5: Android Widgets** | Native Android widgets (Heatmap, Goal, Goal Compact, Custom Summary) + `home_widget` sync and deep-link quick-actions. | **COMPLETED** | Widget lifecycle and background refresh for Android. |
+| **Phase 6: BYOK AI Insights** | Key manager (`flutter_secure_storage`), direct client calls to OpenAI / Anthropic / Gemini / Ollama, snap-to-log generation, context-locked prompt cards, streaming response sheet. | **UPCOMING (Next)** | Private, client-side AI analysis & log generation over personal ledger data. |
+| **Phase 7: Shared Categories (Splitwise-style)** | Group sharing, CRDT event merging, greedy debt-minimization, and UPI settlement deep-links (with manual fallback). | **UPCOMING** | Collaborative expense & event sharing across users. |
 
 ### Later Bucket
-- **Google Drive sync** — decide snapshot-only vs. real CRDT merge *before* building.
-- **Group sharing** (Splitwise-style) — CRDT event merging + greedy debt-minimization + UPI settlement deep-links.
 - **Web/WASM port** — `sqlite3.wasm` + OPFS; note `google_sign_in` popup flows can conflict with COOP/COEP headers.
 - **iOS widgets** — needs native Swift + AppGroup shared storage.
 

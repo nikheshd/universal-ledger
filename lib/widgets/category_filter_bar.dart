@@ -82,7 +82,7 @@ class CategoryFilterBar extends StatelessWidget {
                   label: Text(template.name),
                   labelStyle: TextStyle(
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? Colors.white : colorScheme.onSurface,
+                    color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
                     fontSize: 13,
                   ),
                   selectedColor: chipColor,

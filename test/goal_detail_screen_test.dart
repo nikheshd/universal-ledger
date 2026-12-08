@@ -119,6 +119,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final viewMoreBtn = find.byKey(const Key('category_view_more_button'));
+    await tester.ensureVisible(viewMoreBtn);
+    await tester.tap(viewMoreBtn);
+    await tester.pumpAndSettle();
+
     // Verify Goals card header and empty state
     expect(find.text('Goals'), findsOneWidget);
     expect(find.text('No goals yet for Nutrition'), findsOneWidget);

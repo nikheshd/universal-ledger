@@ -57,6 +57,7 @@ class GoalPeriodDrillDownSheet extends StatefulWidget {
     GoalVersion? activeVersion,
     Color? accent,
     GoalDashboardConfig? dashboardConfig,
+    DateTime? initialPeriodStart,
     DateTime? nowOverride,
   }) async {
     final effectiveAccent = accent ??
@@ -84,12 +85,30 @@ class GoalPeriodDrillDownSheet extends StatefulWidget {
       return;
     }
 
+    int initialIndex = 0;
+    if (initialPeriodStart != null) {
+      final targetDay = DateTime(
+        initialPeriodStart.year,
+        initialPeriodStart.month,
+        initialPeriodStart.day,
+      );
+      final foundIdx = evals.indexWhere((e) {
+        final d = e.period.start;
+        return d.year == targetDay.year &&
+            d.month == targetDay.month &&
+            d.day == targetDay.day;
+      });
+      if (foundIdx >= 0) {
+        initialIndex = foundIdx;
+      }
+    }
+
     await show(
       context: context,
       goal: goal,
       template: template,
       allEvals: evals,
-      initialIndex: 0,
+      initialIndex: initialIndex,
       accent: effectiveAccent,
       dashboardConfig: dashboardConfig,
       allVersions: allVersions,

@@ -328,6 +328,29 @@ class HomeLayoutService {
     return layoutNotifier.value.any((s) => s.id == targetId && s.isVisible);
   }
 
+  /// Returns the pinned and visible Home section ID for [goalId] (preferring
+  /// [preferredDashboardId] if pinned, otherwise any visible dashboard of that
+  /// goal), or `null` if none of the goal's cards are pinned on Home.
+  static String? findVisibleGoalSectionId(
+    String goalId, {
+    String? preferredDashboardId,
+  }) {
+    if (preferredDashboardId != null && preferredDashboardId.isNotEmpty) {
+      final preferredId = goalDashboardSectionId(goalId, preferredDashboardId);
+      if (layoutNotifier.value.any((s) => s.id == preferredId && s.isVisible)) {
+        return preferredId;
+      }
+    }
+    for (final s in layoutNotifier.value) {
+      if (!s.isVisible) continue;
+      final parsed = parseGoalSection(s.id);
+      if (parsed != null && parsed.goalId == goalId) {
+        return s.id;
+      }
+    }
+    return null;
+  }
+
   /// Adds or unhides a goal card section on Home.
   static Future<void> addGoalSection(
     String goalId, {

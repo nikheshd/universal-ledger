@@ -105,5 +105,5 @@ The core principle is **shape-driven visualization**: instead of hardcoding dash
 ## Phase 5: Performance & Polish (Once Designs Settle)
 - [x] **Pre-filter `allLogs` once per goal** in `GoalDashboardCalculator.computeHistoricSeries` (and build `parentTemplateLookup` once) before looping over period buckets to eliminate repeated $N \times \text{periods}$ scans.
 - [x] **Incremental accumulation** in `GoalDashboardCalculator.computePacingBurnUp` for `SUM` / `COUNT` formulas instead of re-evaluating growing prefix lists.
-- [ ] **Memoization & lazy rendering:** Cache computed chart series keyed on `(goal, config, logs signature, versions)` and consider `SliverList` virtualization on `HomeScreen` once all goal and non-goal dashboard card designs settle.
+- [x] **Memoization & lazy rendering:** Cache computed chart series keyed on `(goal, config, logs signature, versions)` in `GoalDashboardChartCard` & `CustomDashboardCard` and use `CustomScrollView` + `SliverList.builder` virtualization on `HomeScreen`.
 

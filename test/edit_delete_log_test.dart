@@ -206,7 +206,7 @@ void main() {
 
       // Confirmation dialog should appear
       expect(find.text('Delete Log Entry?'), findsOneWidget);
-      expect(find.text('Are you sure you want to delete this log? This action cannot be undone.'), findsOneWidget);
+      expect(find.text('Are you sure you want to delete this log?'), findsOneWidget);
 
       // Tap Cancel
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));

@@ -270,21 +270,6 @@ class LogImportCandidate {
   }
 }
 
-/// Parsed wrapper for the complete AI import payload.
-class LogImportPayload {
-  final int version;
-  final String categoryName;
-  final List<LogImportTag> newTags;
-  final List<LogImportCandidate> logs;
-
-  const LogImportPayload({
-    required this.version,
-    required this.categoryName,
-    required this.newTags,
-    required this.logs,
-  });
-}
-
 /// Result of evaluating and validating an incoming import JSON payload.
 class LogImportValidationResult {
   /// Whether the payload has zero fatal syntax/structural errors and at least one staged entry.

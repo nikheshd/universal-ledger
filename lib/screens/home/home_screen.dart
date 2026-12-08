@@ -36,6 +36,7 @@ import '../../widgets/dotted_add_card.dart';
 import '../logs/quick_log_bottom_sheet.dart';
 import '../notifications/notification_history_screen.dart';
 import '../settings/about_settings_screen.dart';
+import '../settings/dashboards_settings_screen.dart';
 import '../templates/import_logs_modal.dart';
 import 'activity_hub_widget.dart';
 import 'calendar_card.dart';
@@ -46,8 +47,9 @@ import '../../models/goal_models.dart';
 import '../../services/custom_dashboard_service.dart';
 import '../../services/goal_dashboard_service.dart';
 import '../../widgets/custom_charts/custom_dashboard_card.dart';
+import '../../widgets/custom_charts/custom_dashboard_drill_down_sheet.dart';
 import '../../widgets/goal_charts/goal_dashboard_card.dart';
-import '../settings/create_custom_dashboard_sheet.dart';
+import '../templates/goal_period_drill_down_sheet.dart';
 import 'overview_card.dart';
 
 /// The Home Screen serves as Vidha's daily hub and front door.
@@ -56,7 +58,7 @@ import 'overview_card.dart';
 /// - 2-row greeting and date with auto and manual marquee scrolling for greetings.
 /// - Category filter chips displaying each category's distinct accent color.
 /// - Inline Edit Mode (entered via Edit button or long-pressing any section) with
-///   drag-to-reorder, remove (✕) badge, and bottom (+ Add) button.
+///   drag-to-reorder, remove (âœ•) badge, and bottom (+ Add) button.
 /// - Separated Overview dashboard (Daily default, custom numeric aggregations, no top tags).
 /// - Separated Activity Calendar with subtle today border, separate Today button, and week view.
 class HomeScreen extends StatefulWidget {
@@ -64,6 +66,7 @@ class HomeScreen extends StatefulWidget {
   final int? greetingSeed;
   final ValueChanged<int>? onNavigateToTab;
   final bool? enableSignInPromptOverride;
+  final ValueChanged<bool>? onBarsVisibilityChanged;
 
   static _HomeScreenState? _activeInstance;
 
@@ -88,12 +91,42 @@ class HomeScreen extends StatefulWidget {
     _activeInstance?._openQuickLogFromNotification();
   }
 
+  /// Opens Quick Log directly from the 1x1 Quick Log home screen widget.
+  static void openQuickLogFromWidget() {
+    _activeInstance?._openQuickLogFromWidget();
+  }
+
+  /// Opens Import Logs modal directly from the 1x1 Import home screen widget.
+  static void openImportFromWidget() {
+    _activeInstance?._openImportFromWidget();
+  }
+
+  /// Scrolls the Home tab to bring the Activity Calendar card into focus.
+  static void focusCalendarCard({String? templateId}) {
+    _activeInstance?._focusCalendarCard(templateId: templateId);
+  }
+
+  /// Scrolls the Home tab to bring a Goal or Custom dashboard into focus and
+  /// opens its drill-down bottom sheet.
+  static void focusDashboardAndOpenSheet({
+    String? goalId,
+    String? dashboardId,
+    String? customId,
+  }) {
+    _activeInstance?._focusDashboardAndOpenSheet(
+      goalId: goalId,
+      dashboardId: dashboardId,
+      customId: customId,
+    );
+  }
+
   const HomeScreen({
     super.key,
     this.testTime,
     this.greetingSeed,
     this.onNavigateToTab,
     this.enableSignInPromptOverride,
+    this.onBarsVisibilityChanged,
   });
 
   @override
@@ -103,12 +136,19 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String? _selectedTemplateId; // null represents "All Categories"
   bool _isEditMode = false;
+  bool _barsVisible = true;
+  double _lastScrollOffset = 0.0;
   bool _interactiveSignInInitiated = false;
   bool _pendingNotificationPromptAfterAuth = false;
   bool _signInPromptCheckedThisSession = false;
   bool _notificationPromptCheckedThisSession = false;
   late int _greetingSeed;
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey _calendarSectionKey = GlobalKey();
+  final Map<String, GlobalKey> _sectionKeys = {};
+
+  GlobalKey _keyForSection(String sectionId) =>
+      _sectionKeys.putIfAbsent(sectionId, () => GlobalKey());
   final BootupAnimationCoordinator _bootupCoordinator = BootupAnimationCoordinator();
   bool _bootupFallbackReady = false;
   bool _homeServicesReady = false;
@@ -332,9 +372,40 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  void _setBarsVisible(bool visible) {
+    if (_barsVisible == visible) return;
+    setState(() {
+      _barsVisible = visible;
+    });
+    widget.onBarsVisibilityChanged?.call(visible);
+  }
+
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (_isEditMode) {
+      _setBarsVisible(true);
+      return false;
+    }
+    if (notification is ScrollUpdateNotification) {
+      final pixels = notification.metrics.pixels;
+      final delta = pixels - _lastScrollOffset;
+      _lastScrollOffset = pixels;
+      if (pixels <= 8.0) {
+        _setBarsVisible(true);
+      } else if (delta > 4.0 && pixels > 24.0) {
+        _setBarsVisible(false);
+      } else if (delta < -4.0) {
+        _setBarsVisible(true);
+      }
+    }
+    return false;
+  }
+
   void resetToDefaults() {
     _isEditMode = false;
     _selectedTemplateId = null;
+    _lastScrollOffset = 0.0;
+    _setBarsVisible(true);
     if (_scrollController.hasClients) {
       _scrollController.animateTo(
         0.0,
@@ -419,6 +490,20 @@ class _HomeScreenState extends State<HomeScreen> {
     QuickLogBottomSheet.show(this.context, template: selected);
   }
 
+  void _openQuickLogFromWidget() {
+    if (!mounted) return;
+    final templates = context.read<TemplatesBloc>().state.templates;
+    _handleQuickLog(
+      context: context,
+      templates: templates,
+    );
+  }
+
+  void _openImportFromWidget() {
+    if (!mounted) return;
+    ImportLogsModal.show(context);
+  }
+
   Future<void> _openQuickLogFromNotification() async {
     if (!mounted) return;
     await HomeLayoutService.loadLayout();
@@ -454,6 +539,112 @@ class _HomeScreenState extends State<HomeScreen> {
     AppHaptics.heavy();
     setState(() {
       _isEditMode = true;
+    });
+    _setBarsVisible(true);
+  }
+
+  void _focusCalendarCard({String? templateId}) {
+    if (!mounted) return;
+    if (_selectedTemplateId != templateId) {
+      setState(() {
+        _selectedTemplateId = templateId;
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = _calendarSectionKey.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+          alignment: 0.15,
+        );
+      }
+    });
+  }
+
+  void _focusDashboardAndOpenSheet({
+    String? goalId,
+    String? dashboardId,
+    String? customId,
+  }) {
+    if (!mounted) return;
+    if (_selectedTemplateId != null) {
+      setState(() {
+        _selectedTemplateId = null;
+      });
+    }
+    final String? sectionId;
+    if (customId != null && customId.isNotEmpty) {
+      sectionId = HomeLayoutService.customDashboardSectionId(customId);
+    } else if (goalId != null && goalId.isNotEmpty) {
+      final effectiveDashId = dashboardId ?? GoalDashboardConfig.defaultCurrentId;
+      sectionId = HomeLayoutService.findVisibleGoalSectionId(
+            goalId,
+            preferredDashboardId: effectiveDashId,
+          ) ??
+          HomeLayoutService.goalDashboardSectionId(
+            goalId,
+            effectiveDashId,
+          );
+    } else {
+      sectionId = null;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = sectionId != null ? _sectionKeys[sectionId]?.currentContext : null;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+          alignment: 0.15,
+        );
+      }
+
+      if (customId != null && customId.isNotEmpty) {
+        final cfg = CustomDashboardService.findById(customId);
+        if (cfg == null) return;
+        final templates = context.read<TemplatesBloc>().state.templates;
+        final templateMap = {for (final t in templates) t.id: t};
+        CustomDashboardDrillDownSheet.show(
+          context,
+          config: cfg,
+          templateMap: templateMap,
+          nowOverride: widget.testTime,
+        );
+      } else if (goalId != null && goalId.isNotEmpty) {
+        final goalsState = context.read<GoalsBloc>().state;
+        final goal = goalsState.goals.cast<Goal?>().firstWhere(
+          (g) => g?.id == goalId,
+          orElse: () => null,
+        );
+        if (goal == null) return;
+        final templates = context.read<TemplatesBloc>().state.templates;
+        final template = templates.cast<Template?>().firstWhere(
+          (t) => t?.id == goal.templateId,
+          orElse: () => null,
+        );
+        if (template == null) return;
+        final logs = context.read<LogsBloc>().state.logs;
+        final effectiveDashId =
+            dashboardId ?? GoalDashboardConfig.defaultCurrentId;
+        final dashConfig = GoalDashboardService.getDashboardsForGoal(goal)
+            .cast<GoalDashboardConfig?>()
+            .firstWhere((d) => d?.id == effectiveDashId, orElse: () => null);
+        GoalPeriodDrillDownSheet.showFromHome(
+          context: context,
+          goal: goal,
+          template: template,
+          logs: logs,
+          allVersions: goalsState.getVersions(goal.id),
+          activeVersion: goalsState.getActiveVersion(goal.id),
+          dashboardConfig: dashConfig,
+          nowOverride: widget.testTime,
+        );
+      }
     });
   }
 
@@ -491,12 +682,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void _showAddSectionSheet(BuildContext context) {
     final allSections = HomeLayoutService.layoutNotifier.value;
 
-    GoalsState? goalsState;
-    try {
-      goalsState = context.read<GoalsBloc>().state;
-    } catch (_) {}
-    final templates = context.read<TemplatesBloc>().state.templates;
-
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -528,39 +713,33 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    // Goal Card option
+                    // Dashboards option (redirects to Dashboards screen to preview & pin/unpin)
                     ListTile(
-                      key: const Key('add_card_goal'),
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        radius: 16,
-                        backgroundColor: colorScheme.tertiaryContainer,
-                        child: Icon(Icons.track_changes_rounded, color: colorScheme.onTertiaryContainer, size: 18),
-                      ),
-                      title: const Text('Goal Card', style: TextStyle(fontWeight: FontWeight.w600)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        Navigator.of(ctx).pop();
-                        _showSelectGoalToAddSheet(context, goalsState, templates);
-                      },
-                    ),
-                    const Divider(height: 10),
-                    // Custom Dashboard option
-                    ListTile(
-                      key: const Key('add_card_custom_dashboard'),
+                      key: const Key('add_card_dashboards'),
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
                         radius: 16,
                         backgroundColor: colorScheme.primaryContainer,
-                        child: Icon(Icons.dashboard_customize_outlined, color: colorScheme.onPrimaryContainer, size: 18),
+                        child: Icon(
+                          Icons.bar_chart_rounded,
+                          color: colorScheme.onPrimaryContainer,
+                          size: 18,
+                        ),
                       ),
-                      title: const Text('Custom Dashboard', style: TextStyle(fontWeight: FontWeight.w600)),
+                      title: const Text(
+                        'Dashboards',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () {
+                        AppHaptics.selection();
                         Navigator.of(ctx).pop();
-                        _showSelectCustomDashboardToAddSheet(context, templates);
+                        Navigator.of(context).push(
+                          SlidePageRoute(
+                            child: const DashboardsSettingsScreen(),
+                          ),
+                        );
                       },
                     ),
                     const Divider(height: 10),
@@ -677,281 +856,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ],
                 ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _showSelectCustomDashboardToAddSheet(
-    BuildContext context,
-    List<Template> templates,
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
-    final templateMap = {for (final t in templates) t.id: t};
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      enableDrag: false,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final dashboards = CustomDashboardService.dashboardsNotifier.value;
-        return Material(
-          color: colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Custom Dashboards',
-                        style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        icon: const Icon(Icons.add_rounded, size: 16),
-                        label: const Text('New'),
-                        onPressed: () async {
-                          Navigator.of(ctx).pop();
-                          final picked =
-                              await CategoryPickerModal.showForDashboard(
-                            context,
-                            templates: templates,
-                          );
-                          if (picked.cancelled || !context.mounted) return;
-                          await CreateCustomDashboardSheet.show(
-                            context,
-                            initialTemplateIds:
-                                picked.templates.map((t) => t.id).toList(),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (dashboards.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Center(
-                        child: Text(
-                          'No custom dashboards yet. Tap New to create one.',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    )
-                  else
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.of(ctx).size.height * 0.45,
-                      ),
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: dashboards.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
-                        itemBuilder: (_, index) {
-                          final d = dashboards[index];
-                          final t = d.templateId != null
-                              ? templateMap[d.templateId!]
-                              : null;
-                          final added =
-                              HomeLayoutService.isCustomDashboardAdded(d.id);
-                          return ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: CircleAvatar(
-                              radius: 16,
-                              backgroundColor: colorScheme.primaryContainer,
-                              child: t?.icon != null
-                                  ? Text(t!.icon!)
-                                  : Icon(
-                                      Icons.dashboard_customize_outlined,
-                                      size: 16,
-                                      color: colorScheme.onPrimaryContainer,
-                                    ),
-                            ),
-                            title: Text(
-                              d.title,
-                              style: const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            subtitle: Text(
-                              '${d.variant.label} • ${t?.name ?? 'All Categories'}',
-                              style: textTheme.labelSmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            trailing: added
-                                ? Icon(Icons.check_rounded, color: colorScheme.primary)
-                                : IconButton(
-                                    icon: const Icon(Icons.add_circle_outline_rounded),
-                                    onPressed: () async {
-                                      await HomeLayoutService
-                                          .addCustomDashboardSection(
-                                        d.id,
-                                        title: d.title,
-                                      );
-                                      if (ctx.mounted) Navigator.of(ctx).pop();
-                                    },
-                                  ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _showSelectGoalToAddSheet(
-    BuildContext context,
-    GoalsState? goalsState,
-    List<Template> templates,
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
-
-    final allGoals = goalsState?.goals.where((g) => g.status != 'archived').toList() ?? [];
-    final templateMap = {for (final t in templates) t.id: t};
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      enableDrag: false,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Material(
-          color: colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Select Goal to Add',
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (allGoals.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 20),
-                      child: Center(
-                        child: Text(
-                          'No active goals available. Create a goal first in a category.',
-                          style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    )
-                  else
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.of(ctx).size.height * 0.5,
-                      ),
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: allGoals.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
-                        itemBuilder: (_, index) {
-                          final goal = allGoals[index];
-                          final template = templateMap[goal.templateId];
-                          final catColor = template?.colorSeed != null
-                              ? Color(template!.colorSeed!)
-                              : colorScheme.primary;
-                          final isAlreadyAdded = HomeLayoutService.isGoalAdded(goal.id);
-
-                          return ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: CircleAvatar(
-                              radius: 16,
-                              backgroundColor: catColor.withValues(alpha: 0.15),
-                              child: template?.icon != null
-                                  ? Text(template!.icon!, style: const TextStyle(fontSize: 14))
-                                  : Icon(Icons.track_changes_rounded, color: catColor, size: 16),
-                            ),
-                            title: Text(
-                              goal.title,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: isAlreadyAdded ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
-                              ),
-                            ),
-                            subtitle: Text(
-                              template?.name ?? 'Category',
-                              style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                            ),
-                            trailing: isAlreadyAdded
-                                ? Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.surfaceContainerHighest,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      'Added',
-                                      style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
-                                    ),
-                                  )
-                                : FilledButton.tonalIcon(
-                                    style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-                                    icon: const Icon(Icons.add_rounded, size: 16),
-                                    label: const Text('Add'),
-                                    onPressed: () async {
-                                      AppHaptics.confirm();
-                                      Navigator.of(ctx).pop();
-                                      await HomeLayoutService.addGoalSection(goal.id, goalTitle: goal.title);
-                                      if (mounted) {
-                                        setState(() {});
-                                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                                          if (_scrollController.hasClients) {
-                                            _scrollController.animateTo(
-                                              _scrollController.position.maxScrollExtent,
-                                              duration: const Duration(milliseconds: 300),
-                                              curve: Curves.easeOut,
-                                            );
-                                          }
-                                        });
-                                      }
-                                    },
-                                  ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
               ),
             ),
           ),
@@ -1121,8 +1025,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 backgroundColor: categoryAccent,
                 foregroundColor: categoryAccent != null
                     ? (ThemeData.estimateBrightnessForColor(categoryAccent) == Brightness.dark
-                        ? Colors.white
-                        : Colors.black)
+                        ? (Theme.of(context).brightness == Brightness.dark ? colorScheme.onSurface : colorScheme.surface)
+                        : (Theme.of(context).brightness == Brightness.dark ? colorScheme.surface : colorScheme.onSurface))
                     : null,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -1236,12 +1140,25 @@ class _HomeScreenState extends State<HomeScreen> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // 1. Pinned App Header Row (stays fixed at top while scrolling)
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: styles.spacingMedium,
-                                vertical: styles.spacingSmall,
-                              ),
+                            // 1. Auto-hiding App Header Row (hides on scroll down, reshows on scroll up)
+                            ClipRect(
+                              child: AnimatedAlign(
+                                alignment: Alignment.topCenter,
+                                heightFactor: (_isEditMode || _barsVisible) ? 1.0 : 0.0,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeInOut,
+                                child: AnimatedOpacity(
+                                  opacity: (_isEditMode || _barsVisible) ? 1.0 : 0.0,
+                                  duration: const Duration(milliseconds: 180),
+                                  curve: Curves.easeInOut,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: styles.spacingMedium,
+                                          vertical: styles.spacingSmall,
+                                        ),
                               child: SizedBox(
                                 height: 48.0,
                                 child: Row(
@@ -1366,41 +1283,49 @@ class _HomeScreenState extends State<HomeScreen> {
 
                             // Spacing between header bar and scrollable content
                             const SizedBox(height: 8),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
 
                             // 2. Scrollable Body
                             Expanded(
-                              child: RefreshIndicator(
+                              child: NotificationListener<ScrollNotification>(
+                                onNotification: _handleScrollNotification,
+                                child: RefreshIndicator(
                                 onRefresh: () async {
                                   AppHaptics.tap();
                                   _refreshHome();
                                 },
-                                child: ListView(
+                                child: CustomScrollView(
                                   controller: _scrollController,
-                                  padding: EdgeInsets.fromLTRB(
-                                    styles.spacingMedium,
-                                    0,
-                                    styles.spacingMedium,
-                                    _isEditMode ? 96.0 : styles.spacingLarge,
-                                  ),
-                                  children: [
-                                    // Sections based on HomeLayoutService
-                                    LayoutBuilder(
-                                      builder: (context, constraints) {
-                                  if (_isEditMode) {
-                                    final fullWidth = constraints.maxWidth;
-                                    final halfWidth = ((fullWidth - 12.0) / 2.0).floorToDouble();
-                                    return Wrap(
-                                      spacing: 12,
-                                      runSpacing: 16,
-                                      children: [
-                                        for (int index = 0; index < visibleSections.length; index++)
-                                          Builder(
-                                            key: ValueKey(visibleSections[index].id),
-                                            builder: (context) {
-                                              final section = visibleSections[index];
-                                              final canHalfWidth = _canUseHalfWidth(section, goalsState);
-                                              final isHalfWidth = canHalfWidth && section.colSpan < 3;
-                                              final cardWidth = isHalfWidth ? halfWidth : fullWidth;
+                                  slivers: [
+                                    SliverPadding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        styles.spacingMedium,
+                                        0,
+                                        styles.spacingMedium,
+                                        _isEditMode ? 96.0 : styles.spacingLarge,
+                                      ),
+                                      sliver: _isEditMode
+                                          ? SliverToBoxAdapter(
+                                              child: LayoutBuilder(
+                                                builder: (context, constraints) {
+                                                  final fullWidth = constraints.maxWidth;
+                                                  final halfWidth = ((fullWidth - 12.0) / 2.0).floorToDouble();
+                                                  return Wrap(
+                                                    spacing: 12,
+                                                    runSpacing: 16,
+                                                    children: [
+                                                      for (int index = 0; index < visibleSections.length; index++)
+                                                        Builder(
+                                                          key: ValueKey(visibleSections[index].id),
+                                                          builder: (context) {
+                                                            final section = visibleSections[index];
+                                                            final canHalfWidth = _canUseHalfWidth(section, goalsState);
+                                                            final isHalfWidth = canHalfWidth && section.colSpan < 3;
+                                                            final cardWidth = isHalfWidth ? halfWidth : fullWidth;
 
                                               return DragTarget<String>(
                                                 onWillAcceptWithDetails: (details) {
@@ -1491,8 +1416,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                           ),
                                       ],
                                     );
-                                  }
-
+                                  },
+                                ),
+                              )
+                            : SliverLayoutBuilder(
+                                builder: (context, sliverConstraints) {
+                                  final maxWidth = sliverConstraints.crossAxisExtent;
                                   // Normal Mode: Pair consecutive half-width Summary cards (2 per row);
                                   // all other cards span the full row.
                                   final renderedSections = <({
@@ -1583,7 +1512,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             onLongPress: _enterEditMode,
                                             child: _wrapSectionWithDimensions(
                                               section: current.section,
-                                              maxWidth: constraints.maxWidth,
+                                              maxWidth: maxWidth,
                                               child: current.widget,
                                             ),
                                           ),
@@ -1592,25 +1521,39 @@ class _HomeScreenState extends State<HomeScreen> {
                                     }
                                   }
 
-                                  return Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: rowWidgets,
+                                  return SliverList.builder(
+                                    itemCount: rowWidgets.length,
+                                    itemBuilder: (context, index) => rowWidgets[index],
                                   );
                                 },
                               ),
-
-                                    if (!_isEditMode) ...[
-                                      DottedAddCard(
-                                        key: const Key('home_bottom_add_card_button'),
-                                        label: 'Add Card',
-                                        onTap: () => _showAddSectionSheet(context),
+                            ),
+                                    if (!_isEditMode)
+                                      SliverPadding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: styles.spacingMedium,
+                                        ),
+                                        sliver: SliverToBoxAdapter(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                                            children: [
+                                              DottedAddCard(
+                                                key: const Key('home_bottom_add_card_button'),
+                                                label: 'Add Card',
+                                                onTap: () => _showAddSectionSheet(context),
+                                              ),
+                                              const SizedBox(height: 40),
+                                            ],
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      const SliverToBoxAdapter(
+                                        child: SizedBox(height: 24),
                                       ),
-                                      const SizedBox(height: 16),
-                                    ],
-
-                                    const SizedBox(height: 24),
                                   ],
                                 ),
+                              ),
                               ),
                             ),
                           ],
@@ -1752,7 +1695,9 @@ class _HomeScreenState extends State<HomeScreen> {
         return const SizedBox.shrink();
       }
       final currentGoal = goal;
-      return ValueListenableBuilder<Map<String, List<GoalDashboardConfig>>>(
+      return KeyedSubtree(
+        key: _keyForSection(sectionId),
+        child: ValueListenableBuilder<Map<String, List<GoalDashboardConfig>>>(
         valueListenable: GoalDashboardService.dashboardsNotifier,
         builder: (context, _, _) {
           final dashConfig = GoalDashboardService.findDashboard(
@@ -1774,12 +1719,15 @@ class _HomeScreenState extends State<HomeScreen> {
             isHalfWidth: isHalfWidth,
           );
         },
-      );
+      ),
+    );
     }
 
     final customId = HomeLayoutService.parseCustomSection(sectionId);
     if (customId != null) {
-      return ValueListenableBuilder<List<CustomDashboardConfig>>(
+      return KeyedSubtree(
+        key: _keyForSection(sectionId),
+        child: ValueListenableBuilder<List<CustomDashboardConfig>>(
         valueListenable: CustomDashboardService.dashboardsNotifier,
         builder: (context, _, _) {
           final cfg = CustomDashboardService.findById(customId);
@@ -1814,7 +1762,8 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           );
         },
-      );
+      ),
+    );
     }
 
     if (sectionId.startsWith('spacing')) {
@@ -1929,6 +1878,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       case HomeSectionIds.calendar:
         return Theme(
+          key: _calendarSectionKey,
           data: dashboardTheme,
           child: BootupAnimatedCard(
             sectionId: sectionId,
@@ -2082,7 +2032,7 @@ class _FrostedBubbleButton extends StatelessWidget {
 /// - Non-interactable (IgnorePointer)
 /// - Inside border without layout padding shift
 /// - Top-left frosted bubble button for reorder drag
-/// - Top-right frosted bubble button for remove (✕)
+/// - Top-right frosted bubble button for remove (âœ•)
 /// - Bottom-right corner thicker handle for vertical height drag resizing (if card isResizable)
 /// - No card jiggle animation
 class _ResizableEditCard extends StatefulWidget {
@@ -2332,7 +2282,7 @@ class _ResizableEditCardState extends State<_ResizableEditCard> {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
+                          color: colorScheme.shadow.withValues(alpha: 0.15),
                           blurRadius: 4,
                           offset: const Offset(0, 1),
                         ),
@@ -2351,7 +2301,7 @@ class _ResizableEditCardState extends State<_ResizableEditCard> {
               ),
             ),
 
-            // Top-right Bubble Buttons: Half/Full Width Toggle (if eligible) + Remove (✕)
+            // Top-right Bubble Buttons: Half/Full Width Toggle (if eligible) + Remove (âœ•)
             if (widget.onToggleHalfWidth != null)
               Positioned(
                 top: 8,
@@ -2771,7 +2721,15 @@ class _CategoryFilterBarState extends State<_CategoryFilterBar> {
                     label: Text(template.name),
                     labelStyle: TextStyle(
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected ? Colors.white : widget.colorScheme.onSurface,
+                      color: isSelected
+                          ? (ThemeData.estimateBrightnessForColor(chipColor) == Brightness.dark
+                              ? (Theme.of(context).brightness == Brightness.dark
+                                  ? widget.colorScheme.onSurface
+                                  : widget.colorScheme.surface)
+                              : (Theme.of(context).brightness == Brightness.dark
+                                  ? widget.colorScheme.surface
+                                  : widget.colorScheme.onSurface))
+                          : widget.colorScheme.onSurface,
                       fontSize: 13,
                     ),
                     selectedColor: chipColor,

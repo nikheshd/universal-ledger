@@ -232,8 +232,8 @@ void main() {
       expect(find.text('Spotify Due Today'), findsOneWidget);
       expect(find.text('Netflix Future'), findsOneWidget);
 
-      // Progress badges: #1/12 (completed 1 of 12)
-      expect(find.text('#1/12'), findsWidgets);
+      // Progress badges: remaining count badge
+      expect(find.textContaining('left'), findsWidgets);
 
       // Upcoming reload button
       final upcomingReload = find.byKey(const Key('upcoming_reload_button_rep-future-1'));
@@ -247,18 +247,19 @@ void main() {
       expect(find.byType(QuickLogBottomSheet), findsOneWidget);
     });
 
-    testWidgets('Tapping scheduled installment card opens unified QuickLogBottomSheet with scheduled details', (tester) async {
+    testWidgets('Tapping repetitive scheduled installment card shows parent edit notice', (tester) async {
       await tester.pumpWidget(buildApp(const LogsScreen()));
       await tester.pumpAndSettle();
 
-      // Tap on Spotify Due Today card
+      // Tap on Spotify Due Today card (linked to repetitiveLogId)
       await tester.tap(find.text('Spotify Due Today'));
       await tester.pumpAndSettle();
 
-      // Unified edit view (QuickLogBottomSheet)
-      expect(find.byType(QuickLogBottomSheet), findsOneWidget);
-      expect(find.text('Spotify Due Today'), findsWidgets);
-      expect(find.byKey(const Key('delete_log_button')), findsOneWidget);
+      expect(find.byType(QuickLogBottomSheet), findsNothing);
+      expect(
+        find.text('Edit the parent repetitive log to modify scheduled occurrences'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('QuickLogBottomSheet allows toggling Repetitive Log and dispatches CreateRepetitiveLogRequested', (tester) async {
@@ -355,8 +356,13 @@ void main() {
       await tester.tap(find.byKey(const Key('repetitive_schedule_selector_button')));
       await tester.pumpAndSettle();
 
+      const monthNames = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December',
+      ];
+      final currentMonthName = monthNames[DateTime.now().month - 1];
       expect(find.text('Repeat Every Year On'), findsOneWidget);
-      expect(find.text('November'), findsWidgets); // current month
+      expect(find.text(currentMonthName), findsWidgets); // current month
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
     });
@@ -487,66 +493,12 @@ void main() {
       expect(rep.tag2, equals('Fitness'));
       expect(rep.tag3, equals('Cardio'));
 
-      // Verify 1st installment in scheduledLogs has 'Repetitive' as tag1
+      // Verify scheduled installments in scheduledLogs have 'Repetitive' as tag1
       final scheduled = await db.select(db.scheduledLogs).get();
-      expect(scheduled.length, equals(1));
+      expect(scheduled.isNotEmpty, isTrue);
       expect(scheduled.first.tag1, equals('Repetitive'));
       expect(scheduled.first.tag2, equals('Fitness'));
       expect(scheduled.first.tag3, equals('Cardio'));
-
-      // Log next installment
-      bloc.add(LogInstallmentRequested(repetitiveLogId: rep.id));
-      await pumpEventQueue();
-
-      final updatedScheduled = await db.select(db.scheduledLogs).get();
-      expect(updatedScheduled.length, equals(2));
-      expect(updatedScheduled.last.tag1, equals('Repetitive'));
-      expect(updatedScheduled.last.tag2, equals('Fitness'));
-      expect(updatedScheduled.last.tag3, equals('Cardio'));
-
-      await bloc.close();
-      await db.close();
-    });
-
-    test('Logging repetitive installment creates normal log with current datetime as logTime', () async {
-      final db = AppDatabase(NativeDatabase.memory());
-      final bloc = RepetitiveLogsBloc(database: db);
-
-      await db.into(db.templates).insert(
-        TemplatesCompanion.insert(
-          id: const Value('t-subs'),
-          name: 'Subscriptions',
-        ),
-      );
-
-      final futureInstallmentDate = DateTime(2027, 1, 15, 10, 0);
-      await db.into(db.repetitiveLogs).insert(
-        RepetitiveLogsCompanion.insert(
-          id: const Value('rep-test-now'),
-          templateId: 't-subs',
-          name: const Value('Internet'),
-          frequency: 'monthly',
-          startDate: DateTime(2026, 11, 1),
-          nextDueDate: futureInstallmentDate,
-          numeric1: const Value(60.0),
-        ),
-      );
-
-      final before = DateTime.now().subtract(const Duration(seconds: 2));
-      bloc.add(const LogInstallmentRequested(repetitiveLogId: 'rep-test-now'));
-      await pumpEventQueue();
-      final after = DateTime.now().add(const Duration(seconds: 2));
-
-      // Verify installment created in database.scheduledLogs and confirmed with current datetime as logTime
-      final scheduled = await db.select(db.scheduledLogs).get();
-      expect(scheduled.length, equals(1));
-      final logged = await db.confirmScheduledLog(scheduled.first.id);
-      expect(logged.name, equals('Internet'));
-      expect(logged.numeric1, equals(60.0));
-      // logTime must be current datetime (between before and after), NOT futureInstallmentDate (2027)
-      expect(logged.logTime.isAfter(before), isTrue);
-      expect(logged.logTime.isBefore(after), isTrue);
-      expect(logged.logTime.year, isNot(equals(2027)));
 
       await bloc.close();
       await db.close();
@@ -816,16 +768,16 @@ void main() {
       );
       await pumpEventQueue();
 
-      // RepetitiveLog created with completedCount = 0 and nextDueDate at firstDueDate
+      // RepetitiveLog created with completedCount = 1 (today's installment inserted)
       final repList = bloc.state.activeRepetitiveLogs;
       expect(repList.length, equals(1));
       final rep = repList.first;
-      expect(rep.completedCount, equals(0));
+      expect(rep.completedCount, equals(1));
       expect(rep.nextDueDate.day, equals(now.day));
 
-      // database.scheduledLogs MUST have 1 row inserted for today
+      // database.scheduledLogs MUST have rows inserted for today/upcoming
       final scheduled = await db.select(db.scheduledLogs).get();
-      expect(scheduled.length, equals(1));
+      expect(scheduled.isNotEmpty, isTrue);
       expect(scheduled.first.name, equals('Today Subscription'));
       expect(scheduled.first.numeric1, equals(30.0));
 

@@ -263,16 +263,6 @@ class FormulaEvaluator {
     }
   }
 
-  /// Tokenizes a formula string into a list of individual string tokens (numbers, operators, identifiers).
-  static List<String> tokenizeFormula(String formula) {
-    if (formula.trim().isEmpty) return [];
-    final regExp = RegExp(
-      r'\b(?:LAST|LATEST|MAX|MIN|AVG|SUM)\s*\(\s*[^)]+\s*\)|(\d+\.?\d*|\.\d+)|([+\-*/×÷−^()])|(\[[^\]]+\])|([a-zA-Z0-9_]+)',
-      caseSensitive: false,
-    );
-    return regExp.allMatches(formula).map((m) => m.group(0)!).toList();
-  }
-
   /// Validates a formula string.
   ///
   /// Checks syntax, parentheses matching, circular dependencies, and that only editable
@@ -639,6 +629,26 @@ class FormulaEvaluator {
     } catch (_) {
       return [];
     }
+  }
+
+  /// Evaluates [rule.numericFormulas] against [parentNumerics], [parentLabels],
+  /// and optional [previousLogs] (for `LAST()` and other historical functions).
+  static Map<int, double?> evaluateAutomationRuleNumerics({
+    required AutomationRule rule,
+    required Map<int, double?> parentNumerics,
+    required Map<int, String> parentLabels,
+    List<dynamic>? previousLogs,
+  }) {
+    final result = <int, double?>{};
+    rule.numericFormulas.forEach((idx, formula) {
+      result[idx] = evaluate(
+        formula: formula,
+        numericValues: parentNumerics,
+        fieldLabels: parentLabels,
+        previousLogs: previousLogs,
+      );
+    });
+    return result;
   }
 
   /// Encodes [automations] rules list into JSON string for [fieldsConfigJson].

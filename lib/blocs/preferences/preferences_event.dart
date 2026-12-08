@@ -55,26 +55,6 @@ class UpdateFirstDayOfWeekRequested extends PreferencesEvent {
   List<Object?> get props => [firstDayOfWeek];
 }
 
-/// Updates the date display format (ISO, DMY, MDY).
-class UpdateDateFormatRequested extends PreferencesEvent {
-  final AppDateFormat dateFormat;
-
-  const UpdateDateFormatRequested(this.dateFormat);
-
-  @override
-  List<Object?> get props => [dateFormat];
-}
-
-/// Updates the time format (12-hour or 24-hour).
-class UpdateTimeFormatRequested extends PreferencesEvent {
-  final AppTimeFormat timeFormat;
-
-  const UpdateTimeFormatRequested(this.timeFormat);
-
-  @override
-  List<Object?> get props => [timeFormat];
-}
-
 /// Updates the start of day time.
 class UpdateStartOfDayTimeRequested extends PreferencesEvent {
   final TimeOfDay time;
@@ -123,66 +103,6 @@ class UpdateHapticFeedbackEnabledRequested extends PreferencesEvent {
 
   @override
   List<Object?> get props => [hapticFeedbackEnabled];
-}
-
-/// Updates whether streak fire icon animation is enabled.
-class UpdateAnimateStreakFireRequested extends PreferencesEvent {
-  final bool animateStreakFire;
-
-  const UpdateAnimateStreakFireRequested(this.animateStreakFire);
-
-  @override
-  List<Object?> get props => [animateStreakFire];
-}
-
-/// Updates the streak count threshold for medium heat tier.
-class UpdateStreakMediumThresholdRequested extends PreferencesEvent {
-  final int threshold;
-
-  const UpdateStreakMediumThresholdRequested(this.threshold);
-
-  @override
-  List<Object?> get props => [threshold];
-}
-
-/// Updates the streak count threshold for high heat tier.
-class UpdateStreakHighThresholdRequested extends PreferencesEvent {
-  final int threshold;
-
-  const UpdateStreakHighThresholdRequested(this.threshold);
-
-  @override
-  List<Object?> get props => [threshold];
-}
-
-/// Updates the animation asset chosen for low streak tier.
-class UpdateStreakLowAnimationRequested extends PreferencesEvent {
-  final String animationName;
-
-  const UpdateStreakLowAnimationRequested(this.animationName);
-
-  @override
-  List<Object?> get props => [animationName];
-}
-
-/// Updates the animation asset chosen for medium streak tier.
-class UpdateStreakMediumAnimationRequested extends PreferencesEvent {
-  final String animationName;
-
-  const UpdateStreakMediumAnimationRequested(this.animationName);
-
-  @override
-  List<Object?> get props => [animationName];
-}
-
-/// Updates the animation asset chosen for high streak tier.
-class UpdateStreakHighAnimationRequested extends PreferencesEvent {
-  final String animationName;
-
-  const UpdateStreakHighAnimationRequested(this.animationName);
-
-  @override
-  List<Object?> get props => [animationName];
 }
 
 /// Updates whether concise filter applies across all categories.

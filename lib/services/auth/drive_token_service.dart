@@ -85,12 +85,6 @@ class DriveTokenService {
           '',
         );
 
-  /// Returns `true` if an OAuth refresh token is currently stored on device.
-  Future<bool> hasRefreshToken() async {
-    final token = await _store.read(_keyRefreshToken);
-    return token != null && token.trim().isNotEmpty;
-  }
-
   /// Returns a cached access token if it is still valid (with a 2-minute safety margin).
   Future<DriveAccessToken?> getCachedAccessToken() async {
     try {

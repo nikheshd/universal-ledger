@@ -745,7 +745,7 @@ class _FormulaEditorBottomSheetState extends State<FormulaEditorBottomSheet> {
                                 border: Border.all(color: chipAccent.withValues(alpha: 0.5)),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.15),
+                                    color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.15),
                                     blurRadius: 8,
                                     offset: const Offset(0, 3),
                                   ),
@@ -1062,7 +1062,7 @@ class _FormulaEditorBottomSheetState extends State<FormulaEditorBottomSheet> {
                     key: const Key('save_formula_button'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: effectiveAccent,
-                      foregroundColor: Colors.white,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(styles?.radiusMedium ?? 14.0),

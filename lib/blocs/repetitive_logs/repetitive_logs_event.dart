@@ -233,20 +233,6 @@ class UpdateRepetitiveLogRequested extends RepetitiveLogsEvent {
       ];
 }
 
-/// Dispatched when the user clicks the reload/action button to manually log an upcoming/due installment.
-class LogInstallmentRequested extends RepetitiveLogsEvent {
-  final String repetitiveLogId;
-  final DateTime? logTime;
-
-  const LogInstallmentRequested({
-    required this.repetitiveLogId,
-    this.logTime,
-  });
-
-  @override
-  List<Object?> get props => [repetitiveLogId, logTime];
-}
-
 /// Dispatched to cancel or pause an active repetitive schedule.
 class CancelRepetitiveLogRequested extends RepetitiveLogsEvent {
   final String repetitiveLogId;

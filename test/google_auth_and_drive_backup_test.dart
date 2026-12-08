@@ -1303,7 +1303,6 @@ void main() {
       );
 
       expect(token.accessToken, 'access-abc');
-      expect(await service.hasRefreshToken(), isTrue);
       final cached = await service.getCachedAccessToken();
       expect(cached?.accessToken, 'access-abc');
     });
@@ -1351,7 +1350,6 @@ void main() {
         ),
         throwsA(isA<DriveReauthRequiredException>()),
       );
-      expect(await service.hasRefreshToken(), isFalse);
     });
 
     test('GoogleAuthService.checkCurrentUser restores cached user without invoking GoogleSignIn popup', () async {

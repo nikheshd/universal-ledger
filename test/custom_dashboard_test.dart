@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
+import 'package:universal_ledger/blocs/templates/templates_state.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/models/custom_dashboard_models.dart';
 import 'package:universal_ledger/models/goal_models.dart';
+import 'package:universal_ledger/screens/settings/create_custom_dashboard_sheet.dart';
 import 'package:universal_ledger/services/custom_dashboard_service.dart';
 import 'package:universal_ledger/services/home_layout_service.dart';
 import 'package:universal_ledger/utils/custom_dashboard_calculator.dart';
+import 'package:universal_ledger/widgets/custom_charts/custom_dashboard_card.dart';
 import 'package:universal_ledger/widgets/custom_charts/tag_pie_chart.dart';
 import 'package:universal_ledger/widgets/custom_charts/upcoming_logs_card.dart';
 
@@ -330,9 +335,215 @@ void main() {
         ),
       );
 
-      expect(find.text('1K'), findsNWidgets(2));
-      expect(find.text('Internet Bill'), findsOneWidget);
-      expect(find.text('2d overdue'), findsOneWidget);
+      expect(find.text('1K'), findsOneWidget);
+      expect(find.text('1 item'), findsOneWidget);
+      expect(find.text('Overdue: 1K (1)'), findsOneWidget);
+      expect(find.text('Internet Bill'), findsNothing);
+      expect(find.text('2d overdue'), findsNothing);
+    });
+
+    test('computeCompositionHistory returns buckets in ascending chronological order', () {
+      final now = DateTime(2026, 12, 8, 12, 0);
+      final cfg = CustomDashboardConfig(
+        id: 'comp-asc',
+        title: 'Spending',
+        templateId: 'tpl-fin',
+        variant: CustomDashboardVariant.composition,
+        formula: 'SUM(Amount)',
+        frequency: GoalFrequency.monthly,
+        createdAt: DateTime(2026, 10, 1),
+      );
+      final logs = [
+        Log(
+          id: 'l-oct',
+          templateId: 'tpl-fin',
+          name: 'Oct',
+          logTime: DateTime(2026, 10, 5),
+          numeric1: 100,
+          tag1: 'Food',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Log(
+          id: 'l-nov',
+          templateId: 'tpl-fin',
+          name: 'Nov',
+          logTime: DateTime(2026, 11, 5),
+          numeric1: 200,
+          tag1: 'Food',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Log(
+          id: 'l-dec',
+          templateId: 'tpl-fin',
+          name: 'Dec',
+          logTime: DateTime(2026, 12, 5),
+          numeric1: 300,
+          tag1: 'Food',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      final hist = CustomDashboardCalculator.computeCompositionHistory(
+        config: cfg,
+        templateMap: templateMap,
+        allLogs: logs,
+        nowOverride: now,
+      );
+
+      expect(hist.buckets.length, 3);
+      expect(hist.buckets[0].period.start.month, 10);
+      expect(hist.buckets[1].period.start.month, 11);
+      expect(hist.buckets[2].period.start.month, 12);
+    });
+
+    testWidgets('CustomDashboardSwitcher steps back and forward on single tap', (tester) async {
+      final now = DateTime(2026, 12, 8, 12, 0);
+      final cfg = CustomDashboardConfig(
+        id: 'comp-step',
+        title: 'Spending',
+        templateId: 'tpl-fin',
+        variant: CustomDashboardVariant.composition,
+        formula: 'SUM(Amount)',
+        frequency: GoalFrequency.monthly,
+        createdAt: DateTime(2026, 10, 1),
+      );
+      final logs = [
+        Log(
+          id: 'l-nov',
+          templateId: 'tpl-fin',
+          name: 'Nov',
+          logTime: DateTime(2026, 11, 5),
+          numeric1: 200,
+          tag1: 'Food',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Log(
+          id: 'l-dec-1',
+          templateId: 'tpl-fin',
+          name: 'Dec1',
+          logTime: DateTime(2026, 12, 5),
+          numeric1: 300,
+          tag1: 'Food',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Log(
+          id: 'l-dec-2',
+          templateId: 'tpl-fin',
+          name: 'Dec2',
+          logTime: DateTime(2026, 12, 6),
+          numeric1: 150,
+          tag1: 'Travel',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: CustomDashboardSwitcher(
+                config: cfg,
+                templateMap: templateMap,
+                logs: logs,
+                scheduledLogs: const [],
+                nowOverride: now,
+                bootupAnimationsEnabled: false,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dec 2026'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('tag_pie_prev_period')));
+      await tester.pumpAndSettle();
+      expect(find.text('Nov 2026'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('tag_pie_next_period')));
+      await tester.pumpAndSettle();
+      expect(find.text('Dec 2026'), findsOneWidget);
     });
   });
+
+  group('CreateCustomDashboardSheet Discard Confirmation', () {
+    testWidgets('closes immediately when unchanged, prompts to discard when edited', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final fakeTemplatesBloc = _FakeTemplatesBloc(
+        TemplatesState(status: TemplatesStatus.success, templates: [financeTemplate]),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider<TemplatesBloc>.value(
+            value: fakeTemplatesBloc,
+            child: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () => CreateCustomDashboardSheet.show(
+                    ctx,
+                    initialTemplateId: financeTemplate.id,
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // 1. Open and close immediately without edits -> no confirmation dialog
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CreateCustomDashboardSheet), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('custom_dash_close_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(CreateCustomDashboardSheet), findsNothing);
+
+      // 2. Open, edit title, tap close -> shows Discard changes? dialog
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('custom_dash_title_field')),
+        'Edited Title',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('custom_dash_close_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+
+      // Keep Editing keeps sheet open
+      await tester.tap(find.text('Keep Editing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CreateCustomDashboardSheet), findsOneWidget);
+
+      // Tap close again -> Discard closes sheet
+      await tester.tap(find.byKey(const Key('custom_dash_close_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CreateCustomDashboardSheet), findsNothing);
+    });
+  });
+}
+
+class _FakeTemplatesBloc extends Fake implements TemplatesBloc {
+  @override
+  final TemplatesState state;
+
+  _FakeTemplatesBloc(this.state);
+
+  @override
+  Stream<TemplatesState> get stream => const Stream.empty();
 }

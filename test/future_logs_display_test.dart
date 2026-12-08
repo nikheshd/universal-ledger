@@ -12,7 +12,6 @@ import 'package:universal_ledger/blocs/templates/templates_bloc.dart';
 import 'package:universal_ledger/blocs/templates/templates_state.dart';
 import 'package:universal_ledger/database/database.dart';
 import 'package:universal_ledger/screens/logs/logs_screen.dart';
-import 'package:universal_ledger/screens/templates/template_detail_screen.dart';
 import 'package:universal_ledger/theme/app_theme.dart';
 
 class _FakeLogsBloc extends Fake implements LogsBloc {
@@ -210,47 +209,6 @@ void main() {
       expect(fakeLogsBloc.eventsDispatched.whereType<ConfirmScheduledLogRequested>().length, 1);
       final event = fakeLogsBloc.eventsDispatched.whereType<ConfirmScheduledLogRequested>().first;
       expect(event.scheduledLogId, 'sched-tomorrow-1');
-    });
-
-    testWidgets('TemplateDetailScreen shows scheduled logs with tick button', (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      final now = DateTime.now();
-      final scheduledEntry = ScheduledLog(
-        id: 'sched-cat-1',
-        templateId: 'tpl-food',
-        scheduledDate: DateTime(now.year, now.month, now.day, 22, 0),
-        name: 'Buffet Booking',
-        numeric1: 40.0,
-        createdAt: now,
-        updatedAt: now,
-      );
-
-      final fakeLogsBloc = _FakeLogsBloc(
-        state: LogsState(
-          status: LogsStatus.success,
-          logs: const [],
-          scheduledLogs: [scheduledEntry],
-        ),
-      );
-
-      await tester.pumpWidget(buildApp(TemplateDetailScreen(template: testTemplate), fakeLogsBloc));
-      await tester.pumpAndSettle();
-
-      // Scheduled log appears in Recent Activity
-      expect(find.text('Buffet Booking'), findsOneWidget);
-      expect(find.text('View All (1)'), findsOneWidget);
-
-      // Tick button logs it
-      await tester.tap(find.byIcon(Icons.check));
-      await tester.pumpAndSettle();
-
-      expect(fakeLogsBloc.eventsDispatched.whereType<ConfirmScheduledLogRequested>().length, 1);
-      final event = fakeLogsBloc.eventsDispatched.whereType<ConfirmScheduledLogRequested>().first;
-      expect(event.scheduledLogId, 'sched-cat-1');
     });
   });
 }

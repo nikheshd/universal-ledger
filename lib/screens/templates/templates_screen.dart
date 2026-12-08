@@ -542,7 +542,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                                 label: const Text('Added', style: TextStyle(fontWeight: FontWeight.bold)),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: accentColor,
-                                  foregroundColor: Colors.white,
+                                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                   visualDensity: VisualDensity.compact,
                                 ),

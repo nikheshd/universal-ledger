@@ -17,19 +17,11 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     on<UpdateUseMaterialYouRequested>(_onUpdateUseMaterialYouRequested);
     on<UpdateAccentPresetRequested>(_onUpdateAccentPresetRequested);
     on<UpdateFirstDayOfWeekRequested>(_onUpdateFirstDayOfWeekRequested);
-    on<UpdateDateFormatRequested>(_onUpdateDateFormatRequested);
-    on<UpdateTimeFormatRequested>(_onUpdateTimeFormatRequested);
     on<UpdateStartOfDayTimeRequested>(_onUpdateStartOfDayTimeRequested);
     on<UpdateEndOfDayTimeRequested>(_onUpdateEndOfDayTimeRequested);
     on<UpdateAutoScrollHorizontalListsRequested>(_onUpdateAutoScrollHorizontalListsRequested);
     on<UpdateHapticFeedbackEnabledRequested>(_onUpdateHapticFeedbackEnabledRequested);
     on<UpdateShowToastMessagesRequested>(_onUpdateShowToastMessagesRequested);
-    on<UpdateAnimateStreakFireRequested>(_onUpdateAnimateStreakFireRequested);
-    on<UpdateStreakMediumThresholdRequested>(_onUpdateStreakMediumThresholdRequested);
-    on<UpdateStreakHighThresholdRequested>(_onUpdateStreakHighThresholdRequested);
-    on<UpdateStreakLowAnimationRequested>(_onUpdateStreakLowAnimationRequested);
-    on<UpdateStreakMediumAnimationRequested>(_onUpdateStreakMediumAnimationRequested);
-    on<UpdateStreakHighAnimationRequested>(_onUpdateStreakHighAnimationRequested);
     on<UpdateConciseAcrossAllCategoriesRequested>(_onUpdateConciseAcrossAllCategoriesRequested);
     on<UpdateStartOfMonthDayRequested>(_onUpdateStartOfMonthDayRequested);
     on<UpdateStartOfYearMonthRequested>(_onUpdateStartOfYearMonthRequested);
@@ -136,22 +128,6 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     await PreferencesService.setFirstDayOfWeek(event.firstDayOfWeek);
   }
 
-  Future<void> _onUpdateDateFormatRequested(
-    UpdateDateFormatRequested event,
-    Emitter<PreferencesState> emit,
-  ) async {
-    emit(state.copyWith(dateFormat: event.dateFormat));
-    await PreferencesService.setDateFormat(event.dateFormat);
-  }
-
-  Future<void> _onUpdateTimeFormatRequested(
-    UpdateTimeFormatRequested event,
-    Emitter<PreferencesState> emit,
-  ) async {
-    emit(state.copyWith(timeFormat: event.timeFormat));
-    await PreferencesService.setTimeFormat(event.timeFormat);
-  }
-
   Future<void> _onUpdateStartOfDayTimeRequested(
     UpdateStartOfDayTimeRequested event,
     Emitter<PreferencesState> emit,
@@ -192,54 +168,6 @@ class PreferencesBloc extends Bloc<PreferencesEvent, PreferencesState> {
     AppNotification.showToasts = event.showToastMessages;
     emit(state.copyWith(showToastMessages: event.showToastMessages));
     await PreferencesService.setShowToastMessages(event.showToastMessages);
-  }
-
-  Future<void> _onUpdateAnimateStreakFireRequested(
-    UpdateAnimateStreakFireRequested event,
-    Emitter<PreferencesState> emit,
-  ) async {
-    emit(state.copyWith(animateStreakFire: event.animateStreakFire));
-    await PreferencesService.setAnimateStreakFire(event.animateStreakFire);
-  }
-
-  Future<void> _onUpdateStreakMediumThresholdRequested(
-    UpdateStreakMediumThresholdRequested event,
-    Emitter<PreferencesState> emit,
-  ) async {
-    emit(state.copyWith(streakMediumThreshold: event.threshold));
-    await PreferencesService.setStreakMediumThreshold(event.threshold);
-  }
-
-  Future<void> _onUpdateStreakHighThresholdRequested(
-    UpdateStreakHighThresholdRequested event,
-    Emitter<PreferencesState> emit,
-  ) async {
-    emit(state.copyWith(streakHighThreshold: event.threshold));
-    await PreferencesService.setStreakHighThreshold(event.threshold);
-  }
-
-  Future<void> _onUpdateStreakLowAnimationRequested(
-    UpdateStreakLowAnimationRequested event,
-    Emitter<PreferencesState> emit,
-  ) async {
-    emit(state.copyWith(streakLowAnimation: event.animationName));
-    await PreferencesService.setStreakLowAnimation(event.animationName);
-  }
-
-  Future<void> _onUpdateStreakMediumAnimationRequested(
-    UpdateStreakMediumAnimationRequested event,
-    Emitter<PreferencesState> emit,
-  ) async {
-    emit(state.copyWith(streakMediumAnimation: event.animationName));
-    await PreferencesService.setStreakMediumAnimation(event.animationName);
-  }
-
-  Future<void> _onUpdateStreakHighAnimationRequested(
-    UpdateStreakHighAnimationRequested event,
-    Emitter<PreferencesState> emit,
-  ) async {
-    emit(state.copyWith(streakHighAnimation: event.animationName));
-    await PreferencesService.setStreakHighAnimation(event.animationName);
   }
 
   Future<void> _onUpdateConciseAcrossAllCategoriesRequested(

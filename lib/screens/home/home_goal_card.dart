@@ -6,6 +6,7 @@ import '../../blocs/preferences/preferences_bloc.dart';
 import '../../database/database.dart';
 import '../../models/goal_models.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/duration_utils.dart';
 import '../../utils/goal_evaluator.dart';
 import '../../utils/goal_period_calculator.dart';
 import '../../widgets/bootup_animations.dart';
@@ -556,12 +557,14 @@ class HomeGoalCard extends StatelessWidget {
     final percentVal = (mEval.progress * 100 * barProgress).toInt();
 
     // Compute actionable delta
+    final isDurationMetric = DurationUtils.isDurationFormula(metric.formula, template);
     final deltaStr = GoalMetricDefinition.computeDelta(
       evaluatedValue: mEval.evaluatedValue,
       condition: target.condition ?? metric.targetCondition,
       targetValue: target.targetValue ?? target.minTarget ?? target.maxTarget,
       minTarget: target.minTarget,
       maxTarget: target.maxTarget,
+      isDuration: isDurationMetric,
     );
 
     final suppressRedundantMet = isSingleMetric && deltaStr == 'Met';
@@ -572,11 +575,11 @@ class HomeGoalCard extends StatelessWidget {
     final hasName = metric.name.trim().isNotEmpty;
     final Widget metricDisplayWidget;
     if (milestoneStart != null) {
-      final baseStr = GoalMetricDefinition.formatNumber(milestoneStart);
-      final currStr = GoalMetricDefinition.formatNumber(mEval.evaluatedValue);
-      final tgtStr = GoalMetricDefinition.formatNumber(milestoneTarget ?? target.targetValue);
+      final baseStr = GoalMetricDefinition.formatNumber(milestoneStart, isDuration: isDurationMetric);
+      final currStr = GoalMetricDefinition.formatNumber(mEval.evaluatedValue, isDuration: isDurationMetric);
+      final tgtStr = GoalMetricDefinition.formatNumber(milestoneTarget ?? target.targetValue, isDuration: isDurationMetric);
       final unit = goal.unitLabel?.trim();
-      final unitSuffix = (unit != null && unit.isNotEmpty) ? ' $unit' : '';
+      final unitSuffix = (!isDurationMetric && unit != null && unit.isNotEmpty) ? ' $unit' : '';
       metricDisplayWidget = Text.rich(
         TextSpan(
           children: [
@@ -607,6 +610,7 @@ class HomeGoalCard extends StatelessWidget {
         target: target.targetValue,
         minTarget: target.minTarget,
         maxTarget: target.maxTarget,
+        isDuration: isDurationMetric,
       );
       final slashIdx = metricDisplayStr.indexOf(' / ');
       final xFontSize = isHalfWidth ? 22.0 : 20.0;

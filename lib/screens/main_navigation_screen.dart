@@ -7,10 +7,13 @@ import '../blocs/notifications/notifications_event.dart';
 import '../blocs/notifications/notifications_state.dart';
 import '../blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import '../blocs/repetitive_logs/repetitive_logs_state.dart';
+import '../models/goal_dashboard_models.dart';
+import '../services/home_layout_service.dart';
 import '../utils/app_haptics.dart';
 import '../utils/slide_page_route.dart';
 import 'home/home_screen.dart';
 import 'notifications/notification_history_screen.dart';
+import 'settings/dashboards_settings_screen.dart';
 import 'templates/templates_screen.dart';
 import 'logs/logs_screen.dart';
 import 'settings/settings_screen.dart';
@@ -30,6 +33,34 @@ class MainNavigationScreen extends StatefulWidget {
     _activeInstance?._openHomeEditMode();
   }
 
+  /// Switches to the Home tab and scrolls the Activity Calendar card into focus.
+  static void focusHomeCalendar({String? templateId}) {
+    _activeInstance?._focusHomeCalendar(templateId: templateId);
+  }
+
+  /// Switches to the Home tab, focuses a Goal or Custom Dashboard card, and opens its sheet.
+  static void focusHomeDashboard({
+    String? goalId,
+    String? dashboardId,
+    String? customId,
+  }) {
+    _activeInstance?._focusHomeDashboard(
+      goalId: goalId,
+      dashboardId: dashboardId,
+      customId: customId,
+    );
+  }
+
+  /// Switches to the Home tab and opens Quick Log from a home screen widget.
+  static void openQuickLogFromWidget() {
+    _activeInstance?._openHomeActionFromWidget(isImport: false);
+  }
+
+  /// Switches to the Home tab and opens Import Logs from a home screen widget.
+  static void openImportFromWidget() {
+    _activeInstance?._openHomeActionFromWidget(isImport: true);
+  }
+
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
@@ -37,6 +68,7 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   late int _selectedIndex;
   final List<int> _tabHistory = [];
+  bool _homeBarsVisible = true;
 
   @override
   void initState() {
@@ -82,6 +114,106 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         HomeScreen.enterEditMode();
       }
     });
+  }
+
+  void _focusHomeCalendar({String? templateId}) {
+    _tabHistory.clear();
+    if (_selectedIndex != 0) {
+      setState(() {
+        _selectedIndex = 0;
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        HomeScreen.focusCalendarCard(templateId: templateId);
+      }
+    });
+  }
+
+  void _openHomeActionFromWidget({required bool isImport}) {
+    _tabHistory.clear();
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    try {
+      Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+    } catch (_) {}
+    if (_selectedIndex != 0) {
+      setState(() {
+        _selectedIndex = 0;
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (isImport) {
+        HomeScreen.openImportFromWidget();
+      } else {
+        HomeScreen.openQuickLogFromWidget();
+      }
+    });
+  }
+
+  Future<void> _focusHomeDashboard({
+    String? goalId,
+    String? dashboardId,
+    String? customId,
+  }) async {
+    _tabHistory.clear();
+    if (!mounted) return;
+
+    // Ensure at most one modal bottom sheet or pushed dashboard route is open.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    try {
+      Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+    } catch (_) {}
+
+    if (HomeLayoutService.layoutNotifier.value.isEmpty) {
+      await HomeLayoutService.loadLayout();
+      if (!mounted) return;
+    }
+
+    final bool isPinned;
+    if (customId != null && customId.isNotEmpty) {
+      isPinned = HomeLayoutService.isCustomDashboardAdded(customId);
+    } else if (goalId != null && goalId.isNotEmpty) {
+      final effectiveDashId = dashboardId ?? GoalDashboardConfig.defaultCurrentId;
+      isPinned = HomeLayoutService.findVisibleGoalSectionId(
+            goalId,
+            preferredDashboardId: effectiveDashId,
+          ) !=
+          null;
+    } else {
+      isPinned = true;
+    }
+
+    if (isPinned) {
+      if (_selectedIndex != 0) {
+        setState(() {
+          _selectedIndex = 0;
+        });
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          HomeScreen.focusDashboardAndOpenSheet(
+            goalId: goalId,
+            dashboardId: dashboardId,
+            customId: customId,
+          );
+        }
+      });
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          SlidePageRoute(
+            child: DashboardsSettingsScreen(
+              focusGoalId: goalId,
+              focusDashboardId: dashboardId,
+              focusCustomId: customId,
+            ),
+          ),
+        );
+      });
+    }
   }
 
   void _handleNotificationQuickLogNavigation(NotificationsBloc notifBloc) {
@@ -192,6 +324,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           children: [
             HomeScreen(
               onNavigateToTab: _onProgrammaticTabSelected,
+              onBarsVisibilityChanged: (visible) {
+                if (_homeBarsVisible != visible) {
+                  setState(() => _homeBarsVisible = visible);
+                }
+              },
             ),
             const TemplatesScreen(),
             LogsScreen(
@@ -200,32 +337,45 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             const SettingsScreen(),
           ],
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _selectedIndex,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-          onDestinationSelected: _onBottomNavDestinationSelected,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: '',
+        bottomNavigationBar: ClipRect(
+          child: AnimatedAlign(
+            alignment: Alignment.bottomCenter,
+            heightFactor: (_selectedIndex != 0 || _homeBarsVisible) ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOut,
+            child: AnimatedOpacity(
+              opacity: (_selectedIndex != 0 || _homeBarsVisible) ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeInOut,
+              child: NavigationBar(
+                selectedIndex: _selectedIndex,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+                onDestinationSelected: _onBottomNavDestinationSelected,
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded),
+                    label: '',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.folder_copy_outlined),
+                    selectedIcon: Icon(Icons.folder_copy_rounded),
+                    label: '',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.history_outlined),
+                    selectedIcon: Icon(Icons.history_rounded),
+                    label: '',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings_rounded),
+                    label: '',
+                  ),
+                ],
+              ),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.folder_copy_outlined),
-              selectedIcon: Icon(Icons.folder_copy_rounded),
-              label: '',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.history_outlined),
-              selectedIcon: Icon(Icons.history_rounded),
-              label: '',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings_rounded),
-              label: '',
-            ),
-          ],
+          ),
         ),
       ),
     );

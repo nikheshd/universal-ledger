@@ -773,35 +773,6 @@ void main() {
       expect(tappedHour, equals(10));
     });
 
-    test('HeatmapCalculator projects upcoming repetitive installments into heatmap', () {
-      final now = DateTime(2026, 11, 18, 9, 0);
-
-      final rep = RepetitiveLog(
-        id: 'rep-daily-meds',
-        templateId: 'cat-health',
-        name: 'Vitamins',
-        frequency: 'daily',
-        startDate: now,
-        nextDueDate: DateTime(2026, 11, 19, 8, 0),
-        totalCount: 30,
-        completedCount: 1,
-        isActive: true,
-        createdAt: now,
-        updatedAt: now,
-      );
-
-      final projected = HeatmapCalculator.projectUpcomingRepetitiveInstallments(
-        repetitiveLogs: [rep],
-        startDate: DateTime(2026, 11, 18),
-        endDate: DateTime(2026, 11, 25),
-      );
-
-      // Daily repetition should project 7 upcoming installments (Nov 19 through 25)
-      expect(projected.length, equals(7));
-      expect(projected.first.scheduledDate.day, equals(19));
-      expect(projected.last.scheduledDate.day, equals(25));
-    });
-
     testWidgets('HomeOverviewCard displays Total Logs and Streak without numeric aggregation', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;

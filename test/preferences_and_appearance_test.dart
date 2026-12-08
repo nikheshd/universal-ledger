@@ -154,32 +154,13 @@ void main() {
     );
 
     blocTest<PreferencesBloc, PreferencesState>(
-      'updates date and time formats on requests',
-      build: () => PreferencesBloc(),
-      act: (bloc) {
-        bloc.add(const UpdateDateFormatRequested(AppDateFormat.mdy));
-        bloc.add(const UpdateTimeFormatRequested(AppTimeFormat.h24));
-      },
-      expect: () => [
-        isA<PreferencesState>().having((s) => s.dateFormat, 'dateFormat', equals(AppDateFormat.mdy)),
-        isA<PreferencesState>()
-            .having((s) => s.dateFormat, 'dateFormat', equals(AppDateFormat.mdy))
-            .having((s) => s.timeFormat, 'timeFormat', equals(AppTimeFormat.h24)),
-      ],
-    );
-
-    blocTest<PreferencesBloc, PreferencesState>(
-      'updates showToastMessages and animateStreakFire on requests',
+      'updates showToastMessages on request',
       build: () => PreferencesBloc(),
       act: (bloc) {
         bloc.add(const UpdateShowToastMessagesRequested(false));
-        bloc.add(const UpdateAnimateStreakFireRequested(false));
       },
       expect: () => [
         isA<PreferencesState>().having((s) => s.showToastMessages, 'showToastMessages', isFalse),
-        isA<PreferencesState>()
-            .having((s) => s.showToastMessages, 'showToastMessages', isFalse)
-            .having((s) => s.animateStreakFire, 'animateStreakFire', isFalse),
       ],
       verify: (_) {
         expect(AppNotification.showToasts, isFalse);

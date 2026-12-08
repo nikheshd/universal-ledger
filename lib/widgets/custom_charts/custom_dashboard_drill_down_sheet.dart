@@ -27,6 +27,7 @@ class CustomDashboardDrillDownSheet extends StatefulWidget {
   final CustomDashboardConfig config;
   final Map<String, Template> templateMap;
   final bool showHistoryView;
+  final int initialTagPieOffset;
   final DateTime? nowOverride;
 
   const CustomDashboardDrillDownSheet({
@@ -34,6 +35,7 @@ class CustomDashboardDrillDownSheet extends StatefulWidget {
     required this.config,
     required this.templateMap,
     this.showHistoryView = false,
+    this.initialTagPieOffset = 0,
     this.nowOverride,
   });
 
@@ -43,6 +45,7 @@ class CustomDashboardDrillDownSheet extends StatefulWidget {
     required CustomDashboardConfig config,
     required Map<String, Template> templateMap,
     bool showHistoryView = false,
+    int initialTagPieOffset = 0,
     DateTime? nowOverride,
   }) {
     final logsBloc = context.read<LogsBloc>();
@@ -68,6 +71,7 @@ class CustomDashboardDrillDownSheet extends StatefulWidget {
           config: config,
           templateMap: templateMap,
           showHistoryView: showHistoryView,
+          initialTagPieOffset: initialTagPieOffset,
           nowOverride: nowOverride,
         ),
       ),
@@ -85,11 +89,18 @@ class _CustomDashboardDrillDownSheetState
   int _tagPieOffset = 0;
   int _upcomingOffset = 0;
   String? _selectedTag;
+  GoalPeriodWindow? _selectedHistoryPeriod;
+  Object? _logsCacheKey;
+  List<Log>? _cachedAllLogsRef;
+  List<Log>? _prefilteredSortedLogs;
+  Set<String>? _prefilteredTagNames;
+  final Map<int, TagPieData> _tagPieCache = {};
 
   @override
   void initState() {
     super.initState();
     _config = widget.config;
+    _tagPieOffset = widget.initialTagPieOffset;
   }
 
   Future<void> _handleEdit() async {
@@ -157,12 +168,38 @@ class _CustomDashboardDrillDownSheetState
       nowOverride: widget.nowOverride,
     );
 
-    var contributingLogs = CustomDashboardCalculator.getContributingLogs(
-      config: _config,
-      allLogs: allLogs,
-      windowStart: widget.showHistoryView ? null : periodResolved.window?.start,
-      windowEnd: widget.showHistoryView ? null : periodResolved.window?.end,
-    )..sort((a, b) => b.logTime.compareTo(a.logTime));
+    final nextLogsKey = (
+      _config,
+      widget.templateMap.length,
+      allLogs.length,
+      allLogs.isEmpty ? null : allLogs.last.updatedAt,
+    );
+    if (_logsCacheKey != nextLogsKey || !identical(allLogs, _cachedAllLogsRef)) {
+      _logsCacheKey = nextLogsKey;
+      _cachedAllLogsRef = allLogs;
+      _prefilteredSortedLogs = CustomDashboardCalculator.getContributingLogs(
+        config: _config,
+        allLogs: allLogs,
+      )..sort((a, b) => b.logTime.compareTo(a.logTime));
+      _prefilteredTagNames = {
+        for (final log in _prefilteredSortedLogs!)
+          ...CustomDashboardCalculator.extractNonSystemTags(log),
+      };
+      _tagPieCache.clear();
+    }
+
+    final baseLogs = _prefilteredSortedLogs!;
+    final GoalPeriodWindow? activeFilterWindow = widget.showHistoryView
+        ? _selectedHistoryPeriod
+        : periodResolved.window;
+    var contributingLogs = activeFilterWindow == null
+        ? baseLogs
+        : [
+            for (final log in baseLogs)
+              if (!log.logTime.isBefore(activeFilterWindow.start) &&
+                  !log.logTime.isAfter(activeFilterWindow.end))
+                log,
+          ];
 
     if (_selectedTag != null) {
       contributingLogs = contributingLogs.where((log) {
@@ -319,18 +356,39 @@ class _CustomDashboardDrillDownSheetState
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Contributing Logs (${contributingLogs.length})',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: cs.onSurface,
+                        Expanded(
+                          child: Text(
+                            'Contributing Logs (${contributingLogs.length})',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: cs.onSurface,
+                            ),
                           ),
                         ),
+                        if (_selectedHistoryPeriod != null)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: InputChip(
+                              label: Text(
+                                CustomDashboardCalculator.formatWindowLabel(
+                                  _config.frequency ?? GoalFrequency.monthly,
+                                  _selectedHistoryPeriod,
+                                ),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              onDeleted: () =>
+                                  setState(() => _selectedHistoryPeriod = null),
+                            ),
+                          ),
                         if (_selectedTag != null)
-                          InputChip(
-                            label: Text(_selectedTag!),
-                            visualDensity: VisualDensity.compact,
-                            onDeleted: () => setState(() => _selectedTag = null),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: InputChip(
+                              label: Text(_selectedTag!),
+                              visualDensity: VisualDensity.compact,
+                              onDeleted: () =>
+                                  setState(() => _selectedTag = null),
+                            ),
                           ),
                       ],
                     ),
@@ -393,6 +451,11 @@ class _CustomDashboardDrillDownSheetState
         return StackedBarChart(
           data: data,
           frequency: _config.frequency ?? GoalFrequency.monthly,
+          onBucketTap: (bucket) {
+            setState(() {
+              _selectedHistoryPeriod = bucket?.period;
+            });
+          },
         );
       }
       if (_config.variant == CustomDashboardVariant.upcoming) {
@@ -429,17 +492,22 @@ class _CustomDashboardDrillDownSheetState
 
     switch (_config.variant) {
       case CustomDashboardVariant.composition:
-        final data = CustomDashboardCalculator.computeTagPie(
+        final data = _tagPieCache[_tagPieOffset] ??=
+            CustomDashboardCalculator.computeTagPie(
           config: _config,
           templateMap: widget.templateMap,
-          allLogs: allLogs,
+          allLogs: _prefilteredSortedLogs ?? allLogs,
           periodOffset: _tagPieOffset,
           prefs: prefs,
           nowOverride: widget.nowOverride,
           maxDirectSlices: 1000,
+          alreadyFilteredByConfig: _prefilteredSortedLogs != null,
         );
         return TagPieChart(
           data: data,
+          tagColors: _prefilteredTagNames != null
+              ? buildCompositionTagColorMap(_prefilteredTagNames!, cs)
+              : null,
           onStepBack: () => setState(() {
             _tagPieOffset -= 1;
             _selectedTag = null;

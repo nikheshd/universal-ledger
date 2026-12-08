@@ -31,16 +31,6 @@ class OpenAppNotificationSettingsRequested extends NotificationsEvent {
   const OpenAppNotificationSettingsRequested();
 }
 
-/// Opens the OS-level notification channel settings for [channelId].
-class OpenChannelSettingsRequested extends NotificationsEvent {
-  final String channelId;
-
-  const OpenChannelSettingsRequested(this.channelId);
-
-  @override
-  List<Object?> get props => [channelId];
-}
-
 /// Toggles the End of Day reminder in-app setting and updates the OS schedule.
 class ToggleEodReminderRequested extends NotificationsEvent {
   final bool enabled;
@@ -109,11 +99,6 @@ class MarkNotificationReadRequested extends NotificationsEvent {
 
   @override
   List<Object?> get props => [id];
-}
-
-/// Marks all notifications in history as read.
-class MarkAllNotificationsReadRequested extends NotificationsEvent {
-  const MarkAllNotificationsReadRequested();
 }
 
 /// Clears all notification history entries.

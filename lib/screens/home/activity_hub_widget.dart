@@ -5,6 +5,8 @@ import '../../models/app_preferences.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_haptics.dart';
 import '../../utils/display_format_helper.dart';
+import '../../utils/duration_utils.dart';
+import '../../utils/formula_evaluator.dart';
 import '../../utils/heatmap_calculator.dart';
 import '../../widgets/bootup_animations.dart';
 import '../../widgets/streak_fire_widget.dart';
@@ -217,9 +219,16 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
         month: _displayedDate.month,
         templateId: selectedTemplate.id,
       );
-      final numStr = DisplayFormatHelper.formatNumber(sum);
-      final unit = selectedTemplate.unit1Label;
-      categoryValueFormatted = (unit != null && unit.isNotEmpty) ? '$numStr $unit' : numStr;
+      final durationMap = FormulaEvaluator.parseDurationNumericsFromConfig(
+        selectedTemplate.fieldsConfigJson,
+      );
+      if (durationMap[1] == true) {
+        categoryValueFormatted = DurationUtils.formatAggregatedMinutes(sum);
+      } else {
+        final numStr = DisplayFormatHelper.formatNumber(sum);
+        final unit = selectedTemplate.unit1Label;
+        categoryValueFormatted = (unit != null && unit.isNotEmpty) ? '$numStr $unit' : numStr;
+      }
     }
 
     final topTags = selectedTemplate != null
@@ -504,8 +513,8 @@ class _ActivityHubWidgetState extends State<ActivityHubWidget> {
                         backgroundColor: categoryAccent,
                         foregroundColor: categoryAccent != null
                             ? (ThemeData.estimateBrightnessForColor(categoryAccent) == Brightness.dark
-                                ? Colors.white
-                                : Colors.black)
+                                ? (theme.brightness == Brightness.dark ? colorScheme.onSurface : colorScheme.surface)
+                                : (theme.brightness == Brightness.dark ? colorScheme.surface : colorScheme.onSurface))
                             : null,
                       ),
                       onPressed: widget.onQuickLog == null

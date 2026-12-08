@@ -107,7 +107,7 @@ class PrivacySettingsScreen extends StatelessWidget {
                           icon: Icons.schedule_rounded,
                           title: 'Background Auto-Backup & Keystore Encryption',
                           description:
-                              'When automatic cloud backup is enabled, Android WorkManager runs periodically while connected to the internet so backups stay up to date even if you have not opened the app. Your refresh token is encrypted on-device in Android Keystore and deleted immediately if you sign out.',
+                              'When automatic cloud backup is enabled, Android WorkManager runs on your chosen schedule (every 3, 6, or 12 hours, daily, or weekly) while connected to the internet so backups stay up to date. Your refresh token is encrypted on-device in Android Keystore and deleted immediately if you sign out.',
                           colorScheme: colorScheme,
                           textTheme: textTheme,
                         ),
@@ -182,6 +182,24 @@ class PrivacySettingsScreen extends StatelessWidget {
                           title: 'Pre-Restore Rollback Snapshots',
                           description:
                               'Before restoring any local or cloud backup, Vidha automatically saves a local rollback snapshot so your current data stays protected.',
+                          colorScheme: colorScheme,
+                          textTheme: textTheme,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildInfoRow(
+                          icon: Icons.notifications_none_rounded,
+                          title: 'On-Device Reminders & Notification History',
+                          description:
+                              'End-of-Day and Due Logs reminders are scheduled locally on your device, and notification history stays stored offline without external tracking.',
+                          colorScheme: colorScheme,
+                          textTheme: textTheme,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildInfoRow(
+                          icon: Icons.bug_report_outlined,
+                          title: 'Opt-In Privacy-Safe Debug Logs',
+                          description:
+                              'Persistent debug logging in About Vidha is off by default. Even when enabled, Vidha only logs component events and error traces—never personal titles, amounts, notes, or tags.',
                           colorScheme: colorScheme,
                           textTheme: textTheme,
                         ),

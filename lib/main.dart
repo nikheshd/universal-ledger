@@ -25,6 +25,7 @@ import 'blocs/repetitive_logs/repetitive_logs_bloc.dart';
 import 'blocs/repetitive_logs/repetitive_logs_event.dart';
 import 'blocs/goals/goals_bloc.dart';
 import 'blocs/goals/goals_event.dart';
+import 'blocs/goals/goals_state.dart';
 import 'blocs/settings/settings_bloc.dart';
 import 'blocs/auth/auth_bloc.dart';
 import 'blocs/auth/auth_event.dart';
@@ -36,7 +37,9 @@ import 'services/auth/auth_service.dart';
 import 'services/backup/auto_backup_scheduler.dart';
 import 'services/backup/google_drive_backup_service.dart';
 import 'services/category_order_service.dart';
+import 'services/custom_dashboard_service.dart';
 import 'services/donation/donation_service.dart';
+import 'services/goal_dashboard_service.dart';
 import 'services/home_widget_service.dart';
 import 'services/logging/app_bloc_observer.dart';
 import 'services/logging/app_logger.dart';
@@ -370,6 +373,7 @@ class MyApp extends StatelessWidget {
                         if (!Platform.isAndroid) return;
                         final templatesState = context.read<TemplatesBloc>().state;
                         final logsState = context.read<LogsBloc>().state;
+                        final goalsState = context.read<GoalsBloc>().state;
                         final pState = context.read<PreferencesBloc>().state;
                         if (templatesState.status == TemplatesStatus.success &&
                             logsState.status == LogsStatus.success) {
@@ -379,6 +383,17 @@ class MyApp extends StatelessWidget {
                             scheduledLogs: logsState.scheduledLogs,
                             firstDayOfWeek: pState.firstDayOfWeek,
                           );
+                          if (goalsState.status == GoalsStatus.success) {
+                            HomeWidgetService.syncSummaries(
+                              templates: templatesState.templates,
+                              logs: logsState.logs,
+                              scheduledLogs: logsState.scheduledLogs,
+                              goals: goalsState.goals,
+                              activeVersions: goalsState.activeVersions,
+                              firstDayOfWeek: pState.firstDayOfWeek,
+                              prefs: pState,
+                            );
+                          }
                         }
                       },
                     );
@@ -425,12 +440,18 @@ class _NotificationLifecycleObserverState
     if (Platform.isAndroid) {
       HomeWidget.initiallyLaunchedFromHomeWidget().then(_handleWidgetUri);
       _widgetClickSub = HomeWidget.widgetClicked.listen(_handleWidgetUri);
+      GoalDashboardService.dashboardsNotifier.addListener(_syncHomeWidgets);
+      CustomDashboardService.dashboardsNotifier.addListener(_syncHomeWidgets);
     }
   }
 
   @override
   void dispose() {
     _widgetClickSub?.cancel();
+    if (Platform.isAndroid) {
+      GoalDashboardService.dashboardsNotifier.removeListener(_syncHomeWidgets);
+      CustomDashboardService.dashboardsNotifier.removeListener(_syncHomeWidgets);
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -457,14 +478,45 @@ class _NotificationLifecycleObserverState
 
     final templatesState = context.read<TemplatesBloc>().state;
     final logsState = context.read<LogsBloc>().state;
+    final goalsState = context.read<GoalsBloc>().state;
     if (templatesState.status != TemplatesStatus.success ||
-        logsState.status != LogsStatus.success) {
+        logsState.status != LogsStatus.success ||
+        goalsState.status != GoalsStatus.success) {
       return;
     }
 
     _pendingWidgetUri = null;
 
-    if (uri.host == 'day') {
+    if (uri.host == 'goal') {
+      final goalId = uri.queryParameters['goalId'];
+      final dashboardId = uri.queryParameters['dashboardId'];
+      if (goalId != null && goalId.isNotEmpty) {
+        widget.router.go('/');
+        MainNavigationScreen.focusHomeDashboard(
+          goalId: goalId,
+          dashboardId: dashboardId,
+        );
+        return;
+      }
+    } else if (uri.host == 'custom') {
+      final customId = uri.queryParameters['customId'];
+      if (customId != null && customId.isNotEmpty) {
+        widget.router.go('/');
+        MainNavigationScreen.focusHomeDashboard(customId: customId);
+        return;
+      }
+    } else if (uri.host == 'quick_log') {
+      widget.router.go('/');
+      MainNavigationScreen.openQuickLogFromWidget();
+      return;
+    } else if (uri.host == 'import') {
+      widget.router.go('/');
+      MainNavigationScreen.openImportFromWidget();
+      return;
+    } else if (uri.host == 'home') {
+      widget.router.go('/');
+      return;
+    } else if (uri.host == 'day') {
       final dateStr = uri.queryParameters['date'];
       final hourStr = uri.queryParameters['hour'];
       final templateId = uri.queryParameters['templateId'];
@@ -477,6 +529,9 @@ class _NotificationLifecycleObserverState
             (templateId != null && templateId.isNotEmpty && templateId != 'all')
                 ? templateId
                 : null;
+        widget.router.go('/');
+        MainNavigationScreen.focusHomeCalendar(templateId: effectiveTemplateId);
+
         final templateMap = {for (final t in templatesState.templates) t.id: t};
         final filteredLogs = effectiveTemplateId != null
             ? logsState.logs.where((l) => l.templateId == effectiveTemplateId).toList()
@@ -505,6 +560,7 @@ class _NotificationLifecycleObserverState
     if (!Platform.isAndroid || !mounted) return;
     final templatesState = context.read<TemplatesBloc>().state;
     final logsState = context.read<LogsBloc>().state;
+    final goalsState = context.read<GoalsBloc>().state;
     final prefState = context.read<PreferencesBloc>().state;
 
     if (templatesState.status != TemplatesStatus.success ||
@@ -518,6 +574,18 @@ class _NotificationLifecycleObserverState
       scheduledLogs: logsState.scheduledLogs,
       firstDayOfWeek: prefState.firstDayOfWeek,
     );
+
+    if (goalsState.status == GoalsStatus.success) {
+      HomeWidgetService.syncSummaries(
+        templates: templatesState.templates,
+        logs: logsState.logs,
+        scheduledLogs: logsState.scheduledLogs,
+        goals: goalsState.goals,
+        activeVersions: goalsState.activeVersions,
+        firstDayOfWeek: prefState.firstDayOfWeek,
+        prefs: prefState,
+      );
+    }
   }
 
   @override
@@ -531,6 +599,12 @@ class _NotificationLifecycleObserverState
           },
         ),
         BlocListener<LogsBloc, LogsState>(
+          listener: (context, state) {
+            _syncHomeWidgets();
+            _tryResolvePendingWidgetUri();
+          },
+        ),
+        BlocListener<GoalsBloc, GoalsState>(
           listener: (context, state) {
             _syncHomeWidgets();
             _tryResolvePendingWidgetUri();

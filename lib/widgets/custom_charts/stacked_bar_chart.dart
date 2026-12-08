@@ -14,6 +14,7 @@ class StackedBarChart extends StatefulWidget {
   final GoalFrequency frequency;
   final double animationProgress;
   final double height;
+  final ValueChanged<CompositionHistoryBucket?>? onBucketTap;
 
   const StackedBarChart({
     super.key,
@@ -21,6 +22,7 @@ class StackedBarChart extends StatefulWidget {
     required this.frequency,
     this.animationProgress = 1.0,
     this.height = 135,
+    this.onBucketTap,
   });
 
   @override
@@ -95,13 +97,18 @@ class _StackedBarChartState extends State<StackedBarChart> {
     }
 
     final palette = buildCompositionPalette(cs);
-    final tagColors = <String, Color>{};
-    for (int i = 0; i < widget.data.tags.length; i++) {
-      final tag = widget.data.tags[i];
-      tagColors[tag] = (tag == 'Untagged' || tag == 'Other')
-          ? cs.outlineVariant
-          : palette[i % palette.length];
-    }
+    final colorMap = buildCompositionTagColorMap(
+      widget.data.tags,
+      cs,
+      palette: palette,
+    );
+    final tagColors = <String, Color>{
+      for (final tag in widget.data.tags)
+        tag: (tag == 'Untagged' || tag == 'Other')
+            ? cs.outlineVariant
+            : (colorMap[tag.trim().toLowerCase()] ??
+                colorForCompositionTag(tag, cs, palette: palette)),
+    };
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -175,9 +182,13 @@ class _StackedBarChartState extends State<StackedBarChart> {
                             final idx = (details.localPosition.dx / slotWidth)
                                 .floor()
                                 .clamp(0, n - 1);
+                            final next = _selectedIdx == idx ? null : idx;
                             setState(() {
-                              _selectedIdx = _selectedIdx == idx ? null : idx;
+                              _selectedIdx = next;
                             });
+                            widget.onBucketTap?.call(
+                              next != null ? buckets[next] : null,
+                            );
                           },
                           child: SizedBox(
                             height: widget.height,

@@ -487,7 +487,7 @@ class CompactImportExportService {
 
       detectedCategories.add(entryTemplate.name);
 
-      final entryNumericCount = [
+      final labelList = [
         entryTemplate.numeric1Label,
         entryTemplate.numeric2Label,
         entryTemplate.numeric3Label,
@@ -498,9 +498,20 @@ class CompactImportExportService {
         entryTemplate.numeric8Label,
         entryTemplate.numeric9Label,
         entryTemplate.numeric10Label,
-      ].where((l) => l != null && l.trim().isNotEmpty).length;
-      final expectedNumericCols = entryNumericCount > 0 ? entryNumericCount : 1;
+      ];
+      final configuredSlots = <int>[];
+      for (int s = 0; s < labelList.length; s++) {
+        if (labelList[s] != null && labelList[s]!.trim().isNotEmpty) {
+          configuredSlots.add(s + 1);
+        }
+      }
+      if (configuredSlots.isEmpty) {
+        configuredSlots.add(1);
+      }
+      final expectedNumericCols = configuredSlots.length;
       final entryFormulas = FormulaEvaluator.parseFormulasFromConfig(entryTemplate.fieldsConfigJson);
+      final entryEditableMap = FormulaEvaluator.parseEditableFromConfig(entryTemplate.fieldsConfigJson);
+      final editableSlots = configuredSlots.where((s) => entryEditableMap[s] ?? true).toList();
 
       final separator = line.contains('|') ? '|' : (line.contains('\t') ? '\t' : ',');
       final rawTokens = line.split(separator).map((s) => s.trim()).toList();
@@ -541,26 +552,50 @@ class CompactImportExportService {
         }
       }
 
-      // Extract numeric values for configured numeric fields
-      for (int n = (numericValues.containsKey(1) ? 2 : 1); n <= expectedNumericCols; n++) {
-        if (tokenPtr < rawTokens.length) {
-          final numToken = rawTokens[tokenPtr];
-          if (numToken.isNotEmpty) {
-            final val = _tryParseNumber(numToken);
-            if (val != null) {
-              numericValues[n] = val;
-              tokenPtr++;
-            } else {
-              // Non-empty token that is NOT a number.
-              // Remaining tokens are tags / notes.
-              break;
-            }
-          } else {
-            // Explicitly empty pipe (e.g. | |)
-            tokenPtr++;
+      // Extract numeric values for configured numeric fields, supporting both
+      // full positional rows (including blank `||` or calculated non-editable
+      // columns) and editable-only rows matching the AI import prompt.
+      final startOffset = numericValues.containsKey(1) ? 1 : 0;
+      final remConfigured = configuredSlots.sublist(startOffset);
+      final remEditable = editableSlots
+          .where((s) => !numericValues.containsKey(1) || s > 1)
+          .toList();
+
+      final scanTokens = <String>[];
+      while (tokenPtr + scanTokens.length < rawTokens.length &&
+          scanTokens.length < remConfigured.length) {
+        final tok = rawTokens[tokenPtr + scanTokens.length];
+        if (tok.isNotEmpty && _tryParseNumber(tok) == null) {
+          break;
+        }
+        scanTokens.add(tok);
+      }
+
+      List<int> targetSlots = remConfigured;
+      if (remEditable.isNotEmpty && remEditable.length < remConfigured.length) {
+        if (scanTokens.length <= remEditable.length) {
+          targetSlots = remEditable;
+        } else if (scanTokens.length == remEditable.length + 1 &&
+            scanTokens.last.isEmpty &&
+            tokenPtr + scanTokens.length < rawTokens.length) {
+          // Trailing empty token is an empty Tags column before Notes.
+          scanTokens.removeLast();
+          targetSlots = remEditable;
+        }
+      }
+
+      final countToConsume =
+          scanTokens.length < targetSlots.length ? scanTokens.length : targetSlots.length;
+      for (int k = 0; k < countToConsume; k++) {
+        final numToken = scanTokens[k];
+        if (numToken.isNotEmpty) {
+          final val = _tryParseNumber(numToken);
+          if (val != null) {
+            numericValues[targetSlots[k]] = val;
           }
         }
       }
+      tokenPtr += countToConsume;
 
       // Next token: Tags
       if (tokenPtr < rawTokens.length) {
@@ -838,7 +873,13 @@ class CompactImportExportService {
         final sortedIndices = List<int>.from(entry.value)
           ..sort((a, b) => stagedLogs[a].logTime.compareTo(stagedLogs[b].logTime));
 
-        final dbLogsForTpl = existingLogs.where((l) => l.templateId == entry.key).toList();
+        final modifiedExistingIds = sortedIndices
+            .map((i) => stagedLogs[i].existingLogId)
+            .whereType<String>()
+            .toSet();
+        final dbLogsForTpl = existingLogs
+            .where((l) => l.templateId == entry.key && !modifiedExistingIds.contains(l.id))
+            .toList();
         final batchProcessed = <LogImportCandidate>[];
 
         for (final idx in sortedIndices) {
@@ -857,9 +898,7 @@ class CompactImportExportService {
           };
 
           final previousLogs = <dynamic>[
-            ...dbLogsForTpl.where(
-              (l) => l.logTime.isBefore(c.logTime) && l.id != c.existingLogId,
-            ),
+            ...dbLogsForTpl.where((l) => l.logTime.isBefore(c.logTime)),
             ...batchProcessed.where((prev) => prev.logTime.isBefore(c.logTime)),
           ];
 

@@ -17,15 +17,26 @@ import '../../theme/app_theme.dart';
 import '../../widgets/category_filter_bar.dart';
 import '../../widgets/category_picker_modal.dart';
 import '../../widgets/custom_charts/custom_dashboard_card.dart';
+import '../../widgets/custom_charts/custom_dashboard_drill_down_sheet.dart';
 import '../../widgets/goal_charts/goal_dashboard_card.dart';
 import '../../widgets/info_tooltip_icon.dart';
+import '../templates/goal_period_drill_down_sheet.dart';
 import 'create_custom_dashboard_sheet.dart';
 
 /// Settings screen to view, filter by category, and pin Goal Dashboards across all goals.
 class DashboardsSettingsScreen extends StatefulWidget {
   final String? initialTemplateId;
+  final String? focusGoalId;
+  final String? focusDashboardId;
+  final String? focusCustomId;
 
-  const DashboardsSettingsScreen({super.key, this.initialTemplateId});
+  const DashboardsSettingsScreen({
+    super.key,
+    this.initialTemplateId,
+    this.focusGoalId,
+    this.focusDashboardId,
+    this.focusCustomId,
+  });
 
   @override
   State<DashboardsSettingsScreen> createState() =>
@@ -37,6 +48,8 @@ class _DashboardsSettingsScreenState extends State<DashboardsSettingsScreen> {
   String _sourceFilter = 'all'; // 'all' | 'goals' | 'custom'
   String _pinFilter = 'all'; // 'all' | 'pinned' | 'unpinned'
   String? _variantFilter; // null | 'custom:<name>'
+  final GlobalKey _focusedCardKey = GlobalKey();
+  bool _handledInitialFocus = false;
 
   @override
   void initState() {
@@ -180,6 +193,8 @@ class _DashboardsSettingsScreenState extends State<DashboardsSettingsScreen> {
                                     HomeLayoutService.layoutNotifier,
                                 builder: (context, _, _) {
                                   final cards = <Widget>[];
+                                  bool hasFocusedCard = false;
+                                  VoidCallback? openFocusedSheet;
 
                                   if (_sourceFilter != 'goals') {
                                     for (final c in customDashboards) {
@@ -204,30 +219,48 @@ class _DashboardsSettingsScreenState extends State<DashboardsSettingsScreen> {
                                               'custom:${c.variant.name}') {
                                         continue;
                                       }
-                                      cards.add(
-                                        CustomDashboardSwitcher(
-                                          config: c,
-                                          templateMap: templateMap,
-                                          logs: logs,
-                                          scheduledLogs: scheduledLogs,
-                                          isPinned: isPinned,
-                                          bootupAnimationsEnabled: false,
-                                          onTogglePin: () async {
-                                            if (isPinned) {
-                                              await HomeLayoutService
-                                                  .removeCustomDashboardSection(
-                                                c.id,
-                                              );
-                                            } else {
-                                              await HomeLayoutService
-                                                  .addCustomDashboardSection(
-                                                c.id,
-                                                title: c.title,
-                                              );
-                                            }
-                                          },
-                                        ),
+                                      final isFocused = widget.focusCustomId != null &&
+                                          c.id == widget.focusCustomId;
+                                      final card = CustomDashboardSwitcher(
+                                        config: c,
+                                        templateMap: templateMap,
+                                        logs: logs,
+                                        scheduledLogs: scheduledLogs,
+                                        isPinned: isPinned,
+                                        bootupAnimationsEnabled: false,
+                                        onTogglePin: () async {
+                                          if (isPinned) {
+                                            await HomeLayoutService
+                                                .removeCustomDashboardSection(
+                                              c.id,
+                                            );
+                                          } else {
+                                            await HomeLayoutService
+                                                .addCustomDashboardSection(
+                                              c.id,
+                                              title: c.title,
+                                            );
+                                          }
+                                        },
                                       );
+                                      if (isFocused) {
+                                        hasFocusedCard = true;
+                                        openFocusedSheet = () {
+                                          CustomDashboardDrillDownSheet.show(
+                                            context,
+                                            config: c,
+                                            templateMap: templateMap,
+                                          );
+                                        };
+                                        cards.add(
+                                          KeyedSubtree(
+                                            key: _focusedCardKey,
+                                            child: card,
+                                          ),
+                                        );
+                                      } else {
+                                        cards.add(card);
+                                      }
                                     }
                                   }
 
@@ -254,35 +287,91 @@ class _DashboardsSettingsScreenState extends State<DashboardsSettingsScreen> {
                                               'goal:${defaultCfg.variant.name}') {
                                         continue;
                                       }
-                                      cards.add(
-                                        HomeGoalDashboardSwitcher(
-                                          goal: goal,
-                                          template: template,
-                                          goalsState: goalsState,
-                                          logs: logs,
-                                          initialConfig: defaultCfg,
-                                          now: DateTime.now(),
-                                          bootupEpoch: 0,
-                                          bootupCoordinator: null,
-                                          scrollController: null,
-                                          bootupAnimationsEnabled: false,
-                                          bootupDataReady: true,
-                                          isPinned: isPinned,
-                                          onTogglePin: () async {
-                                            if (isPinned) {
-                                              await HomeLayoutService
-                                                  .removeGoalSection(goal.id);
-                                            } else {
-                                              await HomeLayoutService
-                                                  .addGoalSection(
-                                                goal.id,
-                                                goalTitle: goal.title,
-                                              );
-                                            }
-                                          },
-                                        ),
+                                      final isFocused = widget.focusGoalId != null &&
+                                          goal.id == widget.focusGoalId;
+                                      final effectiveDashCfg = (isFocused &&
+                                              widget.focusDashboardId != null)
+                                          ? (GoalDashboardService.findDashboard(
+                                                goal,
+                                                widget.focusDashboardId!,
+                                              ) ??
+                                              defaultCfg)
+                                          : defaultCfg;
+                                      final card = HomeGoalDashboardSwitcher(
+                                        goal: goal,
+                                        template: template,
+                                        goalsState: goalsState,
+                                        logs: logs,
+                                        initialConfig: effectiveDashCfg,
+                                        now: DateTime.now(),
+                                        bootupEpoch: 0,
+                                        bootupCoordinator: null,
+                                        scrollController: null,
+                                        bootupAnimationsEnabled: false,
+                                        bootupDataReady: true,
+                                        isPinned: isPinned,
+                                        onTogglePin: () async {
+                                          if (isPinned) {
+                                            await HomeLayoutService
+                                                .removeGoalSection(goal.id);
+                                          } else {
+                                            await HomeLayoutService
+                                                .addGoalSection(
+                                              goal.id,
+                                              goalTitle: goal.title,
+                                            );
+                                          }
+                                        },
                                       );
+                                      if (isFocused) {
+                                        hasFocusedCard = true;
+                                        openFocusedSheet = () {
+                                          GoalPeriodDrillDownSheet.showFromHome(
+                                            context: context,
+                                            goal: goal,
+                                            template: template,
+                                            logs: logs,
+                                            allVersions:
+                                                goalsState.getVersions(goal.id),
+                                            activeVersion:
+                                                goalsState.getActiveVersion(
+                                              goal.id,
+                                            ),
+                                            dashboardConfig: effectiveDashCfg,
+                                          );
+                                        };
+                                        cards.add(
+                                          KeyedSubtree(
+                                            key: _focusedCardKey,
+                                            child: card,
+                                          ),
+                                        );
+                                      } else {
+                                        cards.add(card);
+                                      }
                                     }
+                                  }
+
+                                  if (!_handledInitialFocus && hasFocusedCard) {
+                                    _handledInitialFocus = true;
+                                    WidgetsBinding.instance.addPostFrameCallback(
+                                      (_) {
+                                        if (!mounted) return;
+                                        final ctx =
+                                            _focusedCardKey.currentContext;
+                                        if (ctx != null) {
+                                          Scrollable.ensureVisible(
+                                            ctx,
+                                            duration: const Duration(
+                                              milliseconds: 350,
+                                            ),
+                                            curve: Curves.easeOutCubic,
+                                            alignment: 0.15,
+                                          );
+                                        }
+                                        openFocusedSheet?.call();
+                                      },
+                                    );
                                   }
 
                                   return RefreshIndicator(
@@ -318,7 +407,7 @@ class _DashboardsSettingsScreenState extends State<DashboardsSettingsScreen> {
                                               ),
                                             ),
                                           )
-                                        : ListView.separated(
+                                        : SingleChildScrollView(
                                             physics:
                                                 const AlwaysScrollableScrollPhysics(),
                                             padding: EdgeInsets.fromLTRB(
@@ -327,13 +416,20 @@ class _DashboardsSettingsScreenState extends State<DashboardsSettingsScreen> {
                                               styles.spacingMedium,
                                               styles.spacingLarge,
                                             ),
-                                            itemCount: cards.length,
-                                            separatorBuilder: (_, _) =>
-                                                SizedBox(
-                                              height: styles.spacingMedium,
+                                            child: Column(
+                                              children: [
+                                                for (int i = 0;
+                                                    i < cards.length;
+                                                    i++) ...[
+                                                  if (i > 0)
+                                                    SizedBox(
+                                                      height:
+                                                          styles.spacingMedium,
+                                                    ),
+                                                  cards[i],
+                                                ],
+                                              ],
                                             ),
-                                            itemBuilder: (context, idx) =>
-                                                cards[idx],
                                           ),
                                   );
                                 },

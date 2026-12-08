@@ -227,7 +227,7 @@ class LogCard extends StatelessWidget {
   final String timeText;
 
   /// The category theme color used for background tint, borders, and badge accents.
-  final Color accentColor;
+  final Color? accentColor;
 
   /// Tags attached to this log entry.
   final List<String> tags;
@@ -257,7 +257,7 @@ class LogCard extends StatelessWidget {
     required this.title,
     required this.formattedValue,
     required this.timeText,
-    required this.accentColor,
+    this.accentColor,
     this.tags = const [],
     this.onTap,
     this.childCount = 0,
@@ -283,7 +283,7 @@ class LogCard extends StatelessWidget {
     final hasLogName = log.name != null && log.name!.trim().isNotEmpty;
     final displayName = hasLogName ? log.name!.trim() : (template?.name ?? 'Category');
     final formattedValue = DisplayFormatHelper.formatLogValue(log: log, template: template);
-    final accent = template?.colorSeed != null ? Color(template!.colorSeed!) : const Color(0xFF2196F3);
+    final accent = template?.colorSeed != null ? Color(template!.colorSeed!) : null;
     final icon = template?.icon ?? '📁';
     final timeStr = formattedTime ?? _defaultFormatTime(log.logTime);
     final effectiveChildCount = childCount ?? log.childCount ?? 0;
@@ -396,6 +396,7 @@ class LogCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final styles = theme.extension<AppStyles>();
     final radius = styles?.radiusSmall ?? 14.0;
+    final effectiveAccent = accentColor ?? colorScheme.primary;
 
     final titleStyle = theme.textTheme.titleSmall?.copyWith(
       fontWeight: FontWeight.bold,
@@ -404,7 +405,7 @@ class LogCard extends StatelessWidget {
 
     final valueStyle = theme.textTheme.labelMedium?.copyWith(
       fontWeight: FontWeight.bold,
-      color: accentColor,
+      color: effectiveAccent,
     );
 
     final effectiveTags = List<String>.from(tags)
@@ -497,7 +498,7 @@ class LogCard extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.25),
+                  color: effectiveAccent.withValues(alpha: 0.25),
                   borderRadius: BorderRadius.circular(styles?.radiusSmall ?? 10.0),
                 ),
                 child: Center(
@@ -618,13 +619,13 @@ class LogCard extends StatelessWidget {
                                             margin: const EdgeInsets.only(right: 4.0),
                                             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
                                             decoration: BoxDecoration(
-                                              color: accentColor.withValues(alpha: 0.15),
+                                              color: effectiveAccent.withValues(alpha: 0.15),
                                               borderRadius: BorderRadius.circular(6),
                                             ),
                                             child: Icon(
                                               Icons.file_download_outlined,
                                               size: 11,
-                                              color: accentColor,
+                                              color: effectiveAccent,
                                             ),
                                           ),
                                           if (childCount > 0)
@@ -638,13 +639,13 @@ class LogCard extends StatelessWidget {
                                         margin: const EdgeInsets.only(right: 4.0),
                                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
                                         decoration: BoxDecoration(
-                                          color: accentColor.withValues(alpha: 0.15),
+                                          color: effectiveAccent.withValues(alpha: 0.15),
                                           borderRadius: BorderRadius.circular(6),
                                         ),
                                         child: Icon(
                                           Icons.repeat_rounded,
                                           size: 11,
-                                          color: accentColor,
+                                          color: effectiveAccent,
                                         ),
                                       );
                                     }
@@ -654,14 +655,14 @@ class LogCard extends StatelessWidget {
                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                       constraints: const BoxConstraints(maxWidth: 120),
                                       decoration: BoxDecoration(
-                                        color: accentColor.withValues(alpha: 0.15),
+                                        color: effectiveAccent.withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: CrawlerText(
                                         text: t,
                                         style: theme.textTheme.labelSmall?.copyWith(
                                           fontSize: 10,
-                                          color: accentColor,
+                                          color: effectiveAccent,
                                           fontWeight: FontWeight.w600,
                                         ),
                                         autoCrawl: false,
@@ -709,10 +710,10 @@ class LogCard extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      color: accentColor.withValues(alpha: 0.14),
+      color: effectiveAccent.withValues(alpha: 0.14),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
-        side: BorderSide(color: accentColor.withValues(alpha: 0.28), width: 1),
+        side: BorderSide(color: effectiveAccent.withValues(alpha: 0.28), width: 1),
       ),
       child: onTap != null
           ? InkWell(

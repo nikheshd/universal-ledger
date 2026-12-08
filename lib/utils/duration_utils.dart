@@ -1,3 +1,6 @@
+import '../database/database.dart';
+import 'formula_evaluator.dart';
+
 /// Utilities for formatting and parsing durations stored as total minutes.
 class DurationUtils {
   DurationUtils._();
@@ -10,6 +13,80 @@ class DurationUtils {
     final minutes = rounded % 60;
     final formatted = '$hours:${minutes.toString().padLeft(2, '0')}';
     return isNegative ? '-$formatted' : formatted;
+  }
+
+  /// Formats aggregated [totalMinutes] into readable top-2 units
+  /// (e.g. `'2 days 10 hrs'`, `'2 hrs 15 mins'`, `'45 mins'`).
+  static String formatAggregatedMinutes(double totalMinutes) {
+    final isNegative = totalMinutes < 0;
+    final rounded = totalMinutes.abs().round();
+    if (rounded == 0) return '0 mins';
+
+    final days = rounded ~/ 1440;
+    final hours = (rounded % 1440) ~/ 60;
+    final minutes = rounded % 60;
+
+    final parts = <String>[];
+    if (days > 0) {
+      parts.add('$days ${days == 1 ? 'day' : 'days'}');
+      if (hours > 0) {
+        parts.add('$hours ${hours == 1 ? 'hr' : 'hrs'}');
+      }
+    } else if (hours > 0) {
+      parts.add('$hours ${hours == 1 ? 'hr' : 'hrs'}');
+      if (minutes > 0) {
+        parts.add('$minutes ${minutes == 1 ? 'min' : 'mins'}');
+      }
+    } else {
+      parts.add('$minutes ${minutes == 1 ? 'min' : 'mins'}');
+    }
+
+    final result = parts.join(' ');
+    return isNegative ? '-$result' : result;
+  }
+
+  /// Returns `true` when [formula] evaluates a Duration numeric field on [template]
+  /// (and is not a `COUNT(...)` aggregation).
+  static bool isDurationFormula(String formula, Template? template) {
+    if (template == null || formula.trim().isEmpty) return false;
+    final upper = formula.trim().toUpperCase();
+    if (upper.startsWith('COUNT(')) return false;
+
+    final durationMap =
+        FormulaEvaluator.parseDurationNumericsFromConfig(template.fieldsConfigJson);
+    if (durationMap.isEmpty) return false;
+
+    final labels = [
+      template.numeric1Label,
+      template.numeric2Label,
+      template.numeric3Label,
+      template.numeric4Label,
+      template.numeric5Label,
+      template.numeric6Label,
+      template.numeric7Label,
+      template.numeric8Label,
+      template.numeric9Label,
+      template.numeric10Label,
+    ];
+    final lowerFormula = formula.toLowerCase();
+    for (final entry in durationMap.entries) {
+      if (entry.value != true) continue;
+      final idx = entry.key;
+      if (RegExp('\\bnumeric$idx\\b', caseSensitive: false).hasMatch(lowerFormula)) {
+        return true;
+      }
+      final label = labels[idx - 1]?.trim();
+      if (label != null && label.isNotEmpty) {
+        final lowerLabel = label.toLowerCase();
+        final escapedLabel = RegExp.escape(lowerLabel);
+        if (lowerFormula.contains('[$lowerLabel]') ||
+            RegExp('(?:^|[(,\\s])$escapedLabel(?:\\s*[),]|\\\$)')
+                .hasMatch(lowerFormula)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /// Splits [totalMinutes] into non-negative `(hours, minutes)` components.
