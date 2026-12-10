@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vidha — Your Offline-First Universal Personal Tracker</title>
+  <meta name="description" content="Track expenses, nutrition, workouts, fuel, gaming, habits, and goals in one local-first, customizable personal OS.">
+  <style>
+    :root {
+      --bg: #0f120f;
+      --surface: #171c17;
+      --surface-2: #1f261f;
+      --border: #2c362c;
+      --fg: #eef3ec;
+      --muted: #9eab9c;
+      --accent: #a7d996;
+      --accent-dark: #193215;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top center, #1b241a 0%, var(--bg) 55%);
+      color: var(--fg);
+      line-height: 1.6;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    header {
+      padding: 56px 0 36px;
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(167, 217, 150, 0.12);
+      border: 1px solid rgba(167, 217, 150, 0.3);
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+      letter-spacing: 0.3px;
+    }
+    h1 {
+      font-size: clamp(2.1rem, 5vw, 3.3rem);
+      line-height: 1.15;
+      margin: 0 0 14px;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      max-width: 680px;
+      margin: 0 auto 28px;
+      font-size: 1.1rem;
+      color: var(--muted);
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      color: var(--fg);
+    }
+    section {
+      padding: 40px 0;
+    }
+    .section-title {
+      font-size: 1.75rem;
+      margin: 0 0 8px;
+      letter-spacing: -0.01em;
+    }
+    .section-lead {
+      color: var(--muted);
+      margin: 0 0 28px;
+      max-width: 720px;
+    }
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+    }
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .feature-icon {
+      font-size: 1.5rem;
+      margin-bottom: 10px;
+    }
+    .feature-card h3 {
+      margin: 0 0 6px;
+      font-size: 1.08rem;
+    }
+    .feature-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 24px;
+    }
+    .shot-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .shot-frame {
+      background: #090b09;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #262e26;
+      aspect-ratio: 9 / 16;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .shot-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .shot-card h3 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+    .shot-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .highlight-box {
+      background: linear-gradient(135deg, rgba(167, 217, 150, 0.1), rgba(31, 38, 31, 0.9));
+      border: 1px solid rgba(167, 217, 150, 0.28);
+      border-radius: var(--radius);
+      padding: 26px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 20px;
+    }
+    .highlight-box h3 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+    }
+    .highlight-box p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.93rem;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      margin-top: 32px;
+      padding: 28px 0 44px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">Offline-First &middot; Local-First &middot; Zero Ads</div>
+      <h1>Vidha</h1>
+      <p class="subtitle">
+        One customizable personal tracker for everything you log — expenses, nutrition macros,
+        workouts, fuel mileage, weight, gaming, and daily habits — stored locally on your device.
+      </p>
+      <div class="pills">
+        <span class="pill">🥗 Nutrition</span>
+        <span class="pill">💰 Finances</span>
+        <span class="pill">💪 Workouts &amp; Gym</span>
+        <span class="pill">🤸 Calisthenics</span>
+        <span class="pill">⛽ Fuel &amp; Mileage</span>
+        <span class="pill">⚖️ Weight</span>
+        <span class="pill">🎮 Gaming</span>
+        <span class="pill">🏃 Runs</span>
+      </div>
+    </header>
+
+    <section>
+      <h2 class="section-title">Why Vidha?</h2>
+      <p class="section-lead">
+        Instead of juggling five separate apps for budgets, calories, gym sets, and fuel logs,
+        Vidha lets you define any category with custom numeric fields, formulas, tags, goals, and dashboards.
+      </p>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">🧩</div>
+          <h3>Custom Categories &amp; Schemas</h3>
+          <p>Start with curated presets or build your own categories with up to 10 numeric fields, units, duration timers, and custom display formats.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🧮</div>
+          <h3>Smart Formulas &amp; <code>LAST()</code></h3>
+          <p>Auto-calculate totals, pace, mileage, or differences from previous entries (like <code>Odo - LAST(Odo)</code> for distance and km/L).</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">⚡</div>
+          <h3>Cross-Category Automations</h3>
+          <p>Log a fuel refuel once and Vidha automatically creates the linked expense entry in Finances with the amount and tag.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🔗</div>
+          <h3>Nested Child Logs</h3>
+          <p>Group meal ingredients under a single meal or exercises under a workout session — parent totals roll up automatically.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🎯</div>
+          <h3>Multi-Metric Goals &amp; Streaks</h3>
+          <p>Track daily, weekly, monthly, yearly, or milestone goals with target versioning, pacing charts, and activity heatmaps.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🤖</div>
+          <h3>AI-Friendly Compact Import/Export</h3>
+          <p>Copy a category prompt, paste messy notes or receipts into any AI chat, and import structured logs (or export <code>.txt</code> files) in seconds.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title">Inside the App</h2>
+      <p class="section-lead">
+        Designed for fast one-handed logging, clear visual feedback, and full control over your layout and data.
+      </p>
+      <div class="showcase-grid">
+        <article class="shot-card">
+          <div class="shot-frame">
+            <img src="assets/screenshots/home.png" alt="Vidha Home tab with overview streak and activity heatmap" loading="lazy">
+          </div>
+          <h3>Home Hub &amp; Activity Heatmap</h3>
+          <p>See today's summary, streak fire, activity calendar heatmap, quick-log actions, and your pinned goals and dashboards.</p>
+        </article>
+
+        <article class="shot-card">
+          <div class="shot-frame">
+            <img src="assets/screenshots/categories.jpg" alt="Categories tab showing Nutrition, Finances, Workout, Calisthenics, Gym, Fuel, and Gaming" loading="lazy">
+          </div>
+          <h3>Tailored Categories</h3>
+          <p>Color-coded categories with quick-log buttons and instant access to category history, schemas, and presets.</p>
+        </article>
+
+        <article class="shot-card">
+          <div class="shot-frame">
+            <img src="assets/screenshots/category-detail.png" alt="Category Detail screen showing Nutrition fields, import and export" loading="lazy">
+          </div>
+          <h3>Category Schema &amp; Import/Export</h3>
+          <p>Inspect configured numeric fields, units, formulas, tags, and import or export logs directly per category.</p>
+        </article>
+
+        <article class="shot-card">
+          <div class="shot-frame">
+            <img src="assets/screenshots/logs.jpg" alt="Logs feed with Concise mode, due recurring items, and rich log cards" loading="lazy">
+          </div>
+          <h3>Clean Ledger &amp; Recurring Logs</h3>
+          <p>Browse logs and upcoming scheduled/recurring bills with Concise mode, tag chips, search, and multi-filter support.</p>
+        </article>
+
+        <article class="shot-card">
+          <div class="shot-frame">
+            <img src="assets/screenshots/child-logs.jpg" alt="Editing a Nutrition log with nested child logs summing macros" loading="lazy">
+          </div>
+          <h3>Nested Child Logs</h3>
+          <p>Combine multiple items under one parent entry (like ingredients in a meal) and let Vidha sum every metric live.</p>
+        </article>
+
+        <article class="shot-card">
+          <div class="shot-frame">
+            <img src="assets/screenshots/goals.png" alt="Goals tab showing Macros multi-metric daily goal and Finances monthly caps" loading="lazy">
+          </div>
+          <h3>Multi-Metric Goals</h3>
+          <p>Set multi-metric targets like Calories, Protein, Fats, Carbs, and Fiber together or monthly expense caps with tag exclusions.</p>
+        </article>
+
+        <article class="shot-card">
+          <div class="shot-frame">
+            <img src="assets/screenshots/goal-dashboards.png" alt="Goal dashboards with progress bar, pacing line chart, and weekly streak" loading="lazy">
+          </div>
+          <h3>Goal Pacing Dashboards</h3>
+          <p>Visualize monthly budget pacing, daily consistency bars, and milestone trajectories right on your Home tab.</p>
+        </article>
+
+        <article class="shot-card">
+          <div class="shot-frame">
+            <img src="assets/screenshots/custom-dashboards.png" alt="Custom dashboards with stacked monthly Finances chart and Muscle composition donut" loading="lazy">
+          </div>
+          <h3>Custom Dashboards</h3>
+          <p>Create goal-free composition donuts, stacked monthly breakdowns, upcoming summaries, and multi-category Muscle charts.</p>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <div class="highlight-box">
+        <div>
+          <h3>🔒 Private &amp; Offline-First</h3>
+          <p>Everything lives locally in SQLite on your phone. No accounts required to track, and zero third-party ads or data brokers.</p>
+        </div>
+        <div>
+          <h3>☁️ Optional Google Drive Sync</h3>
+          <p>Optionally back up and restore your database snapshots to your own isolated Google Drive <code>appDataFolder</code> or export local <code>.sqlite</code> backups anytime.</p>
+        </div>
+        <div>
+          <h3>📱 Home Screen Widgets &amp; Reminders</h3>
+          <p>Stay consistent with recurring due reminders and Android home-screen heatmap widgets.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="footer-links">
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="delete-account.html">Delete Account</a>
+        <a href="delete-data.html">Delete Data</a>
+        <a href="mailto:nikheshtheguy@gmail.com">Contact Support</a>
+      </div>
+      <div>Vidha &mdash; Versatile Intuitive Data Hub &amp; Archive</div>
+    </footer>
+  </div>
+</body>
+</html>
