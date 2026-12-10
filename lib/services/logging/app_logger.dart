@@ -16,7 +16,7 @@ class AppLogger {
 
   static final AppLogger instance = AppLogger._();
 
-  static const String _fallbackAppVersion = '1.0.0+21';
+  static const String _fallbackAppVersion = '1.0.0+22';
   static String _resolvedAppVersion = _fallbackAppVersion;
 
   /// Current app version resolved from platform package info, with a fallback.
