@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Delete Data (Without Deleting Account) — Vidha</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #1b1b1f;
+      --muted: #5a5d66;
+      --card: #f5f6fa;
+      --border: #e1e3ea;
+      --accent: #3f51b5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121318;
+        --fg: #e4e6ed;
+        --muted: #a1a6b3;
+        --card: #1c1e26;
+        --border: #2c2f3a;
+        --accent: #8fa2ff;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      margin: 0;
+      padding: 24px 16px 48px;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.9rem;
+      margin-bottom: 0.25rem;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-bottom: 1.5rem;
+    }
+    h2 {
+      font-size: 1.2rem;
+      margin-top: 1.8rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin: 16px 0;
+    }
+    ol, ul {
+      padding-left: 20px;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+    a {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Delete App Data (Keep Account) — Vidha</h1>
+    <p class="meta">App: <strong>Vidha</strong> (<code>com.vidha</code>) &middot; Developer Contact:
+      <a href="mailto:nikheshtheguy@gmail.com">nikheshtheguy@gmail.com</a>
+    </p>
+
+    <div class="card">
+      You can delete specific items, all local ledger data, or your Google Drive cloud backups in Vidha at
+      any time <strong>without deleting your Google / Firebase account</strong>.
+    </div>
+
+    <h2>1. Steps to Delete Some or All of Your Data</h2>
+    <ol>
+      <li><strong>Delete Specific Entries, Categories, Goals, or Dashboards:</strong> Inside Vidha, open any
+        log entry, category, goal, or custom dashboard and tap <em>Delete</em> (deleted logs can also be
+        permanently purged from <em>Settings &rarr; Data &amp; Storage &rarr; Log History / Trash</em>).</li>
+      <li><strong>Delete All Local Data (Keep Account Signed In):</strong> Open <em>Vidha &rarr; Settings &rarr;
+        Data &amp; Storage &rarr; Clear All Data</em> to wipe all local categories, logs, tags, goals, schedules,
+        and custom category ordering while keeping your sign-in session intact.</li>
+      <li><strong>Delete Cloud Backup Snapshots (Without Deleting Account):</strong> Open <em>Vidha &rarr;
+        Settings &rarr; Cloud Sync</em> and delete individual or all backup files stored in your Google Drive
+        <code>appDataFolder</code>.</li>
+      <li><strong>Request Assistance by Email:</strong> If you need help with data deletion, email
+        <a href="mailto:nikheshtheguy@gmail.com?subject=Data%20Deletion%20Request%20-%20Vidha">nikheshtheguy@gmail.com</a>
+        with the subject <code>Data Deletion Request - Vidha</code>. Requests are processed within <strong>7 days</strong>.</li>
+    </ol>
+
+    <h2>2. Data Deleted vs. Data Kept &amp; Retention</h2>
+    <ul>
+      <li><strong>Deleted:</strong> Selected logs, categories, goals, schedules, dashboards, local database records,
+        and any deleted Google Drive <code>appDataFolder</code> backup snapshots.</li>
+      <li><strong>Kept (So Your Account Remains Active):</strong> Your Firebase Authentication sign-in session
+        (account UID, name, email) remains active unless you also request full account deletion. Google Play
+        Billing receipts (if any) are retained by Google under its billing/tax policies.</li>
+      <li><strong>Retention Period:</strong> Deleted local and Drive backup data is removed immediately with
+        <strong>0-day retention</strong> by Vidha.</li>
+    </ul>
+
+    <h2>3. Full Account Deletion &amp; Privacy Policy</h2>
+    <p>To delete your account as well, see our <a href="delete-account.html">Account &amp; Data Deletion</a> page,
+      or read our <a href="privacy-policy.html">Privacy Policy</a>.
+    </p>
+  </main>
+</body>
+</html>
