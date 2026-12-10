@@ -1061,7 +1061,7 @@ class _HomeScreenState extends State<HomeScreen> {
       preferencesState = context.watch<PreferencesBloc>().state;
     } catch (_) {}
     final firstDayOfWeek = preferencesState?.firstDayOfWeek ?? FirstDayOfWeek.monday;
-    final autoScrollHorizontalLists = preferencesState?.autoScrollHorizontalLists ?? true;
+    final autoScrollHorizontalLists = preferencesState?.autoScrollHorizontalLists ?? false;
     final bootupAnimationsEnabled = preferencesState?.bootupAnimations ?? true;
 
     AuthBloc? authBloc;

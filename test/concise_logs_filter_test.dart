@@ -264,8 +264,8 @@ void main() {
       // 3. Child log of SAME category ('Bench Press') is HIDDEN
       expect(find.text('Bench Press'), findsNothing);
 
-      // 4. Child log of DIFFERENT category ('Protein Shake') is VISIBLE
-      expect(find.text('Protein Shake'), findsOneWidget);
+      // 4. Child log of DIFFERENT category ('Protein Shake') is also HIDDEN by default (conciseAcrossAllCategories = true)
+      expect(find.text('Protein Shake'), findsNothing);
 
       // 5. Repetitive log installment ('Daily Stretch') is VISIBLE
       expect(find.text('Daily Stretch'), findsOneWidget);

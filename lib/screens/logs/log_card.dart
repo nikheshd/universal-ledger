@@ -149,7 +149,7 @@ class _CrawlerTextState extends State<CrawlerText> {
     try {
       prefs = context.watch<PreferencesBloc>().state;
     } catch (_) {}
-    final effectiveAutoCrawl = widget.autoCrawl && (prefs?.autoScrollHorizontalLists ?? true);
+    final effectiveAutoCrawl = widget.autoCrawl && (prefs?.autoScrollHorizontalLists ?? false);
 
     return LayoutBuilder(
       builder: (context, constraints) {

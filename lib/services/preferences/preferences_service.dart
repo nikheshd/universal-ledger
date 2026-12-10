@@ -404,9 +404,9 @@ class PreferencesService {
   static Future<bool> getAutoScrollHorizontalLists() async {
     try {
       final prefs = await _getPrefs();
-      return prefs.getBool(_keyAutoScrollHorizontalLists) ?? true;
+      return prefs.getBool(_keyAutoScrollHorizontalLists) ?? false;
     } catch (_) {
-      return true;
+      return false;
     }
   }
 
@@ -602,9 +602,9 @@ class PreferencesService {
   static Future<bool> getConciseAcrossAllCategories() async {
     try {
       final prefs = await _getPrefs();
-      return prefs.getBool(_keyConciseAcrossAllCategories) ?? false;
+      return prefs.getBool(_keyConciseAcrossAllCategories) ?? true;
     } catch (_) {
-      return false;
+      return true;
     }
   }
 

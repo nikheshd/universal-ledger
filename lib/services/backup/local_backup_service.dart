@@ -328,10 +328,10 @@ class LocalBackupService {
       final timeFormat = prefs?.getString(PreferencesService.keyTimeFormat) ?? 'h12';
       final startOfMonthDay = prefs?.getInt(PreferencesService.keyStartOfMonthDay) ?? 1;
       final settingsCardOrder = prefs?.getStringList(PreferencesService.keySettingsCardOrder) ?? PreferencesService.kDefaultSettingsCardOrder;
-      final autoScroll = prefs?.getBool(PreferencesService.keyAutoScrollHorizontalLists) ?? true;
+      final autoScroll = prefs?.getBool(PreferencesService.keyAutoScrollHorizontalLists) ?? false;
       final showToastMessages = prefs?.getBool(PreferencesService.keyShowToastMessages) ?? true;
       final animateStreakFire = prefs?.getBool(PreferencesService.keyAnimateStreakFire) ?? true;
-      final conciseAcrossAll = prefs?.getBool(PreferencesService.keyConciseAcrossAllCategories) ?? false;
+      final conciseAcrossAll = prefs?.getBool(PreferencesService.keyConciseAcrossAllCategories) ?? true;
       final autoBackupEnabled = prefs?.getBool(PreferencesService.keyAutoBackupEnabled) ?? true;
       final autoBackupFreq = prefs?.getInt(PreferencesService.keyAutoBackupFrequencyDays) ?? 7;
       final maxCloudBackups = prefs?.getInt(PreferencesService.keyMaxCloudBackups) ?? 5;

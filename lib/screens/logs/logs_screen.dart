@@ -579,8 +579,8 @@ class _LogsScreenState extends State<LogsScreen> {
     try {
       prefsState = context.watch<PreferencesBloc>().state;
     } catch (_) {}
-    final autoScrollHorizontal = prefsState?.autoScrollHorizontalLists ?? true;
-    final conciseAcrossAll = prefsState?.conciseAcrossAllCategories ?? false;
+    final autoScrollHorizontal = prefsState?.autoScrollHorizontalLists ?? false;
+    final conciseAcrossAll = prefsState?.conciseAcrossAllCategories ?? true;
 
     final tagsBloc = _findTagsBloc(context);
 

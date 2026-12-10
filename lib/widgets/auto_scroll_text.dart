@@ -69,7 +69,7 @@ class _AutoScrollTextState extends State<AutoScrollText> {
     try {
       prefs = context.watch<PreferencesBloc>().state;
     } catch (_) {}
-    final autoScroll = prefs?.autoScrollHorizontalLists ?? true;
+    final autoScroll = prefs?.autoScrollHorizontalLists ?? false;
 
     return LayoutBuilder(
       builder: (context, constraints) {

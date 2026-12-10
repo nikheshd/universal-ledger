@@ -1,5 +1,7 @@
 //
 Bugs:
+Some failed tests, remove?
+
 
 Features:
 
@@ -8,8 +10,6 @@ Phase 1
 Categories, logs, automations, goals 
 Push notifications, Donate
 Dashboards, App widgets
-Pending:
-Fix the defaults
 
 ---Playstore upload
 
