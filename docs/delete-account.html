@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Delete Account &amp; Data — Vidha</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #1b1b1f;
+      --muted: #5a5d66;
+      --card: #f5f6fa;
+      --border: #e1e3ea;
+      --accent: #3f51b5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121318;
+        --fg: #e4e6ed;
+        --muted: #a1a6b3;
+        --card: #1c1e26;
+        --border: #2c2f3a;
+        --accent: #8fa2ff;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      margin: 0;
+      padding: 24px 16px 48px;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.9rem;
+      margin-bottom: 0.25rem;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-bottom: 1.5rem;
+    }
+    h2 {
+      font-size: 1.2rem;
+      margin-top: 1.8rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin: 16px 0;
+    }
+    ol, ul {
+      padding-left: 20px;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+    a {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Account &amp; Data Deletion — Vidha</h1>
+    <p class="meta">App: <strong>Vidha</strong> (<code>com.vidha</code>) &middot; Developer Contact:
+      <a href="mailto:nikheshtheguy@gmail.com">nikheshtheguy@gmail.com</a>
+    </p>
+
+    <div class="card">
+      Vidha is an offline-first app. Signing in with Google is optional and used only for Cloud Sync to your
+      own Google Drive <code>appDataFolder</code>. You can delete your data and account access at any time using
+      the steps below.
+    </div>
+
+    <h2>1. Steps to Delete Your Account &amp; Data</h2>
+    <ol>
+      <li><strong>Delete Cloud Backups (In-App):</strong> Open <em>Vidha &rarr; Settings &rarr; Cloud Sync</em>,
+        delete your stored backup snapshots from Google Drive, and sign out of your Google account.</li>
+      <li><strong>Delete Local Data (In-App):</strong> Open <em>Vidha &rarr; Settings &rarr; Data &amp; Storage &rarr;
+        Clear All Data</em>, or uninstall Vidha from your device.</li>
+      <li><strong>Revoke Google Access:</strong> Visit your
+        <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account Third-Party Access</a>
+        settings and remove <strong>Vidha</strong>.</li>
+      <li><strong>Request Firebase Auth Account Deletion by Email:</strong> Send an email to
+        <a href="mailto:nikheshtheguy@gmail.com?subject=Account%20%26%20Data%20Deletion%20Request%20-%20Vidha">nikheshtheguy@gmail.com</a>
+        with the subject <code>Account &amp; Data Deletion Request - Vidha</code> from (or specifying) the Google
+        email address used to sign in. We will delete your Firebase Authentication account record within
+        <strong>7 days</strong> and confirm via email.</li>
+    </ol>
+
+    <h2>2. Data Deleted vs. Data Retained</h2>
+    <ul>
+      <li><strong>Deleted Immediately / Upon Request:</strong>
+        <ul>
+          <li>All local categories, logs, tags, goals, schedules, automations, custom dashboards, and preferences on your device.</li>
+          <li>All Google Drive <code>appDataFolder</code> SQLite backup snapshots deleted in Cloud Sync.</li>
+          <li>Your Firebase Authentication user record (UID, display name, email address, and profile photo URL).</li>
+        </ul>
+      </li>
+      <li><strong>Data Retained &amp; Retention Period:</strong>
+        <ul>
+          <li>Vidha itself does <strong>not</strong> retain any copy of your personal tracking data or backups after deletion (0-day retention).</li>
+          <li>If you made an optional in-app purchase via Google Play Billing, transaction receipts are retained by Google Play as required for billing, fraud prevention, and tax compliance under Google's retention policies.</li>
+        </ul>
+      </li>
+    </ul>
+
+    <h2>3. Need Help?</h2>
+    <p>Contact us at <a href="mailto:nikheshtheguy@gmail.com">nikheshtheguy@gmail.com</a> or review our
+      <a href="privacy-policy.html">Privacy Policy</a>.
+    </p>
+  </main>
+</body>
+</html>
