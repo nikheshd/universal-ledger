@@ -829,7 +829,7 @@ class DefaultCustomDashboardPreset {
       formula: 'SUM(Amount)',
       unitLabel: '₹',
       frequency: GoalFrequency.monthly,
-      colSpan: 1,
+      colSpan: 3,
       metrics: [
         GoalMetricDefinition(
           id: 'm1',
@@ -887,7 +887,7 @@ class DefaultCustomDashboardPreset {
       variant: CustomDashboardVariant.summary,
       formula: 'SUM(Distance)',
       unitLabel: 'km',
-      colSpan: 1,
+      colSpan: 3,
       metrics: [
         GoalMetricDefinition(
           id: 'm1',
@@ -921,7 +921,7 @@ class DefaultCustomDashboardPreset {
       templateIds: ['1f2c71a9-b62c-47a0-aafe-3638f4ea14a3'],
       variant: CustomDashboardVariant.summary,
       formula: 'SUM(Time played)',
-      colSpan: 1,
+      colSpan: 3,
       metrics: [
         GoalMetricDefinition(
           id: 'm1',
@@ -938,7 +938,7 @@ class DefaultCustomDashboardPreset {
       variant: CustomDashboardVariant.summary,
       formula: 'LATEST(Weight)',
       unitLabel: 'kg',
-      colSpan: 1,
+      colSpan: 3,
       metrics: [
         GoalMetricDefinition(
           id: 'm1',
@@ -957,7 +957,7 @@ class DefaultCustomDashboardPreset {
       formula: 'SUM(Distance)',
       unitLabel: 'km',
       frequency: GoalFrequency.monthly,
-      colSpan: 1,
+      colSpan: 3,
       metrics: [
         GoalMetricDefinition(
           id: 'm1',
@@ -975,7 +975,7 @@ class DefaultCustomDashboardPreset {
       variant: CustomDashboardVariant.summary,
       formula: 'SUM(Duration)',
       frequency: GoalFrequency.weekly,
-      colSpan: 1,
+      colSpan: 3,
       metrics: [
         GoalMetricDefinition(
           id: 'm1',
