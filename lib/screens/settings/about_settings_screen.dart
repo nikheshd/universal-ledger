@@ -9,6 +9,7 @@ import '../../widgets/app_notification.dart';
 import '../../widgets/auto_scroll_text.dart';
 import '../../widgets/donation_sheet.dart';
 import '../../widgets/info_tooltip_icon.dart';
+import 'privacy_settings_screen.dart';
 
 /// Full page dedicated to app information, version details, and privacy notes.
 class AboutSettingsScreen extends StatelessWidget {
@@ -336,6 +337,36 @@ class AboutSettingsScreen extends StatelessWidget {
                 ),
               );
             },
+          ),
+          SizedBox(height: styles.spacingMedium),
+
+          // Privacy Policy Card
+          Card(
+            key: const Key('about_privacy_policy_card'),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: styles.spacingMedium,
+                vertical: styles.spacingSmall,
+              ),
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.privacy_tip_outlined, color: colorScheme.primary, size: 20),
+                title: Text(
+                  'Privacy Policy',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                trailing: Icon(
+                  Icons.open_in_new_rounded,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                onTap: () => PrivacySettingsScreen.openPrivacyPolicy(context),
+              ),
+            ),
           ),
           SizedBox(height: styles.spacingLarge),
 

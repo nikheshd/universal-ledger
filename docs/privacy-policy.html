@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy — Vidha</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #1b1b1f;
+      --muted: #5a5d66;
+      --card: #f5f6fa;
+      --border: #e1e3ea;
+      --accent: #3f51b5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121318;
+        --fg: #e4e6ed;
+        --muted: #a1a6b3;
+        --card: #1c1e26;
+        --border: #2c2f3a;
+        --accent: #8fa2ff;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      margin: 0;
+      padding: 24px 16px 48px;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.9rem;
+      margin-bottom: 0.25rem;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-bottom: 1.5rem;
+    }
+    h2 {
+      font-size: 1.2rem;
+      margin-top: 1.8rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin: 16px 0;
+    }
+    ul {
+      padding-left: 20px;
+    }
+    li {
+      margin-bottom: 6px;
+    }
+    a {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacy Policy for Vidha</h1>
+    <p class="meta">Effective Date: December 10, 2026 &middot; Package: <code>com.vidha</code></p>
+
+    <div class="card">
+      <strong>Summary:</strong> Vidha is an offline-first, local-first personal tracking and ledger application.
+      Your categories, logs, goals, tags, and preferences stay on your device unless you choose to sign in and
+      back them up to your own Google Drive App Data folder. We do not sell your personal data or share your
+      tracking entries with third parties for advertising.
+    </div>
+
+    <h2>1. Information We Collect and Store</h2>
+    <ul>
+      <li><strong>User-Entered Tracking Data (Stored Locally):</strong> Categories, log entries, numeric values,
+        notes, tags, goals, schedules, custom dashboards, and app preferences are stored locally in an on-device
+        SQLite database and local app preferences.</li>
+      <li><strong>Optional Google Account &amp; Drive Backup Data:</strong> If you choose to sign in with Google for
+        Cloud Sync, Vidha receives your basic Google profile details (name, email address, and profile photo) to
+        identify your account inside the app, and uses the restricted Google Drive
+        <code>appDataFolder</code> scope to store and restore encrypted/app-isolated SQLite backup snapshots in your
+        personal Google Drive. Vidha cannot see or access any other files in your Google Drive.</li>
+      <li><strong>In-App Purchases:</strong> Purchases or subscriptions (if offered) are processed by Google Play Billing.
+        Vidha does not collect or store payment card numbers or billing addresses.</li>
+      <li><strong>Notifications &amp; Local Widgets:</strong> Notification schedules and home-screen widget previews are
+        computed locally on your device.</li>
+      <li><strong>Opt-In Diagnostic Logs:</strong> Local debug logging in <em>About Vidha</em> is disabled by default.
+        When enabled by you, logs record only technical component events, IDs, counts, and error stack traces—never
+        personal log titles, amounts, notes, tags, emails, or authentication tokens.</li>
+    </ul>
+
+    <h2>2. How We Use Information</h2>
+    <ul>
+      <li>To provide core offline tracking, calculations, goals, dashboards, reminders, and local exports/imports.</li>
+      <li>To perform user-requested or user-enabled automatic backups and restores to your own Google Drive
+        <code>appDataFolder</code>.</li>
+      <li>To troubleshoot bugs only if you explicitly choose to export or email diagnostic logs to support.</li>
+    </ul>
+
+    <h2>3. Data Sharing and Third-Party Services</h2>
+    <p>We do not sell, rent, or trade your personal or tracking data. Limited technical or authentication processing
+      may occur through the following service providers strictly to deliver requested features:</p>
+    <ul>
+      <li><strong>Google Play Services / Firebase Authentication &amp; Analytics:</strong> Used for Google Sign-In
+        session handling, app reliability, and push/messaging infrastructure where enabled.</li>
+      <li><strong>Google Drive API (<code>drive.appdata</code>):</strong> Used only when you enable Cloud Sync to
+        store your backup files inside your own Google Drive account.</li>
+      <li><strong>Google Play Billing:</strong> Used to verify and manage any in-app purchases.</li>
+    </ul>
+
+    <h2>4. Data Retention and Deletion</h2>
+    <ul>
+      <li><strong>Local Data:</strong> You can delete individual logs/categories at any time, wipe all local data via
+        <em>Settings &rarr; Data &amp; Storage &rarr; Clear All Data</em>, or uninstall the app.</li>
+      <li><strong>Cloud Backups:</strong> You can delete any or all cloud backup snapshots from
+        <em>Settings &rarr; Cloud Sync</em>, and you can revoke Vidha's access at any time from your Google Account
+        permissions settings.</li>
+    </ul>
+
+    <h2>5. Children's Privacy</h2>
+    <p>Vidha is not directed to children under 13 (or the applicable age of digital consent in your jurisdiction),
+      and we do not knowingly collect personal information from children.</p>
+
+    <h2>6. Changes to This Privacy Policy</h2>
+    <p>We may update this Privacy Policy from time to time. Updates will be posted on this page with a revised
+      effective date.</p>
+
+    <h2>7. Contact Us</h2>
+    <p>If you have questions about this Privacy Policy or your data, contact us at:
+      <a href="mailto:nikheshtheguy@gmail.com">nikheshtheguy@gmail.com</a>
+    </p>
+  </main>
+</body>
+</html>

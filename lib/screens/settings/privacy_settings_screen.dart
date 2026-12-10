@@ -1,10 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../services/logging/app_logger.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_notification.dart';
 
 /// Full page dedicated to explaining how Google Drive backups work and how user data is protected.
 class PrivacySettingsScreen extends StatelessWidget {
   const PrivacySettingsScreen({super.key});
+
+  /// Public HTTPS URL for Vidha's Privacy Policy (hosted via GitHub Pages).
+  static const String privacyPolicyUrl =
+      'https://nikheshd.github.io/universal-ledger/privacy-policy.html';
+
+  /// Launches the external Privacy Policy web page in the device browser.
+  static Future<void> openPrivacyPolicy(BuildContext context) async {
+    try {
+      final launched = await launchUrl(
+        Uri.parse(privacyPolicyUrl),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        AppNotification.show(context, 'Could not open Privacy Policy');
+      }
+    } catch (e, st) {
+      AppLogger.error('PrivacySettingsScreen', 'Failed to open privacy policy URL', e, st);
+      if (context.mounted) {
+        AppNotification.show(context, 'Could not open Privacy Policy');
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -207,6 +232,34 @@ class PrivacySettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+          SizedBox(height: styles.spacingMedium),
+          Card(
+            key: const Key('privacy_policy_link_card'),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: styles.spacingMedium,
+                vertical: styles.spacingSmall,
+              ),
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.privacy_tip_outlined, color: colorScheme.primary, size: 20),
+                title: Text(
+                  'Privacy Policy',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                trailing: Icon(
+                  Icons.open_in_new_rounded,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                onTap: () => openPrivacyPolicy(context),
               ),
             ),
           ),
